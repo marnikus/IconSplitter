@@ -50,10 +50,10 @@ export function keepOrder(prev: PathModel, next: PathModel): PathModel {
   return Object.keys(keep).length === 0 ? next : { ...next, ...keep };
 }
 
-/** The fills a model carries (colours set and shapes added), as one comparable text. */
+/** The fills (colours set, shapes added) and the groups a model carries, as one comparable text. */
 export function paintKey(m: PathModel): string {
   const sorted = (r: Record<number, string> | undefined) => Object.entries(r ?? {}).sort(([a], [b]) => Number(a) - Number(b));
-  const parts = [sorted(m.paint), m.adds ?? [], sorted(m.rules), [...(m.nostroke ?? [])].sort((a, b) => a - b)];
+  const parts = [sorted(m.paint), m.adds ?? [], sorted(m.rules), [...(m.nostroke ?? [])].sort((a, b) => a - b), m.groups ?? []];
   return parts.every((p) => p.length === 0) ? "" : JSON.stringify(parts);
 }
 

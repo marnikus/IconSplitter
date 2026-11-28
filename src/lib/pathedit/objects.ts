@@ -12,6 +12,7 @@ import { paintKey, type EditSession } from "./session";
 import { withPaint } from "./paintwrite";
 import { cachedPathTags, withPathDs, type PathTag } from "./svgdoc";
 import { drawOrder, orderChanged, withOrder } from "./layers";
+import { fileGroups, withGroupMarks } from "./groups";
 
 const ownerGroupsCache = new WeakMap<PathModel, Map<number, SubPath[]>>();
 const ownerDataCache = new WeakMap<PathModel, Map<number, string>>();
@@ -72,7 +73,8 @@ export function loadObjects(source: string, matrices: readonly Affine[]): PathMo
     const look = lookOf(tag, m);
     return moved.subs.map((s) => ({ ...s, ...look }));
   });
-  return { subs };
+  const groups = fileGroups(source);
+  return groups.length === 0 ? { subs } : { subs, groups };
 }
 
 /** One object's path data in its own units. */
@@ -115,8 +117,8 @@ export function writeObjects(source: string, s: EditSession, matrices: readonly 
   }
   const drawn = ds.size === 0 ? source : withPathDs(source, ds);
   const order = drawOrder(s.model, tags.length);
-  // the layer order, then the fills: both work on the drawn file's slots
-  return withPaint(withOrder(drawn, order), s.model, order, (o) => objectData(s.model, o, IDENTITY));
+  // the layer order, the group marks, then the fills: all work on the drawn file's slots
+  return withPaint(withGroupMarks(withOrder(drawn, order), s.model, order), s.model, order, (o) => objectData(s.model, o, IDENTITY));
 }
 
 /** The d the preview shows for object `o`: the working copy when it changed, else the file's own. */

@@ -243,6 +243,8 @@ function runAction(action: ModalAction, k: KeyParts): void {
     "swap-colors": () => changePalette(swapColors),
     "expand-stroke": k.shapes.expand,
     divide: k.shapes.divide,
+    group: k.shapes.group,
+    ungroup: k.shapes.ungroup,
     "cut-highlight": k.cut.highlight,
     "cut-apply": k.cut.apply,
     "layer-forward": () => k.arrange("forward"),

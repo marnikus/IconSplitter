@@ -12,6 +12,7 @@
 // picked up and drawn on (either end), the active line's other end closes it,
 // another open end joins (drawgesture.ts, 2026-11-26). Keys: Delete, Esc, Enter (= Finish), Ctrl+Z / Ctrl+Y.
 
+import { matesOf, withMates } from "./groups";
 import { paintedPieceAt } from "./fill";
 import { anchorsInRect, objectAt, snapPoint, type Hit, type Snap } from "./hit";
 import { hitOf } from "./hitof";
@@ -132,8 +133,9 @@ function pressDown(st: EditorState, input: PointerInput): EditorState {
 
 /** A click on a path: it alone becomes the selection; with Shift it is added or removed. */
 function selectObject(s: EditSession, target: number, additive: boolean): EditSession {
-  if (!additive) return { ...s, objects: [target], selection: [], active: null };
-  const objects = s.objects.includes(target) ? s.objects.filter((o) => o !== target) : [...s.objects, target];
+  const mates = matesOf(s.model, target); // a grouped shape brings its group (2026-11-28)
+  if (!additive) return { ...s, objects: mates, selection: [], active: null };
+  const objects = s.objects.includes(target) ? s.objects.filter((o) => !mates.includes(o)) : withMates(s.model, [...s.objects, target]);
   const selection = s.selection.filter((r) => objects.includes(s.model.subs[r.sub]?.owner ?? -1));
   return { ...s, objects, selection, active: null };
 }
@@ -192,7 +194,7 @@ function marqueeMove(st: EditorState, d: Extract<Drag, { kind: "marquee" }>, p: 
   const inRect = anchorsInRect(s.model, d.start, p);
   const selection = boxSelection(d, inRect);
   const owners = d.mode === "remove" ? [] : inRect.map((r) => s.model.subs[r.sub].owner).filter((o): o is number => o !== undefined);
-  const objects = [...new Set([...d.objects, ...owners])];
+  const objects = withMates(s.model, [...d.objects, ...owners]);
   return { ...st, marquee: { a: d.start, b: p }, session: { ...s, selection, objects } };
 }
 

@@ -44,3 +44,16 @@ Handles: `<id>-expand`, `<id>-divide`. Tests: `pathedit_expand_divide.test.ts`.
 `-color-hex`, `-color-swatch-RRGGBB`, `-color-custom`, `-color-saved-RRGGBB`,
 `-color-save`, `-color-screen`, `-color-fill-selected`.
 Tests: `pathedit_fill_bucket.test.ts`, `svg_edit_fill_ui.test.tsx`.
+
+## Group and Ungroup (2026-11-28)
+
+Owner: `src/lib/pathedit/groups.ts`. Buttons `<id>-group`, `<id>-ungroup`; keys Ctrl+G, Ctrl+Shift+G.
+
+- **Group:** the selected shapes, with the groups they are already in, become one group (two shapes at least). Groups are flat: there are no groups inside groups.
+- **Ungroup:** every group a selected shape is in is dissolved; the shapes stay selected.
+- **Selecting:** a click on a member selects the whole group, Shift+click adds or removes it whole, a box that touches one member takes them all (`matesOf`, `withMates` in `gesture.ts`).
+- **Model:** `PathModel.groups`, always tidy (members sorted, groups sorted). It is one of `MODEL_EXTRAS`, so edits keep it and Undo restores it.
+- **File:** Finish writes the mark `data-edit-group="<n>"` on each member's own element (`withGroupMarks`; shapes added in the session get it in `paintwrite.ts`). Elements do not move and no `<g>` is written, so the drawing and the layer order never change. `fileGroups` reads the marks back when the file is opened; a lone marked shape is no group.
+- The file's own `<g>` elements are not groups here.
+
+Tests: `tests/pathedit_groups.test.ts`.

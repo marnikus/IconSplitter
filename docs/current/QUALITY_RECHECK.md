@@ -6209,3 +6209,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-27 — edit-mode Expand stroke + Divide: new strokering.ts 136, outline.ts 58, divide.ts 82, looks.ts 28, useEditShapes.ts 55; paintwrite 110, svgdoc 248, planarface 242, model 285, useEditMode 256, SvgPathEditor 199; quality:changed PASS; pathedit_expand_divide 12 tests red then green; full vitest 25 failures in 8 files = Windows baseline.
 
 - 2026-11-28 — one folder system for every tab: new state/tabroot.ts 153 lines, ui/RescanButton.tsx 52; svg/scan 225, svgBuilder/scan 76, upload/scan 87, stockupload/scan 71, selection/rootsource 209; quality:changed PASS; tabroot 44 tests + tabroot_every_tab 5 tests red then green; full vitest 25 failures in 8 files = Windows baseline (svg_builder_perf_compose timing test failed once under load, passes alone).
+
+- 2026-11-28 — edit-mode Group / Ungroup (Ctrl+G, Ctrl+Shift+G): new groups.ts 95 lines; gesture 274, model 290, SvgPathEditor 202, useEditShapes 60; quality:changed PASS; pathedit_groups 19 tests (12 red before the wiring); 42 editor test files (384 tests) green.

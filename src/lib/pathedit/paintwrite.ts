@@ -7,6 +7,7 @@
 // sits above — or before the first drawn one when it sits under everything.
 // Nothing else in the file changes.
 
+import { groupMark } from "./groups";
 import type { PathModel } from "./model";
 import { blanked, cachedPathTags } from "./svgdoc";
 
@@ -61,7 +62,9 @@ function propsByObject(m: PathModel): Map<number, [string, string][]> {
 
 function addedTag(m: PathModel, owner: number, d: string): string {
   const evenodd = m.subs.some((s) => s.owner === owner && s.fillRule === "evenodd");
-  return `<path d="${d}" fill="${m.paint?.[owner] ?? "#000000"}"${evenodd ? ' fill-rule="evenodd"' : ""} stroke="none"/>`;
+  const mark = groupMark(m, owner);
+  const group = mark === null ? "" : ` data-edit-group="${mark}"`;
+  return `<path${group} d="${d}" fill="${m.paint?.[owner] ?? "#000000"}"${evenodd ? ' fill-rule="evenodd"' : ""} stroke="none"/>`;
 }
 
 /** The changed shapes' start tags, as edits. */

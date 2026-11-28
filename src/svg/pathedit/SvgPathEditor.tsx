@@ -136,6 +136,10 @@ function ShapeTools({ testid, none, mode }: { testid: string; none: boolean; mod
         title="Turn the selected shapes' lines into filled outlines (Ctrl+Shift+E)">◎ Expand stroke</button>
       <button type="button" className="svg-btn tiny" data-testid={`${testid}-divide`} disabled={none} onClick={mode.shapes.divide}
         title="Cut the selected overlapping fills into separate pieces (Ctrl+Shift+D)">◩ Divide</button>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-group`} disabled={none} onClick={mode.shapes.group}
+        title="Group the selected shapes — a click on one then selects them all (Ctrl+G)">▣ Group</button>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-ungroup`} disabled={none} onClick={mode.shapes.ungroup}
+        title="Ungroup the selected shapes (Ctrl+Shift+G)">▢ Ungroup</button>
     </>
   );
 }
