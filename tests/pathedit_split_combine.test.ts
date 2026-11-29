@@ -157,6 +157,31 @@ describe("Ctrl+X and Ctrl+V — cut a section, paste it back as its own object",
     expect(other.session.model.subs[1].paints).toBeUndefined();
   });
 
+  it("the pasted object is picked ALONE, and a click back on it picks only it — not the shape it was cut from", () => {
+    const pasted = ctrl(ctrl(click(start(), on(20, 0)), "x"), "v");
+    expect(pasted.session.objects).toEqual([2]);
+    const away = click(pasted, on(20, 40)); // the other line shape
+    expect(away.session.objects).toEqual([1]);
+    const back = click(away, on(20, 0));
+    expect(back.session.objects).toEqual([2]);
+    expect(back.session.selection).toEqual([{ sub: 3, i: 0 }, { sub: 3, i: 1 }]);
+    expect(editableSub(back.session, 0)).toBe(false);
+  });
+
+  it("a plain click on a line of one of several selected objects picks that object alone; Shift keeps them", () => {
+    const both = start([0, 1]);
+    expect(click(both, on(10, 40)).session.objects).toEqual([1]); // on the line, between its points
+    expect(click(start([0]), on(20, 40, { shift: true })).session.objects).toEqual([0, 1]);
+  });
+
+  it("a piece cut out of a grouped shape pastes as an object in no group", () => {
+    const st = click(start(), on(20, 0));
+    const grouped = { ...st, session: { ...st.session, model: { ...st.session.model, groups: [[0, 1]] } } };
+    const pasted = ctrl(ctrl(grouped, "x"), "v");
+    expect(pasted.session.model.groups).toEqual([[0, 1]]);
+    expect(pasted.session.objects).toEqual([2]);
+  });
+
   it("the legend lists Ctrl+X", () => {
     expect(EDIT_HOTKEYS.map((h) => h.keys)).toContain("Ctrl+X");
   });

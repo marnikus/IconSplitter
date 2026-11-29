@@ -69,7 +69,7 @@ function pasteClipboard(s: EditSession): EditSession {
   const from = own ? clipboard[0].owner : s.objects[0];
   const pieces = own ? clipboard : clipboard.map((p) => ({ anchors: p.anchors, closed: p.closed }));
   const pasted = pastePieces(s.model, pieces, isObject(s.model, from) ? from : undefined);
-  const objects = pasted.owner === null ? s.objects : [...s.objects, pasted.owner];
+  const objects = pasted.owner === null ? s.objects : [pasted.owner]; // the new object alone: the one it came from is not picked with it
   return { ...commit(s, pasted.model), objects, selection: pasted.selection, active: null };
 }
 

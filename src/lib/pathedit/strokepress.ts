@@ -53,11 +53,14 @@ export function linePressSub(s: EditSession, input: PointerInput, hit: Hit): num
 
 const hasRef = (list: readonly AnchorRef[], r: AnchorRef): boolean => list.some((x) => x.sub === r.sub && x.i === r.i);
 
-/** The objects after a press on object `owner` (with its group): kept when all are selected, added with Shift, else they alone. */
-function withOwner(s: EditSession, owner: number | undefined, additive: boolean): number[] {
+/**
+ * The objects after a press on object `owner` (with its group): a press on what is already picked keeps them (it drags
+ * the selection), Shift adds, and a plain press selects that object ALONE — the others' points go (2026-11-29).
+ */
+function withOwner(s: EditSession, owner: number | undefined, how: { held: boolean; additive: boolean }): number[] {
   const mates = owner === undefined ? [] : matesOf(s.model, owner);
-  if (mates.every((o) => s.objects.includes(o))) return [...s.objects];
-  return additive ? [...new Set([...s.objects, ...mates])] : mates;
+  if (how.held || owner === undefined) return [...s.objects];
+  return how.additive ? [...new Set([...s.objects, ...mates])] : mates;
 }
 
 /**
@@ -70,7 +73,7 @@ export function pressLine(st: EditorState, input: PointerInput, sub: number): Ed
   const line = groupRefs(s.model, owner) ?? s.model.subs[sub].anchors.map((_, i) => ({ sub, i }));
   const held = line.every((r) => hasRef(s.selection, r));
   const selection = held ? s.selection : input.shift ? [...s.selection, ...line.filter((r) => !hasRef(s.selection, r))] : line;
-  const objects = withOwner(s, owner, input.shift);
+  const objects = withOwner(s, owner, { held, additive: input.shift });
   const first = s.model.subs[sub].anchors[0];
   const drag = { kind: "anchors" as const, before: s.model, refs: selection, grab: { sub, i: 0 }, start: input.p,
     grabStart: { x: first.x, y: first.y }, minMove: HIT_PX.pull * input.unitsPerPx };

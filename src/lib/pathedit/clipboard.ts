@@ -87,5 +87,8 @@ export function pastePieces(m: PathModel, pieces: readonly SubPath[], from: numb
   const selection = added.flatMap((sub, k) => sub.anchors.map((_, i) => ({ sub: at + k, i })));
   if (m.count === undefined) return { model, selection, owner: null };
   const out = release(model, [added.map((_, k) => at + k)]);
-  return { model: out.model, selection, owner: out.owners[0] };
+  const owner = out.owners[0];
+  // a pasted object is in no group, even when the one it is drawn like is
+  const groups = out.model.groups?.map((g) => g.filter((o) => o !== owner)).filter((g) => g.length > 1);
+  return { model: groups === undefined ? out.model : { ...out.model, groups }, selection, owner };
 }
