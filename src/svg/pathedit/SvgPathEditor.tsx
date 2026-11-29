@@ -42,7 +42,7 @@ export interface SvgPathEditorProps {
 const CHROME = { w: 160, h: 260 };
 /** The side panel's width (CSS .svg-edit-aside) plus its gap. */
 const ASIDE_W = 380;
-/** The Layers panel's width (CSS .svg-edit-layers) plus its gap. */
+/** The room the Layers panel takes on the right (CSS .svg-edit-stage:has(> .svg-edit-layers) padding). */
 const LAYERS_W = 234;
 
 /** The room the panels beside the artboard take: the AI source and the Layers panel, when shown. */
@@ -73,11 +73,11 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
     <div className="svg-edit-surface" data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
       <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
       <div className="svg-edit-stage">
-        <LayersColumn testid={p.testid} source={p.source} mode={mode} />
         {p.aside !== undefined && <div className="svg-edit-aside">{p.aside}</div>}
         <SideArrow testid={`${p.testid}-prev`} glyph="‹" title="Previous SVG (←)" disabled={!(p.nav?.canPrev ?? false)} onClick={() => mode.go(-1, "ask")} />
         <Board host={host} board={board} margin={margin} box={box} testid={p.testid} label={p.label} mode={mode} />
         <SideArrow testid={`${p.testid}-next`} glyph="›" title="Next SVG (→)" disabled={!(p.nav?.canNext ?? false)} onClick={() => mode.go(1, "ask")} />
+        <LayersColumn testid={p.testid} source={p.source} mode={mode} />
       </div>
       <Legend testid={p.testid} />
       {mode.leave !== null && <LeaveDialog testid={p.testid} onAnswer={mode.resolveLeave} />}
@@ -127,9 +127,9 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
       </button>
       <BoardBg />
-      <LayersToggle testid={testid} />
       <span className="svg-edit-position" data-testid={`${testid}-position`}>{position}</span>
       <CutTools testid={testid} cut={mode.cut} />
+      <LayersToggle testid={testid} />
       <span className="svg-edit-spacer" />
       <button type="button" className="svg-btn tiny primary" data-testid={`${testid}-finish`} disabled={!mode.dirty}
         title="Write the edited shapes into the SVG (Enter) — one undo step" onClick={mode.finish}>Finish edit</button>
@@ -188,13 +188,13 @@ function CutTools({ testid, cut }: { testid: string; cut: EditorTailCut }) {
   );
 }
 
-/** The Layers panel left of the artboard, while it is switched on. */
+/** The Layers panel right of the artboard, against the window's edge, while it is switched on. */
 function LayersColumn({ testid, source, mode }: { testid: string; source: string; mode: EditMode }) {
   if (!useEditSettings().layers) return null;
   return <EditLayersPanel testid={testid} source={source} st={mode.st} setSt={mode.setSt} />;
 }
 
-/** Shows / hides the Layers panel on the left; remembered (Edit settings). */
+/** Shows / hides the Layers panel on the right; remembered (Edit settings). */
 function LayersToggle({ testid }: { testid: string }) {
   const { layers } = useEditSettings();
   return (

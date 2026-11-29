@@ -2287,8 +2287,11 @@
 .svg-field-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--v2-text); }
 .svg-cut-none { color: var(--v2-muted); font-size: 11px; }
 
-/* The Layers panel left of the edit artboard (svg/pathedit/EditLayersPanel, 2026-11-29). */
-.svg-edit-layers { position: relative; z-index: 2; align-self: stretch; width: 220px; flex: none; display: flex; flex-direction: column; min-height: 0; background: var(--v2-panel, #1b1e27); border: 1px solid var(--v2-border, #2c3140); border-radius: 6px; overflow: hidden; }
+/* The Layers panel right of the edit artboard, flush with the window's edge (svg/pathedit/EditLayersPanel, 2026-11-29):
+   pinned to the stage's right side and pulled over the surface's 16 px padding; the stage keeps that room free. */
+.svg-edit-stage { position: relative; }
+.svg-edit-stage:has(> .svg-edit-layers) { padding-right: 218px; }
+.svg-edit-layers { position: absolute; top: 0; bottom: 0; right: -16px; z-index: 2; width: 220px; display: flex; flex-direction: column; min-height: 0; background: var(--v2-panel, #1b1e27); border: 1px solid var(--v2-border, #2c3140); border-right: 0; border-radius: 6px 0 0 6px; overflow: hidden; }
 .svg-edit-layers-head { padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--v2-text); border-bottom: 1px solid var(--v2-border, #2c3140); }
 .svg-edit-layers-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0; }
 .svg-edit-layers-empty { margin: 8px 10px; font-size: 12px; color: var(--v2-muted); }

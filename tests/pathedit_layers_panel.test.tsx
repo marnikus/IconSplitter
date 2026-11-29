@@ -1,5 +1,5 @@
 // pathedit_layers_panel.test.tsx — the Layers panel of edit mode (2026-11-29):
-// a column on the left that lists every object with a small preview, inside
+// a column on the right, against the window's edge, that lists every object with a small preview, inside
 // the file's own <g> elements and the edit groups, topmost first — as in
 // Illustrator or Figma. A click on a row selects it (Ctrl / Shift adds or
 // removes), a click on a group or layer row selects everything in it, the
@@ -7,6 +7,7 @@
 // hidden (remembered on this device).
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
+import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { arrangeSession } from "../src/lib/pathedit/layers";
 import { layerRows, layerTree, objectThumb, ownersUnder, selectOwners, type LayerNode } from "../src/lib/pathedit/layertree";
@@ -118,11 +119,15 @@ describe("the Layers panel", () => {
   const press = (id: string, init: MouseEventInit = {}) => act(async () => { q(id)?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ...init })); });
   const picked = () => Array.from(host.querySelectorAll('[data-testid^="e-layer-"][aria-selected="true"]')).map((el) => el.getAttribute("data-testid"));
 
-  it("is shown on the left with a row and a preview per object, topmost first", async () => {
+  it("is shown on the right, against the window's edge, with a row and a preview per object, topmost first", async () => {
     await mount();
     const panel = q("layers") as HTMLElement;
     expect(panel).not.toBeNull();
-    expect(host.querySelector(".svg-edit-stage")?.firstElementChild).toBe(panel);
+    expect(host.querySelector(".svg-edit-stage")?.lastElementChild).toBe(panel);
+    const css = readFileSync("src/index.css", "utf8");
+    // pinned to the stage's right side, pulled over the surface's 16 px padding: flush with the window
+    expect(css).toMatch(/\.svg-edit-layers \{[^}]*position: absolute;[^}]*right: -16px;/);
+    expect(css).toMatch(/\.svg-edit-stage:has\(> \.svg-edit-layers\) \{ padding-right: \d+px; \}/);
     const rows = Array.from(panel.querySelectorAll('[data-testid^="e-layer-"]')).map((el) => el.getAttribute("data-testid"));
     expect(rows).toEqual(["e-layer-o3", "e-layer-g0", "e-layer-o2", "e-layer-o1", "e-layer-o0"]);
     expect(q("layer-o2")?.querySelector("svg path")?.getAttribute("d")).toBe("M0 40L20 40");
@@ -148,6 +153,11 @@ describe("the Layers panel", () => {
     const rows = Array.from((q("layers") as HTMLElement).querySelectorAll('[data-testid^="e-layer-"]')).map((el) => el.getAttribute("data-testid"));
     expect(rows).toEqual(["e-layer-o3", "e-layer-g0", "e-layer-eg1", "e-layer-o2", "e-layer-o1", "e-layer-o0"]);
     expect(q("layer-eg1")?.textContent).toContain("Group 1");
+  });
+
+  it("its button sits right after the tail cutter's Apply", async () => {
+    await mount();
+    expect(q("cut-apply")?.nextElementSibling).toBe(q("layers-toggle"));
   });
 
   it("can be hidden and shown again, and that is remembered", async () => {

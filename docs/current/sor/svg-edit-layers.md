@@ -2,7 +2,7 @@
 
 [Path editor](svg-path-editor.md) · [objects: Split, Combine, groups, order](svg-edit-objects.md)
 
-A column on the left of the edit artboard that lists every object of the
+A column on the right of the edit artboard, flush with the window's edge, that lists every object of the
 session with a small preview, inside the file's groups and the edit groups,
 topmost first — as Illustrator and Figma do.
 
@@ -18,7 +18,7 @@ topmost first — as Illustrator and Figma do.
 | A click on a row selects that object alone (no points picked); Ctrl / Shift+click adds it, or removes it when selected. A click on a layer or group row does the same with everything inside it | `layertree.ts` `selectOwners`, `ownersUnder` |
 | What is selected on the artboard is marked in the list (`aria-selected`); a container is marked when everything in it is selected | `svg/pathedit/EditLayersPanel.tsx` |
 | The preview is the object's outline in a box fitted to it, with its own fill and line (the session's colour when set); it is not redrawn while a drag is under way — it catches up on release | `layertree.ts` `objectThumb`; `EditLayersPanel.tsx` `useThumbs` |
-| The top bar's "☰ Layers" button hides / shows the panel; remembered on this device (`EditSettings.layers`, shown by default, validated on read); the artboard is fitted beside it | `SvgPathEditor.tsx` `LayersToggle`, `svg/editsettings.ts` |
+| The top bar's "☰ Layers" button (right after the tail cutter's Apply) hides / shows the panel; remembered on this device (`EditSettings.layers`, shown by default, validated on read); the artboard is fitted beside it | `SvgPathEditor.tsx` `LayersToggle`, `svg/editsettings.ts` |
 
 Everything the top bar and the keys do acts on the selection made in the list
 (Group, Split, Combine, Ctrl+] / [, Fill selected, …).

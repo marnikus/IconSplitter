@@ -1,5 +1,5 @@
 // EditLayersPanel.tsx — the Layers panel of edit mode (2026-11-29): a column
-// on the left of the artboard listing every object with a small preview,
+// on the right of the artboard, against the window's edge, listing every object with a small preview,
 // inside the file's groups and the edit groups, topmost first. A click on a
 // row selects it (Ctrl / Shift adds or removes); a click on a group or layer
 // row selects everything in it; what is selected on the artboard is marked
