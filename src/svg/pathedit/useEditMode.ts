@@ -11,6 +11,7 @@ import { IDENTITY, invertAffine, MODEL_EXTRAS, multiplyAffine, type Affine, type
 import { addedData, changedPreviewData, hasDirtyObjects, loadObjects, writeObjects } from "../../lib/pathedit/objects";
 import { newSession, setTool, type Tool } from "../../lib/pathedit/session";
 import { arrangeSession, type Arrange } from "../../lib/pathedit/layers";
+import { isLocked, toggleIsolate } from "../../lib/pathedit/isolate";
 import { liveOrder } from "./liveorder";
 import { livePaint } from "./livepaint";
 import { useEditFill } from "./useEditFill";
@@ -155,6 +156,19 @@ function liveShape(root: ShadowRoot, t: PathTag, d: string): void {
   el.replaceWith(path);
 }
 
+/** Isolate mode on the artboard: the locked shapes are dimmed (again after a repaint, and when the session makes a shape). */
+function useDimLocked(host: RefObject<HTMLDivElement | null>, st: EditorState | null, painted: number): void {
+  const locked = st?.session.locked;
+  const adds = st?.session.model.adds;
+  useEffect(() => {
+    const root = host.current?.shadowRoot ?? null;
+    for (const el of Array.from(root?.querySelectorAll("[data-edit-path]") ?? []) as (Element & { style: CSSStyleDeclaration })[]) {
+      if (el.closest("[data-edit-overlay]") !== null) continue;
+      el.style.opacity = isLocked({ locked }, Number(el.getAttribute("data-edit-path"))) ? "0.25" : "";
+    }
+  }, [host, locked, adds, painted]);
+}
+
 export interface EditModeArgs {
   host: RefObject<HTMLDivElement | null>;
   margin?: RefObject<HTMLDivElement | null>;
@@ -181,6 +195,8 @@ export interface EditMode {
   fillSelected: () => void;
   /** Expand stroke and Divide on the selected shapes. */
   shapes: EditShapes;
+  /** Enters isolate mode on the selected objects, or leaves it (the key 0). */
+  isolate: () => void;
 }
 
 export function useEditMode(a: EditModeArgs): EditMode {
@@ -202,9 +218,11 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const arrange = useCallback((how: Arrange) => { if (st !== null) setSt({ ...st, session: arrangeSession(a.source, st.session, how) }); }, [st, setSt, a.source]);
   const fill = useEditFill(a.source, st, setSt);
   const shapes = useEditShapes(a.source, a.host, st, setSt);
-  const onKey = useModeKeys({ leave, resolveLeave, go, toggleView, st, setSt, cut, arrange, shapes });
+  const isolate = useCallback(() => { if (st !== null) setSt({ ...st, session: toggleIsolate(st.session) }); }, [st, setSt]);
+  useDimLocked(a.host, st, painted);
+  const onKey = useModeKeys({ leave, resolveLeave, go, toggleView, st, setSt, cut, arrange, shapes, isolate });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
-  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes };
+  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes, isolate };
 }
 
 interface KeyParts {
@@ -217,6 +235,7 @@ interface KeyParts {
   setSt: (st: EditorState) => void;
   arrange: (how: Arrange) => void;
   shapes: EditShapes;
+  isolate: () => void;
 }
 
 function useModeKeys(k: KeyParts): (e: KeyboardEvent) => boolean {
@@ -250,6 +269,7 @@ function runAction(action: ModalAction, k: KeyParts): void {
     divide: k.shapes.divide,
     group: k.shapes.group,
     ungroup: k.shapes.ungroup,
+    isolate: k.isolate,
     "cut-highlight": k.cut.highlight,
     "cut-apply": k.cut.apply,
     "layer-forward": () => k.arrange("forward"),

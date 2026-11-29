@@ -45,6 +45,9 @@ const ASIDE_W = 380;
 /** The room the Layers panel takes on the right (CSS .svg-edit-stage:has(> .svg-edit-layers) padding). */
 const LAYERS_W = 234;
 
+/** The edit surface's class: marked while isolate mode is on (a light red background). */
+const surfaceClass = (st: EditorState | null): string => `svg-edit-surface${st?.session.locked === undefined ? "" : " isolating"}`;
+
 /** The room the panels beside the artboard take: the AI source and the Layers panel, when shown. */
 const besideWidth = (aside: boolean, layers: boolean): number => (aside ? ASIDE_W : 0) + (layers ? LAYERS_W : 0);
 
@@ -70,7 +73,7 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
   const box = useFittedBox(art.ok ? art.ratio : 1, p.box, besideWidth(p.aside !== undefined, layers));
   const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, nav: p.nav });
   return (
-    <div className="svg-edit-surface" data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
+    <div className={surfaceClass(mode.st)} data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
       <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
       <div className="svg-edit-stage">
         {p.aside !== undefined && <div className="svg-edit-aside">{p.aside}</div>}
@@ -122,6 +125,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <EditColorBar testid={testid} selected={st?.session.objects.length ?? 0} onFillSelected={mode.fillSelected} />
       <ShapeTools testid={testid} none={(st?.session.objects.length ?? 0) === 0} mode={mode} />
       <ObjectTools testid={testid} st={st} shapes={mode.shapes} />
+      <IsolateButton testid={testid} st={st} onToggle={mode.isolate} />
       <button type="button" role="switch" aria-checked={mode.view === "thin"} className={`svg-btn tiny${mode.view === "thin" ? " primary" : ""}`}
         data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (I)" onClick={mode.toggleView}>
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
@@ -165,6 +169,16 @@ function ObjectTools({ testid, st, shapes }: { testid: string; st: EditorState |
         title="Ungroup the selected shapes (Ctrl+Shift+G)">▢ Ungroup</button>
       {shapes.note !== "" && <span className="svg-edit-cutnote" role="status" data-testid={`${testid}-shapes-note`}>{shapes.note}</span>}
     </>
+  );
+}
+
+/** Isolate mode (the key 0): only the selected objects can be picked, the rest is dimmed; pressed while the mode is on. */
+function IsolateButton({ testid, st, onToggle }: { testid: string; st: EditorState | null; onToggle: () => void }) {
+  const on = st?.session.locked !== undefined;
+  return (
+    <button type="button" className={`svg-btn tiny${on ? " danger" : ""}`} aria-pressed={on} data-testid={`${testid}-isolate`}
+      disabled={!on && (st?.session.objects.length ?? 0) === 0} onClick={onToggle}
+      title="Isolate the selected objects: everything else is dimmed and cannot be picked (0) — again to leave">◉ {on ? "Exit isolate" : "Isolate"}</button>
   );
 }
 

@@ -2305,6 +2305,12 @@
 .svg-edit-layer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .svg-edit-layer-badge { flex: none; padding: 0 4px; border-radius: 3px; font-size: 10px; color: var(--v2-muted); border: 1px solid var(--v2-border, #2c3140); }
 
+/* Isolate mode (the key 0, 2026-11-29): a light red background, 5 % of the colour, on the surface and on the artboard
+   (an inset shadow: it paints over the chosen background and under the art). */
+.svg-edit-surface.isolating { background: rgb(255 64 64 / 5%); }
+.svg-edit-surface.isolating .svg-edit-board { box-shadow: inset 0 0 0 9999px rgb(255 64 64 / 5%), 0 0 0 72px #858b99; }
+.svg-edit-layer.locked { opacity: 0.4; cursor: default; }
+
 /* The AI source beside the edit artboard (svg/pathedit/AiSourcePanel, 2026-11-06). */
 .svg-edit-aside { align-self: flex-start; width: 360px; flex: none; }
 .svg-edit-ai { position: relative; margin: 0; aspect-ratio: 1; background: #fff; border-radius: 4px; box-shadow: 0 10px 30px rgb(0 0 0 / 50%); display: flex; align-items: center; justify-content: center; overflow: hidden; }

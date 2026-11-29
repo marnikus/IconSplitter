@@ -9,6 +9,7 @@ import { pieceAnchors } from "./fill";
 import type { EditorState, PointerInput } from "./gesture";
 import type { Hit } from "./hit";
 import { hitOf } from "./hitof";
+import { pickModel } from "./isolate";
 import type { AnchorRef, Pt } from "./model";
 import { removeSegment } from "./ops";
 import { cellHintAt, cutCellAt } from "./planarface";
@@ -124,7 +125,7 @@ function doubleClickSub(s: EditSession, input: PointerInput): number | null {
   if (hit.kind === "segment") return hit.sub;
   if (hit.kind === "anchor") return hit.ref.sub;
   if (input.alt) return null;
-  return paintedSubAt(s.model, input.p, (o) => o === undefined || s.objects.includes(o)) ?? paintedSubAt(s.model, input.p);
+  return paintedSubAt(s.model, input.p, (o) => o === undefined || s.objects.includes(o)) ?? paintedSubAt(pickModel(s), input.p);
 }
 
 function includeOwner(objects: readonly number[], owner: number | undefined, additive: boolean): number[] {

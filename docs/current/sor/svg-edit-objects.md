@@ -27,6 +27,7 @@ point (lines drawn in no object too).
 | A plain click on a line selects that line's object alone — other selected objects' points go; Shift adds; a press on what is already selected drags it | `strokepress.ts` `withOwner` |
 | A press on one of SEVERAL selected objects — the middle of its fill, or its line — drags them all (one undo step); released without a move, it selects that object alone. Shift+press still takes it out | `pickdrag.ts` `pressAmong`, `afterRelease` |
 | **Selecting is part of undo**: a change of the selection alone (click, Shift+click, box, Esc, Ctrl+A, double-click, a row of the Layers list) is a step of its own. Ctrl+Z takes back the selection made after the last edit before that edit; redo walks forward the same way; a new step drops what could be redone | `session.ts` `recordPick`, `undoSession`, `redoSession` (`EditSession.picks`, `.repicks`) |
+| **Isolate mode** (key `0`, top row or numpad; button ◉): the selected objects are isolated — every other object of that moment is locked: dimmed on the artboard (25 %), dimmed in the Layers list, and no click, Shift+click, box, Ctrl+A, double-click or list row picks it (it is still snapped to). `0` again leaves. Objects made inside the mode are free. The mode shows a light red background, `rgb(255 64 64 / 5%)`, on the surface and the artboard. Nothing selected = nothing happens | `lib/pathedit/isolate.ts` `toggleIsolate`, `pickModel`, `isLocked` (`EditSession.locked`); `useEditMode.ts` `useDimLocked`; CSS `.svg-edit-surface.isolating` |
 | Each button says what it did, or why it did nothing | `useEditShapes.ts` `SAID`, handle `<id>-shapes-note` |
 
 ## Model and file
@@ -60,6 +61,7 @@ point (lines drawn in no object too).
 
 ## Handles and tests
 
-`<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`.
+`<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`, `<id>-isolate`.
 Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
-`pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`, `pathedit_layer_order.test.ts`.
+`pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`, `pathedit_layer_order.test.ts`,
+`pathedit_select_undo.test.ts`, `pathedit_isolate.test.tsx`.

@@ -16,6 +16,7 @@ import { groupRefs, matesOf, withMates } from "./groups";
 import { paintedPieceAt } from "./fill";
 import { anchorsInRect, objectAt, snapPoint, type Hit, type Snap } from "./hit";
 import { hitOf } from "./hitof";
+import { isLocked, pickModel } from "./isolate";
 import { cutRegionAt, cutStretchAt, lineStretchHit, removeAt } from "./linegesture";
 import { nextIndex, type AnchorRef, type PathModel, type Pt } from "./model";
 import { breakSmooth, insertOnSegment, moveAnchors, moveHandle, pullHandles, toggleSmooth } from "./ops";
@@ -146,7 +147,7 @@ function selectObject(s: EditSession, target: number, additive: boolean): EditSe
 
 function pressPaint(st: EditorState, s: EditSession, target: number | null, input: PointerInput): EditorState | null {
   const next = target === null ? s : selectObject(s, target, input.shift);
-  const piece = input.shift ? null : paintedPieceAt(next, input.p, target);
+  const piece = input.shift ? null : paintedPieceAt({ ...next, model: pickModel(next) }, input.p, target);
   if (piece === null) return target === null ? null : withSession(st, next);
   const group = groupRefs(next.model, next.model.subs[piece[0].sub].owner); // a grouped shape drags its whole group
   const alone = { ...next, selection: group ?? [], active: null };
@@ -184,7 +185,8 @@ function pressOn(st: EditorState, input: PointerInput, hit: Exclude<Hit, { kind:
 /** The shape a single click picks: within the click tolerance (Edit settings, screen px) of its line, or on its painted fill. */
 function pickedObject(s: EditSession, input: PointerInput): number | null {
   const r = (input.pickPx ?? HIT_PX.pick) * input.unitsPerPx;
-  return objectAt(s.model, input.p, { anchor: r, handle: r, segment: r }) ?? input.target ?? null;
+  const target = isLocked(s, input.target ?? undefined) ? null : input.target; // isolate mode: a locked shape is not there to pick
+  return objectAt(pickModel(s), input.p, { anchor: r, handle: r, segment: r }) ?? target ?? null;
 }
 
 const sameRef = (a: AnchorRef, b: AnchorRef): boolean => a.sub === b.sub && a.i === b.i;
@@ -206,7 +208,7 @@ function withGroupPoints(m: PathModel, boxed: AnchorRef[]): AnchorRef[] {
 /** The marquee takes anchors of every path inside it (Shift adds, Alt removes) and selects the paths it adds. */
 function marqueeMove(st: EditorState, d: Extract<Drag, { kind: "marquee" }>, p: Pt): EditorState {
   const s = st.session;
-  const boxed = anchorsInRect(s.model, d.start, p);
+  const boxed = anchorsInRect(pickModel(s), d.start, p);
   const inRect = (s.model.groups ?? []).length === 0 ? boxed : withGroupPoints(s.model, boxed);
   const selection = boxSelection(d, inRect);
   const owners = d.mode === "remove" ? [] : inRect.map((r) => s.model.subs[r.sub].owner).filter((o): o is number => o !== undefined);

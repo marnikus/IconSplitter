@@ -56,14 +56,15 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Ctrl+Shift+G", icon: "▢", text: "Ungroup the selected shapes" },
   { keys: "Ctrl+Shift+E", icon: "◎", text: "Expand stroke: the selected lines become filled outlines" },
   { keys: "Ctrl+Shift+D", icon: "◩", text: "Divide: cut the selected overlapping fills into pieces" },
+  { keys: "0", icon: "◉", text: "Isolate the selected objects (the rest is dimmed and locked) · again to leave" },
   { keys: "Ctrl+Shift+S", icon: "💾", text: "Save, approve & next SVG" },
   { keys: "Ctrl+Shift+X", icon: "✕", text: "Discard, decline & next SVG" },
 ];
 
 export type ModalAction = "prev" | "next" | "save-next" | "decline-next" | "toggle-stroke" | "tool-select" | "tool-draw" | "cut-highlight" | "cut-apply"
-  | "layer-forward" | "layer-backward" | "layer-front" | "layer-back" | "tool-fill" | "swap-colors" | "expand-stroke" | "divide" | "group" | "ungroup";
+  | "layer-forward" | "layer-backward" | "layer-front" | "layer-back" | "tool-fill" | "swap-colors" | "expand-stroke" | "divide" | "group" | "ungroup" | "isolate";
 
-const PLAIN: Record<string, ModalAction> = { arrowleft: "prev", arrowright: "next", i: "toggle-stroke", v: "tool-select", p: "tool-draw", k: "tool-fill", x: "swap-colors" };
+const PLAIN: Record<string, ModalAction> = { arrowleft: "prev", arrowright: "next", i: "toggle-stroke", v: "tool-select", p: "tool-draw", k: "tool-fill", x: "swap-colors", "0": "isolate" };
 const CTRL_SHIFT: Record<string, ModalAction> = { s: "save-next", x: "decline-next", e: "expand-stroke", d: "divide", g: "ungroup" };
 /** The tail cutter: Ctrl+J highlights, Ctrl+L applies (Ctrl+Z, C, V … stay the session's own). */
 const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group" };
@@ -72,7 +73,8 @@ type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | 
 
 /** The edit-mode action a key asks for, or null (the session's own keys are not here). */
 export function modalKeyAction(e: KeyLike): ModalAction | null {
-  return layerKey(e) ?? tableFor(e.ctrlKey || e.metaKey, e)[e.key.toLowerCase()] ?? null;
+  const key = e.code === "Numpad0" ? "0" : e.key.toLowerCase(); // the numpad's 0 types "Insert" with Num Lock off
+  return layerKey(e) ?? tableFor(e.ctrlKey || e.metaKey, e)[key] ?? null;
 }
 
 /**

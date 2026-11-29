@@ -10,6 +10,7 @@ import type { EditorState, PointerInput } from "./gesture";
 import { groupRefs, matesOf } from "./groups";
 import { nearestOnSegment, type Hit } from "./hit";
 import { HIT_PX } from "./hitpx";
+import { pickModel } from "./isolate";
 import { pressAmong } from "./pickdrag";
 import type { AnchorRef, PathModel, Pt, SubPath } from "./model";
 import type { EditSession } from "./session";
@@ -49,7 +50,7 @@ export function linePressSub(s: EditSession, input: PointerInput, hit: Hit): num
   if (input.alt || input.ctrl || s.tool !== "select") return null;
   if (hit.kind === "segment") return isStrokeLine(s.model.subs[hit.sub]) && !s.selection.some((r) => r.sub === hit.sub) ? hit.sub : null;
   if (hit.kind !== "none") return null;
-  return strokeLineAt(s.model, input.p, (input.pickPx ?? HIT_PX.pick) * input.unitsPerPx);
+  return strokeLineAt(pickModel(s), input.p, (input.pickPx ?? HIT_PX.pick) * input.unitsPerPx);
 }
 
 const hasRef = (list: readonly AnchorRef[], r: AnchorRef): boolean => list.some((x) => x.sub === r.sub && x.i === r.i);

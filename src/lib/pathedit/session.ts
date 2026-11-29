@@ -30,6 +30,8 @@ export interface EditSession {
   /** The selection changes that can be undone / redone, in order with the edits (`PickStep.at`). */
   picks?: PickStep[];
   repicks?: PickStep[];
+  /** Isolate mode (isolate.ts): the objects that cannot be picked while it is on; absent = the mode is off. */
+  locked?: number[];
 }
 
 export function newSession(model: PathModel, objects: number[] = []): EditSession {

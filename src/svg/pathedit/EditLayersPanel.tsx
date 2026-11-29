@@ -7,6 +7,7 @@
 
 import { memo, useMemo, useRef } from "react";
 import type { EditorState } from "../../lib/pathedit/gesture";
+import { isLocked } from "../../lib/pathedit/isolate";
 import { layerRows, layerTree, objectThumb, ownersUnder, selectOwners, type LayerNode, type Thumb } from "../../lib/pathedit/layertree";
 import type { PathModel, SubPath } from "../../lib/pathedit/model";
 import { sameSubRefs, subsByOwner } from "../../lib/pathedit/objects";
@@ -53,12 +54,12 @@ function useThumbs(source: string, model: PathModel | null, still: boolean): (ow
   };
 }
 
-interface RowProps { id: string; node: LayerNode; depth: number; selected: boolean; thumb: Thumb | null; onPick: (additive: boolean) => void }
+interface RowProps { id: string; node: LayerNode; depth: number; selected: boolean; /** Isolate mode: nothing in this row can be picked. */ locked: boolean; thumb: Thumb | null; onPick: (additive: boolean) => void }
 
-function Row({ id, node, depth, selected, thumb, onPick }: RowProps) {
+function Row({ id, node, depth, selected, locked, thumb, onPick }: RowProps) {
   const group = node.kind === "object" ? node.group : null;
   return (
-    <button type="button" role="option" aria-selected={selected} data-testid={id} className={`svg-edit-layer ${node.kind}${selected ? " selected" : ""}`}
+    <button type="button" role="option" aria-selected={selected} data-testid={id} className={`svg-edit-layer ${node.kind}${selected ? " selected" : ""}${locked ? " locked" : ""}`}
       style={{ paddingLeft: 6 + depth * 14 }} title={node.label} onClick={(e) => onPick(e.ctrlKey || e.metaKey || e.shiftKey)}>
       {node.kind === "object" ? <ThumbView thumb={thumb} /> : <span className="svg-edit-layer-glyph" aria-hidden="true">{GLYPH[node.kind]}</span>}
       <span className="svg-edit-layer-name">{node.label}</span>
@@ -72,14 +73,18 @@ export default function EditLayersPanel({ testid, source, st, setSt }: PanelProp
   const rows = useMemo(() => (model === null ? [] : layerRows(layerTree(source, model))), [source, model]);
   const picked = new Set(st?.session.objects ?? []);
   const thumbOf = useThumbs(source, model, st?.drag === null);
-  const pick = (node: LayerNode, additive: boolean) => { if (st !== null) setSt({ ...st, session: recordPick(st.session, selectOwners(st.session, ownersUnder(node), additive)) }); };
+  const free = (node: LayerNode): number[] => ownersUnder(node).filter((o) => st !== null && !isLocked(st.session, o));
+  const pick = (node: LayerNode, additive: boolean) => {
+    const owners = free(node); // isolate mode: a locked object is not picked from the list either
+    if (st !== null && owners.length > 0) setSt({ ...st, session: recordPick(st.session, selectOwners(st.session, owners, additive)) });
+  };
   return (
     <aside className="svg-edit-layers" data-testid={`${testid}-layers`} aria-label="Layers">
       <div className="svg-edit-layers-head">Layers</div>
       <div className="svg-edit-layers-list" role="listbox" aria-multiselectable="true">
         {rows.map(({ node, depth }) => (
           <Row key={node.key} id={`${testid}-layer-${node.key}`} node={node} depth={depth} onPick={(additive) => pick(node, additive)}
-            selected={ownersUnder(node).every((o) => picked.has(o))}
+            selected={ownersUnder(node).every((o) => picked.has(o))} locked={free(node).length === 0}
             thumb={node.kind === "object" ? thumbOf(node.owner) : null} />
         ))}
         {rows.length === 0 && <p className="svg-edit-layers-empty">No objects</p>}

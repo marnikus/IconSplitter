@@ -6,6 +6,7 @@
 
 import { copyPieces, cutPieces, pastePieces } from "./clipboard";
 import type { EditorState } from "./gesture";
+import { pickModel } from "./isolate";
 import { ownersOf, type PathModel, type SubPath } from "./model";
 import { breakAtAnchors, deleteAnchors, moveAnchors } from "./ops";
 import { commit, keepOrder, recordPick, redoSession, undoSession, type EditSession } from "./session";
@@ -23,8 +24,9 @@ const breakSelected = (s: EditSession): EditSession =>
 
 /** Ctrl + A (2026-11-10): every object on the artboard and all their anchors; the selection is not an edit, so no undo step. */
 function selectAll(s: EditSession): EditSession {
-  const selection = s.model.subs.flatMap((sub, si) => sub.anchors.map((_, i) => ({ sub: si, i })));
-  return { ...s, objects: ownersOf(s.model), selection, active: null };
+  const seen = pickModel(s); // isolate mode: only what is not locked
+  const selection = seen.subs.flatMap((sub, si) => sub.anchors.map((_, i) => ({ sub: si, i })));
+  return { ...s, objects: ownersOf({ subs: seen.subs.filter((sub) => sub.anchors.length > 0) }), selection, active: null };
 }
 
 /** Esc ends a draw in progress, else clears the selected anchors, else the selected paths. */
