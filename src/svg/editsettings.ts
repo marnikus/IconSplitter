@@ -22,6 +22,8 @@ export interface EditSettings {
   pickPx: number;
   /** The edit mode's artboard background (the PREVIEW BG presets or a custom colour); white by default. */
   bg: PreviewBackground;
+  /** Is the edit mode's Layers panel shown (2026-11-29)? Shown by default. */
+  layers: boolean;
 }
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -32,7 +34,7 @@ function clamp(n: unknown, min: number, max: number, fallback: number): number {
 export const clampAnchorPx = (n: unknown): number => clamp(n, ANCHOR_PX_MIN, ANCHOR_PX_MAX, ANCHOR_PX_DEFAULT);
 export const clampPickPx = (n: unknown): number => clamp(n, PICK_PX_MIN, PICK_PX_MAX, PICK_PX_DEFAULT);
 
-const DEFAULTS: EditSettings = { anchorPx: ANCHOR_PX_DEFAULT, pickPx: PICK_PX_DEFAULT, bg: DEFAULT_PREVIEW_BACKGROUND };
+const DEFAULTS: EditSettings = { anchorPx: ANCHOR_PX_DEFAULT, pickPx: PICK_PX_DEFAULT, bg: DEFAULT_PREVIEW_BACKGROUND, layers: true };
 
 /** The artboard background: a stored one validated, else white. */
 function readBg(raw: unknown): PreviewBackground {
@@ -42,8 +44,8 @@ function readBg(raw: unknown): PreviewBackground {
 
 function read(): EditSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown };
-    return { anchorPx: clampAnchorPx(raw.anchorPx), pickPx: clampPickPx(raw.pickPx), bg: readBg(raw.bg) };
+    const raw = JSON.parse(localStorage.getItem(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown; layers?: unknown };
+    return { anchorPx: clampAnchorPx(raw.anchorPx), pickPx: clampPickPx(raw.pickPx), bg: readBg(raw.bg), layers: raw.layers !== false };
   } catch {
     return DEFAULTS;
   }
@@ -63,6 +65,7 @@ export function setEditSettings(patch: Partial<EditSettings>): void {
     anchorPx: clampAnchorPx(patch.anchorPx ?? now.anchorPx),
     pickPx: clampPickPx(patch.pickPx ?? now.pickPx),
     bg: parsePreviewBackground(patch.bg ?? now.bg),
+    layers: patch.layers ?? now.layers,
   };
   try { localStorage.setItem(EDIT_SETTINGS_KEY, JSON.stringify(current)); } catch { /* kept for this session */ }
   for (const fn of [...listeners]) fn();

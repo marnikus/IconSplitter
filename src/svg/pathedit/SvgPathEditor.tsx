@@ -18,6 +18,7 @@ import { setEditSettings, useEditSettings } from "../editsettings";
 import { CutterSettingsButton, HideMarksButton } from "../tailcut/TailCutBar";
 import { useEditMode, type EditMode, type EditNav } from "./useEditMode";
 import EditColorBar from "./EditColorBar";
+import EditLayersPanel from "./EditLayersPanel";
 import type { EditorTailCut } from "./useEditorTailCut";
 
 export type { EditNav } from "./useEditMode";
@@ -41,9 +42,14 @@ export interface SvgPathEditorProps {
 const CHROME = { w: 160, h: 260 };
 /** The side panel's width (CSS .svg-edit-aside) plus its gap. */
 const ASIDE_W = 380;
+/** The Layers panel's width (CSS .svg-edit-layers) plus its gap. */
+const LAYERS_W = 234;
+
+/** The room the panels beside the artboard take: the AI source and the Layers panel, when shown. */
+const besideWidth = (aside: boolean, layers: boolean): number => (aside ? ASIDE_W : 0) + (layers ? LAYERS_W : 0);
 
 /** The largest box of the icon's ratio that fits the window beside the chrome. */
-function useFittedBox(ratio: number, given?: { width: number; height: number }, aside = false): { width: number; height: number } {
+function useFittedBox(ratio: number, given?: { width: number; height: number }, beside = 0): { width: number; height: number } {
   const [win, setWin] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
     const on = () => setWin({ w: window.innerWidth, h: window.innerHeight });
@@ -51,7 +57,7 @@ function useFittedBox(ratio: number, given?: { width: number; height: number }, 
     return () => window.removeEventListener("resize", on);
   }, []);
   if (given !== undefined) return given;
-  const h = Math.max(200, Math.min(win.h - CHROME.h, (win.w - CHROME.w - (aside ? ASIDE_W : 0)) / ratio));
+  const h = Math.max(200, Math.min(win.h - CHROME.h, (win.w - CHROME.w - beside) / ratio));
   return { width: Math.round(h * ratio), height: Math.round(h) };
 }
 
@@ -60,12 +66,14 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
   const host = useRef<HTMLDivElement | null>(null);
   const board = useRef<HTMLDivElement | null>(null);
   const margin = useRef<HTMLDivElement | null>(null);
-  const box = useFittedBox(art.ok ? art.ratio : 1, p.box, p.aside !== undefined);
+  const layers = useEditSettings().layers;
+  const box = useFittedBox(art.ok ? art.ratio : 1, p.box, besideWidth(p.aside !== undefined, layers));
   const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, nav: p.nav });
   return (
     <div className="svg-edit-surface" data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
       <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
       <div className="svg-edit-stage">
+        <LayersColumn testid={p.testid} source={p.source} mode={mode} />
         {p.aside !== undefined && <div className="svg-edit-aside">{p.aside}</div>}
         <SideArrow testid={`${p.testid}-prev`} glyph="‹" title="Previous SVG (←)" disabled={!(p.nav?.canPrev ?? false)} onClick={() => mode.go(-1, "ask")} />
         <Board host={host} board={board} margin={margin} box={box} testid={p.testid} label={p.label} mode={mode} />
@@ -119,6 +127,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
       </button>
       <BoardBg />
+      <LayersToggle testid={testid} />
       <span className="svg-edit-position" data-testid={`${testid}-position`}>{position}</span>
       <CutTools testid={testid} cut={mode.cut} />
       <span className="svg-edit-spacer" />
@@ -176,6 +185,21 @@ function CutTools({ testid, cut }: { testid: string; cut: EditorTailCut }) {
       </button>
       {cut.note !== "" && <span className="svg-edit-cutnote" data-testid={`${prefix}-note`}>{cut.note}</span>}
     </>
+  );
+}
+
+/** The Layers panel left of the artboard, while it is switched on. */
+function LayersColumn({ testid, source, mode }: { testid: string; source: string; mode: EditMode }) {
+  if (!useEditSettings().layers) return null;
+  return <EditLayersPanel testid={testid} source={source} st={mode.st} setSt={mode.setSt} />;
+}
+
+/** Shows / hides the Layers panel on the left; remembered (Edit settings). */
+function LayersToggle({ testid }: { testid: string }) {
+  const { layers } = useEditSettings();
+  return (
+    <button type="button" className={`svg-btn tiny${layers ? " primary" : ""}`} aria-pressed={layers} data-testid={`${testid}-layers-toggle`}
+      title="Show / hide the Layers panel: every object, group and layer, topmost first" onClick={() => setEditSettings({ layers: !layers })}>☰ Layers</button>
   );
 }
 

@@ -1,6 +1,6 @@
 # Edit mode: objects — Split, Combine, cut / paste, groups (2026-11-29)
 
-[Path editor](svg-path-editor.md) · [fills, Expand, Divide](svg-edit-fill.md) · [handles, layer order](svg-path-editor-handles.md)
+[Path editor](svg-path-editor.md) · [Layers panel](svg-edit-layers.md) · [fills, Expand, Divide](svg-edit-fill.md) · [handles, layer order](svg-path-editor-handles.md)
 
 ## What an object is
 

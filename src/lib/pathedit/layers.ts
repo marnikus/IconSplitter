@@ -68,10 +68,10 @@ function moveInGroup(group: number[], picked: ReadonlySet<number>, how: Arrange)
 /** Where the file's shapes stand: each slot's parent element, and the root <svg> (the parent of a Fill-tool shape). */
 interface Doc { parents: readonly number[]; root: number }
 /** The stack being arranged: slot k draws object order[k]; the added objects in drawing order. */
-interface Stack { order: number[]; adds: AddedFill[] }
+export interface Stack { order: number[]; adds: AddedFill[] }
 
 /** The file shape an added object stands by — through other added objects — or null (under everything). */
-function fileAnchor(st: Stack, a: AddedFill): number | null {
+export function fileAnchor(st: Stack, a: AddedFill): number | null {
   let by = a.like !== undefined ? a.above ?? a.like : a.above;
   for (let hop = 0; by !== null && by >= st.order.length && hop < 64; hop++) {
     const via = st.adds.find((x) => x.owner === by);
