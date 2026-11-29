@@ -27,7 +27,7 @@ export interface Anchor {
 export interface SubPath { anchors: Anchor[]; closed: boolean; owner?: number; /** The object's `fill-rule="evenodd"` — absent means nonzero (2026-11-20). */ fillRule?: "evenodd"; /** `false` when the object does not fill (stroked only): absent means it fills (2026-11-20). */ paints?: boolean; /** Half the drawn pen width in model units — a press that far from the line is on it (2026-11-23); absent = no stroke. */ halfStroke?: number }
 /** `order` (2026-11-27): slot k of the file draws object order[k] — absent = the file's own order (layers.ts). */
 /** A shape the Fill tool added (2026-11-27): object `owner`, drawn just above object `above` (null = under everything). */
-export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean; /** Split off or pasted (2026-11-29): written as a copy of file shape `like`'s element, right after it, in its units. */ like?: number }
+export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean; /** Split off or pasted (2026-11-29): written as a copy of file shape `like`'s element, right after it, in its units. */ like?: number; /** Arranged under everything in its parent (layers.ts): drawn just UNDER object `under`, not above `above`. */ under?: number }
 /** `paint`: fill colours set in this session, by object. `adds`: the filled shapes it added (bucket.ts). */
 export interface PathModel {
   subs: SubPath[]; order?: number[]; paint?: Record<number, string>; adds?: AddedFill[];
@@ -51,12 +51,6 @@ function extrasOf(m: PathModel): Partial<PathModel> {
   return out;
 }
 
-/** How high an object is drawn: its slot in the model's draw order (-1 for no object). */
-export function drawRank(m: PathModel, owner: number | undefined): number {
-  if (owner === undefined) return -1;
-  const at = m.order?.indexOf(owner) ?? -1;
-  return at < 0 ? owner : at;
-}
 /** One anchor: its subpath and its index there. */
 export interface AnchorRef { sub: number; i: number }
 

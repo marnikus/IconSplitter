@@ -4,10 +4,15 @@
 // same parent element): its transforms and inherited paint never change, and
 // groups stay where they are. The order lives in the session's model
 // (`PathModel.order`: slot k of the document draws object order[k]), so Undo
-// restores it; Finish writes the elements into their new slots. Pure.
+// restores it; Finish writes the elements into their new slots.
+// EVERY object is in the stack (2026-11-29): an object the session made (split
+// off, pasted, filled) stands among its siblings by the file shape it is drawn
+// above (`AddedFill.above`, or `.under` below the first one), and a line or
+// piece picked inside a bigger shape is split off first, so it moves alone. Pure.
 
-import type { PathModel } from "./model";
+import type { AddedFill, PathModel } from "./model";
 import { commit, type EditSession } from "./session";
+import { partsToRelease, pickedSubs, release } from "./split";
 import { blanked, cachedPathTags, type PathTag } from "./svgdoc";
 
 export type Arrange = "forward" | "backward" | "front" | "back";
@@ -60,24 +65,91 @@ function moveInGroup(group: number[], picked: ReadonlySet<number>, how: Arrange)
   return how === "forward" ? out : out.reverse();
 }
 
-/** The new draw order: every sibling group's slots refilled after its move. */
-export function arranged(order: readonly number[], parents: readonly number[], picked: ReadonlySet<number>, how: Arrange): number[] {
-  const out = [...order];
-  for (const parent of new Set(parents)) {
-    const slots = order.flatMap((_, k) => (parents[k] === parent ? [k] : []));
-    const moved = moveInGroup(slots.map((k) => order[k]), picked, how);
-    slots.forEach((k, j) => { out[k] = moved[j]; });
+/** Where the file's shapes stand: each slot's parent element, and the root <svg> (the parent of a Fill-tool shape). */
+interface Doc { parents: readonly number[]; root: number }
+/** The stack being arranged: slot k draws object order[k]; the added objects in drawing order. */
+interface Stack { order: number[]; adds: AddedFill[] }
+
+/** The file shape an added object stands by — through other added objects — or null (under everything). */
+function fileAnchor(st: Stack, a: AddedFill): number | null {
+  let by = a.like !== undefined ? a.above ?? a.like : a.above;
+  for (let hop = 0; by !== null && by >= st.order.length && hop < 64; hop++) {
+    const via = st.adds.find((x) => x.owner === by);
+    by = via === undefined ? null : via.like ?? via.above;
+  }
+  return by;
+}
+
+const parentOf = (doc: Doc, a: AddedFill): number => (a.like === undefined ? doc.root : doc.parents[a.like] ?? doc.root);
+
+/** After which of its parent's file shapes (by index in `files`) an added object is drawn; -1 = before them all. */
+function standsAfter(st: Stack, files: readonly number[], a: AddedFill): number {
+  if (a.under !== undefined) return -1;
+  const by = fileAnchor(st, a);
+  const slot = by === null ? -1 : st.order.indexOf(by);
+  return files.reduce((best, o, i) => (st.order.indexOf(o) <= slot ? i : best), -1);
+}
+
+/** One parent's objects, bottom to top: its file shapes in their slots, each followed by the added objects standing on it. */
+function siblings(st: Stack, doc: Doc, parent: number): number[] {
+  const files = st.order.filter((_, k) => doc.parents[k] === parent);
+  const mine = st.adds.filter((a) => parentOf(doc, a) === parent).map((a) => ({ owner: a.owner, at: standsAfter(st, files, a) }));
+  const on = (i: number): number[] => mine.filter((x) => x.at === i).map((x) => x.owner);
+  return [...on(-1), ...files.flatMap((o, i) => [o, ...on(i)])];
+}
+
+/** The file shape right under `owner` in a parent's stack, if any. */
+function fileUnder(list: readonly number[], owner: number, count: number): number | undefined {
+  return list.slice(0, list.indexOf(owner)).reverse().find((o) => o < count);
+}
+
+/** An added object where the arranged stack `to` has it: above the file shape now under it, else under the first one. */
+function anchored(a: AddedFill, lists: { was: number[]; to: number[] }, count: number): AddedFill {
+  const now = fileUnder(lists.to, a.owner, count);
+  if (now === fileUnder(lists.was, a.owner, count)) return a;
+  const rest: AddedFill = { ...a };
+  delete rest.under;
+  const first = lists.to.find((o) => o < count);
+  if (now !== undefined) return { ...rest, above: now };
+  return first === undefined ? a : { ...rest, under: first };
+}
+
+/** The stack with one parent's objects in the order `lists.to` (they were in `lists.was`): its slots and its added objects refilled. */
+function restacked(st: Stack, doc: Doc, parent: number, lists: { was: number[]; to: number[] }): Stack {
+  const count = st.order.length;
+  const order = [...st.order];
+  const files = lists.to.filter((o) => o < count);
+  st.order.flatMap((_, k) => (doc.parents[k] === parent ? [k] : [])).forEach((k, j) => { order[k] = files[j]; });
+  const adds = [...st.adds];
+  const moved = lists.to.filter((o) => o >= count).map((o) => st.adds.find((a) => a.owner === o) as AddedFill);
+  st.adds.flatMap((a, k) => (parentOf(doc, a) === parent ? [k] : [])).forEach((k, j) => { adds[k] = anchored(moved[j], lists, count); });
+  return { order, adds };
+}
+
+/** Every parent's stack after the move of the picked objects. */
+function arrangedStack(st: Stack, doc: Doc, picked: ReadonlySet<number>, how: Arrange): Stack {
+  let out = st;
+  for (const parent of new Set([...doc.parents, ...st.adds.map((a) => parentOf(doc, a))])) {
+    const was = siblings(out, doc, parent);
+    out = restacked(out, doc, parent, { was, to: moveInGroup(was, picked, how) });
   }
   return out;
 }
 
-/** The session with its selected objects arranged; the same session when nothing moves. */
+/**
+ * The session with what is picked arranged — whole objects, and lines or
+ * pieces picked inside a bigger shape (split off first, so they move alone).
+ * The same session when nothing moves.
+ */
 export function arrangeSession(source: string, s: EditSession, how: Arrange): EditSession {
-  const parents = shapeParents(source);
-  const order = drawOrder(s.model, parents.length);
-  const next = arranged(order, parents, new Set(s.objects), how);
-  if (next.every((v, k) => v === order[k])) return s;
-  return commit(s, { ...s.model, order: next });
+  const doc: Doc = { parents: shapeParents(source), root: blanked(source).search(/<svg\b/i) };
+  const subs = pickedSubs(s);
+  const { model } = release(s.model, partsToRelease(s.model, subs, false));
+  const objects = [...new Set(subs.map((k) => model.subs[k].owner))].filter((o): o is number => o !== undefined);
+  const st: Stack = { order: drawOrder(model, doc.parents.length), adds: model.adds ?? [] };
+  const next = arrangedStack(st, doc, new Set(objects), how);
+  if (JSON.stringify(next) === JSON.stringify(st)) return s;
+  return { ...commit(s, { ...model, order: next.order, adds: next.adds }), objects };
 }
 
 /** Where a shape's whole element ends (its closing tag, when it has one). */

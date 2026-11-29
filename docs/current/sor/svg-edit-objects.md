@@ -23,6 +23,7 @@ point (lines drawn in no object too).
 | **Ctrl+V**: the clipboard is put back exactly where it was copied (no nudge), as ONE new object, selected. It is drawn like the object it came from; in another SVG like the first selected object | `clipboard.ts` `pastePieces`, `keys.ts` `pasteClipboard` |
 | **Group** (Ctrl+G) takes anything picked: a piece picked inside a bigger object is split off first, a line drawn in no object becomes an object. **Ungroup** (Ctrl+Shift+G) dissolves the groups of the selected objects | `groups.ts` `groupSession`, `ungroupSession` |
 | A pick of one group member (click on its fill or line, box) selects every member with all their points, so the group moves, scales and turns as one; double-click still picks a single piece | `groups.ts` `groupRefs`; `gesture.ts`, `strokepress.ts` |
+| **Ctrl+] / Ctrl+[** (Shift: front / back) arrange EVERYTHING picked among its siblings: whole objects, objects the session made, and a line or piece picked inside a bigger object — that one is split off first and moves alone. Nothing to pass = nothing changes (no split) | `layers.ts` `arrangeSession`, `siblings`, `restacked` |
 | Each button says what it did, or why it did nothing | `useEditShapes.ts` `SAID`, handle `<id>-shapes-note` |
 
 ## Model and file
@@ -38,14 +39,17 @@ point (lines drawn in no object too).
   (`paintwrite.ts` `copiedTag`; data from `objects.ts` `addedData`).
 - A shape left with no geometry (cut, combined away) is taken out of the file,
   element and closing tag (`paintwrite.ts` `goneEdits`).
-- The artboard shows the same live (`livepaint.ts` `copyOf`, `placeAfter`).
+- An added object stands on a file shape of its parent: `above` (drawn right after it) or `under` (right before the first one); `adds` is kept in drawing order. Arranging re-anchors it; file shapes trade slots (`PathModel.order`).
+- The artboard shows the same live (`livepaint.ts` `copyOf`, `placeBy`).
 - Groups: `PathModel.groups` holds object numbers; the file carries
   `data-edit-group="<n>"` on each member's element ([details](svg-edit-fill.md#group-and-ungroup-2026-11-28)).
 
 ## Limits
 
-- A split-off or pasted object cannot be reordered (Ctrl+] / [), expanded or
-  divided until the edit is saved; then it is an ordinary shape.
+- A split-off or pasted object cannot be expanded or divided until the edit
+  is saved; then it is an ordinary shape.
+- Objects trade places only inside their parent element (a `<g>`); a Fill-tool
+  shape is a child of the root `<svg>` and is arranged among the root's children.
 - A line drawn with no object selected is written only once Combine or Group
   made it part of an object; it is then drawn like the file's first line shape.
 - Pasting into another SVG with nothing selected draws the piece like that
@@ -55,4 +59,4 @@ point (lines drawn in no object too).
 
 `<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`.
 Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
-`pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`.
+`pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`, `pathedit_layer_order.test.ts`.

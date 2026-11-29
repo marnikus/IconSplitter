@@ -8,10 +8,12 @@
 import { describe, expect, it } from "vitest";
 import { editorState, keyDown, type EditorState } from "../src/lib/pathedit/gesture";
 import { IDENTITY } from "../src/lib/pathedit/model";
-import { hasDirtyObjects, loadObjects, writeObjects } from "../src/lib/pathedit/objects";
+import { addedData, hasDirtyObjects, loadObjects, writeObjects } from "../src/lib/pathedit/objects";
 import { arrangeSession, drawOrder } from "../src/lib/pathedit/layers";
 import { paintedSubAt } from "../src/lib/pathedit/region";
-import { newSession } from "../src/lib/pathedit/session";
+import { newSession, undoSession } from "../src/lib/pathedit/session";
+import { annotatePaths } from "../src/lib/pathedit/svgdoc";
+import { livePaint } from "../src/svg/pathedit/livepaint";
 import { modalKeyAction } from "../src/svg/pathedit/hotkeys";
 
 const sq = (x: number, fill: string) => `<path fill="${fill}" d="M${x} 0L${x + 20} 0L${x + 20} 20L${x} 20Z"/>`;
@@ -92,5 +94,58 @@ describe("the keys", () => {
     expect(key("{", "BracketLeft", true)).toBe("layer-back");
     expect(key("ú", "BracketLeft")).toBe("layer-backward");
     expect(key(")", "BracketRight")).toBe("layer-forward");
+  });
+});
+
+describe("every object is in the stack (2026-11-29): lines inside a shape, split-off and pasted objects", () => {
+  // one <path> holding two lines (object 0), then a line shape of its own (object 1)
+  const LINES = '<svg fill="none" stroke="#000"><path d="M0 0L20 0M0 10L20 10"/><path d="M0 40L20 40"/></svg>';
+  const J = [IDENTITY, IDENTITY];
+  const lines = (objects: number[], selection: { sub: number; i: number }[] = []) => ({ ...newSession(loadObjects(LINES, J), objects), selection });
+  const firstLine = [{ sub: 0, i: 0 }, { sub: 0, i: 1 }];
+  const ds = (markup: string) => [...markup.matchAll(/ d="([^"]*)"/g)].map((m) => m[1]);
+
+  it("a line picked inside a shape is split off and moves alone: forward over the next shape", () => {
+    const s = arrangeSession(LINES, lines([0], firstLine), "forward");
+    expect(s.model.subs.map((x) => x.owner)).toEqual([2, 0, 1]);
+    expect(s.objects).toEqual([2]);
+    expect(s.undo).toHaveLength(1);
+    expect(ds(writeObjects(LINES, s, J) as string)).toEqual(["M0 10L20 10", "M0 40L20 40", "M0 0L20 0"]);
+  });
+
+  it("backward it goes under the rest of its own shape; again there is nothing left to pass", () => {
+    const s = arrangeSession(LINES, lines([0], firstLine), "backward");
+    expect(ds(writeObjects(LINES, s, J) as string)).toEqual(["M0 0L20 0", "M0 10L20 10", "M0 40L20 40"]);
+    expect(arrangeSession(LINES, s, "backward")).toBe(s);
+    expect(ds(writeObjects(LINES, arrangeSession(LINES, s, "front"), J) as string)).toEqual(["M0 10L20 10", "M0 40L20 40", "M0 0L20 0"]);
+  });
+
+  it("a file shape passes a split-off object, and to the back goes under it", () => {
+    const split = arrangeSession(LINES, lines([0], firstLine), "forward"); // 0, 1, then the split-off line on top
+    const down = arrangeSession(LINES, { ...split, objects: [2], selection: [] }, "backward");
+    expect(ds(writeObjects(LINES, down, J) as string)).toEqual(["M0 10L20 10", "M0 0L20 0", "M0 40L20 40"]);
+    const up = arrangeSession(LINES, { ...down, objects: [0], selection: [] }, "front");
+    expect(ds(writeObjects(LINES, up, J) as string)).toEqual(["M0 0L20 0", "M0 40L20 40", "M0 10L20 10"]);
+    expect(undoSession(up).model.adds).toEqual(down.model.adds);
+  });
+
+  it("a picked line with nothing to pass changes nothing — the shape is not split for it", () => {
+    const one = '<svg fill="none" stroke="#000"><path d="M0 0L20 0M0 10L20 10"/></svg>';
+    const s = { ...newSession(loadObjects(one, J), [0]), selection: firstLine };
+    expect(arrangeSession(one, s, "forward")).toBe(s);
+  });
+
+  it("the artboard shows the arranged objects in the order Finish writes", () => {
+    const host = document.createElement("div");
+    document.body.append(host);
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = annotatePaths(LINES);
+    const shown = () => Array.from(root.querySelectorAll("svg > *")).map((el) => el.getAttribute("d"));
+    const up = arrangeSession(LINES, lines([0], firstLine), "forward");
+    livePaint(root, up.model, (o) => addedData(up.model, o, J), true);
+    expect(shown().slice(1)).toEqual(["M0 40L20 40", "M0 0L20 0"]);
+    const down = arrangeSession(LINES, { ...up, selection: [] }, "back");
+    livePaint(root, down.model, (o) => addedData(down.model, o, J), true);
+    expect(shown()[0]).toBe("M0 0L20 0");
   });
 });

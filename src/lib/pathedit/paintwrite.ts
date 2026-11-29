@@ -105,16 +105,25 @@ function goneEdits(markup: string, job: PaintJob): Edit[] {
 
 interface Places { markup: string; tags: readonly PathTag[]; text: string; spans: Span[]; bottom: number }
 
-/** One added shape as an insert: a copy right after the element it is drawn like, else a new fill above its `above` shape. */
+/** The file slot an object stands in (-1 for none). */
+const slotOf = (job: PaintJob) => (o: number | null | undefined): number => (o === null || o === undefined ? -1 : job.order.indexOf(o));
+
+/** Where a Fill-tool shape above `above` goes: after that shape's top-level element, or under everything. */
+function fillPlace(at: Places, slot: (o: number | null) => number, above: number | null): number {
+  return above === null ? at.bottom : at.spans[slot(above)]?.end ?? at.bottom;
+}
+
+/** One added shape as an insert: a copy of the element it is drawn like, or a new fill — right after its `above` shape, or right before its `under` one. */
 function addEdit(m: PathModel, job: PaintJob, at: Places, a: AddedFill): Omit<Edit, "seq"> | null {
   const d = job.dOf(a.owner);
   if (d === "") return null;
-  const like = a.like === undefined ? undefined : at.tags[job.order.indexOf(a.like)];
+  const slot = slotOf(job);
+  const like = at.tags[slot(a.like)];
   if (like !== undefined) {
-    const end = elementEnd(at.text, like);
-    return { start: end, end, text: copiedTag({ tag: at.markup.slice(like.start, like.end), kind: like.kind }, m, a.owner, d) };
+    const start = at.tags[slot(a.under)]?.start ?? elementEnd(at.text, at.tags[slot(a.above)] ?? like);
+    return { start, end: start, text: copiedTag({ tag: at.markup.slice(like.start, like.end), kind: like.kind }, m, a.owner, d) };
   }
-  const start = a.above === null ? at.bottom : at.spans[job.order.indexOf(a.above)]?.end ?? at.bottom;
+  const start = at.spans[slot(a.under)]?.start ?? fillPlace(at, slot, a.above);
   return start < 0 ? null : { start, end: start, text: addedTag(m, a.owner, d) };
 }
 

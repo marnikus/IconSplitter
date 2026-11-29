@@ -47,9 +47,14 @@ function topChild(svg: Element, el: Element | null): Element | null {
   return cur;
 }
 
-/** Puts an added shape where it belongs: after its `above` shape's top-level element and the added ones already there, or before the first drawn shape. */
+const shapeEl = (svg: Element, owner: number | null | undefined): Element | null =>
+  (owner === null || owner === undefined ? null : svg.querySelector(`[data-edit-path="${owner}"]:not([${NEW}])`));
+
+/** Puts an added shape where it belongs: after its `above` shape's top-level element and the added ones already there, before its `under` one, or before the first drawn shape. */
 function place(svg: Element, el: Element, a: AddedFill): void {
   el.remove();
+  const under = topChild(svg, shapeEl(svg, a.under));
+  if (under !== null) { svg.insertBefore(el, under); return; }
   if (a.above === null) {
     svg.insertBefore(el, topChild(svg, svg.querySelector(`[data-edit-path]:not([${NEW}])`)));
     return;
@@ -80,8 +85,8 @@ function copyOf(like: Styled): Styled {
   return el;
 }
 
-function addedEl(svg: Element, a: AddedFill): Element {
-  const found = svg.querySelector(`[${NEW}][data-edit-path="${a.owner}"]`);
+function addedEl(svg: Element, a: AddedFill, kept: Element | undefined): Element {
+  const found = kept ?? svg.querySelector(`[${NEW}][data-edit-path="${a.owner}"]`);
   if (found !== null) return found;
   const like = likeEl(svg, a);
   const el = like === null ? svg.ownerDocument.createElementNS(SVG_NS, "path") : copyOf(like);
@@ -91,12 +96,15 @@ function addedEl(svg: Element, a: AddedFill): Element {
   return el;
 }
 
-/** A copy goes right after the shape it is drawn like (and the copies already there). */
-function placeAfter(like: Element, el: Element): void {
+/** A copy goes right after the shape it stands on (and the added ones already there) — or right before the one it is under. */
+function placeBy(svg: Element, like: Element, el: Element, a: AddedFill): void {
   el.remove();
-  let ref = like.nextElementSibling;
+  const under = shapeEl(svg, a.under);
+  if (under !== null) { under.parentNode?.insertBefore(el, under); return; }
+  const on = shapeEl(svg, a.above) ?? like;
+  let ref = on.nextElementSibling;
   while (ref !== null && ref.hasAttribute(NEW)) ref = ref.nextElementSibling;
-  like.parentNode?.insertBefore(el, ref);
+  on.parentNode?.insertBefore(el, ref);
 }
 
 /** A Fill-tool shape's own colour and rule. */
@@ -106,20 +114,27 @@ function fillLook(el: Element, model: PathModel, owner: number): void {
 }
 
 /** One added shape drawn: its outline, colour and (when asked or new) its place. */
-function drawAdded(svg: Element, model: PathModel, a: AddedFill, as: { d: string; placeIt: boolean }): void {
-  const el = addedEl(svg, a);
+function drawAdded(svg: Element, model: PathModel, a: AddedFill, as: { d: string; placeIt: boolean; kept?: Element }): void {
+  const el = addedEl(svg, a, as.kept);
   const like = likeEl(svg, a);
   el.setAttribute("d", as.d);
   if (like === null) fillLook(el, model, a.owner);
   else for (const [name, value] of looksOf(model, a.owner)) setLook(el as Styled, name, value);
   if (!as.placeIt && el.parentNode !== null) return;
-  if (like === null) place(svg, el, a); else placeAfter(like, el);
+  if (like === null) place(svg, el, a); else placeBy(svg, like, el, a);
 }
 
 /** Removes the added shapes the model no longer has (an undo). */
 function dropStale(svg: Element, adds: readonly AddedFill[]): void {
   const wanted = new Set(adds.map((a) => String(a.owner)));
   for (const el of Array.from(svg.querySelectorAll(`[${NEW}]`))) if (!wanted.has(el.getAttribute("data-edit-path") ?? "")) el.remove();
+}
+
+/** Every added shape taken out of the drawing, by object number. */
+function lifted(svg: Element): Map<string, Element> {
+  const out = new Map<string, Element>();
+  for (const el of Array.from(svg.querySelectorAll(`[${NEW}]`))) { out.set(el.getAttribute("data-edit-path") ?? "", el); el.remove(); }
+  return out;
 }
 
 /**
@@ -131,5 +146,6 @@ export function livePaint(root: ShadowRoot, model: PathModel, dOf: (owner: numbe
   if (svg === null) return;
   const adds = model.adds ?? [];
   if (full) { recolour(root, model); dropStale(svg, adds); }
-  for (const a of adds) drawAdded(svg, model, a, { d: dOf(a.owner), placeIt: full });
+  const kept = full ? lifted(svg) : null; // all taken out, then put back bottom to top: each lands above the ones before it
+  for (const a of adds) drawAdded(svg, model, a, { d: dOf(a.owner), placeIt: full, kept: kept?.get(String(a.owner)) });
 }

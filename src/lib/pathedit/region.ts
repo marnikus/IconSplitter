@@ -23,7 +23,8 @@
 // offered twice.
 
 import { clipLayerIfPartial, clippedRegionAt } from "./boolean";
-import { cloneModel, cubicAt, drawRank, isLineSegment, segmentCubic, type Anchor, type PathModel, type Pt, type SubPath, isAreaRing } from "./model";
+import { drawRank } from "./drawrank";
+import { cloneModel, cubicAt, isLineSegment, segmentCubic, type Anchor, type PathModel, type Pt, type SubPath, isAreaRing } from "./model";
 
 /** A curve is flattened in this many straight pieces per segment (the mark is a hint, not geometry). */
 const STEPS = 24;

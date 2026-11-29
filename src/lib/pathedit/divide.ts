@@ -9,7 +9,8 @@
 import { segsToSubPath } from "./boolean";
 import { ringsPaint, subToSegs } from "./curvecut";
 import type { ShapeLook } from "./looks";
-import { drawRank, isAreaRing, type AddedFill, type PathModel, type SubPath } from "./model";
+import { drawRank } from "./drawrank";
+import { isAreaRing, type AddedFill, type PathModel, type SubPath } from "./model";
 import { cellsOf, type Cell } from "./planarface";
 
 const fills = (s: SubPath): boolean => s.paints !== false && isAreaRing(s);

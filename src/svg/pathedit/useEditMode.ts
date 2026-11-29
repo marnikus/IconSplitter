@@ -130,7 +130,7 @@ function syncOrder(root: ShadowRoot, count: number, model: PathModel, shown: Pat
 
 /** Shows the model's fills and the shapes it made, when they changed since the last paint. */
 function syncLook(root: ShadowRoot, model: PathModel, shown: PathModel | null, matrices: readonly Affine[]): void {
-  const full = MODEL_EXTRAS.some((k) => k !== "order" && model[k] !== shown?.[k]);
+  const full = MODEL_EXTRAS.some((k) => model[k] !== shown?.[k]); // the order too: an added shape follows the one it stands on
   if (full || (model.adds ?? []).length > 0) livePaint(root, model, (o) => addedData(model, o, matrices, 3), full);
 }
 

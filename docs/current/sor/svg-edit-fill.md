@@ -34,7 +34,7 @@ Handles: `<id>-expand`, `<id>-divide`. Tests: `pathedit_expand_divide.test.ts`.
 
 - Shapes the tool adds are compared against the drawing WITHOUT them (their
   edges repeat existing ones); after a save they are ordinary shapes.
-- A new shape cannot be reordered with Ctrl+] / [ until the edit is saved.
+- A new shape is arranged (Ctrl+] / [) among the root's children only ([objects](svg-edit-objects.md)).
 - Expand uses the file's own line width, not a preview stroke preset.
 - Only fills are set; a line's colour is not changed by the tool.
 
