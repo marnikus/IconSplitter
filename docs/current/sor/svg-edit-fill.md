@@ -1,6 +1,6 @@
 # Edit mode: Fill tool, colours and swatches (2026-11-27)
 
-[Path editor](svg-path-editor.md) · [handles, layer order](svg-path-editor-handles.md) · [Alt+Shift cuts](svg-edit-cuts.md)
+[Path editor](svg-path-editor.md) · [handles, layer order](svg-path-editor-handles.md) · [Alt+Shift cuts](svg-edit-cuts.md) · [objects: Split, Combine, cut / paste](svg-edit-objects.md)
 
 ## Contract
 
@@ -49,11 +49,11 @@ Tests: `pathedit_fill_bucket.test.ts`, `svg_edit_fill_ui.test.tsx`.
 
 Owner: `src/lib/pathedit/groups.ts`. Buttons `<id>-group`, `<id>-ungroup`; keys Ctrl+G, Ctrl+Shift+G.
 
-- **Group:** the selected shapes, with the groups they are already in, become one group (two shapes at least). Groups are flat: there are no groups inside groups.
+- **Group:** the selected shapes, with the groups they are already in, become one group (two shapes at least). Groups are flat: there are no groups inside groups. A line or piece picked inside a bigger shape is split off first (2026-11-29, [objects](svg-edit-objects.md)).
 - **Ungroup:** every group a selected shape is in is dissolved; the shapes stay selected.
-- **Selecting:** a click on a member selects the whole group, Shift+click adds or removes it whole, a box that touches one member takes them all (`matesOf`, `withMates` in `gesture.ts`).
+- **Selecting:** a click on a member (its fill or its line) selects the whole group with all its points, so it moves as one, Shift+click adds or removes it whole, a box that touches one member takes them all (`matesOf`, `withMates` in `gesture.ts`).
 - **Model:** `PathModel.groups`, always tidy (members sorted, groups sorted). It is one of `MODEL_EXTRAS`, so edits keep it and Undo restores it.
 - **File:** Finish writes the mark `data-edit-group="<n>"` on each member's own element (`withGroupMarks`; shapes added in the session get it in `paintwrite.ts`). Elements do not move and no `<g>` is written, so the drawing and the layer order never change. `fileGroups` reads the marks back when the file is opened; a lone marked shape is no group.
 - The file's own `<g>` elements are not groups here.
 
-Tests: `tests/pathedit_groups.test.ts`.
+Tests: `tests/pathedit_groups.test.ts`, `tests/pathedit_split_combine.test.ts`.

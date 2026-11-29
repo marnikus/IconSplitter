@@ -2,7 +2,9 @@
 // recoloured shape gets the colour (its own is put back when an undo takes the
 // fill away), and every shape the Fill tool added is drawn as a real element
 // under the root <svg>, in the place Finish will write it — just above the
-// shape it sits over, or under everything. What is seen is what is saved.
+// shape it sits over, or under everything. A shape split off or pasted
+// (2026-11-29) is a copy of the element it came from, drawn right after it.
+// What is seen is what is saved.
 
 import type { AddedFill, PathModel } from "../../lib/pathedit/model";
 
@@ -57,23 +59,61 @@ function place(svg: Element, el: Element, a: AddedFill): void {
   svg.insertBefore(el, ref);
 }
 
-function addedEl(svg: Element, owner: number): Element {
-  const found = svg.querySelector(`[${NEW}][data-edit-path="${owner}"]`);
-  if (found !== null) return found;
-  const el = svg.ownerDocument.createElementNS(SVG_NS, "path");
-  el.setAttribute(NEW, "");
-  el.setAttribute("data-edit-path", String(owner));
-  el.setAttribute("stroke", "none");
+/** The drawn file shape an added one copies, or null (a Fill-tool shape copies none). */
+function likeEl(svg: Element, a: AddedFill): Styled | null {
+  return a.like === undefined ? null : svg.querySelector(`[data-edit-path="${a.like}"]:not([${NEW}])`);
+}
+
+/** The attributes a copy does not take: the geometry, the id and the editor's own marks. */
+const NOT_COPIED = new Set(["d", "id", "cx", "cy", "r", "rx", "ry", "x", "y", "width", "height", "x1", "y1", "x2", "y2", "points"]);
+
+/** A <path> drawn like `like`: its attributes, with its OWN look where the session changed that one's. */
+function copyOf(like: Styled): Styled {
+  const el = like.ownerDocument.createElementNS(SVG_NS, "path") as unknown as Styled;
+  for (const at of Array.from(like.attributes)) {
+    if (!NOT_COPIED.has(at.name) && !at.name.startsWith("data-edit-")) el.setAttribute(at.name, at.value);
+  }
+  for (const name of ["fill", "stroke", "fill-rule"]) {
+    const own = like.getAttribute(`${KEPT}-${name}`);
+    if (own === "") el.style.removeProperty(name); else if (own !== null) el.style.setProperty(name, own);
+  }
   return el;
+}
+
+function addedEl(svg: Element, a: AddedFill): Element {
+  const found = svg.querySelector(`[${NEW}][data-edit-path="${a.owner}"]`);
+  if (found !== null) return found;
+  const like = likeEl(svg, a);
+  const el = like === null ? svg.ownerDocument.createElementNS(SVG_NS, "path") : copyOf(like);
+  el.setAttribute(NEW, "");
+  el.setAttribute("data-edit-path", String(a.owner));
+  if (like === null) el.setAttribute("stroke", "none");
+  return el;
+}
+
+/** A copy goes right after the shape it is drawn like (and the copies already there). */
+function placeAfter(like: Element, el: Element): void {
+  el.remove();
+  let ref = like.nextElementSibling;
+  while (ref !== null && ref.hasAttribute(NEW)) ref = ref.nextElementSibling;
+  like.parentNode?.insertBefore(el, ref);
+}
+
+/** A Fill-tool shape's own colour and rule. */
+function fillLook(el: Element, model: PathModel, owner: number): void {
+  el.setAttribute("fill", model.paint?.[owner] ?? "#000000");
+  if (model.subs.some((s) => s.owner === owner && s.fillRule === "evenodd")) el.setAttribute("fill-rule", "evenodd");
 }
 
 /** One added shape drawn: its outline, colour and (when asked or new) its place. */
 function drawAdded(svg: Element, model: PathModel, a: AddedFill, as: { d: string; placeIt: boolean }): void {
-  const el = addedEl(svg, a.owner);
+  const el = addedEl(svg, a);
+  const like = likeEl(svg, a);
   el.setAttribute("d", as.d);
-  el.setAttribute("fill", model.paint?.[a.owner] ?? "#000000");
-  if (model.subs.some((s) => s.owner === a.owner && s.fillRule === "evenodd")) el.setAttribute("fill-rule", "evenodd");
-  if (as.placeIt || el.parentNode === null) place(svg, el, a);
+  if (like === null) fillLook(el, model, a.owner);
+  else for (const [name, value] of looksOf(model, a.owner)) setLook(el as Styled, name, value);
+  if (!as.placeIt && el.parentNode !== null) return;
+  if (like === null) place(svg, el, a); else placeAfter(like, el);
 }
 
 /** Removes the added shapes the model no longer has (an undo). */

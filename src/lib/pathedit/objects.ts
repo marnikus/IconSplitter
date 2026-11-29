@@ -74,7 +74,18 @@ export function loadObjects(source: string, matrices: readonly Affine[]): PathMo
     return moved.subs.map((s) => ({ ...s, ...look }));
   });
   const groups = fileGroups(source);
-  return groups.length === 0 ? { subs } : { subs, groups };
+  const count = cachedPathTags(source).length;
+  return groups.length === 0 ? { subs, count } : { subs, groups, count };
+}
+
+/**
+ * The path data of an object the session made (2026-11-29): one split off or
+ * pasted is a copy of a file shape's element, so it is in that shape's units;
+ * a Fill-tool shape is in the root's.
+ */
+export function addedData(model: PathModel, owner: number, matrices: readonly Affine[], precision?: number): string {
+  const like = (model.adds ?? []).find((a) => a.owner === owner)?.like;
+  return objectData(model, owner, like === undefined ? IDENTITY : matrices[like] ?? IDENTITY, precision);
 }
 
 /** One object's path data in its own units. */
@@ -117,8 +128,9 @@ export function writeObjects(source: string, s: EditSession, matrices: readonly 
   }
   const drawn = ds.size === 0 ? source : withPathDs(source, ds);
   const order = drawOrder(s.model, tags.length);
+  const gone = [...ds].filter(([, d]) => d === "").map(([o]) => o); // emptied (cut, combined away): the element goes
   // the layer order, the group marks, then the fills: all work on the drawn file's slots
-  return withPaint(withGroupMarks(withOrder(drawn, order), s.model, order), s.model, order, (o) => objectData(s.model, o, IDENTITY));
+  return withPaint(withGroupMarks(withOrder(drawn, order), s.model, order), s.model, { order, gone, dOf: (o) => addedData(s.model, o, matrices) });
 }
 
 /** The d the preview shows for object `o`: the working copy when it changed, else the file's own. */

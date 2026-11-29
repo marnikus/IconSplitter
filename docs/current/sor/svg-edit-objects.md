@@ -1,0 +1,58 @@
+# Edit mode: objects — Split, Combine, cut / paste, groups (2026-11-29)
+
+[Path editor](svg-path-editor.md) · [fills, Expand, Divide](svg-edit-fill.md) · [handles, layer order](svg-path-editor-handles.md)
+
+## What an object is
+
+One drawn element of the file (`<path>`, `<rect>`, …) is ONE object, however
+many lines or filled pieces its path data holds. Picking any of them selects
+the object, so the points of all its lines are live. A **piece** is one line,
+or one fill with its holes (`fill.ts` `pieceAnchors`).
+
+What is **picked** (`split.ts` `pickedSubs`): every subpath of a selected
+object none of whose points is selected; else the subpaths that have a selected
+point (lines drawn in no object too).
+
+## Contract
+
+| Rule | Where |
+|---|---|
+| **Split** (button ⑂): each picked piece leaves its object and becomes an object of its own; an object picked whole falls apart into all its pieces (the first stays). The split-off objects stay selected, the rest of the old object is not. One piece only = nothing | `lib/pathedit/split.ts` `splitSession`, `partsToRelease`, `release` |
+| **Combine** (button ⊕): everything picked becomes ONE object — the lowest-numbered picked shape takes the others' lines and fills and draws them its way. One object or nothing picked = nothing. Always one undo step (`session.ts` `record`: the path data does not change) | `split.ts` `combineSession` |
+| **Ctrl+X**: the selected runs go to the clipboard and out of the drawing — every segment between two selected neighbours goes, a selected end point stays on what is left; a wholly selected line goes whole | `clipboard.ts` `cutPieces`, `keys.ts` `cutSelected` |
+| **Ctrl+V**: the clipboard is put back exactly where it was copied (no nudge), as ONE new object, selected. It is drawn like the object it came from; in another SVG like the first selected object | `clipboard.ts` `pastePieces`, `keys.ts` `pasteClipboard` |
+| **Group** (Ctrl+G) takes anything picked: a piece picked inside a bigger object is split off first, a line drawn in no object becomes an object. **Ungroup** (Ctrl+Shift+G) dissolves the groups of the selected objects | `groups.ts` `groupSession`, `ungroupSession` |
+| A pick of one group member (click on its fill or line, box) selects every member with all their points, so the group moves, scales and turns as one; double-click still picks a single piece | `groups.ts` `groupRefs`; `gesture.ts`, `strokepress.ts` |
+| Each button says what it did, or why it did nothing | `useEditShapes.ts` `SAID`, handle `<id>-shapes-note` |
+
+## Model and file
+
+- A new object gets the next free number (`nextOwner`, from `PathModel.count`,
+  the file's shape count) and an entry in `PathModel.adds` with `like` = the
+  file shape it copies (`AddedFill.like`). Its subpaths keep their place in the
+  model, so anchor selections stay valid. It keeps the colour, fill rule, "no
+  line" and group the session set on the object it left.
+- **Finish** writes it as a copy of that shape's element — a `<path>` with the
+  same attributes (no `id`, no geometry attributes), its own `d` in that
+  shape's units — right after the element, inside the same parent
+  (`paintwrite.ts` `copiedTag`; data from `objects.ts` `addedData`).
+- A shape left with no geometry (cut, combined away) is taken out of the file,
+  element and closing tag (`paintwrite.ts` `goneEdits`).
+- The artboard shows the same live (`livepaint.ts` `copyOf`, `placeAfter`).
+- Groups: `PathModel.groups` holds object numbers; the file carries
+  `data-edit-group="<n>"` on each member's element ([details](svg-edit-fill.md#group-and-ungroup-2026-11-28)).
+
+## Limits
+
+- A split-off or pasted object cannot be reordered (Ctrl+] / [), expanded or
+  divided until the edit is saved; then it is an ordinary shape.
+- A line drawn with no object selected is written only once Combine or Group
+  made it part of an object; it is then drawn like the file's first line shape.
+- Pasting into another SVG with nothing selected draws the piece like that
+  file's first line shape.
+
+## Handles and tests
+
+`<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`.
+Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
+`pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`.

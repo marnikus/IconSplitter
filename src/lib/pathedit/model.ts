@@ -27,7 +27,7 @@ export interface Anchor {
 export interface SubPath { anchors: Anchor[]; closed: boolean; owner?: number; /** The object's `fill-rule="evenodd"` — absent means nonzero (2026-11-20). */ fillRule?: "evenodd"; /** `false` when the object does not fill (stroked only): absent means it fills (2026-11-20). */ paints?: boolean; /** Half the drawn pen width in model units — a press that far from the line is on it (2026-11-23); absent = no stroke. */ halfStroke?: number }
 /** `order` (2026-11-27): slot k of the file draws object order[k] — absent = the file's own order (layers.ts). */
 /** A shape the Fill tool added (2026-11-27): object `owner`, drawn just above object `above` (null = under everything). */
-export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean }
+export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean; /** Split off or pasted (2026-11-29): written as a copy of file shape `like`'s element, right after it, in its units. */ like?: number }
 /** `paint`: fill colours set in this session, by object. `adds`: the filled shapes it added (bucket.ts). */
 export interface PathModel {
   subs: SubPath[]; order?: number[]; paint?: Record<number, string>; adds?: AddedFill[];
@@ -37,10 +37,12 @@ export interface PathModel {
   nostroke?: number[];
   /** Groups of objects: picking one member picks them all (groups.ts keeps them tidy, 2026-11-28). */
   groups?: number[][];
+  /** How many shapes the file has: objects the session makes are numbered from here (split.ts, 2026-11-29). */
+  count?: number;
 }
 
 /** Everything a model carries besides its subpaths: an edit that rebuilds the subpaths keeps these (session.ts). */
-export const MODEL_EXTRAS = ["order", "paint", "adds", "rules", "nostroke", "groups"] as const;
+export const MODEL_EXTRAS = ["order", "paint", "adds", "rules", "nostroke", "groups", "count"] as const;
 
 /** A deep copy of the model's extras. */
 function extrasOf(m: PathModel): Partial<PathModel> {

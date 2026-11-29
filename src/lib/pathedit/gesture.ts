@@ -12,7 +12,7 @@
 // picked up and drawn on (either end), the active line's other end closes it,
 // another open end joins (drawgesture.ts, 2026-11-26). Keys: Delete, Esc, Enter (= Finish), Ctrl+Z / Ctrl+Y.
 
-import { matesOf, withMates } from "./groups";
+import { groupRefs, matesOf, withMates } from "./groups";
 import { paintedPieceAt } from "./fill";
 import { anchorsInRect, objectAt, snapPoint, type Hit, type Snap } from "./hit";
 import { hitOf } from "./hitof";
@@ -133,19 +133,21 @@ function pressDown(st: EditorState, input: PointerInput): EditorState {
 
 /** A click on a path: it alone becomes the selection; with Shift it is added or removed. */
 function selectObject(s: EditSession, target: number, additive: boolean): EditSession {
-  const mates = matesOf(s.model, target); // a grouped shape brings its group (2026-11-28)
-  if (!additive) return { ...s, objects: mates, selection: [], active: null };
+  const mates = matesOf(s.model, target); // a grouped shape brings its group (2026-11-28), with all its points (2026-11-29)
+  const refs = groupRefs(s.model, target) ?? [];
+  if (!additive) return { ...s, objects: mates, selection: refs, active: null };
   const objects = s.objects.includes(target) ? s.objects.filter((o) => !mates.includes(o)) : withMates(s.model, [...s.objects, target]);
-  const selection = s.selection.filter((r) => objects.includes(s.model.subs[r.sub]?.owner ?? -1));
+  const selection = [...s.selection, ...refs.filter((r) => !hasRef(s.selection, r))].filter((r) => objects.includes(s.model.subs[r.sub]?.owner ?? -1));
   return { ...s, objects, selection, active: null };
 }
 
 function pressPaint(st: EditorState, s: EditSession, target: number | null, input: PointerInput): EditorState | null {
   const next = target === null ? s : selectObject(s, target, input.shift);
-  const refs = input.shift ? null : paintedPieceAt(next, input.p, target);
-  if (refs === null) return target === null ? null : withSession(st, next);
-  const drag = { ...anchorDrag(next.model, refs, refs[0], input.p), minMove: HIT_PX.pull * input.unitsPerPx };
-  return { ...st, session: { ...next, selection: [], active: null }, drag };
+  const piece = input.shift ? null : paintedPieceAt(next, input.p, target);
+  if (piece === null) return target === null ? null : withSession(st, next);
+  const group = groupRefs(next.model, next.model.subs[piece[0].sub].owner); // a grouped shape drags its whole group
+  const drag = { ...anchorDrag(next.model, group ?? piece, piece[0], input.p), minMove: HIT_PX.pull * input.unitsPerPx };
+  return { ...st, session: { ...next, selection: group ?? [], active: null }, drag };
 }
 
 function selectDown(st: EditorState, input: PointerInput, hit: Hit): EditorState {
@@ -188,10 +190,18 @@ function boxSelection(d: Extract<Drag, { kind: "marquee" }>, inRect: AnchorRef[]
   return [...d.base, ...inRect.filter((r) => !d.base.some((x) => sameRef(x, r)))];
 }
 
+/** The boxed points, and every point of the groups they touch. */
+function withGroupPoints(m: PathModel, boxed: AnchorRef[]): AnchorRef[] {
+  const owners = [...new Set(boxed.map((r) => m.subs[r.sub].owner))];
+  const more = owners.flatMap((o) => groupRefs(m, o) ?? []);
+  return [...boxed, ...more.filter((r) => !boxed.some((x) => sameRef(x, r)))];
+}
+
 /** The marquee takes anchors of every path inside it (Shift adds, Alt removes) and selects the paths it adds. */
 function marqueeMove(st: EditorState, d: Extract<Drag, { kind: "marquee" }>, p: Pt): EditorState {
   const s = st.session;
-  const inRect = anchorsInRect(s.model, d.start, p);
+  const boxed = anchorsInRect(s.model, d.start, p);
+  const inRect = (s.model.groups ?? []).length === 0 ? boxed : withGroupPoints(s.model, boxed);
   const selection = boxSelection(d, inRect);
   const owners = d.mode === "remove" ? [] : inRect.map((r) => s.model.subs[r.sub].owner).filter((o): o is number => o !== undefined);
   const objects = withMates(s.model, [...d.objects, ...owners]);

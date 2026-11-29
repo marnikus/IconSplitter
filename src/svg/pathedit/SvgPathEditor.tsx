@@ -113,6 +113,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <ToolButtons testid={testid} st={st} onTool={(t) => st && mode.setSt({ ...st, session: setTool(st.session, t) })} />
       <EditColorBar testid={testid} selected={st?.session.objects.length ?? 0} onFillSelected={mode.fillSelected} />
       <ShapeTools testid={testid} none={(st?.session.objects.length ?? 0) === 0} mode={mode} />
+      <ObjectTools testid={testid} st={st} shapes={mode.shapes} />
       <button type="button" role="switch" aria-checked={mode.view === "thin"} className={`svg-btn tiny${mode.view === "thin" ? " primary" : ""}`}
         data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (I)" onClick={mode.toggleView}>
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
@@ -136,10 +137,24 @@ function ShapeTools({ testid, none, mode }: { testid: string; none: boolean; mod
         title="Turn the selected shapes' lines into filled outlines (Ctrl+Shift+E)">◎ Expand stroke</button>
       <button type="button" className="svg-btn tiny" data-testid={`${testid}-divide`} disabled={none} onClick={mode.shapes.divide}
         title="Cut the selected overlapping fills into separate pieces (Ctrl+Shift+D)">◩ Divide</button>
-      <button type="button" className="svg-btn tiny" data-testid={`${testid}-group`} disabled={none} onClick={mode.shapes.group}
-        title="Group the selected shapes — a click on one then selects them all (Ctrl+G)">▣ Group</button>
-      <button type="button" className="svg-btn tiny" data-testid={`${testid}-ungroup`} disabled={none} onClick={mode.shapes.ungroup}
+    </>
+  );
+}
+
+/** What is an object: Split takes the picked lines / pieces out of theirs, Combine makes one of everything picked, Group ties them together. */
+function ObjectTools({ testid, st, shapes }: { testid: string; st: EditorState | null; shapes: EditMode["shapes"] }) {
+  const none = st === null || st.session.objects.length + st.session.selection.length === 0; // a drawn line is picked by its points alone
+  return (
+    <>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-split`} disabled={none} onClick={shapes.split}
+        title="Split: the picked lines or pieces become separate objects — a whole object falls apart into its pieces">⑂ Split</button>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-combine`} disabled={none} onClick={shapes.combine}
+        title="Combine everything picked into ONE object">⊕ Combine</button>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-group`} disabled={none} onClick={shapes.group}
+        title="Group whatever is picked — shapes, lines, pieces: a click on one then selects them all (Ctrl+G)">▣ Group</button>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-ungroup`} disabled={none} onClick={shapes.ungroup}
         title="Ungroup the selected shapes (Ctrl+Shift+G)">▢ Ungroup</button>
+      {shapes.note !== "" && <span className="svg-edit-cutnote" role="status" data-testid={`${testid}-shapes-note`}>{shapes.note}</span>}
     </>
   );
 }

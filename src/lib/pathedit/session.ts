@@ -43,6 +43,15 @@ export function commit(s: EditSession, next: PathModel, before: PathModel = s.mo
   return { ...s, model, undo: capped([...s.undo, before]), redo: [] };
 }
 
+/**
+ * A finished step that changes which object the lines belong to, not how they
+ * are drawn (Combine, 2026-11-29): `commit` would see no difference, so it is
+ * always recorded as one undo step.
+ */
+export function record(s: EditSession, next: PathModel): EditSession {
+  return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [] };
+}
+
 /** An edit builds its model from the subpaths alone: the layer order the session had stays (2026-11-27). */
 export function keepOrder(prev: PathModel, next: PathModel): PathModel {
   const keep: Partial<PathModel> = {};

@@ -1,11 +1,12 @@
 // useEditShapes.ts — the shape operations of edit mode on the selected shapes
 // (2026-11-27): Expand stroke (lib/pathedit/outline) and Divide
-// (lib/pathedit/divide), Group and Ungroup (lib/pathedit/groups). Each is one
-// undo step of the session. Colours are
+// (lib/pathedit/divide), Group and Ungroup (lib/pathedit/groups), Split and
+// Combine (lib/pathedit/split, 2026-11-29). Each is one undo step of the
+// session, and each says what it did — or why it did nothing. Colours are
 // taken as the browser really draws them (a stylesheet can overrule the
 // file's attributes), falling back to the file's own.
 
-import { useCallback, type RefObject } from "react";
+import { useCallback, useState, type RefObject } from "react";
 import { divideObjects } from "../../lib/pathedit/divide";
 import type { EditorState } from "../../lib/pathedit/gesture";
 import { groupSession, ungroupSession } from "../../lib/pathedit/groups";
@@ -14,6 +15,7 @@ import type { PathModel } from "../../lib/pathedit/model";
 import { expandStrokes } from "../../lib/pathedit/outline";
 import { cssToHex } from "../../lib/pathedit/palette";
 import { commit, type EditSession } from "../../lib/pathedit/session";
+import { combineSession, splitSession } from "../../lib/pathedit/split";
 
 /** The file's looks, with each drawn shape's colours as the browser shows them. */
 export function drawnLooks(source: string, root: ShadowRoot | null): ShapeLook[] {
@@ -33,7 +35,20 @@ export interface EditShapes {
   /** The selected shapes become one group / their groups are dissolved. */
   group: () => void;
   ungroup: () => void;
+  /** The picked lines / pieces become objects of their own; everything picked becomes one object. */
+  split: () => void;
+  combine: () => void;
+  /** What the last of these four did, or why it did nothing ("" before the first). */
+  note: string;
 }
+
+/** What each operation says: when it changed the drawing, and when there was nothing for it to do. */
+const SAID = {
+  group: ["Grouped", "Nothing to group — pick two or more shapes or lines"],
+  ungroup: ["Ungrouped", "Nothing to ungroup — nothing picked is in a group"],
+  split: ["Split into separate objects", "Nothing to split — pick a line or piece of a bigger object"],
+  combine: ["Combined into one object", "Nothing to combine — pick two or more objects"],
+} as const;
 
 type Make = (m: PathModel, owners: readonly number[], looks: ShapeLook[]) => PathModel | null;
 
@@ -53,8 +68,16 @@ export function useEditShapes(source: string, host: RefObject<HTMLElement | null
   }, [st, setSt, source, host]);
   const expand = useCallback(() => run(expandStrokes), [run]);
   const divide = useCallback(() => run((m, owners, looks) => divideObjects(m, owners, looks, looks.length)), [run]);
-  const change = useCallback((make: (s: EditSession) => EditSession) => { if (st !== null) setSt({ ...st, session: make(st.session) }); }, [st, setSt]);
-  const group = useCallback(() => change(groupSession), [change]);
-  const ungroup = useCallback(() => change(ungroupSession), [change]);
-  return { expand, divide, group, ungroup };
+  const [note, setNote] = useState("");
+  const change = useCallback((make: (s: EditSession) => EditSession, said: readonly [string, string]) => {
+    if (st === null) return;
+    const session = make(st.session);
+    setNote(session === st.session ? said[1] : said[0]);
+    if (session !== st.session) setSt({ ...st, session });
+  }, [st, setSt]);
+  const group = useCallback(() => change(groupSession, SAID.group), [change]);
+  const ungroup = useCallback(() => change(ungroupSession, SAID.ungroup), [change]);
+  const split = useCallback(() => change(splitSession, SAID.split), [change]);
+  const combine = useCallback(() => change(combineSession, SAID.combine), [change]);
+  return { expand, divide, group, ungroup, split, combine, note };
 }

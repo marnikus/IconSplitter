@@ -2,10 +2,15 @@
 // takes the selected anchors: each unbroken run of selected points along a
 // subpath is one piece (a lone point is no line and is skipped); a closed
 // subpath with every anchor selected stays a closed piece. A piece's ends lose
-// the handles that pointed at segments left behind. Paste adds the pieces to
-// one object, moved by an offset, and returns them as the new selection.
+// the handles that pointed at segments left behind. Cut (2026-11-29) also takes
+// the pieces out of the drawing: every segment between two picked neighbours
+// goes, a picked end stays on what is left. Paste puts the pieces back exactly
+// where they were copied, as ONE new object of their own (split.ts), and
+// returns them as the new selection.
 
-import { cloneModel, modeOf, type Anchor, type AnchorRef, type PathModel, type Pt, type SubPath } from "./model";
+import { cloneModel, modeOf, nextIndex, type Anchor, type AnchorRef, type PathModel, type SubPath } from "./model";
+import { openRun } from "./ops";
+import { lookOf, release } from "./split";
 
 /** The selected indices of one subpath in walking order (a closed one starts after an unselected point). */
 function runsOf(sub: SubPath, chosen: Set<number>): number[][] {
@@ -31,46 +36,56 @@ function openPiece(anchors: Anchor[]): SubPath {
   return { anchors: copy, closed: false };
 }
 
-/** The pieces the selected anchors make. */
+/** The pieces the selected anchors make; each remembers its object and how it is drawn. */
 export function copyPieces(m: PathModel, refs: readonly AnchorRef[]): SubPath[] {
   return m.subs.flatMap((sub, s) => {
     const chosen = new Set(refs.filter((r) => r.sub === s).map((r) => r.i));
     if (chosen.size === 0) return [];
-    if (sub.closed && chosen.size === sub.anchors.length) return [{ anchors: cloneModel({ subs: [sub] }).subs[0].anchors, closed: true }];
-    return runsOf(sub, chosen).map((run) => openPiece(run.map((i) => sub.anchors[i])));
+    const pieces = sub.closed && chosen.size === sub.anchors.length
+      ? [{ anchors: cloneModel({ subs: [sub] }).subs[0].anchors, closed: true }]
+      : runsOf(sub, chosen).map((run) => openPiece(run.map((i) => sub.anchors[i])));
+    return pieces.map((p) => ({ ...sub, ...p }));
   });
 }
 
-const shift = (p: Pt | null, d: Pt): Pt | null => (p === null ? null : { x: p.x + d.x, y: p.y + d.y });
-
-function ownerLook(m: PathModel, owner: number | undefined): Pick<SubPath, "owner" | "fillRule" | "paints"> {
-  if (owner === undefined) return {};
-  const sample = m.subs.find((s) => s.owner === owner);
-  return { owner, ...(sample?.fillRule ? { fillRule: sample.fillRule } : {}), ...(sample?.paints === false ? { paints: false } : {}) };
-}
-
-/** The pieces added to object `owner`, moved by `offset`; the pasted anchors become the selection. */
-export function pastePieces(m: PathModel, pieces: readonly SubPath[], owner: number | undefined, offset: Pt): { model: PathModel; selection: AnchorRef[] } {
-  const out = cloneModel(m);
-  const look = ownerLook(m, owner);
-  const selection: AnchorRef[] = [];
-  for (const piece of pieces) {
-    const sub = out.subs.length;
-    out.subs.push({
-      closed: piece.closed, ...look,
-      anchors: piece.anchors.map((a) => ({ ...a, x: a.x + offset.x, y: a.y + offset.y, in: shift(a.in, offset), out: shift(a.out, offset) })),
-    });
-    piece.anchors.forEach((_, i) => selection.push({ sub, i }));
+/** What is left of one subpath when the segments between picked neighbours go. */
+function keptRuns(sub: SubPath, chosen: ReadonlySet<number>): SubPath[] {
+  const n = sub.anchors.length;
+  const gone = (i: number): boolean => chosen.has(i) && chosen.has(nextIndex(sub, i) ?? -1);
+  const cut = sub.anchors.findIndex((_, i) => gone(i));
+  if (cut < 0) return [sub];
+  const start = sub.closed ? cut + 1 : 0; // a closed line is walked from just after a removed segment
+  const runs: Anchor[][] = [[]];
+  for (let k = 0; k < n; k++) {
+    const i = (start + k) % n;
+    runs[runs.length - 1].push(sub.anchors[i]);
+    if (gone(i)) runs.push([]);
   }
-  return { model: out, selection };
+  return runs.map((r) => openRun(r, sub.owner)).filter((r): r is SubPath => r !== null).map((r) => ({ ...sub, ...r }));
 }
 
-/** A visible nudge for a paste: 5 % of the pieces' size (at least one unit). */
-export function pasteOffset(pieces: readonly SubPath[]): Pt {
-  const pts = pieces.flatMap((p) => p.anchors);
-  if (pts.length === 0) return { x: 0, y: 0 };
-  const w = Math.max(...pts.map((a) => a.x)) - Math.min(...pts.map((a) => a.x));
-  const h = Math.max(...pts.map((a) => a.y)) - Math.min(...pts.map((a) => a.y));
-  const d = Math.max(1, Math.max(w, h) * 0.05);
-  return { x: d, y: d };
+/** The model without the pieces `copyPieces` takes: a wholly picked subpath goes, a picked run leaves its two ends behind. */
+export function cutPieces(m: PathModel, refs: readonly AnchorRef[]): PathModel {
+  const subs = m.subs.flatMap((sub, s) => {
+    const chosen = new Set(refs.filter((r) => r.sub === s).map((r) => r.i));
+    if (chosen.size === 0) return [sub];
+    return chosen.size === sub.anchors.length ? [] : keptRuns(sub, chosen);
+  });
+  return { subs };
+}
+
+/**
+ * The pieces put back exactly where they were copied, as ONE new object drawn
+ * like object `from` (a model that has no file shapes keeps them as plain
+ * lines); the pasted anchors become the selection.
+ */
+export function pastePieces(m: PathModel, pieces: readonly SubPath[], from: number | undefined): { model: PathModel; selection: AnchorRef[]; owner: number | null } {
+  const at = m.subs.length;
+  const look = { ...lookOf(m, from), ...(from === undefined ? {} : { owner: from }) };
+  const added = cloneModel({ subs: pieces.map((p) => ({ ...look, ...p, ...(from === undefined ? {} : { owner: from }) })) }).subs;
+  const model: PathModel = { ...m, subs: [...m.subs, ...added] };
+  const selection = added.flatMap((sub, k) => sub.anchors.map((_, i) => ({ sub: at + k, i })));
+  if (m.count === undefined) return { model, selection, owner: null };
+  const out = release(model, [added.map((_, k) => at + k)]);
+  return { model: out.model, selection, owner: out.owners[0] };
 }

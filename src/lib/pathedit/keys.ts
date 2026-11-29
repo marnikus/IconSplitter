@@ -4,9 +4,9 @@
 // and Ctrl+C / Ctrl+V with a clipboard that outlives a session. Pure apart from
 // that clipboard.
 
-import { copyPieces, pasteOffset, pastePieces } from "./clipboard";
+import { copyPieces, cutPieces, pastePieces } from "./clipboard";
 import type { EditorState } from "./gesture";
-import { ownersOf, type SubPath } from "./model";
+import { ownersOf, type PathModel, type SubPath } from "./model";
 import { breakAtAnchors, deleteAnchors, moveAnchors } from "./ops";
 import { commit, keepOrder, redoSession, undoSession, type EditSession } from "./session";
 
@@ -36,23 +36,41 @@ function escape(s: EditSession): EditSession {
 // Copy / paste (2026-11-06): the clipboard outlives a session, so a piece copied
 // from one SVG pastes into the next one.
 let clipboard: SubPath[] = [];
+/** The session the clipboard was filled in (its untouched original): there, a piece's object number is still its object. */
+let clipboardFrom: PathModel | null = null;
 
 /** Tests start from an empty clipboard. */
-export function clearEditClipboard(): void { clipboard = []; }
+export function clearEditClipboard(): void { clipboard = []; clipboardFrom = null; }
 
 /** Ctrl+C: the selected runs become the clipboard (nothing selected keeps it). */
 function copySelected(s: EditSession): EditSession {
   const pieces = copyPieces(s.model, s.selection);
-  if (pieces.length > 0) clipboard = pieces;
+  if (pieces.length > 0) { clipboard = pieces; clipboardFrom = s.original; }
   return s;
 }
 
-/** Ctrl+V: the clipboard pasted into the first selected object, nudged, selected — one undo step. */
+/** Ctrl+X (2026-11-29): the selected runs go to the clipboard and out of the drawing — one undo step. */
+function cutSelected(s: EditSession): EditSession {
+  if (copyPieces(s.model, s.selection).length === 0) return s;
+  return { ...commit(copySelected(s), cutPieces(s.model, s.selection)), selection: [], active: null };
+}
+
+/** Is `owner` an object of this model — a file shape, or one the session made? */
+const isObject = (m: PathModel, owner: number | undefined): owner is number =>
+  owner !== undefined && (owner < (m.count ?? 0) || (m.adds ?? []).some((a) => a.owner === owner));
+
+/**
+ * Ctrl+V: the clipboard pasted exactly where it was copied, as a NEW object of its own, selected — one undo step.
+ * It is drawn like the object it was copied from; in another SVG, like the first selected object.
+ */
 function pasteClipboard(s: EditSession): EditSession {
   if (clipboard.length === 0) return s;
-  const owner = s.objects[0] ?? clipboard[0].owner;
-  const pasted = pastePieces(s.model, clipboard, owner, pasteOffset(clipboard));
-  return { ...commit(s, pasted.model), selection: pasted.selection, active: null };
+  const own = clipboardFrom === s.original && isObject(s.model, clipboard[0].owner);
+  const from = own ? clipboard[0].owner : s.objects[0];
+  const pieces = own ? clipboard : clipboard.map((p) => ({ anchors: p.anchors, closed: p.closed }));
+  const pasted = pastePieces(s.model, pieces, isObject(s.model, from) ? from : undefined);
+  const objects = pasted.owner === null ? s.objects : [...s.objects, pasted.owner];
+  return { ...commit(s, pasted.model), objects, selection: pasted.selection, active: null };
 }
 
 /** Arrow keys (2026-11-06): the selected points move 1 icon unit, Shift 10. */
@@ -80,6 +98,7 @@ const CTRL_KEYS: Record<string, (s: EditSession, shift: boolean) => EditSession>
   y: (s) => redoSession(s),
   a: (s) => selectAll(s),
   c: (s) => copySelected(s),
+  x: (s) => cutSelected(s),
   v: (s) => pasteClipboard(s),
   delete: (s) => breakSelected(s),
   backspace: (s) => breakSelected(s),

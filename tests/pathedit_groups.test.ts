@@ -156,6 +156,49 @@ describe("groups in the file", () => {
   });
 });
 
+describe("grouping what is picked INSIDE one shape (2026-11-29)", () => {
+  // one <path> holding three lines, drawn by its pen only, inside a moved <g>; and a second line shape
+  const LINES = '<svg viewBox="0 0 100 100" fill="none" stroke="#000" stroke-width="2"><g transform="translate(10 0)"><path id="a" class="k" d="M0 0L20 0M0 10L20 10M0 20L20 20"/></g><path d="M0 40L20 40"/></svg>';
+  const T = { ...IDENTITY, e: 10 };
+  const lines = () => editorState(newSession(loadObjects(LINES, [T, IDENTITY]), []));
+  /** A press at a fine zoom, so that the selection box's own handles are not under it. */
+  const on = (x: number, y: number, more: Partial<PointerInput> = {}) => at(x, y, { unitsPerPx: 0.1, ...more });
+  /** The first two lines of the one path, picked by a click and a Shift+click on them. */
+  const twoLines = () => click(click(lines(), on(20, 0)), on(20, 10, { shift: true }));
+
+  it("two lines of ONE path are picked as one object — and still group", () => {
+    const st = twoLines();
+    expect(st.session.objects).toEqual([0]);
+    const s = groupSession(st.session);
+    expect(s.model.groups).toEqual([[2, 3]]);
+    expect(s.model.subs.map((x) => x.owner)).toEqual([2, 3, 0, 1]);
+    expect(undoSession(s).model.subs.map((x) => x.owner)).toEqual([0, 0, 0, 1]);
+  });
+
+  it("a click on one grouped line picks the group with all its points, and not the line left behind", () => {
+    const st = click({ ...editorState(groupSession(twoLines().session)), session: { ...groupSession(twoLines().session), objects: [], selection: [] } }, on(20, 10));
+    expect(sorted(st.session.objects)).toEqual([2, 3]);
+    expect(st.session.selection.map((r) => r.sub).sort()).toEqual([0, 0, 1, 1]);
+  });
+
+  it("Finish writes each grouped line as a copy of its shape, right after it, marked; the file opens grouped", () => {
+    const out = writeObjects(LINES, groupSession(twoLines().session), [T, IDENTITY]) as string;
+    expect(out).toBe('<svg viewBox="0 0 100 100" fill="none" stroke="#000" stroke-width="2"><g transform="translate(10 0)"><path id="a" class="k" d="M0 20L20 20"/>'
+      + '<path data-edit-group="1" d="M0 0L20 0" class="k"/><path data-edit-group="1" d="M0 10L20 10" class="k"/></g><path d="M0 40L20 40"/></svg>');
+    expect(loadObjects(out, [T, T, T, IDENTITY]).groups).toEqual([[1, 2]]);
+  });
+
+  it("a line of one shape groups with another whole shape; a line drawn in no object becomes one", () => {
+    const mixed = click(click(lines(), on(20, 0)), on(10, 40, { shift: true }));
+    expect(groupSession(mixed.session).model.groups).toEqual([[1, 2]]);
+    const base = lines().session;
+    const drawn = { ...base, model: { ...base.model, subs: [...base.model.subs, { anchors: base.model.subs[3].anchors.map((a) => ({ ...a, y: 60 })), closed: false }] } };
+    const s = groupSession({ ...drawn, objects: [1], selection: [{ sub: 4, i: 0 }, { sub: 4, i: 1 }] });
+    expect(s.model.groups).toEqual([[1, 2]]);
+    expect(s.model.subs[4]).toMatchObject({ owner: 2, paints: false });
+  });
+});
+
 describe("the keys", () => {
   const key = (k: string, shift = false) => modalKeyAction({ key: k, ctrlKey: true, metaKey: false, shiftKey: shift, altKey: false });
   it("Ctrl+G groups, Ctrl+Shift+G ungroups", () => {

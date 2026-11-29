@@ -7,6 +7,7 @@
 // its segments edit points again (gesture.ts `grab`). Pure.
 
 import type { EditorState, PointerInput } from "./gesture";
+import { groupRefs, matesOf } from "./groups";
 import { nearestOnSegment, type Hit } from "./hit";
 import { HIT_PX } from "./hitpx";
 import type { AnchorRef, PathModel, Pt, SubPath } from "./model";
@@ -52,20 +53,26 @@ export function linePressSub(s: EditSession, input: PointerInput, hit: Hit): num
 
 const hasRef = (list: readonly AnchorRef[], r: AnchorRef): boolean => list.some((x) => x.sub === r.sub && x.i === r.i);
 
-function withOwner(objects: readonly number[], owner: number | undefined, additive: boolean): number[] {
-  if (owner === undefined || objects.includes(owner)) return [...objects];
-  return additive ? [...objects, owner] : [owner];
+/** The objects after a press on object `owner` (with its group): kept when all are selected, added with Shift, else they alone. */
+function withOwner(s: EditSession, owner: number | undefined, additive: boolean): number[] {
+  const mates = owner === undefined ? [] : matesOf(s.model, owner);
+  if (mates.every((o) => s.objects.includes(o))) return [...s.objects];
+  return additive ? [...new Set([...s.objects, ...mates])] : mates;
 }
 
-/** The press on line `sub`: it becomes the selection (Shift adds it; an already picked line keeps the selection) and a drag is armed. */
+/**
+ * The press on line `sub`: it becomes the selection (Shift adds it; an already picked line keeps the selection) and a
+ * drag is armed. A line of a grouped object brings the whole group (2026-11-29).
+ */
 export function pressLine(st: EditorState, input: PointerInput, sub: number): EditorState {
   const s = st.session;
-  const line = s.model.subs[sub].anchors.map((_, i) => ({ sub, i }));
+  const owner = s.model.subs[sub].owner;
+  const line = groupRefs(s.model, owner) ?? s.model.subs[sub].anchors.map((_, i) => ({ sub, i }));
   const held = line.every((r) => hasRef(s.selection, r));
   const selection = held ? s.selection : input.shift ? [...s.selection, ...line.filter((r) => !hasRef(s.selection, r))] : line;
-  const objects = withOwner(s.objects, s.model.subs[sub].owner, input.shift);
+  const objects = withOwner(s, owner, input.shift);
   const first = s.model.subs[sub].anchors[0];
-  const drag = { kind: "anchors" as const, before: s.model, refs: selection, grab: line[0], start: input.p,
+  const drag = { kind: "anchors" as const, before: s.model, refs: selection, grab: { sub, i: 0 }, start: input.p,
     grabStart: { x: first.x, y: first.y }, minMove: HIT_PX.pull * input.unitsPerPx };
   return { ...st, session: { ...s, objects, selection, active: null }, drag };
 }

@@ -81,7 +81,7 @@ export function arrangeSession(source: string, s: EditSession, how: Arrange): Ed
 }
 
 /** Where a shape's whole element ends (its closing tag, when it has one). */
-function elementEnd(text: string, t: PathTag): number {
+export function elementEnd(text: string, t: PathTag): number {
   if (t.selfClosing) return t.end;
   const close = new RegExp(`</${t.kind}\\s*>`, "ig");
   close.lastIndex = t.end;

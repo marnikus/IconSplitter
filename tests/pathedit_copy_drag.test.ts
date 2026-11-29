@@ -1,7 +1,7 @@
 // pathedit_copy_drag.test.ts — edit mode (2026-11-06): Ctrl+C / Ctrl+V copy and
 // paste the selected anchors (each run of selected points along a line is one
-// piece; a fully selected closed shape stays closed; pasted a little offset,
-// selected, one undo step; the clipboard outlives the session, so it pastes
+// piece; a fully selected closed shape stays closed; pasted in the same place
+// (2026-11-29), selected, one undo step; the clipboard outlives the session, so it pastes
 // into the next SVG too). And a press on a LINE of the selection drags the
 // whole selection, like a press on one of its anchors.
 import { beforeEach, describe, expect, it } from "vitest";
@@ -34,14 +34,14 @@ describe("dragging the selection by a line", () => {
 });
 
 describe("copy and paste", () => {
-  it("Ctrl+C / Ctrl+V duplicates the selected run, offset and selected, in one undo step", () => {
+  it("Ctrl+C / Ctrl+V duplicates the selected run in the same place, selected, in one undo step", () => {
     let st = box(start("M0 0L10 0L20 0L30 0"), [-2, -2], [12, 2]); // anchors 0 and 1
     st = ctrl(st, "c");
     st = ctrl(st, "v");
     expect(st.session.model.subs).toHaveLength(2);
     const pasted = st.session.model.subs[1].anchors;
     expect(pasted).toHaveLength(2);
-    expect(pasted[0].x).toBeGreaterThan(0); // offset, not on top of the original
+    expect(pasted.map((a) => [a.x, a.y])).toEqual([[0, 0], [10, 0]]); // exactly where it was copied
     expect(st.session.selection).toEqual([{ sub: 1, i: 0 }, { sub: 1, i: 1 }]);
     expect(st.session.undo).toHaveLength(1);
   });

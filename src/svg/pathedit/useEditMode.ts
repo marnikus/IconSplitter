@@ -8,7 +8,7 @@ import { OVERLAY_STROKE_CSS } from "./overlaymarks";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { editorState, type EditorState } from "../../lib/pathedit/gesture";
 import { IDENTITY, invertAffine, MODEL_EXTRAS, multiplyAffine, type Affine, type PathModel } from "../../lib/pathedit/model";
-import { changedPreviewData, hasDirtyObjects, loadObjects, objectData, writeObjects } from "../../lib/pathedit/objects";
+import { addedData, changedPreviewData, hasDirtyObjects, loadObjects, writeObjects } from "../../lib/pathedit/objects";
 import { newSession, setTool, type Tool } from "../../lib/pathedit/session";
 import { arrangeSession, type Arrange } from "../../lib/pathedit/layers";
 import { liveOrder } from "./liveorder";
@@ -117,16 +117,21 @@ function flushLiveArtboard(root: ShadowRoot, sync: { current: PaintSync }, tags:
     if (t !== undefined) liveShape(root, t, d);
   }
   const model = p.st.session.model;
-  syncLook(root, tags.length, model, prev);
+  syncOrder(root, tags.length, model, prev);
+  syncLook(root, model, prev, p.matrices);
   sync.current = { painted: p.painted, source: p.source, model };
   drawEditOverlay(svg, p.st, { u: toPathSpace(svg, 0, 0)?.unitsPerPx ?? 1, anchorPx: p.anchorPx, guide: p.view === "thin" });
 }
 
-/** Puts the drawn shapes into the model's layer order and fills when they changed since the last paint. */
-function syncLook(root: ShadowRoot, count: number, model: PathModel, shown: PathModel | null): void {
+/** Puts the drawn shapes into the model's layer order when it changed since the last paint. */
+function syncOrder(root: ShadowRoot, count: number, model: PathModel, shown: PathModel | null): void {
   if (model.order !== shown?.order) liveOrder(root, count, model);
+}
+
+/** Shows the model's fills and the shapes it made, when they changed since the last paint. */
+function syncLook(root: ShadowRoot, model: PathModel, shown: PathModel | null, matrices: readonly Affine[]): void {
   const full = MODEL_EXTRAS.some((k) => k !== "order" && model[k] !== shown?.[k]);
-  if (full || (model.adds ?? []).length > 0) livePaint(root, model, (o) => objectData(model, o, IDENTITY), full);
+  if (full || (model.adds ?? []).length > 0) livePaint(root, model, (o) => addedData(model, o, matrices, 3), full);
 }
 
 /** Updates ONLY shapes whose SubPath references changed, then incrementally updates the overlay. */

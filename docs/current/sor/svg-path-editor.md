@@ -62,7 +62,7 @@ Two tools: **Select** (default) and **Draw**; switching keeps anchors and the se
   ○ above the box ([details](svg-path-editor-handles.md#rotate)).
 - **Ctrl+C / Ctrl+V** copy and paste the selected anchors (each run of selected
   points along a line = one piece; a fully selected closed shape stays closed;
-  pasted into the first selected object, nudged 5 %, selected, one undo step;
+  pasted in place as a new object; Ctrl+X cuts — [objects](svg-edit-objects.md);
   the clipboard outlives the session — `clipboard.ts`, `keys.ts`).
   A press on a **line of the selection** drags the whole selection.
 - Select: click selects / empty click deselects; drag moves an anchor, a handle

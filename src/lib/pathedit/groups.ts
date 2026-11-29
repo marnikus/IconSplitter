@@ -1,6 +1,10 @@
 // groups.ts — groups in edit mode (2026-11-28). Ctrl+G makes the selected
 // shapes one group; Ctrl+Shift+G dissolves the groups of the selected shapes.
-// A group is a selection unit: picking any member picks them all. It lives in
+// Anything picked can be grouped (2026-11-29): a line or filled piece picked
+// inside a bigger shape is first split off into an object of its own
+// (split.ts), a line drawn in no object becomes one.
+// A group is a selection unit: picking any member picks them all, with all
+// their points, so the group moves, scales and turns as one. It lives in
 // the session's model (`PathModel.groups`, always tidy: members sorted, groups
 // sorted, two members at least), so Undo restores it. Finish writes it as a
 // mark on each member's own element (`data-edit-group="<n>"`) — the elements
@@ -8,8 +12,9 @@
 // file's own <g> elements changes — and a file's marked shapes are groups
 // again when it is opened. Pure.
 
-import type { PathModel } from "./model";
+import type { AnchorRef, PathModel } from "./model";
 import { commit, type EditSession } from "./session";
+import { partsToRelease, pickedSubs, piecesOf, release } from "./split";
 import { cachedPathTags } from "./svgdoc";
 
 const MARK = "data-edit-group";
@@ -30,16 +35,30 @@ export function withMates(m: PathModel, objects: readonly number[]): number[] {
   return [...new Set(objects.flatMap((o) => matesOf(m, o)))];
 }
 
+/** Every point of the group object `owner` is in — what a pick of one member selects — or null when it is in none. */
+export function groupRefs(m: PathModel, owner: number | undefined): AnchorRef[] | null {
+  const mates = owner === undefined ? [] : matesOf(m, owner);
+  if (mates.length < 2) return null;
+  return m.subs.flatMap((s, sub) => (s.owner !== undefined && mates.includes(s.owner) ? s.anchors.map((_, i) => ({ sub, i })) : []));
+}
+
 const sameGroups = (a: readonly number[][], b: readonly number[][]): boolean => JSON.stringify(a) === JSON.stringify(b);
 
-/** Ctrl+G: the selected shapes (with the groups they are in) become one group. The same session when nothing changes. */
+/**
+ * Ctrl+G: everything picked (with the groups it is in) becomes one group; a
+ * piece picked inside a bigger shape is split off first. One undo step. The
+ * same session when fewer than two things are picked or nothing changes.
+ */
 export function groupSession(s: EditSession): EditSession {
-  const picked = withMates(s.model, s.objects);
+  const subs = piecesOf(s.model, pickedSubs(s)).flat();
+  const { model } = release(s.model, partsToRelease(s.model, subs, false));
+  const owners = [...new Set(subs.map((k) => model.subs[k].owner))].filter((o): o is number => o !== undefined);
+  const picked = withMates(model, owners);
   if (picked.length < 2) return s;
-  const now = s.model.groups ?? [];
+  const now = model.groups ?? [];
   const next = tidy([...now.filter((g) => !g.some((o) => picked.includes(o))), picked]);
-  if (sameGroups(now, next)) return s;
-  return { ...commit(s, { ...s.model, groups: next }), objects: picked };
+  if (model === s.model && sameGroups(now, next)) return s;
+  return { ...commit(s, { ...model, groups: next }), objects: picked };
 }
 
 /** Ctrl+Shift+G: every group a selected shape is in is dissolved; its shapes stay selected. */
