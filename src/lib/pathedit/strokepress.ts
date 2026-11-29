@@ -10,6 +10,7 @@ import type { EditorState, PointerInput } from "./gesture";
 import { groupRefs, matesOf } from "./groups";
 import { nearestOnSegment, type Hit } from "./hit";
 import { HIT_PX } from "./hitpx";
+import { pressAmong } from "./pickdrag";
 import type { AnchorRef, PathModel, Pt, SubPath } from "./model";
 import type { EditSession } from "./session";
 
@@ -77,5 +78,6 @@ export function pressLine(st: EditorState, input: PointerInput, sub: number): Ed
   const first = s.model.subs[sub].anchors[0];
   const drag = { kind: "anchors" as const, before: s.model, refs: selection, grab: { sub, i: 0 }, start: input.p,
     grabStart: { x: first.x, y: first.y }, minMove: HIT_PX.pull * input.unitsPerPx };
-  return { ...st, session: { ...s, objects, selection, active: null }, drag };
+  const out = { ...st, session: { ...s, objects, selection, active: null }, drag };
+  return held ? out : pressAmong(st, input, { sub, i: 0 }, out.session) ?? out; // one of several selected objects drags them all
 }

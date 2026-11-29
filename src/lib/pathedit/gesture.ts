@@ -25,6 +25,7 @@ import { rotateAnchors, rotateAngle, scaleAnchors, scaleFor, type Box, type BoxH
 import { boxCursorAt, boxTargetAt } from "./boxtarget";
 import { alongEdge, boxCenter, skewAngleFor, skewAnchors, skewedCorners, type SkewEdge } from "./skew";
 import { HIT_PX } from "./hitpx";
+import { afterPress, afterRelease, pressAmong } from "./pickdrag";
 import { linePressSub, pressLine } from "./strokepress";
 
 export interface PointerInput {
@@ -43,7 +44,7 @@ export interface PointerInput {
 }
 
 type Drag =
-  | { kind: "anchors"; before: PathModel; refs: AnchorRef[]; grab: AnchorRef; start: Pt; grabStart: Pt; minMove?: number }
+  | { kind: "anchors"; before: PathModel; refs: AnchorRef[]; grab: AnchorRef; start: Pt; grabStart: Pt; minMove?: number; /** The selection a release without a move makes (pickdrag.ts). */ still?: Pick<EditSession, "objects" | "selection"> }
   | { kind: "handle"; before: PathModel; base: PathModel; ref: AnchorRef; side: "in" | "out" }
   | { kind: "marquee"; start: Pt; objects: number[]; base: AnchorRef[]; mode: SelectMode }
   | DrawDrag
@@ -71,6 +72,8 @@ export interface EditorState {
   skewHint?: { angle: number; at: Pt; center: Pt; quad: Pt[] } | null;
   /** The last Alt + click that removed a segment: when it was and the session before it (an Alt + double-click undoes it). */
   lineCut?: { at: number; before: EditSession } | null;
+  /** The session at the press of a drag: a selection it changed is an undo step on release (pickdrag.ts). */
+  pickFrom?: EditSession;
 }
 
 export { HIT_PX } from "./hitpx"; // hit radii in screen pixels
@@ -115,7 +118,7 @@ const withSession = (st: EditorState, session: EditSession): EditorState => ({ .
 
 export function pointerDown(st: EditorState, input: PointerInput): EditorState {
   const next = pressDown(st, input);
-  return next.cutHint || next.cutRegionHint ? { ...next, cutHint: null, cutRegionHint: null } : next;
+  return afterPress(st.session, next.cutHint || next.cutRegionHint ? { ...next, cutHint: null, cutRegionHint: null } : next);
 }
 
 function pressDown(st: EditorState, input: PointerInput): EditorState {
@@ -146,8 +149,11 @@ function pressPaint(st: EditorState, s: EditSession, target: number | null, inpu
   const piece = input.shift ? null : paintedPieceAt(next, input.p, target);
   if (piece === null) return target === null ? null : withSession(st, next);
   const group = groupRefs(next.model, next.model.subs[piece[0].sub].owner); // a grouped shape drags its whole group
+  const alone = { ...next, selection: group ?? [], active: null };
+  const among = pressAmong(st, input, piece[0], alone); // one of several selected objects drags them all
+  if (among !== null) return among;
   const drag = { ...anchorDrag(next.model, group ?? piece, piece[0], input.p), minMove: HIT_PX.pull * input.unitsPerPx };
-  return { ...st, session: { ...next, selection: group ?? [], active: null }, drag };
+  return { ...st, session: alone, drag };
 }
 
 function selectDown(st: EditorState, input: PointerInput, hit: Hit): EditorState {
@@ -271,8 +277,8 @@ export function pointerMove(st: EditorState, input: PointerInput): EditorState {
 export function pointerUp(st: EditorState): EditorState {
   const d = st.drag;
   const cleared = { ...st, drag: null, snap: null, marquee: null, skewHint: null };
-  if (d === null || d.kind === "marquee") return cleared;
-  return { ...cleared, session: commit(st.session, st.session.model, d.before) };
+  if (d === null || d.kind === "marquee") return afterRelease(st, cleared);
+  return afterRelease(st, { ...cleared, session: commit(st.session, st.session.model, d.before) });
 }
 
 /** Ctrl + click on a line (2026-11-06): an anchor is inserted there (the shape is kept). */

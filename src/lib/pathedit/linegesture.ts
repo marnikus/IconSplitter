@@ -13,7 +13,7 @@ import type { AnchorRef, Pt } from "./model";
 import { removeSegment } from "./ops";
 import { cellHintAt, cutCellAt } from "./planarface";
 import { paintedSubAt } from "./region";
-import { commit, type EditSession } from "./session";
+import { commit, recordPick, type EditSession } from "./session";
 import { removeStretch, stretchAt, stretchPoints } from "./stretch";
 
 type SegmentHit = Extract<Hit, { kind: "segment" }>;
@@ -143,5 +143,5 @@ export function doubleClick(st: EditorState, input: PointerInput): EditorState {
   const sub = doubleClickSub(base.session, input);
   if (sub === null) return st; // nothing there: a removal, if any, stays
   const objects = includeOwner(base.session.objects, base.session.model.subs[sub]?.owner, input.shift);
-  return { ...base, session: { ...base.session, objects, selection: lineSelection(base, sub, input) } };
+  return { ...base, session: recordPick(st.session, { ...base.session, objects, selection: lineSelection(base, sub, input) }) };
 }

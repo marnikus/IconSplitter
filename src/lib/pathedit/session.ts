@@ -11,6 +11,9 @@ export type Tool = "select" | "draw" | "fill";
 export const MAX_SESSION_HISTORY = 50;
 function capped<T>(list: T[]): T[] { return list.slice(-MAX_SESSION_HISTORY); }
 
+/** A change of the selection alone, as an undo step (2026-11-29): the selection BEFORE it, made when `at` edits were on the undo stack. */
+export interface PickStep { at: number; objects: number[]; selection: AnchorRef[] }
+
 export interface EditSession {
   original: PathModel;
   model: PathModel;
@@ -24,6 +27,9 @@ export interface EditSession {
   activeStart?: number | null;
   /** The selected objects (icon paths): only their anchors are drawn and editable; all paths snap. */
   objects: number[];
+  /** The selection changes that can be undone / redone, in order with the edits (`PickStep.at`). */
+  picks?: PickStep[];
+  repicks?: PickStep[];
 }
 
 export function newSession(model: PathModel, objects: number[] = []): EditSession {
@@ -40,7 +46,31 @@ export function editableSub(s: EditSession, sub: number): boolean {
 export function commit(s: EditSession, next: PathModel, before: PathModel = s.model): EditSession {
   const model = keepOrder(s.model, next);
   if (toPathData(model, 4) === toPathData(before, 4) && sameOrder(model, before) && paintKey(model) === paintKey(before)) return { ...s, model };
-  return { ...s, model, undo: capped([...s.undo, before]), redo: [] };
+  return { ...s, model, undo: capped([...s.undo, before]), redo: [], ...noRepicks(s) };
+}
+
+/** A new step drops the selections that could be redone. */
+const noRepicks = (s: EditSession): Partial<EditSession> => ((s.repicks ?? []).length === 0 ? {} : { repicks: [] });
+
+const sameRefs = (a: readonly AnchorRef[], b: readonly AnchorRef[]): boolean => a.length === b.length && a.every((r, k) => r.sub === b[k].sub && r.i === b[k].i);
+const samePick = (a: EditSession, b: EditSession): boolean =>
+  a.objects.length === b.objects.length && a.objects.every((o, k) => o === b.objects[k]) && sameRefs(a.selection, b.selection);
+
+/**
+ * Selecting is part of undo (2026-11-29): when `after` differs from `before`
+ * only by what is selected — no edit, no undo / redo in between — the old
+ * selection goes on the undo history as a step of its own.
+ */
+export function recordPick(before: EditSession, after: EditSession): EditSession {
+  const steps = (s: EditSession): number => s.undo.length * 1000 + (s.picks ?? []).length;
+  if (after.model !== before.model || steps(after) !== steps(before) || samePick(before, after)) return after;
+  const picks = capped([...(after.picks ?? []), { at: after.undo.length, objects: before.objects, selection: before.selection }]);
+  return { ...after, picks, repicks: [] };
+}
+
+/** The session with the selection of `step`, and the step that takes it back again. */
+function repicked(s: EditSession, step: PickStep): { session: EditSession; back: PickStep } {
+  return { session: { ...s, objects: step.objects, selection: step.selection, active: null }, back: { at: step.at, objects: s.objects, selection: s.selection } };
 }
 
 /**
@@ -49,7 +79,7 @@ export function commit(s: EditSession, next: PathModel, before: PathModel = s.mo
  * always recorded as one undo step.
  */
 export function record(s: EditSession, next: PathModel): EditSession {
-  return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [] };
+  return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [], ...noRepicks(s) };
 }
 
 /** An edit builds its model from the subpaths alone: the layer order the session had stays (2026-11-27). */
@@ -79,12 +109,22 @@ export function preview(s: EditSession, model: PathModel): EditSession {
 }
 
 export function undoSession(s: EditSession): EditSession {
+  const pick = s.picks?.at(-1);
+  if (pick !== undefined && pick.at >= s.undo.length) { // the selection changed after the last edit: that goes back first
+    const { session, back } = repicked(s, pick);
+    return { ...session, picks: s.picks?.slice(0, -1), repicks: [...(s.repicks ?? []), back] };
+  }
   const prev = s.undo[s.undo.length - 1];
   if (prev === undefined) return s;
   return { ...s, model: prev, undo: s.undo.slice(0, -1), redo: capped([...s.redo, s.model]), selection: [], active: null };
 }
 
 export function redoSession(s: EditSession): EditSession {
+  const pick = s.repicks?.at(-1);
+  if (pick !== undefined && (pick.at <= s.undo.length || s.redo.length === 0)) { // a selection made before the next edit to redo
+    const { session, back } = repicked(s, pick);
+    return { ...session, repicks: s.repicks?.slice(0, -1), picks: [...(s.picks ?? []), back] };
+  }
   const next = s.redo[s.redo.length - 1];
   if (next === undefined) return s;
   return { ...s, model: next, redo: s.redo.slice(0, -1), undo: capped([...s.undo, s.model]), selection: [], active: null };

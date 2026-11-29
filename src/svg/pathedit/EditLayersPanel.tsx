@@ -10,6 +10,7 @@ import type { EditorState } from "../../lib/pathedit/gesture";
 import { layerRows, layerTree, objectThumb, ownersUnder, selectOwners, type LayerNode, type Thumb } from "../../lib/pathedit/layertree";
 import type { PathModel, SubPath } from "../../lib/pathedit/model";
 import { sameSubRefs, subsByOwner } from "../../lib/pathedit/objects";
+import { recordPick } from "../../lib/pathedit/session";
 
 interface PanelProps {
   testid: string;
@@ -71,7 +72,7 @@ export default function EditLayersPanel({ testid, source, st, setSt }: PanelProp
   const rows = useMemo(() => (model === null ? [] : layerRows(layerTree(source, model))), [source, model]);
   const picked = new Set(st?.session.objects ?? []);
   const thumbOf = useThumbs(source, model, st?.drag === null);
-  const pick = (node: LayerNode, additive: boolean) => { if (st !== null) setSt({ ...st, session: selectOwners(st.session, ownersUnder(node), additive) }); };
+  const pick = (node: LayerNode, additive: boolean) => { if (st !== null) setSt({ ...st, session: recordPick(st.session, selectOwners(st.session, ownersUnder(node), additive)) }); };
   return (
     <aside className="svg-edit-layers" data-testid={`${testid}-layers`} aria-label="Layers">
       <div className="svg-edit-layers-head">Layers</div>

@@ -8,7 +8,7 @@ import { copyPieces, cutPieces, pastePieces } from "./clipboard";
 import type { EditorState } from "./gesture";
 import { ownersOf, type PathModel, type SubPath } from "./model";
 import { breakAtAnchors, deleteAnchors, moveAnchors } from "./ops";
-import { commit, keepOrder, redoSession, undoSession, type EditSession } from "./session";
+import { commit, keepOrder, recordPick, redoSession, undoSession, type EditSession } from "./session";
 
 const withSession = (st: EditorState, session: EditSession): EditorState => ({ ...st, session });
 
@@ -105,8 +105,13 @@ const CTRL_KEYS: Record<string, (s: EditSession, shift: boolean) => EditSession>
 };
 const PLAIN_KEYS: Record<string, (s: EditSession) => EditSession> = { delete: removeSelected, backspace: removeSelected, escape };
 
-/** Keys: what they did, whether the editor used them, and whether Enter asked to finish. */
+/** Keys: what they did, whether the editor used them, and whether Enter asked to finish. A key that changes only the selection (Esc, Ctrl+A) is an undo step. */
 export function keyDown(st: EditorState, k: KeyInput): { state: EditorState; handled: boolean; finish: boolean } {
+  const r = pressKey(st, k);
+  return r.state.session === st.session ? r : { ...r, state: withSession(r.state, recordPick(st.session, r.state.session)) };
+}
+
+function pressKey(st: EditorState, k: KeyInput): { state: EditorState; handled: boolean; finish: boolean } {
   const key = k.key.toLowerCase();
   const nudged = arrowKey(st, k, key);
   if (nudged !== null) return { state: nudged, handled: true, finish: false };

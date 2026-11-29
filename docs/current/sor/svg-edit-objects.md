@@ -25,6 +25,8 @@ point (lines drawn in no object too).
 | A pick of one group member (click on its fill or line, box) selects every member with all their points, so the group moves, scales and turns as one; double-click still picks a single piece | `groups.ts` `groupRefs`; `gesture.ts`, `strokepress.ts` |
 | **Ctrl+] / Ctrl+[** (Shift: front / back) arrange EVERYTHING picked among its siblings: whole objects, objects the session made, and a line or piece picked inside a bigger object — that one is split off first and moves alone. Nothing to pass = nothing changes (no split) | `layers.ts` `arrangeSession`, `siblings`, `restacked` |
 | A plain click on a line selects that line's object alone — other selected objects' points go; Shift adds; a press on what is already selected drags it | `strokepress.ts` `withOwner` |
+| A press on one of SEVERAL selected objects — the middle of its fill, or its line — drags them all (one undo step); released without a move, it selects that object alone. Shift+press still takes it out | `pickdrag.ts` `pressAmong`, `afterRelease` |
+| **Selecting is part of undo**: a change of the selection alone (click, Shift+click, box, Esc, Ctrl+A, double-click, a row of the Layers list) is a step of its own. Ctrl+Z takes back the selection made after the last edit before that edit; redo walks forward the same way; a new step drops what could be redone | `session.ts` `recordPick`, `undoSession`, `redoSession` (`EditSession.picks`, `.repicks`) |
 | Each button says what it did, or why it did nothing | `useEditShapes.ts` `SAID`, handle `<id>-shapes-note` |
 
 ## Model and file
