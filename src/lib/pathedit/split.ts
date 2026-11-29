@@ -52,10 +52,11 @@ export function piecesOf(m: PathModel, subs: readonly number[]): number[][] {
   return out;
 }
 
-/** A line drawn in no object is written like the file's first line shape, else its first shape. */
+/** A line drawn in no object is written like the file's first line shape, else its first shape with a line, else its first shape. */
 function defaultLike(m: PathModel): number | undefined {
   const count = m.count ?? 0;
-  const line = m.subs.find((s) => s.owner !== undefined && s.owner < count && s.paints === false);
+  const ofFile = m.subs.filter((s) => s.owner !== undefined && s.owner < count);
+  const line = ofFile.find((s) => s.paints === false) ?? ofFile.find((s) => (s.halfStroke ?? 0) > 0);
   return line?.owner ?? (count > 0 ? 0 : undefined);
 }
 

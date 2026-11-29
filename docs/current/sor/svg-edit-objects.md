@@ -54,8 +54,11 @@ point (lines drawn in no object too).
   is saved; then it is an ordinary shape.
 - Objects trade places only inside their parent element (a `<g>`); a Fill-tool
   shape is a child of the root `<svg>` and is arranged among the root's children.
-- A line drawn with no object selected is written only once Combine or Group
-  made it part of an object; it is then drawn like the file's first line shape.
+- **Draw, a new line** (`drawgesture.ts` `lineObject`, `asObject`): it goes
+  into the first selected object that draws a line; with none (nothing
+  selected, or only fills) it becomes an object of its own at the first click,
+  selected with the others and drawn like the file's first line shape (a file
+  with no line shape: like its first shape, so a line may not show there).
 - Pasting into another SVG with nothing selected draws the piece like that
   file's first line shape.
 
@@ -64,4 +67,4 @@ point (lines drawn in no object too).
 `<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`, `<id>-isolate`.
 Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
 `pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`, `pathedit_layer_order.test.ts`,
-`pathedit_select_undo.test.ts`, `pathedit_isolate.test.tsx`.
+`pathedit_select_undo.test.ts`, `pathedit_isolate.test.tsx`, `pathedit_draw_empty.test.tsx`.

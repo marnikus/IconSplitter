@@ -5,7 +5,10 @@
 // from it — either end, of any path. While drawing, a press on the active line's
 // other end closes it; on another open line's end joins the two. A held drag on
 // the end picked up, closed or joined pulls a smooth pair there too. Each press
-// and its drag is ONE undo step (released in gesture.ts `pointerUp`). Pure.
+// and its drag is ONE undo step (released in gesture.ts `pointerUp`). A NEW line
+// goes into the first selected object that draws a line; with none (nothing
+// selected, or only fills) it becomes an object of its own, drawn like the
+// file's first line (2026-11-29) — so it is always seen and written. Pure.
 
 import type { EditorState, PointerInput } from "./gesture";
 import type { Hit } from "./hit";
@@ -13,6 +16,7 @@ import { radii } from "./hitof";
 import type { AnchorRef, PathModel } from "./model";
 import { addAnchor, closeSubpath, insertOnSegment, joinSubpaths, prependAnchor, reverseSub } from "./ops";
 import { commit, preview, type EditSession } from "./session";
+import { release } from "./split";
 
 /** The draw drag: `base` is the model at the press, `back` = the line is drawn backwards from its first anchor. */
 export interface DrawDrag { kind: "draw"; before: PathModel; base: PathModel; ref: AnchorRef; back?: boolean }
@@ -87,14 +91,28 @@ function drawOnAnchor(st: EditorState, ref: AnchorRef): EditorState {
   return joinAt(st, ref) ?? { ...st, session: { ...s, selection: [ref] } };
 }
 
+/** The selected object a NEW line goes into: the first one that draws a line (a fill would hide it). */
+function lineObject(s: EditSession): number | undefined {
+  const m = s.model;
+  return s.objects.find((o) => !(m.nostroke ?? []).includes(o) && m.subs.some((x) => x.owner === o && (x.halfStroke ?? 0) > 0));
+}
+
+/** A line in no object becomes an object of its own (split.ts `release`), selected with the others. */
+function asObject(s: EditSession, model: PathModel, sub: number): { model: PathModel; objects: number[] } {
+  if (model.subs[sub].owner !== undefined) return { model, objects: s.objects };
+  const made = release(model, [[sub]]);
+  return { model: made.model, objects: [...s.objects, ...made.owners] };
+}
+
 /** A new anchor on the active line's growing end (or a new line); a held drag then pulls its smooth pair. */
 function addAt(st: EditorState, input: PointerInput): EditorState {
   const s = st.session;
   const back = drawsAtStart(s);
-  const owner = s.active === null ? s.objects[0] : s.model.subs[s.active]?.owner;
+  const owner = s.active === null ? lineObject(s) : s.model.subs[s.active]?.owner;
   const added = back ? prependAnchor(s.model, s.active as number, input.p) : addAnchor(s.model, s.active, input.p, owner);
-  const session = { ...preview(s, added.model), active: added.ref.sub, activeStart: back ? added.ref.sub : null, selection: [added.ref] };
-  return { ...st, session, drag: drawDrag(s.model, added.model, added.ref, back) };
+  const made = asObject(s, added.model, added.ref.sub);
+  const session = { ...preview(s, made.model), objects: made.objects, active: added.ref.sub, activeStart: back ? added.ref.sub : null, selection: [added.ref] };
+  return { ...st, session, drag: drawDrag(s.model, made.model, added.ref, back) };
 }
 
 export function drawDown(st: EditorState, input: PointerInput, hit: Hit): EditorState {
