@@ -26,3 +26,7 @@ Owner: `src/lib/svgBuilder/padsides.ts` (`padOf`, `withPadSide`, `foldPad`, `par
 - Saved with the look (templates, artboards, preset JSON) like every artboard value.
 
 Tests: `tests/svg_builder_stage_nav.test.ts` (zoom math), `tests/svg_builder_workspace.test.tsx` (wheel/pan through Workbench), `tests/svg_builder_parity.test.ts` (layout-only preset), `tests/svg_builder_padsides.test.ts` + `tests/svg_builder_quickedit.test.tsx` (padding per side).
+
+## Icon folder button (2026-11-30)
+
+An icon's quick toolbar has **📂** (`builder-quick-icon-folder`) beside ✎: it shows that icon's SVG file in its folder in Explorer through the local helper and copies the path (`actions/location.ts` `openIconLocation`, the shared `ui/locate` reveal). Without the helper or the opened folder's full path, the path is copied and the toast says why.

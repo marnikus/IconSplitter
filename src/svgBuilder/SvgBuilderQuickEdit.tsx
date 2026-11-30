@@ -124,8 +124,10 @@ function RebalancePanel({ b }: { b: BuilderApi }) {
 function IconEditButton({ b, el }: { b: BuilderApi; el: Element }) {
   const id = el.getAttribute("data-asset-id") ?? el.closest("[data-asset-id]")?.getAttribute("data-asset-id") ?? null;
   if (id === null) return null;
-  return <button type="button" className="bld-quick-btn" data-testid="builder-quick-edit-icon" title="Edit this icon's shapes (Generate SVG's editor)"
-    aria-label="Edit this icon" onClick={() => b.actions.openIconEditor(id)}>✎</button>;
+  return <><button type="button" className="bld-quick-btn" data-testid="builder-quick-edit-icon" title="Edit this icon's shapes (Generate SVG's editor)"
+    aria-label="Edit this icon" onClick={() => b.actions.openIconEditor(id)}>✎</button>
+  <button type="button" className="bld-quick-btn" data-testid="builder-quick-icon-folder" title="Show this icon's SVG file in its folder in Explorer (the path is copied too)"
+    aria-label="Open this icon's folder" onClick={() => b.actions.openIconLocation(id)}>📂</button></>;
 }
 
 function QuickBar({ b, kind, panel, el, toggle }: { b: BuilderApi; kind: QuickKind; panel: Panel; el: Element; toggle: (p: Exclude<Panel, null>) => void }) {

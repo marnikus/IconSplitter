@@ -7,6 +7,7 @@
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { revealPath } from "../../ui/locate";
 import { probePath } from "../../lib/fs";
+import { boundRootPathInfo } from "../../lib/knownroots";
 import { seedArtboardFolder } from "./sheetexport";
 import { ensureSheetsParent, sheetsRoot, sheetsRootPath } from "./sheetsroot";
 import { writeTemplateFolder } from "./templatefolder";
@@ -57,6 +58,22 @@ async function openLocation(get: () => BuilderActionContext): Promise<void> {
   await revealPath({ folder: root === "" ? rel : explorerPathOf(root, rel), say: ctx.say });
 }
 
-export function locationActions(get: () => BuilderActionContext): Pick<BuilderActions, "openLocation"> {
-  return { openLocation: () => { void openLocation(get); } };
+/** An icon's SVG file and its folder (2026-11-30): full paths when the opened folder's path is known, else relative. */
+export function iconPlaceOf(rootPath: string, svgPath: string): { folder: string; file: string } {
+  const at = svgPath.lastIndexOf("/");
+  const dir = at < 0 ? "" : svgPath.slice(0, at);
+  if (rootPath === "") return { folder: dir, file: svgPath };
+  return { folder: dir === "" ? rootPath.replace(/[\\/]+$/, "") : explorerPathOf(rootPath, dir), file: explorerPathOf(rootPath, svgPath) };
+}
+
+/** 📂 on an icon of the artboard: its SVG file shown in its folder in Explorer (path copied too). */
+async function openIconLocation(ctx: BuilderActionContext, id: string): Promise<void> {
+  const asset = ctx.assets.find((a) => a.id === id);
+  if (asset === undefined) return ctx.say("That icon is no longer in the library", true);
+  const root = ctx.model.root === null ? "" : boundRootPathInfo(ctx.model.root).path;
+  await revealPath({ ...iconPlaceOf(root, asset.svgPath), say: ctx.say });
+}
+
+export function locationActions(get: () => BuilderActionContext): Pick<BuilderActions, "openLocation" | "openIconLocation"> {
+  return { openLocation: () => { void openLocation(get); }, openIconLocation: (id) => { void openIconLocation(get(), id); } };
 }

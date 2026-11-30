@@ -189,6 +189,8 @@ export interface BuilderActions {
   setAutoRegister: (on: boolean) => void;
   /** 📂 Location (2026-11-16): the open artboard's / edited template's folder in Explorer, through the helper. */
   openLocation: () => void;
+  /** 📂 on an icon: its SVG file in its folder, in Explorer. */
+  openIconLocation: (id: string) => void;
   /** The artboard icon editor (2026-11-15): open it on an icon, close it. */
   openIconEditor: (id: string | null) => void;
   /** An artboard row's metadata editor (2026-11-15): edit its fields, ✓ Accept re-validates; saved into that artboard. */
