@@ -2,6 +2,8 @@
 // (2026-11-06; own hook 2026-11-10): nothing changed → go at once; changes → ask
 // Save / Discard / Stay; Ctrl+Shift+S saves, approves and goes; Ctrl+Shift+X
 // discards, declines and goes; Finish hands the rewritten file to the caller.
+// With "Save changes after edit" on (2026-11-30) a move never asks: the changes
+// are saved already, so they go with it.
 
 import { useCallback, useState } from "react";
 import type { EditNav } from "./useEditMode";
@@ -16,7 +18,7 @@ export interface RowMoves {
   finish: () => void;
 }
 
-export function useRowMoves(a: { nav?: EditNav; onFinish: (markup: string) => void }, markup: () => string | null): RowMoves {
+export function useRowMoves(a: { nav?: EditNav; onFinish: (markup: string) => void; autosave?: boolean }, markup: () => string | null): RowMoves {
   const [leave, setLeave] = useState<1 | -1 | null>(null);
   const go = useCallback((dir: 1 | -1, mode: GoMode) => {
     const nav = a.nav;
@@ -26,9 +28,9 @@ export function useRowMoves(a: { nav?: EditNav; onFinish: (markup: string) => vo
     if (!(dir === 1 ? nav.canNext : nav.canPrev)) return;
     const out = markup();
     if (out === null || mode === "discard") nav.onGo(dir, null);
-    else if (mode === "save") nav.onGo(dir, out);
+    else if (mode === "save" || a.autosave === true) nav.onGo(dir, out);
     else setLeave(dir);
-  }, [a.nav, markup]);
+  }, [a.nav, a.autosave, markup]);
   const finish = useCallback(() => { const out = markup(); if (out !== null) a.onFinish(out); }, [markup, a]);
   const resolveLeave = useCallback((choice: "save" | "discard" | "stay") => {
     const dir = leave;

@@ -2305,6 +2305,10 @@
 .svg-edit-layer-name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .svg-edit-layer-badge { flex: none; padding: 0 4px; border-radius: 3px; font-size: 10px; color: var(--v2-muted); border: 1px solid var(--v2-border, #2c3140); }
 
+/* "Save changes after edit" (2026-11-30): the checkbox after the Layers button, and how the last write went. */
+.svg-edit-autosave { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.svg-edit-autosave .failed { color: #ff8a8a; }
+
 /* Isolate mode (the key 0, 2026-11-29): a light red background, 5 % of the colour, on the surface and on the artboard
    (an inset shadow: it paints over the chosen background and under the art). */
 .svg-edit-surface.isolating { background: rgb(255 64 64 / 5%); }

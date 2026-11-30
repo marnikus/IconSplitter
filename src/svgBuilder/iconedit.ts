@@ -35,6 +35,23 @@ export async function saveIconEdit(a: SaveIconEditArgs): Promise<boolean> {
   return true;
 }
 
+/** "Save changes after edit": the icon's file is written and the sheet redrawn; nothing is recorded yet. */
+export async function autosaveIconEdit(svgPath: string, markup: string): Promise<boolean> {
+  const b = live;
+  const root = b?.root() ?? null;
+  if (b === null || root === null) return false;
+  try { await writeSvgMarkup(root, svgPath, markup); } catch { return false; }
+  b.written(svgPath, markup);
+  return true;
+}
+
+/** One history entry for an icon edit that is written already (an autosaved session). */
+export function recordIconEdit(a: SaveIconEditArgs): void {
+  if (a.before === a.after) return;
+  a.push({ type: "builderSvgEdit", label: `Edit icon ${a.label}`, origin: getAppState().tab, ids: [a.id],
+    before: { svgPath: a.svgPath, markup: a.before }, after: { svgPath: a.svgPath, markup: a.after } });
+}
+
 function sideOf(value: unknown): IconEditSide | null {
   if (typeof value !== "object" || value === null) return null;
   const v = value as Record<string, unknown>;

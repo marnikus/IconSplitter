@@ -9,7 +9,8 @@ import AiSourcePanel from "../svg/pathedit/AiSourcePanel";
 import { useImageUrl } from "../svg/useimageurl";
 import { useOptionalHistory } from "../state/HistoryProvider";
 import { placedOnly } from "../lib/svgBuilder/slots";
-import { saveIconEdit } from "./iconedit";
+import { autosaveIconEdit, recordIconEdit, saveIconEdit } from "./iconedit";
+import { useAutosaveSession } from "../svg/pathedit/useEditAutosave";
 import type { BuilderApi } from "./useSvgBuilder";
 
 /** The icon's AI source image beside its SVG: `<stem>.png`. */
@@ -21,6 +22,16 @@ export default function SvgBuilderIconEditor({ b }: { b: BuilderApi }) {
   return <IconEditorBody key={id} b={b} id={id} />;
 }
 
+type IconFile = Pick<Parameters<typeof recordIconEdit>[0], "id" | "svgPath" | "label" | "push">;
+
+/** "Save changes after edit" on this icon's file: written at once, one undo step when the icon is left. */
+function useIconAutosave(svg: string | undefined, file: IconFile | null) {
+  return useAutosaveSession(svg, {
+    write: (markup) => (file === null ? Promise.resolve(false) : autosaveIconEdit(file.svgPath, markup)),
+    record: (before, after) => { if (file !== null) recordIconEdit({ ...file, before, after }); },
+  });
+}
+
 function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
   const hist = useOptionalHistory();
   const rootRef = useMemo(() => ({ current: b.root }), [b.root]);
@@ -30,22 +41,23 @@ function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
   const ids = [...new Set(placedOnly(b.checked))];
   const at = ids.indexOf(id);
   const close = () => b.actions.openIconEditor(null);
-  const save = async (markup: string) => asset !== null && svg !== undefined && hist !== null
-    && saveIconEdit({ id, svgPath: asset.svgPath, label: asset.label, before: svg, after: markup, push: hist.push });
+  const auto = useIconAutosave(svg, asset === null || hist === null ? null : { id, svgPath: asset.svgPath, label: asset.label, push: hist.push });
+  const save = async (markup: string) => auto.save(markup) ?? (markup === svg || (asset !== null && svg !== undefined && hist !== null
+    && saveIconEdit({ id, svgPath: asset.svgPath, label: asset.label, before: svg, after: markup, push: hist.push })));
   const onGo = (dir: 1 | -1, markup: string | null) => {
     const to = ids[at + dir];
     void (async () => {
-      if (markup !== null && markup !== svg && !(await save(markup))) return; // a failed write keeps the editor open
+      if (!(await (markup === null ? auto.discard() : save(markup)))) return; // a failed write keeps the editor open
       if (to !== undefined) b.actions.openIconEditor(to);
     })();
   };
   const label = asset === null ? id : `${asset.label} SVG v${asset.version}`;
   return <div className="svg-edit-modal" role="dialog" aria-modal="true" aria-label={`Edit ${label}`} data-testid="builder-icon-editor">
-    {asset === null || svg === undefined
+    {asset === null || auto.source === null
       ? <div className="svg-edit-waiting"><p>{asset === null ? "This icon is no longer in the library." : "Reading the SVG…"}</p>
         <button type="button" className="svg-edit-cancel" data-testid="builder-icon-editor-close" onClick={close}>Close</button></div>
-      : <SvgPathEditor source={svg} testid={`builder-icon-edit-${id}`} label={label}
-          onFinish={(m) => { void (m === svg ? Promise.resolve(true) : save(m)).then((ok) => { if (ok) close(); }); }} onCancel={close}
+      : <SvgPathEditor source={auto.source} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.autosave}
+          onFinish={(m) => { void save(m).then((ok) => { if (ok) close(); }); }} onCancel={close}
           nav={{ canPrev: at > 0, canNext: at >= 0 && at < ids.length - 1, position: `${at + 1} / ${ids.length} · ${label}`, onGo }}
           aside={<AiSourcePanel url={aiUrl} name={asset.label} testid="builder-icon-edit-ai" />} />}
   </div>;

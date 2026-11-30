@@ -2,13 +2,16 @@
 // modal for the whole tab, opened by a row's ✎ Edit, on the row the store
 // names. ← / → (and the side arrows) open the previous / next editable row in
 // the list's order at once — after Save writes the current one when asked.
-// Finish writes and closes; Cancel closes and drops the session.
+// Finish writes and closes; Cancel closes and drops the session. With "Save
+// changes after edit" on, every change is written at once and the row's whole
+// session is one undo step once it is left (useEditAutosave.ts).
 
 import { memo, useEffect, useMemo } from "react";
 import type { DirHandleLike } from "../../lib/fs";
 import { getAppState, patchSvg } from "../../state/appstore";
 import { previewTargetOf } from "../rowmodel";
-import { finishSvgEdit, reviewEditedSvg, type EditedSvgDecision } from "../svgedit";
+import { autosaveSvgEdit, finishSvgEdit, recordSvgEdit, reviewEditedSvg, type EditedSvgDecision } from "../svgedit";
+import { useAutosaveSession } from "./useEditAutosave";
 import type { SvgRow } from "../types";
 import { useSvgText } from "../usesvgtext";
 import { closeSvgEditor, openSvgEditor, useSvgEditorId } from "./editmodalstore";
@@ -53,15 +56,24 @@ function useEditedRow({ id, rows, rootRef, rootToken }: SvgEditModalProps & { id
   return { ...navInfo, target, svg, aiUrl, label };
 }
 
+/** "Save changes after edit" on this row's file: written at once, one undo step when the row is left. */
+function useRowAutosave(svg: string | null, file: { id: string; svgPath: string; label: string }) {
+  return useAutosaveSession(svg, {
+    write: (markup) => (file.svgPath === "" ? Promise.resolve(false) : autosaveSvgEdit(file.svgPath, markup)),
+    record: (before, after) => recordSvgEdit({ ...file, before, after }),
+  });
+}
+
 function ModalBody(p: SvgEditModalProps & { id: string }) {
   const { id, rows } = p;
   const { idx, row, target, svg, aiUrl, label, prev, next } = useEditedRow(p);
-  const save = async (markup: string) => (row !== null && target !== null && svg !== null
+  const auto = useRowAutosave(svg, { id, svgPath: target?.svgPath ?? "", label });
+  const save = async (markup: string) => auto.save(markup) ?? (row !== null && target !== null && svg !== null
     ? finishSvgEdit({ id, svgPath: target.svgPath, label, before: svg, after: markup }) : false);
   const onGo = (dir: 1 | -1, markup: string | null, decision?: EditedSvgDecision) => {
     const to = dir === 1 ? next : prev;
     void (async () => {
-      if (markup !== null && !(await save(markup))) return;
+      if (!(await (markup === null ? auto.discard() : save(markup)))) return;
       if (decision !== undefined && row !== null && !(await reviewEditedSvg(id, row.review, decision, label))) return;
       if (to !== null) openSvgEditor(to.source.id);
       else if (decision !== undefined) closeSvgEditor();
@@ -70,9 +82,9 @@ function ModalBody(p: SvgEditModalProps & { id: string }) {
   const position = `${idx + 1} / ${rows.length} · ${label}`;
   return (
     <div className="svg-edit-modal" role="dialog" aria-modal="true" aria-label={`Edit ${label}`} data-testid="svg-edit-modal">
-      {svg === null || row === null
+      {auto.source === null || row === null
         ? <ModalWaiting missing={row === null} />
-        : <SvgPathEditor source={svg} testid={`svg-edit-${id}`} label={label}
+        : <SvgPathEditor source={auto.source} testid={`svg-edit-${id}`} label={label} onAutoSave={auto.autosave}
             onFinish={(m) => { void save(m).then((ok) => { if (ok) closeSvgEditor(); }); }} onCancel={closeSvgEditor}
             nav={{ canPrev: prev !== null, canNext: next !== null, position, onGo }}
             aside={<AiSourcePanel url={aiUrl} name={row.source.name} testid="svg-edit-ai" />} />}

@@ -26,6 +26,7 @@ import { clearEditOverlay, drawEditOverlay } from "./editoroverlay";
 import { modalKeyAction, type ModalAction } from "./hotkeys";
 import { cutIntoSession, useEditorTailCut, type EditorTailCut } from "./useEditorTailCut";
 import { useRowMoves } from "./useRowMoves";
+import { useAutosave, type Autosave } from "./useEditAutosave";
 import { toPathSpace, useEditorInput } from "./useEditorInput";
 import { usePreviewZoom, type PreviewZoom } from "../../ui/usePreviewZoom";
 
@@ -176,6 +177,8 @@ export interface EditModeArgs {
   source: string;
   html: string;
   onFinish: (markup: string) => void;
+  /** The host's writer for "Save changes after edit"; absent = this editor cannot save by itself. */
+  onAutoSave?: (markup: string) => Promise<boolean>;
   nav?: EditNav;
 }
 
@@ -197,6 +200,8 @@ export interface EditMode {
   shapes: EditShapes;
   /** Enters isolate mode on the selected objects, or leaves it (the key 0). */
   isolate: () => void;
+  /** "Save changes after edit": is it offered, on, and how the last write went. */
+  autosave: Autosave;
 }
 
 export function useEditMode(a: EditModeArgs): EditMode {
@@ -213,7 +218,8 @@ export function useEditMode(a: EditModeArgs): EditMode {
     if (st !== null) setSt(cutIntoSession(st, loadObjects(text, matrices.current)));
   }, [st, setSt, matrices]);
   const cut = useEditorTailCut({ host: a.host, getCurrent, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
-  const { leave, resolveLeave, go, finish } = useRowMoves(a, markup);
+  const autosave = useAutosave({ st, source: a.source, text: () => (dirty ? markup() : a.source), save: a.onAutoSave });
+  const { leave, resolveLeave, go, finish } = useRowMoves({ nav: a.nav, onFinish: a.onFinish, autosave: autosave.on }, markup);
   const toggleView = useCallback(() => setView((v) => (v === "thin" ? "preset" : "thin")), []);
   const arrange = useCallback((how: Arrange) => { if (st !== null) setSt({ ...st, session: arrangeSession(a.source, st.session, how) }); }, [st, setSt, a.source]);
   const fill = useEditFill(a.source, st, setSt);
@@ -222,7 +228,7 @@ export function useEditMode(a: EditModeArgs): EditMode {
   useDimLocked(a.host, st, painted);
   const onKey = useModeKeys({ leave, resolveLeave, go, toggleView, st, setSt, cut, arrange, shapes, isolate });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
-  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes, isolate };
+  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes, isolate, autosave };
 }
 
 interface KeyParts {

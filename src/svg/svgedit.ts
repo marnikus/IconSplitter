@@ -111,6 +111,22 @@ export async function finishSvgEdit(a: FinishArgs): Promise<boolean> {
   return true;
 }
 
+/** "Save changes after edit": the file is written, nothing is recorded yet (`recordSvgEdit` does that once, when the image is left). */
+export async function autosaveSvgEdit(svgPath: string, markup: string): Promise<boolean> {
+  const root = live?.root() ?? null;
+  if (root === null) return false;
+  try { await writeSvgMarkup(root, svgPath, markup); return true; } catch { return false; }
+}
+
+/** One history entry for an edit that is written already (an autosaved session): opened text → last written text. */
+export function recordSvgEdit(a: FinishArgs): void {
+  if (live === null || a.before === a.after) return;
+  live.push({
+    type: "svgEdit", label: `Edit ${a.label}`, origin: getAppState().tab, ids: [a.id],
+    before: { svgPath: a.svgPath, markup: a.before }, after: { svgPath: a.svgPath, markup: a.after },
+  });
+}
+
 export type EditedSvgDecision = "approved" | "declined";
 
 /**

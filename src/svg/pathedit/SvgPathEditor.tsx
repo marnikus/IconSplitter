@@ -3,7 +3,8 @@
 // stroke switch, which row this is, Finish edit, Cancel), the ‹ › arrows on the
 // artboard's sides (previous / next SVG), and the hotkey legend at the bottom.
 // The logic lives in useEditMode; nothing is written here: Finish and "save &
-// go" hand the rewritten file text to the caller.
+// go" hand the rewritten file text to the caller — and so does "Save changes
+// after edit" (the checkbox after Layers, 2026-11-30) after every change.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { EditorState } from "../../lib/pathedit/gesture";
@@ -33,6 +34,8 @@ export interface SvgPathEditorProps {
   /** The rewritten file text — only the changed shapes differ. */
   onFinish: (markup: string) => void;
   onCancel: () => void;
+  /** "Save changes after edit": writes the artwork as it is now; absent = the checkbox is not offered. */
+  onAutoSave?: (markup: string) => Promise<boolean>;
   nav?: EditNav;
   /** Shown to the left of the artboard, outside it (the AI source panel). */
   aside?: ReactNode;
@@ -71,7 +74,7 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
   const margin = useRef<HTMLDivElement | null>(null);
   const layers = useEditSettings().layers;
   const box = useFittedBox(art.ok ? art.ratio : 1, p.box, besideWidth(p.aside !== undefined, layers));
-  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, nav: p.nav });
+  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, onAutoSave: p.onAutoSave, nav: p.nav });
   return (
     <div className={surfaceClass(mode.st)} data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
       <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
@@ -134,11 +137,31 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <span className="svg-edit-position" data-testid={`${testid}-position`}>{position}</span>
       <CutTools testid={testid} cut={mode.cut} />
       <LayersToggle testid={testid} />
+      <AutosaveToggle testid={testid} autosave={mode.autosave} />
       <span className="svg-edit-spacer" />
       <button type="button" className="svg-btn tiny primary" data-testid={`${testid}-finish`} disabled={!mode.dirty}
         title="Write the edited shapes into the SVG (Enter) — one undo step" onClick={mode.finish}>Finish edit</button>
-      <button type="button" className="svg-edit-cancel" data-testid={`${testid}-cancel`} onClick={onCancel}>Cancel</button>
+      <button type="button" className="svg-edit-cancel" data-testid={`${testid}-cancel`} onClick={onCancel}
+        title={mode.autosave.on ? "Close — the changes are saved already; Undo in the list takes the whole edit back" : "Close and drop this session's changes"}>
+        {mode.autosave.on ? "Close" : "Cancel"}
+      </button>
     </div>
+  );
+}
+
+const AUTOSAVE_NOTE: Record<EditMode["autosave"]["status"], string> = { off: "", idle: "", saving: "Saving…", saved: "Saved ✓", failed: "Not saved — the file could not be written" };
+
+/** "Save changes after edit" (Edit settings): every finished change is written to the SVG file at once; says how the last write went. */
+function AutosaveToggle({ testid, autosave }: { testid: string; autosave: EditMode["autosave"] }) {
+  const { autosave: checked } = useEditSettings();
+  if (!autosave.offered) return null;
+  const note = AUTOSAVE_NOTE[autosave.status];
+  return (
+    <label className="svg-edit-autosave" title="Write every change of this image into its SVG file at once: nothing is lost if the app is interrupted. Leaving the image records the whole edit as one undo step">
+      <input type="checkbox" data-testid={`${testid}-autosave`} checked={checked} onChange={(e) => setEditSettings({ autosave: e.target.checked })} />
+      <span>Save changes after edit</span>
+      {note !== "" && <span className={`svg-edit-cutnote${autosave.status === "failed" ? " failed" : ""}`} role="status" data-testid={`${testid}-autosave-note`}>{note}</span>}
+    </label>
   );
 }
 
