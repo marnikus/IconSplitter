@@ -2,7 +2,7 @@
 // "✂ Cut tails" on the checked rows (auto-cut, or review with highlights),
 // "✓ Approve cuts (n)" for the checked rows that were reviewed, and the
 // "Cutter algo" settings popup: tolerance (the icon's px), highlight colour and
-// padding (screen px), auto-cut.
+// padding (screen px), auto-cut, and the edit mode's own "preview by itself".
 
 import { useRef, useState } from "react";
 import { useDismiss } from "../../ui/usedismiss";
@@ -57,6 +57,22 @@ export function CutterSettingsButton({ testid = "svg-cut-settings" }: { testid?:
   );
 }
 
+/** The cutter's two switches: cut at once, and (edit mode) preview by itself on every image opened. */
+function CutterChecks({ auto, editPreview }: { auto: boolean; editPreview: boolean }) {
+  return (
+    <>
+      <label className="svg-field-check">
+        <input type="checkbox" data-testid="svg-cut-auto" checked={auto} onChange={(e) => setCutSettings({ auto: e.target.checked })} />
+        <span>Cut automatically (off: highlight first, then approve)</span>
+      </label>
+      <label className="svg-field-check">
+        <input type="checkbox" data-testid="svg-cut-edit-preview" checked={editPreview} onChange={(e) => setCutSettings({ editPreview: e.target.checked })} />
+        <span>Edit mode: run the cut preview by itself on every image opened — nothing is cut until you apply it (Ctrl+L); Ctrl+J turns the preview off</span>
+      </label>
+    </>
+  );
+}
+
 function CutterSettings({ onClose, testid }: { onClose: () => void; testid: string }) {
   const s = useCutSettings();
   return (
@@ -75,10 +91,7 @@ function CutterSettings({ onClose, testid }: { onClose: () => void; testid: stri
         <input className="svg-input" type="number" min={0} max={PADDING_MAX} step={1} data-testid="svg-cut-padding"
           value={s.paddingPx} onChange={(e) => setCutSettings({ paddingPx: Number(e.target.value) })} />
       </label>
-      <label className="svg-field-check">
-        <input type="checkbox" data-testid="svg-cut-auto" checked={s.auto} onChange={(e) => setCutSettings({ auto: e.target.checked })} />
-        <span>Cut automatically (off: highlight first, then approve)</span>
-      </label>
+      <CutterChecks auto={s.auto} editPreview={s.editPreview} />
       <small>A tail is the bit of a line's open end that pokes past another line, at most the tolerance long (the icon's own units, e.g. of 1024).</small>
       <button type="button" className="svg-btn tiny" data-testid="svg-cut-settings-close" onClick={onClose}>Close</button>
     </div>

@@ -1,8 +1,9 @@
 // cutsettings.ts — "Cutter algo" settings (2026-11-06): how long a tail may be
 // (the icon's own px — viewBox units), the highlight colour, the highlight
 // padding (screen px, so it stays visible on a small thumbnail), and auto-cut
-// (cut at once) versus review-and-approve. Stored on this device, validated on
-// read (RULE 13).
+// (cut at once) versus review-and-approve, and — for the edit mode — running the
+// cut preview by itself on every image opened there (2026-11-30). Stored on
+// this device, validated on read (RULE 13).
 
 import { useSyncExternalStore } from "react";
 import { normalizeHex } from "../../lib/svgbackground";
@@ -14,9 +15,11 @@ export interface CutSettings {
   color: string;
   paddingPx: number;
   auto: boolean;
+  /** Edit mode: highlight the tails as soon as an image opens there; the user then confirms the cut or not. */
+  editPreview: boolean;
 }
 
-export const CUT_DEFAULTS: CutSettings = { tolerancePx: 10, color: "#ff5a5a", paddingPx: 6, auto: false };
+export const CUT_DEFAULTS: CutSettings = { tolerancePx: 10, color: "#ff5a5a", paddingPx: 6, auto: false, editPreview: false };
 export const TOLERANCE_MIN = 0.5;
 export const TOLERANCE_MAX = 500;
 export const PADDING_MAX = 60;
@@ -31,6 +34,7 @@ export function parseCutSettings(raw: unknown): CutSettings {
     color: typeof v.color === "string" ? (normalizeHex(v.color) ?? CUT_DEFAULTS.color) : CUT_DEFAULTS.color,
     paddingPx: Math.round(num(v.paddingPx, 0, PADDING_MAX, CUT_DEFAULTS.paddingPx)),
     auto: typeof v.auto === "boolean" ? v.auto : CUT_DEFAULTS.auto,
+    editPreview: typeof v.editPreview === "boolean" ? v.editPreview : CUT_DEFAULTS.editPreview,
   };
 }
 

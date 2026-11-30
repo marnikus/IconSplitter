@@ -212,7 +212,7 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const applyCut = useCallback((text: string) => {
     if (st !== null) setSt(cutIntoSession(st, loadObjects(text, matrices.current)));
   }, [st, setSt, matrices]);
-  const cut = useEditorTailCut({ host: a.host, getCurrent, model: st?.session.model ?? null, html: a.html, view, applyCut });
+  const cut = useEditorTailCut({ host: a.host, getCurrent, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
   const { leave, resolveLeave, go, finish } = useRowMoves(a, markup);
   const toggleView = useCallback(() => setView((v) => (v === "thin" ? "preset" : "thin")), []);
   const arrange = useCallback((how: Arrange) => { if (st !== null) setSt({ ...st, session: arrangeSession(a.source, st.session, how) }); }, [st, setSt, a.source]);

@@ -50,9 +50,9 @@ const say = vi.fn();
 
 describe("settings", () => {
   it("defaults, limits and remembering", () => {
-    expect(getCutSettings()).toEqual({ tolerancePx: 10, color: "#ff5a5a", paddingPx: 6, auto: false });
+    expect(getCutSettings()).toEqual({ tolerancePx: 10, color: "#ff5a5a", paddingPx: 6, auto: false, editPreview: false });
     setCutSettings({ tolerancePx: 9999, paddingPx: -3, color: "nope", auto: true });
-    expect(getCutSettings()).toEqual({ tolerancePx: 500, paddingPx: 0, color: "#ff5a5a", auto: true });
+    expect(getCutSettings()).toEqual({ tolerancePx: 500, paddingPx: 0, color: "#ff5a5a", auto: true, editPreview: false });
     forgetCutSettings();
     expect(getCutSettings().auto).toBe(true);
   });

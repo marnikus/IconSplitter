@@ -48,7 +48,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Middle-drag", icon: "✋", text: "Move the zoomed artboard" },
   { keys: "Arrows", icon: "✣", text: "Nudge selected points 1 unit (Shift 10)" },
   { keys: "←  →", icon: "⇆", text: "Previous / next SVG (nothing selected)" },
-  { keys: "Ctrl+J", icon: "✂", text: "Highlight every tail to cut in this artwork" },
+  { keys: "Ctrl+J", icon: "✂", text: "Preview the cut: highlight every tail to cut in this artwork · again to turn the preview off" },
   { keys: "Ctrl+L", icon: "✓", text: "Apply the highlighted cut" },
   { keys: "Ctrl+]  Ctrl+[", icon: "⧉", text: "Selected shapes one layer forward / back" },
   { keys: "Ctrl+Shift+]  [", icon: "⇅", text: "Selected shapes to the front / to the back" },

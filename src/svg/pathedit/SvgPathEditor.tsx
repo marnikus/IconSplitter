@@ -190,7 +190,7 @@ function CutTools({ testid, cut }: { testid: string; cut: EditorTailCut }) {
       <HideMarksButton testid={`${prefix}-hide`} />
       <CutterSettingsButton testid={`${prefix}-settings`} />
       <button type="button" className="svg-btn" data-testid={`${prefix}-run`} onClick={cut.run}
-        title="Find the small tails of lines poking through other lines in this artwork and highlight them (Ctrl+J) — Ctrl+L cuts them">
+        title="Find the small tails of lines poking through other lines in this artwork and highlight them (Ctrl+J; again turns the preview off) — Ctrl+L cuts them">
         ✂ Cut tails
       </button>
       <button type="button" className="svg-btn success" data-testid={`${prefix}-apply`} disabled={cut.pending === 0} onClick={cut.apply}

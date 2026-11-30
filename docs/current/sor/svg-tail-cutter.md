@@ -31,7 +31,7 @@ exactly at its crossing.
 | **✓ Approve cuts (n)** (bulk bar) | Cuts the checked rows that were reviewed and have tails |
 | **✂ Approve cut (n)** / *no tails* (row, beside ✎ Edit) | Cuts that row |
 | **🙈 Hide / 👁 Show highlights** (bulk bar) | Hides the highlight boxes on every row for this session; reviews and their Approve buttons stay |
-| **⚙ Cutter algo** | Tail tolerance (icon px, 0.5–500, default 10), highlight colour, highlight padding (screen px, 0–60, default 6), cut automatically (default off) — `iconSplitter.svg.tailCut.v1` |
+| **⚙ Cutter algo** | Tail tolerance (icon px, 0.5–500, default 10), highlight colour, highlight padding (screen px, 0–60, default 6), cut automatically (default off), **Edit mode: run the cut preview by itself** (`editPreview`, default off, `svg-cut-edit-preview`) — `iconSplitter.svg.tailCut.v1` |
 
 Each run / approve is **one undo step** across all its files (`svgEdit` entry
 with `files`, `svgedit.saveSvgEdits`). An approve re-reads the file and
@@ -47,7 +47,7 @@ not applied).
 [Path editor](svg-path-editor.md) top bar: **🙈 Hide highlights**, **⚙ Cutter algo**
 (same settings and hide switch as above) and **✂ Cut tails** (highlight; with
 cut automatically, cut at once) and **✓ Apply (n)** beside it (on while tails are highlighted). On the open artwork, unsaved edits included:
-**Ctrl+J** highlights every tail, **Ctrl+L** cuts the highlighted ones into the
+**Ctrl+J** highlights every tail (the preview) and, pressed again while it shows, turns it off without cutting; with the setting *run the cut preview by itself* the preview runs as soon as an image opens in edit mode (first image and every next one — `usePreviewOnOpen`, keyed on the session's start) and waits: Ctrl+L / Apply confirms, Ctrl+J declines. It only previews, even with cut automatically on (test `pathedit_tailcut_auto.test.tsx`). **Ctrl+L** cuts the highlighted ones into the
 session (`useEditorTailCut`) as **one history step**: Ctrl+Z puts the tails back
 (and highlights them again), Ctrl+Shift+Z cuts again. **Finish edit** writes it
 (one global undo step), Cancel drops it. An edit after a highlight hides it and

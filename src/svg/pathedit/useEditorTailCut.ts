@@ -1,11 +1,14 @@
 // useEditorTailCut.ts — the tail cutter inside the edit mode (2026-11-09), on
 // the ONE open artwork as it is right now (unsaved edits included). Highlight
 // (Ctrl+J / "Cut tails") finds the tails with the Cutter algo settings and draws
-// their boxes on the artboard; Apply (Ctrl+L) cuts exactly those tails into the
+// their boxes on the artboard — pressed again while they show, it turns that
+// preview off (2026-11-30); Apply (Ctrl+L) cuts exactly those tails into the
 // session as ONE history step. Highlights belong to the model snapshot they were
 // found on, invalidating in O(1) without re-serializing SVG on pointermove.
+// With the Cutter algo setting "preview by itself" the highlight runs as soon
+// as an image opens in edit mode, and waits for the user's Apply (or Ctrl+J).
 
-import { useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import type { EditorState } from "../../lib/pathedit/gesture";
 import type { PathModel } from "../../lib/pathedit/model";
 import { commit } from "../../lib/pathedit/session";
@@ -18,6 +21,8 @@ export interface EditorTailCutArgs {
   host: RefObject<HTMLDivElement | null>;
   getCurrent: () => string;
   model: PathModel | null;
+  /** The model the open session started from (null before it starts): a new one is a newly opened image. */
+  opened: PathModel | null;
   html: string;
   view: string;
   applyCut: (markup: string) => void;
@@ -46,17 +51,26 @@ function whyNot(review: Review | null, model: PathModel | null): string {
   return review.model === model ? "No tails to cut" : "The artwork changed — press Ctrl+J again";
 }
 
-function buildCutOps(
-  a: EditorTailCutArgs,
-  state: { review: Review | null; fresh: Review | null; setReview: (r: Review) => void; setNote: (s: string) => void },
-) {
-  const highlight = () => {
+interface CutState { review: Review | null; fresh: Review | null; shown: boolean; setReview: (r: Review | null) => void; setNote: (s: string) => void }
+
+/** Ctrl+J: shows the preview; while it shows, turns it off (nothing was cut). */
+function toggled(state: CutState, preview: () => void): () => void {
+  return () => {
+    if (!state.shown) { preview(); return; }
+    state.setReview(null);
+    state.setNote("Preview off — nothing was cut · Ctrl+J shows it again");
+  };
+}
+
+function buildCutOps(a: EditorTailCutArgs, state: CutState) {
+  const preview = () => {
     const current = a.getCurrent();
     const tails = findTails(current, getCutSettings().tolerancePx);
     state.setReview({ source: current, model: a.model, tails });
     setTailMarksHidden(false);
-    state.setNote(tails.length === 0 ? "No tails found" : `${plural(tails.length)} highlighted — Ctrl+L cuts`);
+    state.setNote(tails.length === 0 ? "No tails found" : `${plural(tails.length)} highlighted — Ctrl+L cuts · Ctrl+J turns the preview off`);
   };
+  const highlight = toggled(state, preview);
   const cut = (source: string, tails: Tail[]) => {
     const after = cutTails(source, tails);
     if (after === null) { state.setNote("Nothing to cut"); return; }
@@ -69,7 +83,16 @@ function buildCutOps(
     const current = a.getCurrent();
     cut(current, findTails(current, getCutSettings().tolerancePx));
   };
-  return { run, highlight, apply };
+  return { run, highlight, apply, preview };
+}
+
+/** The Cutter algo setting "preview by itself": every image opened in edit mode is previewed at once. */
+function usePreviewOnOpen(opened: PathModel | null, preview: () => void): void {
+  const latest = useRef(preview);
+  latest.current = preview;
+  useEffect(() => {
+    if (opened !== null && getCutSettings().editPreview) latest.current();
+  }, [opened]);
 }
 
 export function useEditorTailCut(a: EditorTailCutArgs): EditorTailCut {
@@ -84,6 +107,7 @@ export function useEditorTailCut(a: EditorTailCutArgs): EditorTailCut {
     paddingPx: look.paddingPx,
   };
   useTailMarks(a.host, `${a.view}|${a.html}`, shown);
-  const ops = buildCutOps(a, { review, fresh, setReview, setNote });
+  const { preview, ...ops } = buildCutOps(a, { review, fresh, shown: shown !== undefined, setReview, setNote });
+  usePreviewOnOpen(a.opened, preview);
   return { ...ops, pending: fresh === null ? 0 : fresh.tails.length, note };
 }
