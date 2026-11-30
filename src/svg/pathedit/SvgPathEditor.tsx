@@ -131,7 +131,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <ObjectTools testid={testid} st={st} shapes={mode.shapes} />
       <IsolateButton testid={testid} st={st} onToggle={mode.isolate} />
       <button type="button" role="switch" aria-checked={mode.view === "thin"} className={`svg-btn tiny${mode.view === "thin" ? " primary" : ""}`}
-        data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (I)" onClick={mode.toggleView}>
+        data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (Shift+I)" onClick={mode.toggleView}>
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
       </button>
       <BoardBg />
@@ -269,7 +269,7 @@ function ToolButtons({ testid, st, onTool }: { testid: string; st: EditorState |
     <button type="button" className={`svg-btn tiny${tool === t ? " primary" : ""}`} data-testid={`${testid}-tool-${t}`}
       aria-pressed={tool === t} disabled={st === null} title={title} onClick={() => onTool(t)}>{glyph}</button>
   );
-  return <>{btn("select", "⬉", "Select (V)")}{btn("draw", "✒", "Draw (P)")}{btn("fill", "🪣", "Fill a closed area with the current colour (K) · Alt+click picks a colour, with Shift also saves it")}</>;
+  return <>{btn("select", "⬉", "Select (V)")}{btn("draw", "✒", "Draw (P)")}{btn("fill", "🪣", "Fill a closed area with the current colour (K) · Alt+click picks a colour, with Shift also saves it")}{btn("eyedrop", "💧", "Eyedropper (I): click a colour — it goes on the selected shapes (fill, or a line's stroke)")}</>;
 }
 
 /** Every key the edit mode has, each with a small icon and a short description. */

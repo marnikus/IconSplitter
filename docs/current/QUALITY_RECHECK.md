@@ -6257,3 +6257,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Edit mode live colour on the selection (fill, or a line-only shape's stroke via new `model.strokes`). New `lib/pathedit/recolour.ts`; `paintOf`/`withSetLooks`/`colorUnder` split to stay ≤ CC 10; `svg_edit_live_color` 6/6 (failed first), svg_edit + pathedit tests 494/494, tsc + eslint clean, gate passed. Not viewed in a browser.
 
 - 2026-11-30 — Edit mode Alt + drag copies (Figma). New `lib/pathedit/altcopy.ts`; `pickedObject` moved there; `gesture.ts` kept at 300 lines; `pathedit_alt_drag_copy` 6/6 (4 failed first), svg_edit + pathedit 500/500, eslint clean, gate passed. Not viewed in a browser.
+
+- 2026-11-30 — Edit mode Eyedropper tool (I; stroke view moved to Shift+I). `svg_edit_eyedrop` 3/3 + updated `pathedit_modal` (failed first), svg_edit + pathedit 503/503, tsc + eslint clean, gate passed. Not viewed in a browser.

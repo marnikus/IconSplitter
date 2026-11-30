@@ -35,6 +35,17 @@ function pick(e: PointerEvent, model: PathModel): void {
   changePalette((p) => (e.shiftKey ? saveSwatch(withFg(p, color), color) : withFg(p, color)));
 }
 
+/**
+ * The eyedropper (2026-11-30, I): the colour drawn where the click is becomes the current colour and goes
+ * on the selected shapes (a filled one's fill, a line-only one's stroke) — one undo step; the selection stays.
+ */
+function eyedrop(e: PointerEvent, st: EditorState, apply: (state: EditorState, next: PathModel | null) => void): void {
+  const color = colorUnder(e, st.session.model);
+  if (color === null) return;
+  changePalette((p) => withFg(p, color));
+  if (st.session.objects.length > 0) apply(st, colorObjects(st.session.model, st.session.objects, color));
+}
+
 export interface EditFill {
   /** A press on the artboard; true = the Fill tool used it. */
   onPress: (input: PointerInput, e: PointerEvent) => boolean;
@@ -49,6 +60,7 @@ export function useEditFill(source: string, st: EditorState | null, setSt: (st: 
     if (next !== null) setSt({ ...state, session: commit(state.session, next) });
   }, [setSt]);
   const onPress = useCallback((input: PointerInput, e: PointerEvent) => {
+    if (st !== null && st.session.tool === "eyedrop") { eyedrop(e, st, apply); return true; }
     if (st === null || st.session.tool !== "fill") return false;
     if (e.altKey) pick(e, st.session.model);
     else apply(st, fillAt(st.session.model, input.p, getPalette().fg, pathTagCount(source)));

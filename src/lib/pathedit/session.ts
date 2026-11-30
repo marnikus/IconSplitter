@@ -5,7 +5,8 @@
 
 import { cloneModel, MODEL_EXTRAS, toPathData, type AnchorRef, type PathModel } from "./model";
 
-export type Tool = "select" | "draw" | "fill";
+/** "eyedrop" (2026-11-30, I): a click copies the colour there onto the selected shapes (useEditFill.ts). */
+export type Tool = "select" | "draw" | "fill" | "eyedrop";
 
 /** The session's own undo / redo depth: local to the session, gone on Finish or Cancel. */
 export const MAX_SESSION_HISTORY = 50;

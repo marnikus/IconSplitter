@@ -22,6 +22,9 @@ function hoverCursor(node: HTMLElement, c: { current: EditorInputCtx }, e: Point
 }
 import { isTextField } from "../../selection/hotkeys";
 
+/** Tools whose click paints or picks colour: a double-click never selects a line with them. */
+const PAINT_TOOLS: ReadonlySet<string> = new Set(["fill", "eyedrop"]);
+
 /** Alt + Shift over a line shows the stretch an Alt + Shift click would remove (2026-11-09). */
 function hoverHint(c: { current: EditorInputCtx }, e: PointerEvent): void {
   const { state, pathEl, setState } = c.current;
@@ -114,7 +117,7 @@ function pointerHandlers(c: { current: EditorInputCtx }, node: HTMLElement): Rec
     pointermove: (e) => { if (c.current.state?.drag) applyPointer(c, e as PointerEvent, pointerMove); else { hoverCursor(node, c, e as PointerEvent); hoverHint(c, e as PointerEvent); } },
     pointerup: up,
     pointercancel: up,
-    dblclick: (e) => { e.stopPropagation(); if (c.current.state?.session.tool !== "fill") applyPointer(c, e as MouseEvent, doubleClick); },
+    dblclick: (e) => { e.stopPropagation(); if (!PAINT_TOOLS.has(c.current.state?.session.tool ?? "select")) applyPointer(c, e as MouseEvent, doubleClick); },
     click: (e) => e.stopPropagation(),
   };
 }

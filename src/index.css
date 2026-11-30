@@ -2222,6 +2222,7 @@
 .svg-edit-dot.custom { background: conic-gradient(#e5484d, #f5a623, #46a758, #3e63dd, #8e4ec6, #e5484d); }
 .svg-edit-dot.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .svg-preview.editing[data-tool="fill"] { cursor: cell; }
+.svg-preview.editing[data-tool="eyedrop"] { cursor: crosshair; }
 .svg-edit-position { color: var(--v2-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .svg-edit-spacer { flex: 1; }
 .svg-edit-cutnote { color: var(--v2-muted); font-size: 12px; white-space: nowrap; }

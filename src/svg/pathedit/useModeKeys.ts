@@ -65,6 +65,7 @@ function runAction(action: ModalAction, k: KeyParts): void {
     "tool-select": () => tool("select"),
     "tool-draw": () => tool("draw"),
     "tool-fill": () => tool("fill"),
+    "tool-eyedrop": () => tool("eyedrop"),
     "swap-colors": () => changePalette(swapColors),
     "expand-stroke": k.shapes.expand,
     divide: k.shapes.divide,

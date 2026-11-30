@@ -34,12 +34,13 @@ describe("session history", () => {
 });
 
 describe("the edit mode's keys", () => {
-  it("maps arrows, save/decline & next, I, V and P", () => {
+  it("maps arrows, save/decline & next, I, Shift+I, V and P", () => {
     expect(modalKeyAction(key("ArrowRight"))).toBe("next");
     expect(modalKeyAction(key("ArrowLeft"))).toBe("prev");
     expect(modalKeyAction(key("S", { ctrlKey: true, shiftKey: true }))).toBe("save-next");
     expect(modalKeyAction(key("X", { ctrlKey: true, shiftKey: true }))).toBe("decline-next");
-    expect(modalKeyAction(key("i"))).toBe("toggle-stroke");
+    expect(modalKeyAction(key("i"))).toBe("tool-eyedrop"); // 2026-11-30: I is the eyedropper, as in Illustrator
+    expect(modalKeyAction(key("I", { shiftKey: true }))).toBe("toggle-stroke");
     expect(modalKeyAction(key("v"))).toBe("tool-select");
     expect(modalKeyAction(key("p"))).toBe("tool-draw");
     expect(modalKeyAction(key("z", { ctrlKey: true }))).toBeNull(); // the session's own
@@ -47,7 +48,7 @@ describe("the edit mode's keys", () => {
 
   it("the legend names every key, including Ctrl+Z and Ctrl+Shift+Z", () => {
     const keys = EDIT_HOTKEYS.map((h) => h.keys);
-    for (const k of ["Ctrl+Z", "Ctrl+Shift+Z", "←  →", "Ctrl+Shift+S", "Ctrl+Shift+X", "I", "Delete", "Esc", "Enter"]) expect(keys).toContain(k);
+    for (const k of ["Ctrl+Z", "Ctrl+Shift+Z", "←  →", "Ctrl+Shift+S", "Ctrl+Shift+X", "I", "Shift+I", "Delete", "Esc", "Enter"]) expect(keys).toContain(k);
   });
 });
 
@@ -131,13 +132,15 @@ describe("the edit surface", () => {
     expect(onGo).toHaveBeenLastCalledWith(1, null, "declined");
   });
 
-  it("I switches thin / preset stroke; V and P pick the tools; other app keys never fire", async () => {
+  it("Shift+I switches thin / preset stroke; I, V and P pick the tools; other app keys never fire", async () => {
     await mount();
     const appKeys = vi.fn();
     window.addEventListener("keydown", appKeys);
     expect((q("[data-testid=e]") as HTMLElement).dataset.stroke).toBe("preset");
-    await act(async () => { window.dispatchEvent(key("i")); });
+    await act(async () => { window.dispatchEvent(key("I", { shiftKey: true })); });
     expect((q("[data-testid=e]") as HTMLElement).dataset.stroke).toBe("thin");
+    await act(async () => { window.dispatchEvent(key("i")); });
+    expect(q("[data-testid=e-tool-eyedrop]")?.getAttribute("aria-pressed")).toBe("true");
     await act(async () => { window.dispatchEvent(key("p")); });
     expect(q("[data-testid=e-tool-draw]")?.getAttribute("aria-pressed")).toBe("true");
     await act(async () => { window.dispatchEvent(key("a")); window.dispatchEvent(key("s", { ctrlKey: true })); });

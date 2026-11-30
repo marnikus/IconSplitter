@@ -29,8 +29,8 @@ session. **⚙ Edit settings** (bulk bar) sets anchor size and click tolerance.
   own undo step) and goes next (or closes on the last row). A failed save keeps the artboard.
 - **Arrows** nudge the selected points 1 icon unit (Shift 10); a quick burst is one
   undo step. With nothing selected, ← / → change SVG (Esc deselects first).
-- **I** switches thin hairlines / the tab's preset stroke sheet; **V** / **P**
-  pick Select / Draw.
+- **Shift+I** switches thin hairlines / preset stroke; **V** / **P** / **I**
+  pick Select / Draw / [Eyedropper](svg-edit-fill.md).
 
 ## Session
 
