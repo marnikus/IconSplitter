@@ -72,8 +72,10 @@ function addFor(m: PathModel, owner: number, from: number | undefined): AddedFil
 function withSetLooks(m: PathModel, owner: number, from: number | undefined): PathModel {
   if (from === undefined) return m;
   const out: PathModel = { ...m };
-  if (m.paint?.[from] !== undefined) out.paint = { ...m.paint, [owner]: m.paint[from] };
-  if (m.rules?.[from] !== undefined) out.rules = { ...m.rules, [owner]: m.rules[from] };
+  for (const key of ["paint", "rules", "strokes"] as const) {
+    const set = m[key] as Record<number, string> | undefined;
+    if (set?.[from] !== undefined) Object.assign(out, { [key]: { ...set, [owner]: set[from] } });
+  }
   if (m.nostroke?.includes(from)) out.nostroke = [...m.nostroke, owner];
   if (m.groups?.some((g) => g.includes(from))) out.groups = m.groups.map((g) => (g.includes(from) ? [...g, owner] : g));
   return out;

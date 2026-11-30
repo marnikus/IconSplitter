@@ -5,21 +5,25 @@
 // colour bar's "fill selected" recolours the selected shapes. Each is one undo
 // step of the session.
 
-import { useCallback } from "react";
+import { useCallback, useRef } from "react";
 import { fillAt, paintObjects } from "../../lib/pathedit/bucket";
 import type { EditorState, PointerInput } from "../../lib/pathedit/gesture";
 import type { PathModel } from "../../lib/pathedit/model";
 import { cssToHex, saveSwatch, withFg } from "../../lib/pathedit/palette";
-import { commit } from "../../lib/pathedit/session";
+import { commit, keepOrder, type EditSession } from "../../lib/pathedit/session";
+import { colorObjects } from "../../lib/pathedit/recolour";
 import { pathTagCount } from "../../lib/pathedit/svgdoc";
 import { changePalette, getPalette } from "./editcolors";
+
+/** The colour the session set on object `o`: its fill, else its line colour (2026-11-30). */
+const sessionColor = (model: PathModel, o: number): string | undefined => model.paint?.[o] ?? model.strokes?.[o];
 
 /** The colour of the shape under the pointer: the session's own fill, else what the browser draws (fill, or the line's colour). */
 export function colorUnder(e: Event, model: PathModel): string | null {
   const el = e.composedPath()[0] as Element | undefined;
   const raw = el?.getAttribute?.("data-edit-path");
   if (el === undefined || raw === null || raw === undefined) return null;
-  const own = model.paint?.[Number(raw)];
+  const own = sessionColor(model, Number(raw));
   if (own !== undefined) return own;
   const look = getComputedStyle(el);
   return cssToHex(look.fill) ?? cssToHex(look.stroke);
@@ -36,6 +40,8 @@ export interface EditFill {
   onPress: (input: PointerInput, e: PointerEvent) => boolean;
   /** Fills the selected shapes with the current colour. */
   fillSelected: () => void;
+  /** The colour bar's colour on the selected shapes, live (fill, or a line-only shape's stroke); changes in a row are one undo step. */
+  paintSelected: (color: string) => void;
 }
 
 export function useEditFill(source: string, st: EditorState | null, setSt: (st: EditorState) => void): EditFill {
@@ -51,5 +57,24 @@ export function useEditFill(source: string, st: EditorState | null, setSt: (st: 
   const fillSelected = useCallback(() => {
     if (st !== null && st.session.objects.length > 0) apply(st, paintObjects(st.session.model, st.session.objects, getPalette().fg));
   }, [st, apply]);
-  return { onPress, fillSelected };
+  const paintSelected = usePaintSelected(st, setSt);
+  return { onPress, fillSelected, paintSelected };
+}
+
+/**
+ * Live colour (2026-11-30): each change of the bar's colour recolours the selected shapes. While nothing
+ * else happened since the last one (the session is the one it made), the change replaces it — dragging in
+ * the colour picker is one undo step.
+ */
+function usePaintSelected(st: EditorState | null, setSt: (st: EditorState) => void): (color: string) => void {
+  const last = useRef<EditSession | null>(null);
+  return useCallback((color: string) => {
+    if (st === null || st.session.objects.length === 0) return;
+    const s = st.session;
+    const next = colorObjects(s.model, s.objects, color);
+    if (next === null) return;
+    const session = last.current === s ? { ...s, model: keepOrder(s.model, next) } : commit(s, next);
+    last.current = session;
+    setSt({ ...st, session });
+  }, [st, setSt]);
 }

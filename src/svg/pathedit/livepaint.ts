@@ -15,7 +15,7 @@ type Styled = Element & { style: CSSStyleDeclaration };
 
 /** What the session set on object `o`: a property is absent when the shape keeps its own. */
 function looksOf(model: PathModel, o: number): [string, string | undefined][] {
-  return [["fill", model.paint?.[o]], ["stroke", model.nostroke?.includes(o) ? "none" : undefined], ["fill-rule", model.rules?.[o]]];
+  return [["fill", model.paint?.[o]], ["stroke", model.nostroke?.includes(o) ? "none" : model.strokes?.[o]], ["fill-rule", model.rules?.[o]]];
 }
 
 /** One property of a drawn shape: the session's value on it, or its own back. */

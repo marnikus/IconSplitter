@@ -6253,3 +6253,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — SVG Builder Auto-save checkbox + leave-flow fix (Save then ＋ Artboard lost the save). New `actions/autosave.ts` 40 lines / 7 fns; gate passed on 10 files after shortening `createBuilderActions` (31→30 lines); `svg_builder_auto_save` 6/6 (5 failed first, incl. the leave-save regression), builder tests 402 green, tsc clean. Not viewed in a browser.
 
 - 2026-11-30 — ＋ N Artboards makes only full artboards (user): `batchpick.ts` stops at the first unfillable sheet, Style set uses only objects with a wanted style per cell, `missing` replaces `short`; warning toast when fewer than asked. Batch tests 16/16 (5 failed first), builder tests green, gate passed. Not viewed in a browser.
+
+- 2026-11-30 — Edit mode live colour on the selection (fill, or a line-only shape's stroke via new `model.strokes`). New `lib/pathedit/recolour.ts`; `paintOf`/`withSetLooks`/`colorUnder` split to stay ≤ CC 10; `svg_edit_live_color` 6/6 (failed first), svg_edit + pathedit tests 494/494, tsc + eslint clean, gate passed. Not viewed in a browser.

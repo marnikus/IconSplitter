@@ -62,7 +62,9 @@ function propsByObject(m: PathModel): Map<number, [string, string][]> {
   const put = (o: number, name: string, value: string) => out.set(o, [...(out.get(o) ?? []), [name, value]]);
   for (const [o, color] of Object.entries(m.paint ?? {})) put(Number(o), "fill", color);
   for (const [o, rule] of Object.entries(m.rules ?? {})) put(Number(o), "fill-rule", rule);
-  for (const o of new Set(m.nostroke ?? [])) put(o, "stroke", "none");
+  const off = new Set(m.nostroke ?? []);
+  for (const o of off) put(o, "stroke", "none");
+  for (const [o, color] of Object.entries(m.strokes ?? {})) if (!off.has(Number(o))) put(Number(o), "stroke", color); // line colour (2026-11-30)
   return out;
 }
 

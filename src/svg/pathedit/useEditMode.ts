@@ -196,6 +196,8 @@ export interface EditMode {
   cut: EditorTailCut;
   /** Fills the selected shapes with the current colour (the colour bar). */
   fillSelected: () => void;
+  /** The bar's colour on the selected shapes, live (2026-11-30). */
+  paintSelected: (color: string) => void;
   /** Expand stroke and Divide on the selected shapes. */
   shapes: EditShapes;
   /** Enters isolate mode on the selected objects, or leaves it (the key 0). */
@@ -228,5 +230,5 @@ export function useEditMode(a: EditModeArgs): EditMode {
   useDimLocked(a.host, st, painted);
   const onKey = useModeKeys({ leave, resolveLeave, go, close, toggleView, st, setSt, cut, arrange, shapes, isolate });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
-  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes, isolate, autosave };
+  return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, paintSelected: fill.paintSelected, shapes, isolate, autosave };
 }

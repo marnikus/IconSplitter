@@ -35,6 +35,8 @@ export interface PathModel {
   rules?: Record<number, "evenodd" | "nonzero">;
   /** Objects whose line was expanded or dropped: they are written with no stroke. */
   nostroke?: number[];
+  /** Line colours set in this session, by object (recolour.ts, 2026-11-30): a line-only shape recoloured from the colour bar. */
+  strokes?: Record<number, string>;
   /** Groups of objects: picking one member picks them all (groups.ts keeps them tidy, 2026-11-28). */
   groups?: number[][];
   /** How many shapes the file has: objects the session makes are numbered from here (split.ts, 2026-11-29). */
@@ -42,7 +44,7 @@ export interface PathModel {
 }
 
 /** Everything a model carries besides its subpaths: an edit that rebuilds the subpaths keeps these (session.ts). */
-export const MODEL_EXTRAS = ["order", "paint", "adds", "rules", "nostroke", "groups", "count"] as const;
+export const MODEL_EXTRAS = ["order", "paint", "adds", "rules", "nostroke", "groups", "count", "strokes"] as const;
 
 /** A deep copy of the model's extras. */
 function extrasOf(m: PathModel): Partial<PathModel> {

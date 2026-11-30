@@ -168,9 +168,11 @@ const colour = (css: string): string => cssToHex(css) ?? css;
 function paintOf(source: string, m: PathModel, owner: number): { fill: string; stroke: string } {
   const add = m.adds?.find((a) => a.owner === owner);
   const pen = cachedPathTags(source)[add === undefined ? owner : add.like ?? -1]?.pen ?? { fill: "#000000", stroke: "none" };
-  const line = m.nostroke?.includes(owner) ? "none" : pen.stroke;
-  return { fill: m.paint?.[owner] ?? colour(pen.fill), stroke: colour(line) };
+  return { fill: m.paint?.[owner] ?? colour(pen.fill), stroke: colour(lineOf(m, owner, pen.stroke)) };
 }
+
+/** The line colour drawn: none when expanded or dropped, else the session's (2026-11-30), else the file's. */
+const lineOf = (m: PathModel, owner: number, own: string): string => (m.nostroke?.includes(owner) ? "none" : m.strokes?.[owner] ?? own);
 
 /** The small preview of one object: its outline in root units, a box fitted to it and its paint; null when it has no geometry. */
 export function objectThumb(source: string, m: PathModel, owner: number): Thumb | null {

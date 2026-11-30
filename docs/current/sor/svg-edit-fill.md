@@ -14,6 +14,7 @@
 | The artboard shows it live, in the saved order; undo puts a shape's own colour back | `svg/pathedit/livepaint.ts` |
 | `Alt+click` (Fill tool) picks the colour under the pointer into the current colour; `Alt+Shift+click` also saves it as a swatch | `useEditFill.ts` `colorUnder` |
 | Top bar: current colour over the second, swap (`X`), hex, six close colours (the SAME component as SVG builder's quick colour menu), saved swatches (`+` saves, right-click / Alt+click removes), ⌖ screen picker where the browser has `EyeDropper`, "Fill selected" | `EditColorBar.tsx`, `ui/SmartSwatches.tsx` |
+| **Live colour** (2026-11-30): with shapes selected, every colour change in the bar (saved or close swatch, picker, hex, swap, ⌖) goes on them at once — a shape that fills gets its fill, a line-only shape its stroke colour (`model.strokes`, written as `stroke=`). Changes in a row (dragging in the picker) are one undo step; any other edit in between starts a new one. "Fill selected" still makes closed lines fill | `lib/pathedit/recolour.ts`, `useEditFill.ts` `paintSelected`; test `svg_edit_live_color` |
 | Colours and swatches are remembered on this device, validated on read (max 32) | `editcolors.ts`, `lib/pathedit/palette.ts` |
 
 ## Expand stroke and Divide (2026-11-27)
