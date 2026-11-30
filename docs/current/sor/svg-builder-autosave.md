@@ -4,8 +4,8 @@ Owner: `src/svgBuilder/actions/autosave.ts`, `actions/leaveguard.ts`,
 `actions/leave.ts`, `useSvgBuilder.ts` (`useAutoSave`, `useLeaveSteps`),
 `SvgBuilderStageActions.tsx` (checkbox). Test: `svg_builder_auto_save`.
 
-**Auto-save** (`builder-auto-save`, a checkbox at the start of the stage's
-top-right buttons) is the remembered pref `autoSave` (default off; only `true`
+**Automatic save** (`builder-auto-save`, a checkbox beside **Automatic register**
+in the header since 2026-12-01; before: on the stage's top-right) is the remembered pref `autoSave` (default off; only `true`
 is read as on). While it is ticked:
 
 - A pause of 600 ms after an edit saves the open artboard (else the edited

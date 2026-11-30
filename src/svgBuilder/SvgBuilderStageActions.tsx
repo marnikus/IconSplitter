@@ -23,7 +23,6 @@ export default function SvgBuilderStageActions({ b }: { b: BuilderApi }) {
   }, [dirty, artboardDirty, auto, saveNow]);
   const artboard = b.artboards.find((a) => a.id === b.editingArtboardId) ?? null;
   return <div className="bld-float-actions" data-testid="builder-stage-actions">
-    <AutoSaveBox b={b} />
     {artboard !== null && <button type="button" className="svg-btn" data-testid="builder-edit-main-template"
       title="Edit the template this artboard comes from (the artboard's own changes are already saved)"
       onClick={() => b.actions.editTemplate(artboard.templateId)}>✎ Edit main template</button>}
@@ -33,13 +32,6 @@ export default function SvgBuilderStageActions({ b }: { b: BuilderApi }) {
     <button type="button" className="svg-btn bld-float-reshuffle" data-testid="builder-reshuffle-stage" disabled={b.assets.length === 0}
       onClick={b.actions.reshuffle}>↻ Reshuffle</button>
   </div>;
-}
-
-/** Auto-save (2026-11-30): a remembered checkbox — edits saved by themselves, leaving never asks. */
-function AutoSaveBox({ b }: { b: BuilderApi }) {
-  return <label className="v2-chip bld-auto-save" title="Template and artboard edits are saved by themselves after a short pause, and leaving them never asks Save / Discard — so ✓ Save and ↺ Reset show only for a moment. Undo still works.">
-    <input type="checkbox" data-testid="builder-auto-save" checked={b.prefs.autoSave} onChange={(e) => b.actions.setAutoSave(e.target.checked)} /> Auto-save
-  </label>;
 }
 
 /** ↺ Reset / ✓ Save template: only while the edited template's look changed. */

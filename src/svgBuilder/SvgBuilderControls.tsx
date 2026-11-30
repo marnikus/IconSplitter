@@ -79,6 +79,10 @@ export function RegisterControl({ b }: { b: BuilderApi }) {
     <label className="v2-chip" title="Register them after every scan of the folder">
       <input type="checkbox" data-testid="builder-auto-register" checked={b.autoRegister} onChange={(e) => b.actions.setAutoRegister(e.target.checked)} /> Automatic register
     </label>
+    {/* Auto-save (2026-11-30; here beside Automatic register since 2026-12-01): edits saved by themselves, leaving never asks */}
+    <label className="v2-chip" title="Template and artboard edits are saved by themselves after a short pause, and leaving them never asks Save / Discard — so ✓ Save and ↺ Reset show only for a moment. Undo still works.">
+      <input type="checkbox" data-testid="builder-auto-save" checked={b.prefs.autoSave} onChange={(e) => b.actions.setAutoSave(e.target.checked)} /> Automatic save
+    </label>
   </>;
 }
 
