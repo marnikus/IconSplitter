@@ -23,6 +23,7 @@ import type { ModelCheck, UploadListFilter, UploadSort } from "./types";
 import type { RowBadge } from "../lib/upload/rowbadge";
 import UploadPromptPanel, { type UploadPromptPanelProps } from "./UploadPromptPanel";
 import UploadRowBadgeFilter from "./UploadRowBadgeFilter";
+import UploadStyleFilter from "./UploadStyleFilter";
 import type { UploadDiscovery } from "./discovery";
 import type { UploadCounts } from "./rowmodel";
 import { auditLine } from "./scan";
@@ -61,6 +62,8 @@ export interface UploadControlsProps {
   onSort: (sort: UploadSort) => void;
   onClearFilters: () => void;
   badgeCatalog: readonly RowBadge[];
+  /** The STYLES dropdown's options (rowlist `uploadStyleOptions`). */
+  styleOptions: ReadonlyArray<readonly [string, string]>;
   onOpenRowBadges: () => void;
 }
 
@@ -231,6 +234,7 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
       <Select label="Sort by" testid="upload-sort" value={p.sort}
         options={[["name", "Filename"], ["status", "Package status"], ["metadata", "Metadata state"], ...STATE_SORT_OPTIONS]}
         onChange={(v) => p.onSort(v as UploadSort)} />
+      <UploadStyleFilter value={p.filter.style} options={p.styleOptions} onFilter={p.onFilter} />
       <UploadRowBadgeFilter filter={p.filter} catalog={p.badgeCatalog} onFilter={p.onFilter} onOpen={p.onOpenRowBadges} />
       <SearchField testid="upload-search" value={p.filter.search} placeholder="Filename, folder, version or status…"
         onChange={(search) => p.onFilter({ search })} />

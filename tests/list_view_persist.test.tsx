@@ -32,11 +32,11 @@ describe("Generate SVG", () => {
 });
 
 describe("SVG to upload and Upload", () => {
-  it("SVG to upload restores package, metadata, badges, search and sort", () => {
-    put(LIST_VIEW_KEYS.upload, { filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x" }, sort: "status" });
-    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x" }, sort: "status" });
+  it("SVG to upload restores package, metadata, badges, search, styles and sort", () => {
+    put(LIST_VIEW_KEYS.upload, { filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"] }, sort: "status" });
+    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"] }, sort: "status" });
     put(LIST_VIEW_KEYS.upload, { filter: { status: "weird", badge: [3] }, sort: "nope" });
-    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "" }, sort: "name" });
+    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "", style: "all" }, sort: "name" });
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });

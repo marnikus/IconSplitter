@@ -44,6 +44,12 @@ opt-in class as Generate SVG → Requesty; design
   one or more; **Apply badges** toggles a catalog entry on the selection;
   the filter lists All / none / any / a named badge.
   [Row badges](upload-row-badges.md) owns the contract (I-79).
+* **Styles** (2026-11-30, `upload-filter-style`, `src/upload/UploadStyleFilter.tsx`):
+  every registered style pair (`<row id>~<style>`) is its own row; the filter
+  lists All styles, Line stroke (base) and each style the list holds, by the
+  builder's names (`lib/svgBuilder/iconstyles`). One, several (lists combined)
+  or all; remembered with the other filters, validated on read; Clear filters
+  resets it. Hidden rows keep their checks, like every filter.
 * An independent **S/L size guide** checkbox repeats the finished icon smaller
   in one corner, with its supplied S and L letter outlines underneath; corner,
   both sizes, both stroke widths (px), the gap and X/Y edge insets are

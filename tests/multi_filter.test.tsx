@@ -95,7 +95,7 @@ describe("every tab's filter takes several values", () => {
   it("SVG to upload: package, metadata and badges", () => {
     const row = (id: string, status: string, metadata: string, badges: string[]) => ({ id, name: id, relPath: id, approvedValid: 1, status, metadata, badges }) as unknown as UploadListRow;
     const rows = [row("a", "processed", "accepted", []), row("b", "failed", "empty", ["s"]), row("c", "stale", "generated", ["g"])];
-    const f = (patch: object) => applyUploadFilters(rows, { status: "all", metadata: "all", search: "", badge: "all", ...patch }).map((r) => r.id);
+    const f = (patch: object) => applyUploadFilters(rows, { status: "all", metadata: "all", search: "", badge: "all", style: "all", ...patch }).map((r) => r.id);
     expect(f({ status: ["processed", "stale"] })).toEqual(["a", "c"]);
     expect(f({ metadata: ["empty", "generated"] })).toEqual(["b", "c"]);
     expect(f({ badge: ["none", "g"] })).toEqual(["a", "c"]);

@@ -95,9 +95,11 @@ export interface UploadListFilter {
   search: string;
   /** Catalog ids, or all / none / any (I-79) — one or several. */
   badge: Multi<BadgeFilter>;
+  /** Which styles are listed (2026-11-30): "base" = Line stroke, or a registered style's name — one, several (combined) or all. */
+  style: Multi<string>;
 }
 
-export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all" };
+export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all" };
 
 /** The row fields a filter or sort may look at. */
 export interface UploadListRow {

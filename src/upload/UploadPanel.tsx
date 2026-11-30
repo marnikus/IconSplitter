@@ -26,6 +26,7 @@ import { useSelectShortcuts } from "../lib/selectshortcuts";
 import { useRunning } from "../ui/rebuildwatch";
 import { useUploadHotkeys } from "./UploadHotkeys";
 import { useBusyActivity } from "../ui/useBusyActivity";
+import { uploadStyleOptions } from "./rowlist";
 
 export default function UploadPanel({ active = true }: { active?: boolean }) {
   const g = useUpload();
@@ -46,7 +47,7 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
         onGemini={g.setGemini} onCheckModel={g.checkModel} onProviderOpen={g.setProviderOpen}
       onSaveKey={g.saveKey} onForgetKey={g.forgetKey}
         onFilter={g.setFilter} onSort={g.setSort} onClearFilters={g.clearFilters}
-        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} />
+        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} />
       <Banners g={g} />
       <Body g={g} rootRef={rootRef} />
       <UploadProgressHeaders g={g} />

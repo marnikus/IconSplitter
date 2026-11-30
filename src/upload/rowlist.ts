@@ -12,6 +12,7 @@ import type {
 import { matchesSearch } from "../lib/textsearch";
 import { anyOf } from "../lib/multifilter";
 import { rowMatchesBadges } from "../lib/upload/rowbadge";
+import { ALL_STYLES, styleOfId, styleOptions } from "../lib/svgBuilder/iconstyles";
 
 export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {}): UploadListRow {
   return {
@@ -26,7 +27,17 @@ export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {
 }
 
 export function applyUploadFilters(rows: readonly UploadListRow[], f: UploadListFilter): UploadListRow[] {
-  return rows.filter((r) => inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge));
+  return rows.filter((r) => inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style));
+}
+
+/** The row's style is in its id (`<row id>~<style>`); no `~` = the base line stroke. */
+function inStyle(row: UploadListRow, want: UploadListFilter["style"]): boolean {
+  return anyOf(want ?? ALL_STYLES, ALL_STYLES, (s) => styleOfId(row.id) === s);
+}
+
+/** The STYLES dropdown: All styles, Line stroke, then every style the list has — the builder's own list (lib/svgBuilder/iconstyles). */
+export function uploadStyleOptions(rows: readonly { source: { id: string } }[], want: UploadListFilter["style"]): Array<[string, string]> {
+  return styleOptions(rows.map((r) => ({ id: r.source.id })), want);
 }
 
 function inStatus(row: UploadListRow, want: UploadListFilter["status"]): boolean {

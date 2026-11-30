@@ -1,9 +1,10 @@
 // listview.ts — SVG to upload's remembered list view (2026-11-06): package,
-// metadata and badge filters (one value or several), the search text and the
+// metadata, badge and (2026-11-30) style filters (one value or several), the search text and the
 // sort, restored after a reload and validated on read (RULE 13).
 
 import { isRecord } from "../lib/isrecord";
 import { parseAnyMulti, parseMulti } from "../lib/multifilter";
+import { parseStyleFilter } from "../lib/svgBuilder/iconstyles";
 import { LIST_VIEW_KEYS, loadListView } from "../state/listviewstore";
 import type { UploadListFilter, UploadMetaFilter, UploadSort, UploadStatusFilter } from "./types";
 
@@ -22,6 +23,7 @@ export function parseUploadListView(raw: unknown): UploadListView {
       metadata: parseMulti(f.metadata, METAS, "all"),
       badge: parseAnyMulti(f.badge, "all"),
       search: typeof f.search === "string" ? f.search : "",
+      style: parseStyleFilter(f.style),
     },
     sort: SORTS.includes(v.sort as UploadSort) ? (v.sort as UploadSort) : "name",
   };
