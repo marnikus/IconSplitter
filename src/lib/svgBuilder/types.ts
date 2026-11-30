@@ -94,6 +94,8 @@ export interface SheetConfig {
     box: number; strokeWidth: number; color: string; linecap: "round" | "square";
     /** Icons of a registered style (`~colored_wiggle`, 2026-11-23): "" / 0 = each icon's own; else their strokes' colour and width, their fills' colour. */
     coloredStroke: string; coloredStrokeWidth: number; coloredFill: string;
+    /** Per style (2026-11-30, stylepaints.ts): each style's own stroke / fill colour and width; absent = the shared fields above. */
+    styles?: Record<string, { stroke: string; fill: string; width: number }>;
   };
   banner: {
     position: BannerPosition; size: number; background: string; accent: string;

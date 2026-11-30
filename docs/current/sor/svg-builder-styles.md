@@ -45,3 +45,16 @@ icon's styles; a grid resize re-fits the same icon (more cells add its other
 styles, never another icon); an empty sheet's first draw is one icon; the
 artboard **×** leaves the cell empty; switching the layout on fills the sheet
 from its first icon at once. Locks are cleared by these fills.
+
+## Each style its own colours (2026-11-30)
+
+`lib/svgBuilder/stylepaints.ts`, test `svg_builder_style_paints`. A colored
+icon's stroke colour, stroke width and fill colour are kept per style in
+`config.icons.styles` (`{ stroke, fill, width }`, "" / 0 = each icon's own),
+so changing one style never changes another. The quick toolbar on an icon
+edits that icon's style (labels name it); Customize ▸ Colored icons has a
+**Style** picker (`builder-colored-style`). A style with no entry yet uses the
+old shared `coloredStroke / coloredFill / coloredStrokeWidth` (configs saved
+before); once edited it has its own. The banner icon keeps its ink and pen on
+strokes and its style's own fill. Saved per-style values are validated on read
+(style names only, hex colours, widths in range).

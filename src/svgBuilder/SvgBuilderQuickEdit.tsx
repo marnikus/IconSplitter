@@ -11,7 +11,7 @@ import SmartSwatches from "../ui/SmartSwatches";
 import { bothScale, withBothScale } from "../lib/svgBuilder/herosize";
 import { RANGES } from "../lib/svgBuilder/ranges";
 import type { TitleFace , TextCase } from "../lib/svgBuilder/types";
-import { QUICK_SPECS, isIconKind, quickTargetOf, slotValue, withSlot, type ColorSlot, type QuickKind, type QuickSpec, type SizeSlot } from "./quickedit";
+import { isIconKind, quickTargetOf, slotValue, specFor, styleOfElement, withSlot, type ColorSlot, type QuickKind, type QuickSpec, type SizeSlot } from "./quickedit";
 import type { BuilderApi } from "./useSvgBuilder";
 import SvgBuilderTextMove from "./SvgBuilderTextMove";
 import { anchorOf } from "./quickplace";
@@ -131,7 +131,7 @@ function IconEditButton({ b, el }: { b: BuilderApi; el: Element }) {
 }
 
 function QuickBar({ b, kind, panel, el, toggle }: { b: BuilderApi; kind: QuickKind; panel: Panel; el: Element; toggle: (p: Exclude<Panel, null>) => void }) {
-  const spec = QUICK_SPECS[kind];
+  const spec = specFor(kind, styleOfElement(el)); // a colored icon: its own style's colours (2026-11-30)
   return <div className="bld-quick-bar" role="toolbar" aria-label={`Quick edit: ${spec.name}`}>
     <ColorDot b={b} slot={spec.color} testid="builder-quick-color" ring={spec.fill !== undefined} onClick={() => toggle("color")} />
     {spec.fill && <ColorDot b={b} slot={spec.fill} testid="builder-quick-fill" ring={false} onClick={() => toggle("fill")} />}
@@ -163,7 +163,7 @@ interface MoveCtx { board: RefObject<HTMLDivElement | null>; wrap: RefObject<HTM
 const colorSlotOf = (spec: QuickSpec, panel: Panel): ColorSlot | undefined => (panel === "color" ? spec.color : panel === "fill" ? spec.fill : undefined);
 
 function QuickPanel({ b, kind, panel, el, done, move }: { b: BuilderApi; kind: QuickKind; panel: Panel; el: Element; done: () => void; move: MoveCtx }) {
-  const spec = QUICK_SPECS[kind];
+  const spec = specFor(kind, styleOfElement(el)); // a colored icon: its own style's colours (2026-11-30)
   const color = colorSlotOf(spec, panel);
   if (color !== undefined) return <ColorPanel b={b} slot={color} onDone={done} />;
   if (panel === "stroke" && spec.stroke) return <SizePanel b={b} slot={spec.stroke} testid="builder-quick-stroke-range" />;

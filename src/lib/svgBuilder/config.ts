@@ -5,6 +5,7 @@ import { fnv1a32 } from "../pairing";
 import { isRecord } from "../isrecord";
 import { RANGES, clampTo, type NumRange } from "./ranges";
 import { parseMerges } from "./merges";
+import { parseStylePaints } from "./stylepaints";
 import { foldPad, parsePadSides } from "./padsides";
 import type { BannerPosition, BannerStyle, CaptionCase, SelectionMode, SheetConfig, TitleFace , TextCase } from "./types";
 
@@ -132,12 +133,16 @@ function parseGrid(raw: unknown): SheetConfig["grid"] {
     captionGap: num(RANGES.captionGap, raw.captionGap, d.captionGap), merges: parseMerges(raw.merges), styleSet: raw.styleSet === true };
 }
 
+/** Only a sheet with per-style colours carries the field (older configs read back unchanged). */
+const withStyles = (styles: ReturnType<typeof parseStylePaints>) => (styles === undefined ? {} : { styles });
+
 function parseIcons(raw: unknown): SheetConfig["icons"] {
   const d = DEFAULT_CONFIG.icons;
   if (!isRecord(raw)) return { ...d };
   return { box: num(RANGES.box, raw.box, d.box), strokeWidth: num(RANGES.strokeWidth, raw.strokeWidth, d.strokeWidth),
     color: hex(raw.color, d.color), linecap: oneOf(raw.linecap, ["round", "square"], d.linecap) as "round" | "square",
-    coloredStroke: hex(raw.coloredStroke, ""), coloredStrokeWidth: ownWidth(raw.coloredStrokeWidth), coloredFill: hex(raw.coloredFill, "") };
+    coloredStroke: hex(raw.coloredStroke, ""), coloredStrokeWidth: ownWidth(raw.coloredStrokeWidth), coloredFill: hex(raw.coloredFill, ""),
+    ...withStyles(parseStylePaints(raw.styles)) };
 }
 
 /** A colored-icon stroke width (2026-11-23): 0 (or anything not a positive number) = each icon's own; else clamped to the stroke range. */

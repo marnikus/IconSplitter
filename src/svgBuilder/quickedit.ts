@@ -4,7 +4,8 @@
 // text editor). Element marks come from compose/banner/svgAsset.
 import type { NumRange } from "../lib/svgBuilder/ranges";
 import { RANGES } from "../lib/svgBuilder/ranges";
-import { isStyledIcon } from "../lib/svgBuilder/iconstyles";
+import { isStyledIcon, styleLabel, styleOfId } from "../lib/svgBuilder/iconstyles";
+import { isPaintKey, PAINT_FIELD, stylePaintOf, withStylePaint } from "../lib/svgBuilder/stylepaints";
 import type { SheetConfig } from "../lib/svgBuilder/types";
 
 /** `styled`: an icon of a registered style (`~colored_wiggle`, 2026-11-23) — its own stroke and fill settings. */
@@ -47,8 +48,9 @@ export function quickTargetOf(path: readonly EventTarget[]): QuickTarget | null 
 
 type Group = keyof SheetConfig;
 /** `own` (2026-11-23): the empty value keeps each icon's own paint — its label names that choice. */
-export interface ColorSlot { label: string; group: Group; key: string; own?: string }
-export interface SizeSlot { label: string; group: Group; key: string; range: NumRange; unit: string; own?: string }
+/** `style` (2026-11-30): a colored icon's slot edits that style's own colours only (stylepaints.ts). */
+export interface ColorSlot { label: string; group: Group; key: string; own?: string; style?: string }
+export interface SizeSlot { label: string; group: Group; key: string; range: NumRange; unit: string; own?: string; style?: string }
 
 /** What each element offers: one colour, and maybe a stroke or text size (+ font for the title). */
 /** `gap`: a second slider in the text panel (captions: the icon–caption gap). */
@@ -95,12 +97,31 @@ export const QUICK_SPECS: Readonly<Record<QuickKind, QuickSpec>> = {
   canvas: { name: "Background", color: { label: "Background color", group: "artboard", key: "background" } },
 };
 
-/** One value of the config by slot. */
-export function slotValue(config: SheetConfig, slot: { group: Group; key: string }): unknown {
+type AnySlot = { group: Group; key: string; style?: string };
+
+/** One value of the config by slot (a style's slot: that style's own colour or width). */
+export function slotValue(config: SheetConfig, slot: AnySlot): unknown {
+  if (slot.style !== undefined && isPaintKey(slot.key)) return stylePaintOf(config.icons, slot.style)[PAINT_FIELD[slot.key]];
   return (config[slot.group] as unknown as Record<string, unknown>)[slot.key];
 }
 
-/** The config with one slot changed. */
-export function withSlot(config: SheetConfig, slot: { group: Group; key: string }, value: unknown): SheetConfig {
+/** The config with one slot changed (a style's slot: only that style changes, 2026-11-30). */
+export function withSlot(config: SheetConfig, slot: AnySlot, value: unknown): SheetConfig {
+  if (slot.style !== undefined && isPaintKey(slot.key)) return { ...config, icons: withStylePaint(config.icons, slot.style, { [PAINT_FIELD[slot.key]]: value }) };
   return { ...config, [slot.group]: { ...config[slot.group], [slot.key]: value } };
+}
+
+const forStyle = <T extends ColorSlot | SizeSlot>(slot: T | undefined, style: string): T | undefined =>
+  slot === undefined || !isPaintKey(slot.key) ? slot : { ...slot, style, label: slot.label.replace("(colored icons)", `(${styleLabel(style)})`) };
+
+/** The style of the icon an element belongs to (its cell's asset id); "base" when none. */
+export function styleOfElement(el: Element): string {
+  return styleOfId(el.closest("[data-asset-id]")?.getAttribute("data-asset-id") ?? "");
+}
+
+/** What the toolbar offers on an element of `kind`; a colored icon's colours and width are those of its style. */
+export function specFor(kind: QuickKind, style: string): QuickSpec {
+  const spec = QUICK_SPECS[kind];
+  if (kind !== "styled") return spec;
+  return { ...spec, color: forStyle(spec.color, style) as ColorSlot, fill: forStyle(spec.fill, style), stroke: forStyle(spec.stroke, style) };
 }

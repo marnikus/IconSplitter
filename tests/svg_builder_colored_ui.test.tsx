@@ -69,6 +69,8 @@ async function hover(target: Element): Promise<void> {
   await settle(0);
 }
 const icons = () => JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.config.v1") ?? "{}").icons as Record<string, unknown>;
+/** The colored_wiggle style's own colours (2026-11-30: each style its own — the shared fields stay as they were). */
+const wiggle = () => ((icons().styles as Record<string, { stroke: string; fill: string; width: number }> | undefined)?.colored_wiggle ?? { stroke: "", fill: "", width: 0 });
 const shadow = () => q("builder-artboard")!.querySelector(".bld-artboard-svg")!.shadowRoot!;
 const cells = (colored: boolean) => [...shadow().querySelectorAll("[data-cell-index]")]
   .filter((g) => g.getAttribute("data-cell-index") !== "-1" && (g.getAttribute("data-asset-id") ?? "").endsWith("~colored_wiggle") === colored);
@@ -111,16 +113,17 @@ describe("colored icons on the stage (2026-11-23)", () => {
     expect(q("builder-colored-icons")).not.toBeNull();
 
     await setValue("builder-colored-fill", "#00ff00");
-    await waitUntil(() => icons().coloredFill === "#00FF00", "fill colour set");
+    await waitUntil(() => wiggle().fill === "#00FF00", "fill colour set");
+    expect(icons().coloredFill).toBe(""); // nothing shared changed
     await waitUntil(() => cells(true).every((g) => partOf(g, "blob").getAttribute("fill") === "#00FF00"), "fills repainted");
     expect(cells(true).every((g) => partOf(g, "outline").getAttribute("stroke") === "#1F2937" && partOf(g, "outline").getAttribute("fill") === "none")).toBe(true);
     expect(cells(false).every((g) => g.getAttribute("stroke") === "currentColor" && g.querySelector("path")?.getAttribute("fill") === "none")).toBe(true);
 
     await click("builder-colored-fill-own");
-    await waitUntil(() => icons().coloredFill === "" && cells(true).every((g) => partOf(g, "blob").getAttribute("fill") === "#F5A623"), "own fills back");
+    await waitUntil(() => wiggle().fill === "" && cells(true).every((g) => partOf(g, "blob").getAttribute("fill") === "#F5A623"), "own fills back");
 
     await setValue("builder-colored-width", "3");
-    await waitUntil(() => icons().coloredStrokeWidth === 3, "stroke width set");
+    await waitUntil(() => wiggle().width === 3, "stroke width set");
     await waitUntil(() => cells(true).every((g) => Math.abs(Number(partOf(g, "outline").getAttribute("stroke-width")) * scaleOf(g) - 3) < 0.02), "strokes repainted in artboard px");
     expect(cells(true).every((g) => partOf(g, "blob").getAttribute("stroke") === "none")).toBe(true); // a fill never gets a stroke
   });
@@ -137,10 +140,11 @@ describe("colored icons on the stage (2026-11-23)", () => {
     const hex = `#${swatch.dataset.testid!.replace("builder-quick-swatch-", "")}`.toUpperCase();
     await act(async () => { swatch.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
     await settle(0);
-    expect(icons().coloredFill).toBe(hex);
-    expect(icons().coloredStroke).toBe(""); // the strokes keep their own
-    await click("builder-quick-own");
+    expect(wiggle().fill).toBe(hex); // the hovered icon's style only (2026-11-30)
+    expect(wiggle().stroke).toBe(""); // the strokes keep their own
     expect(icons().coloredFill).toBe("");
+    await click("builder-quick-own");
+    expect(wiggle().fill).toBe("");
 
     await click("builder-quick-done");
     await hover(cells(false)[0]);

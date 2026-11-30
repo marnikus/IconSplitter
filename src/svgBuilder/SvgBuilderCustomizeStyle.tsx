@@ -23,9 +23,10 @@ const FACES: readonly SegOption<TitleFace>[] = [
 ];
 
 /** `styled`: the library has colored icons (2026-11-23) — their own block shows (also while any of its settings is in use). */
-export function IconStyleSection({ c, edit, styled }: { c: SheetConfig; edit: Edit; styled: boolean }) {
+/** `styles` (2026-11-30): the library's colored styles, [value, label] — each edited apart. */
+export function IconStyleSection({ c, edit, styled, styles }: { c: SheetConfig; edit: Edit; styled: boolean; styles: ReadonlyArray<readonly [string, string]> }) {
   const i = c.icons;
-  const colored = styled || i.coloredStroke !== "" || i.coloredFill !== "" || i.coloredStrokeWidth > 0;
+  const colored = styles.length > 0 && (styled || i.coloredStroke !== "" || i.coloredFill !== "" || i.coloredStrokeWidth > 0);
   return <Section title="Icon style" badge="fit to box" testid="builder-section-icons">
     <p className="bld-info">☰ Proportional fit · stroke-aware bounds</p>
     <Slider label="Icon box" value={i.box} range={RANGES.box} testid="builder-icon-box" display={`${i.box} × ${i.box} px`}
@@ -37,7 +38,7 @@ export function IconStyleSection({ c, edit, styled }: { c: SheetConfig; edit: Ed
       <Segmented label="Line ends" value={i.linecap} testid="builder-linecap"
         options={[{ value: "round", label: "Round" }, { value: "square", label: "Square" }]} onChange={(linecap) => edit("icons", { linecap })} />
     </Field>
-    {colored && <ColoredIconStyle i={i} edit={edit} />}
+    {colored && <ColoredIconStyle i={i} edit={edit} styles={styles} />}
     <p className="bld-hint">Every glyph is scaled inside its box. Strokes never cross the edge.</p>
   </Section>;
 }

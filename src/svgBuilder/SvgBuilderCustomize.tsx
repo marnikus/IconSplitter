@@ -23,7 +23,7 @@ export default function SvgBuilderCustomize({ b }: { b: BuilderApi }) {
     <div className="bld-col-scroll">
       <ArtboardSection c={c} edit={edit} />
       <GridSection c={c} edit={edit} />
-      <IconStyleSection c={c} edit={edit} styled={b.hasStyled} />
+      <IconStyleSection c={c} edit={edit} styled={b.hasStyled} styles={b.styleOptions.filter(([s]) => s !== "all" && s !== "base")} />
       <BannerSection b={b} edit={edit} />
     </div>
   </aside>;

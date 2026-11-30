@@ -6,6 +6,8 @@ import { configFingerprint } from "./config";
 import { bannerMarkup, type HeroPainter } from "./banner";
 import { attr, escapeText, round, textEl } from "./markup";
 import { cellGroupOf } from "./svgAsset";
+import { styleOfId } from "./iconstyles";
+import { iconsForStyle } from "./stylepaints";
 import { isEmptySlot } from "./slots";
 import { captionOf } from "./assets";
 import type { BuilderIconAsset, CellFrame, SheetConfig, SheetDocument, SheetLayout, SheetMetadata } from "./types";
@@ -114,7 +116,9 @@ function heroPainter(args: ComposeSheetArgs, ids: readonly string[]): HeroPainte
     if (asset === undefined || typeof code !== "string" || code === "") return "";
     const frame: CellFrame = { index: -1, x, y, size, glyph: size, captionY: 0, captionSize: 0 };
     const pen = args.config.banner.heroStroke; // a colored hero (2026-11-23): its strokes take the ink and pen too; its fills stay its own
-    const cell = cellGroupOf({ code, asset, frame, style: { ...args.config.icons, color: ink, strokeWidth: pen, coloredStroke: ink, coloredStrokeWidth: pen } });
+    // its style's own fill (2026-11-30); the ink and pen go on every style's strokes, so no per-style entry may override them
+    const icons = iconsForStyle(args.config.icons, styleOfId(asset.id));
+    const cell = cellGroupOf({ code, asset, frame, style: { ...icons, styles: undefined, color: ink, strokeWidth: pen, coloredStroke: ink, coloredStrokeWidth: pen } });
     return cell.ok ? cell.html : "";
   };
 }

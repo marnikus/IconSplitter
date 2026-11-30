@@ -7,7 +7,8 @@ import { extractValidatedIconRoot } from "./svgIconRoot";
 import { allElements } from "../upload/svgdom";
 import { fnv1a32 } from "../pairing";
 import { fmt1 } from "../upload/svgdirectpath";
-import { isStyledIcon } from "./iconstyles";
+import { isStyledIcon, styleOfId } from "./iconstyles";
+import { iconsForStyle } from "./stylepaints";
 import { markPaints, paintsOf } from "./stylepaint";
 import { compilePreparedNodes, renderPreparedNodes, type DirectPlacement, type PreparedNode } from "./svgAssetNodes";
 import { inkBoxOf } from "./inkbox";
@@ -135,7 +136,7 @@ function groupOf(args: CellSvgArgs, children: string): string {
 function styledGroupOf(args: CellSvgArgs, children: string, placed: DirectPlacement): string {
   const attrs = [...cellMarks(args), `color="${attr(args.style.color)}"`];
   const painted = paintsOf(
-    children, args.style,
+    children, iconsForStyle(args.style, styleOfId(args.asset.id)), // each style its own colours (2026-11-30)
     (w) => fmt1(w, 0.1),
     (own) => fmt1((Number.parseFloat(own) || 1) * placed.scale, 0.1),
   );
