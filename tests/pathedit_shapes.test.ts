@@ -39,6 +39,26 @@ describe("every drawn shape is an object", () => {
     expect(tags.map((t) => t.d)).toEqual(expect.arrayContaining(["M1 2L4 2L4 6L1 6Z", "M0 0L5 5", "M0 0L1 1L2 0", "M0 0L4 0L4 4Z"]));
   });
 
+  it("a rounded <rect> keeps its rounded corners — loaded, moved and written back (2026-11-30)", () => {
+    const d = pathTags('<svg><rect x="73" y="225" width="19" height="67" rx="9"/></svg>')[0].d ?? "";
+    expect(d).toMatch(/^M82 225L83 225C/); // rx 9 on a 19 wide rect: the straight top is 1 unit
+    expect(d.match(/C/g)).toHaveLength(4);
+    const svg = '<svg viewBox="0 0 627 627"><rect fill="#be5903" x="73" y="225" width="19" height="67" rx="9"/></svg>';
+    let st = editorState(newSession(loadObjects(svg, [IDENTITY]), [0]));
+    st = pointerUp(pointerMove(pointerDown(st, { ...at(82, 260), unitsPerPx: 0.1, target: 0 }), { ...at(92, 270), unitsPerPx: 0.1, target: 0 }));
+    const out = writeObjects(svg, st.session, [IDENTITY]) ?? "";
+    expect(out).toMatch(/<path d="M92 235L93 235C/);
+    expect(out.match(/C/g)).toHaveLength(4);
+  });
+
+  it("rx / ry as SVG reads them: one stands for both, each at most half the side, none = square corners", () => {
+    const tag = (a: string) => pathTags(`<svg><rect x="0" y="0" width="20" height="10" ${a}/></svg>`)[0].d;
+    expect(tag('ry="4"')).toBe(tag('rx="4" ry="4"'));
+    expect(tag('rx="50"')).toBe(tag('rx="10" ry="5"'));
+    expect(tag("")).toBe("M0 0L20 0L20 10L0 10Z");
+    expect(tag('rx="0"')).toBe("M0 0L20 0L20 10L0 10Z");
+  });
+
   it("a changed circle is written back as a <path>, keeping its other attributes", () => {
     const svg = '<svg><circle class="c" cx="10" cy="10" r="5" stroke="red"/></svg>';
     expect(withPathD(svg, 0, "M1 1L2 2")).toBe('<svg><path d="M1 1L2 2" class="c" stroke="red"/></svg>');

@@ -61,10 +61,29 @@ function ellipseD(cx: number, cy: number, rx: number, ry: number): string | null
     + `C${f(cx + kx)} ${f(cy - ry)} ${f(cx + rx)} ${f(cy - ky)} ${f(cx + rx)} ${f(cy)}Z`;
 }
 
+/** A corner radius as SVG reads it: a positive number, else none (null = missing or auto). */
+function radius(tag: string, name: string): number | null {
+  const v = Number.parseFloat(attr(tag, name) ?? "");
+  return Number.isFinite(v) && v >= 0 ? v : null;
+}
+
+/** rx / ry (2026-11-30): one given stands for both; each at most half its side; none = square corners. */
+function radiiOf(tag: string, w: number, h: number): [number, number] {
+  const rx = radius(tag, "rx"), ry = radius(tag, "ry");
+  return [Math.min(rx ?? ry ?? 0, w / 2), Math.min(ry ?? rx ?? 0, h / 2)];
+}
+
+/** A rect as path data — a rounded one with a quarter-ellipse curve at each corner (2026-11-30: they were drawn square once edited). */
 function rectD(tag: string): string | null {
   const [x, y, w, h] = [num(tag, "x"), num(tag, "y"), num(tag, "width"), num(tag, "height")];
   if (w <= 0 || h <= 0) return null;
-  return `M${f(x)} ${f(y)}L${f(x + w)} ${f(y)}L${f(x + w)} ${f(y + h)}L${f(x)} ${f(y + h)}Z`;
+  const [rx, ry] = radiiOf(tag, w, h);
+  if (rx <= 0 || ry <= 0) return `M${f(x)} ${f(y)}L${f(x + w)} ${f(y)}L${f(x + w)} ${f(y + h)}L${f(x)} ${f(y + h)}Z`;
+  const kx = rx * K, ky = ry * K, r = x + w, b = y + h;
+  return `M${f(x + rx)} ${f(y)}L${f(r - rx)} ${f(y)}C${f(r - rx + kx)} ${f(y)} ${f(r)} ${f(y + ry - ky)} ${f(r)} ${f(y + ry)}`
+    + `L${f(r)} ${f(b - ry)}C${f(r)} ${f(b - ry + ky)} ${f(r - rx + kx)} ${f(b)} ${f(r - rx)} ${f(b)}`
+    + `L${f(x + rx)} ${f(b)}C${f(x + rx - kx)} ${f(b)} ${f(x)} ${f(b - ry + ky)} ${f(x)} ${f(b - ry)}`
+    + `L${f(x)} ${f(y + ry)}C${f(x)} ${f(y + ry - ky)} ${f(x + rx - kx)} ${f(y)} ${f(x + rx)} ${f(y)}Z`;
 }
 
 function pointsD(tag: string, closed: boolean): string | null {

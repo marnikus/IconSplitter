@@ -94,3 +94,5 @@ undo step. A release without that move does what Alt did before (Alt + click
 on a line of the selection removes that segment, now on release). Alt on an
 anchor or handle, Alt + Shift and Alt + drag on empty space are unchanged.
 
+
+**Rounded `<rect>`** (2026-11-30, `svgdoc.ts` `rectD`, test `pathedit_shapes`): `rx` / `ry` load as a quarter-ellipse curve per corner (one given stands for both, each at most half its side, as SVG reads them), so moving or editing it keeps the rounded corners. Before, it loaded as four square corners and the first edit wrote them.
