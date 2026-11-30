@@ -14,6 +14,8 @@ import type { DirHandleLike } from "../lib/fs";
 import { bindingRevision, boundRootPathInfo, subscribeRootBindings } from "../lib/knownroots";
 import type { RootPathInfo } from "../lib/rootpath";
 import { bindPasteCapture } from "./rootcapture";
+import { isCombinedRoot, membersOf } from "../lib/combinedroot";
+import { addNextPickTo } from "./pickroot";
 
 /** The full path of `root`, re-read whenever any tab captures one. */
 function useRootPath(root: DirHandleLike | null): RootPathInfo {
@@ -22,14 +24,26 @@ function useRootPath(root: DirHandleLike | null): RootPathInfo {
 }
 
 /** The one button that opens the folder picker — the same words in every tab. */
-export function OpenFolderButton({ onClick, testid }: { onClick: () => void; testid: string }) {
+/** `root` (2026-11-30): with a folder open, ＋ Add folder joins another one to it — both are scanned as one list. */
+export function OpenFolderButton({ onClick, testid, root }: { onClick: () => void; testid: string; root?: DirHandleLike | null }) {
   return (
-    <button
-      type="button" className="folder-open" data-testid={testid} onClick={onClick}
-      title="Pick the folder to scan — the path Explorer copied is captured with it"
-    >
-      Open folder
-    </button>
+    <>
+      <button
+        type="button" className="folder-open" data-testid={testid} onClick={onClick}
+        title="Pick the folder to scan — the path Explorer copied is captured with it (replaces the folders open now)"
+      >
+        Open folder
+      </button>
+      {root != null && root.name !== "" && (
+        <button
+          type="button" className="svg-btn folder-add" data-testid={`${testid}-add`}
+          title="Add another folder: its content is combined with the folder open now into one list (Open folder starts over with one)"
+          onClick={() => { addNextPickTo(root); onClick(); }}
+        >
+          ＋ Add folder
+        </button>
+      )}
+    </>
   );
 }
 
@@ -42,6 +56,7 @@ export function FolderPathRow({ root, testid }: { root: DirHandleLike | null; te
   const info = useRootPath(root);
   useEffect(() => bindPasteCapture(root), [root]); // the user's own Ctrl+V still captures (I-52)
   if (root === null || root.name === "") return null;
+  if (isCombinedRoot(root)) return <CombinedPathRow root={root} testid={testid} />;
   const path = info.path === "" ? root.name : info.path;
   const warning = note(info);
   return (
@@ -52,6 +67,18 @@ export function FolderPathRow({ root, testid }: { root: DirHandleLike | null; te
       <span className="folder-path-label">Full path</span>
       <code>{path}</code>
       <em>{warning}</em>
+    </div>
+  );
+}
+
+/** A combined root (lib/combinedroot.ts): every member folder's path (its name while the path is unknown). */
+function CombinedPathRow({ root, testid }: { root: DirHandleLike; testid: string }) {
+  const paths = membersOf(root).map((m) => boundRootPathInfo(m).path || m.name);
+  return (
+    <div className="folder-path" data-testid={testid} title={paths.join(" + ")}>
+      <span className="folder-path-label">{paths.length} folders combined</span>
+      <code>{paths.join("  +  ")}</code>
+      <em />
     </div>
   );
 }

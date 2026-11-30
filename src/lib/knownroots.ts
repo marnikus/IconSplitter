@@ -17,6 +17,7 @@ import {
   type PathHow, type RootPathInfo,
 } from "./rootpath";
 import { lookupRootPath } from "./rootstore";
+import { isCombinedRoot, membersOf } from "./combinedroot";
 
 interface KnownRoot {
   handle: DirHandleLike;
@@ -133,6 +134,8 @@ export async function restoreKnownRoot(handle: DirHandleLike): Promise<void> {
 }
 
 async function restoreNow(handle: DirHandleLike): Promise<void> {
+  // a combined root has no path of its own: each member folder restores its (2026-11-30)
+  if (isCombinedRoot(handle)) { await Promise.all(membersOf(handle).map((m) => restoreNow(m).catch(() => undefined))); return; }
   const info = await lookupRootPath(handle);
   if (info.path !== "") return rememberKnownRoot(handle, info.path, info.how);
   const twin = await twinPath(handle); // another tab already holds this folder's path (2026-11-26)
@@ -146,6 +149,10 @@ async function restoreNow(handle: DirHandleLike): Promise<void> {
 let resolver: ((handle: DirHandleLike) => Promise<string | null>) | null = null;
 export function setRootResolver(fn: ((handle: DirHandleLike) => Promise<string | null>) | null): void { resolver = fn; }
 export async function resolveRootPath(handle: DirHandleLike): Promise<string | null> {
+  if (isCombinedRoot(handle)) { // each member folder is found by itself; the combined root has no one path (2026-11-30)
+    await Promise.all(membersOf(handle).map((m) => (boundRootPathInfo(m).path === "" ? resolveRootPath(m) : null)));
+    return null;
+  }
   return resolver === null ? null : resolver(handle).catch(() => null);
 }
 

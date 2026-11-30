@@ -32,7 +32,7 @@ export default function SourceLine({ rootName, root, discovery, busy, counts, on
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="svg-open-folder" onClick={onChooseRoot} />
+          <OpenFolderButton testid="svg-open-folder" onClick={onChooseRoot} root={root} />
           {rootName !== "" && <RescanButton root={root} busy={busy} signal={discovery} onClick={onRescan} testid="svg-rescan" label="↻ Rescan approved" />}
           <span className="svg-recursive" data-testid="svg-scope-copy">
             Approved Selection images only · recursive · {discovery?.sources.length ?? 0} sources

@@ -86,7 +86,7 @@ function SourceLine({ p }: { p: UploadControlsProps }) {
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} />
+          <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} root={p.root} />
           {p.rootName !== "" && <RescanButton root={p.root} busy={p.busy} signal={p.discovery} onClick={p.onRescan} testid="upload-rescan" />}
           <span className="svg-recursive" data-testid="upload-scope-copy">
             Approved SVGs only · recursive · {p.discovery?.rows.length ?? 0} icons

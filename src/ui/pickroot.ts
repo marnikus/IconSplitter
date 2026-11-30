@@ -14,6 +14,7 @@
 import { pickDirectory } from "../batch/picker";
 import { adoptCopiedText, readClipboardText, type ClipRead, type ClipState } from "../lib/clipboardpath";
 import type { DirHandleLike } from "../lib/fs";
+import { combineRoots, membersOf } from "../lib/combinedroot";
 import { deriveRootPath, rememberKnownRoot, resolveRootPath } from "../lib/knownroots";
 import "./bridgeroot";
 import { NO_ROOT_PATH, type RootPathInfo } from "../lib/rootpath";
@@ -26,6 +27,9 @@ interface PickedRoot {
   how: RootPathInfo["how"];
   /** What the clipboard did at pick time — it decides the line when nothing landed. */
   clip: ClipState;
+  /** ＋ Add folder: the name of the folder added, and whether the root grew (false = it was in it already). */
+  added?: string;
+  grew?: boolean;
 }
 
 interface PickCapture extends RootPathInfo {
@@ -37,16 +41,23 @@ interface PickCapture extends RootPathInfo {
  * when the user cancels (or the API is missing) — and stores nothing then.
  */
 export async function pickRootWithPath(onPicked?: (handle: DirHandleLike) => void | Promise<void>): Promise<PickedRoot | null> {
+  const base = addTo; // "＋ Add folder" (2026-11-30): this pick joins the tab's folder instead of replacing it
+  addTo = null;
   const before = await readClipboardText();
   const handle = await pickDirectory();
   if (!handle) return null;
+  const root = base === null ? handle : await combineRoots(base, handle);
   // kept the moment the dialog closes (2026-11-26): the capture below may wait on a
   // clipboard permission prompt, and a reload during that wait lost the user's pick
-  const taken = onPicked?.(handle);
-  const capture = await pathForPick(handle, before);
+  const taken = onPicked?.(root);
+  const capture = await pathForPick(handle, before); // the path belongs to the folder just picked
   await taken;
-  return { handle, path: capture.path, how: capture.how, clip: capture.clip };
+  return { handle: root, path: capture.path, how: capture.how, clip: capture.clip, ...(base === null ? {} : { added: handle.name, grew: root !== base }) };
 }
+
+/** The folder the NEXT pick is added to (set by the ＋ Add folder button right before it opens the tab's own picker). */
+let addTo: DirHandleLike | null = null;
+export function addNextPickTo(root: DirHandleLike | null): void { addTo = root; }
 
 /**
  * The path of the picked folder: the before-dialog copy when it names the
@@ -98,6 +109,10 @@ export async function pickFolderFor(
  * say that the capture happened.
  */
 export function pickMessage(picked: PickedRoot): string | null {
+  if (picked.added !== undefined) {
+    const n = membersOf(picked.handle).length;
+    return picked.grew ? `“${picked.added}” added — ${n} folders are combined into one list` : `“${picked.added}” is already one of the combined folders`;
+  }
   return picked.path !== "" ? `Folder path captured: ${picked.path}` : captureHelp(picked.clip);
 }
 

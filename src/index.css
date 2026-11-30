@@ -730,6 +730,8 @@
   transition: background 120ms ease, border-color 120ms ease, box-shadow 120ms ease;
 }
 
+/* ＋ Add folder (2026-11-30): joins another folder to the open one */
+.folder-add { min-height: 36px; white-space: nowrap; }
 .folder-open:hover { background: #1d8b5e; border-color: #2fb37a; box-shadow: 0 0 0 3px #32d68b22; }
 .folder-open:active { background: #12583c; border-color: #17714c; box-shadow: none; transform: translateY(1px); }
 .folder-open:focus-visible { outline: 2px solid #7ef0bb; outline-offset: 2px; }

@@ -20,7 +20,7 @@ export default function BatchSourceBar(p: BatchSourceBarProps) {
     <>
       <div className="v2-toolbar">
         <div className="v2-source">
-          <OpenFolderButton testid="batch-open-folder" onClick={p.chooseRoot} />
+          <OpenFolderButton testid="batch-open-folder" onClick={p.chooseRoot} root={p.root} />
           <button className="v2-btn primary" data-testid="batch-rescan" onClick={p.rescan}>
             ↻ Rescan
           </button>

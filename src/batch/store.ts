@@ -5,6 +5,7 @@
 
 import { parsePresetList, serializePresetList, type Preset } from "../lib/presets";
 import type { DirHandleLike } from "../lib/fs";
+import { packRoot, unpackRoot } from "../lib/combinedroot";
 
 const PRESETS_KEY = "iconSplitter.presets.v1";
 const LAST_KEY = "iconSplitter.lastPreset.v1";
@@ -39,12 +40,17 @@ export interface StoredHandles {
 
 /** Persists picked directory handles for a preset (best effort). */
 export async function saveHandles(presetName: string, handles: StoredHandles): Promise<void> {
-  await idbPut(DB_STORE, presetName, handles);
+  // a combined root (lib/combinedroot.ts, 2026-11-30) is kept as its member folders
+  const packed = { ...(handles.source ? { source: packRoot(handles.source) } : {}), ...(handles.dest ? { dest: packRoot(handles.dest) } : {}) };
+  await idbPut(DB_STORE, presetName, packed);
 }
 
 /** Loads persisted handles; null when nothing stored or IDB unavailable. */
 export async function loadHandles(presetName: string): Promise<StoredHandles | null> {
-  return (await idbGet<StoredHandles>(DB_STORE, presetName)) ?? null;
+  const stored = await idbGet<{ source?: unknown; dest?: unknown }>(DB_STORE, presetName);
+  if (!stored) return null;
+  const source = unpackRoot(stored.source), dest = unpackRoot(stored.dest);
+  return { ...(source ? { source } : {}), ...(dest ? { dest } : {}) };
 }
 
 /**

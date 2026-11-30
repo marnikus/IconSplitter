@@ -43,7 +43,7 @@ function SourceBar({ g }: { g: StockUploadApi }) {
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} />
+          <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} root={g.rootRef.current} />
           {g.model.rootName !== "" && <RescanButton root={g.rootRef.current} busy={g.model.busy} signal={disc} onClick={g.rescan} testid="stock-rescan" />}
           <span className="svg-recursive" data-testid="stock-scope-copy">
             Exported packages only (`export/` + `export.json`) · {total} items

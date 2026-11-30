@@ -8,6 +8,7 @@ import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { revealPath } from "../../ui/locate";
 import { probePath } from "../../lib/fs";
 import { boundRootPathInfo } from "../../lib/knownroots";
+import { isCombinedRoot, memberHolding } from "../../lib/combinedroot";
 import { seedArtboardFolder } from "./sheetexport";
 import { ensureSheetsParent, sheetsRoot, sheetsRootPath } from "./sheetsroot";
 import { writeTemplateFolder } from "./templatefolder";
@@ -70,8 +71,9 @@ export function iconPlaceOf(rootPath: string, svgPath: string): { folder: string
 async function openIconLocation(ctx: BuilderActionContext, id: string): Promise<void> {
   const asset = ctx.assets.find((a) => a.id === id);
   if (asset === undefined) return ctx.say("That icon is no longer in the library", true);
-  const root = ctx.model.root === null ? "" : boundRootPathInfo(ctx.model.root).path;
-  await revealPath({ ...iconPlaceOf(root, asset.svgPath), say: ctx.say });
+  // combined folders (2026-11-30): the path of the member folder that holds this icon
+  const home = ctx.model.root === null ? null : isCombinedRoot(ctx.model.root) ? await memberHolding(ctx.model.root, asset.svgPath) : ctx.model.root;
+  await revealPath({ ...iconPlaceOf(boundRootPathInfo(home).path, asset.svgPath), say: ctx.say });
 }
 
 export function locationActions(get: () => BuilderActionContext): Pick<BuilderActions, "openLocation" | "openIconLocation"> {

@@ -29,7 +29,7 @@ export default function SourceBar(p: SourceBarProps) {
     <>
       <div className="v2-toolbar">
         <div className="v2-source">
-          <OpenFolderButton testid="v2-open-folder" onClick={p.chooseRoot} />
+          <OpenFolderButton testid="v2-open-folder" onClick={p.chooseRoot} root={p.root} />
           <RescanButton root={p.root} busy={null} signal={p.busy} onClick={p.rescan} testid="v2-rescan" className="v2-btn primary" />
           {p.rootName !== "" && (
             <span className="v2-recursive" data-testid="v2-scan-scope">{scopeText(p.scope)}</span>
