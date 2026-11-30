@@ -24,7 +24,7 @@ import { drawDown, type DrawDrag } from "./drawgesture";
 import { commit, preview, type EditSession } from "./session";
 import { boxCursorAt, boxTargetAt } from "./boxtarget";
 import { HIT_PX } from "./hitpx";
-import { afterPress, afterRelease, pressAmong } from "./pickdrag";
+import { afterPress, afterRelease, pressAmong, withoutObject } from "./pickdrag";
 import { linePressSub, pressLine } from "./strokepress";
 import { armCopy, pickedObject, startCopy, type CopyDrag } from "./altcopy";
 import { boxMove, isBoxDrag, type RotateDrag, type ScaleDrag, type SkewDrag } from "./boxdrag";
@@ -222,6 +222,10 @@ function grab(st: EditorState, input: PointerInput, hit: Extract<Hit, { kind: "a
   const refs = [{ sub: hit.sub, i: hit.i }, { sub: hit.sub, i: j }];
   // a line of the selection drags the whole selection, like one of its anchors (2026-11-06)
   const held = refs.find((r) => hasRef(s.selection, r));
+  const owner = s.model.subs[hit.sub].owner; // Shift on a selected object's line: a click takes the object off (2026-11-30)
+  if (input.shift && owner !== undefined && s.objects.includes(owner)) {
+    return { ...st, drag: { ...anchorDrag(s.model, s.selection, held ?? refs[0], p), minMove: HIT_PX.pull * input.unitsPerPx, still: withoutObject(s, owner) } as Drag };
+  }
   if (held !== undefined) return { ...st, drag: anchorDrag(s.model, s.selection, held, p) };
   // Shift adds the line's two points to the selection (2026-11-10), a plain press replaces it
   const next = input.shift ? [...s.selection, ...refs.filter((r) => !hasRef(s.selection, r))] : refs;

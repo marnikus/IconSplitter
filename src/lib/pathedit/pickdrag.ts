@@ -10,6 +10,7 @@ import { HIT_PX } from "./hitpx";
 import type { AnchorRef } from "./model";
 import { recordPick, type EditSession } from "./session";
 import { pickedSubs } from "./split";
+import { matesOf } from "./groups";
 
 /**
  * The press at anchor `grab` of an object that is one of several selected: a
@@ -27,6 +28,15 @@ export function pressAmong(st: EditorState, input: PointerInput, grab: AnchorRef
   const at = s.model.subs[grab.sub].anchors[grab.i];
   const still = { objects: alone.objects, selection: alone.selection };
   return { ...st, drag: { kind: "anchors", before: s.model, refs, grab, start: input.p, grabStart: { x: at.x, y: at.y }, minMove: HIT_PX.pull * input.unitsPerPx, still } };
+}
+
+/**
+ * Shift+click on a selected object (2026-11-30, user): the selection without it — and its group — with all
+ * their points; taken on release when the pointer did not move (a Shift+drag still moves and snaps).
+ */
+export function withoutObject(s: EditSession, owner: number): Pick<EditSession, "objects" | "selection"> {
+  const mates = matesOf(s.model, owner);
+  return { objects: s.objects.filter((o) => !mates.includes(o)), selection: s.selection.filter((r) => !mates.includes(s.model.subs[r.sub]?.owner ?? -1)) };
 }
 
 /** After a press: a selection it made without starting a drag is an undo step now; with a drag, the release decides. */

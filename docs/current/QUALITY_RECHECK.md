@@ -6269,3 +6269,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Edit mode colour bar follows the selection (`useSelectedColor.ts`, `objectColor`; `layertree.paintOf` exported). `svg_edit_selected_color` 6/6 (failed first: module missing), svg_edit + pathedit 521/521, eslint clean, gate passed. Not viewed in a browser.
 
 - 2026-11-30 — Edit mode Ctrl+Shift drag joins areas (new `join.ts`, `joingesture.ts`, `boxdrag.ts`; `boolean.ts` `reshapeGroup`). `gesture.ts` 300→292 lines, `pointerMove` CC back under 10 via `isBoxDrag`/`boxMove`/`pullMove`. `pathedit_join_areas` 5/5 (2 failed first), svg_edit + pathedit 526/526, eslint clean, gate passed. Not viewed in a browser.
+
+- 2026-11-30 — Edit mode Shift+click on a selected object's line takes the object off (fill click already did; adding already worked). `pathedit_shift_toggle` 5/5 (2 failed first), svg_edit + pathedit 531/531, eslint clean, gate passed; `gesture.ts` 296 lines. Not viewed in a browser.

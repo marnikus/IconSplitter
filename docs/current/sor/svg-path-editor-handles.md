@@ -65,8 +65,10 @@ Test: `pathedit_outside_board.test.tsx`.
 (`keys.selectAll`; the browser's select-all never runs; not an edit, no undo
 step). **Double-click** a line (or one of its points) selects that whole line;
 **Shift + double-click** adds it to the selection, **Alt + double-click**
-excludes it (`linegesture.doubleClick`); a Shift + click on a line adds its two
-points. Alt + click removes a segment, so an Alt + double-click first takes back
+excludes it (`linegesture.doubleClick`). **Shift + click toggles whole objects**
+(2026-11-30, after a box too): on a selected object's fill or line it leaves
+with all its points (`pickdrag.withoutObject`, on release — Shift + drag still
+moves and snaps); on another object it joins. Test `pathedit_shift_toggle`. Alt + click removes a segment, so an Alt + double-click first takes back
 a removal its own first click made (`EditorState.lineCut`, within 0.8 s; no undo
 step is left). Tests: `pathedit_select_lines.test.ts`, `pathedit_select_lines_ui.test.tsx`.
 
