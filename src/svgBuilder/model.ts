@@ -154,7 +154,22 @@ function savedLists(): Pick<BuilderModel, "templates" | "artboards"> {
 }
 
 export function builderReducer(state: BuilderModel, action: BuilderAction): BuilderModel {
-  return action.type === "patch" ? { ...state, ...action.patch } : state;
+  if (action.type !== "patch") return state;
+  const next = { ...state, ...action.patch };
+  // a scan arrives with its texts emptied: the ones whose files did not change are kept (2026-12-01, scan speed)
+  if (action.patch.discovery != null && action.patch.svgTexts !== undefined) next.svgTexts = keptTexts(state, action.patch.discovery.assets);
+  return next;
+}
+
+/** The loaded SVG texts of icons whose fingerprint (size:time) the new scan found unchanged. */
+function keptTexts(before: BuilderModel, assets: readonly { id: string; fingerprint: string }[]): Record<string, string> {
+  const old = new Map((before.discovery?.assets ?? []).map((a) => [a.id, a.fingerprint]));
+  const out: Record<string, string> = {};
+  for (const a of assets) {
+    const text = before.svgTexts[a.id];
+    if (text !== undefined && text !== "" && old.get(a.id) === a.fingerprint) out[a.id] = text;
+  }
+  return out;
 }
 
 export function emptyKeyInfo(): BuilderKeyInfo {

@@ -4,7 +4,8 @@
 import { readUsage } from "./usagestore";
 import type { UsageRecord } from "../lib/svgBuilder/usage";
 import { cleanName } from "../lib/upload/meta";
-import { readTextAt, type DirHandleLike } from "../lib/fs";
+import { newWalkHandles, readTextAt, type DirHandleLike, type WalkHandles } from "../lib/fs";
+import { cachedJson, exportFileOf, forgetExportFile } from "./scancache";
 import { isRecord } from "../lib/isrecord";
 import { assetsFromRows } from "../lib/svgBuilder/assets";
 import type { BuilderIconAsset, ExportMeta } from "../lib/svgBuilder/types";
@@ -35,11 +36,15 @@ export interface BuilderDiscovery {
 const READ_BATCH = 24;
 
 export async function discoverBuilderAssets(root: DirHandleLike): Promise<BuilderDiscovery> {
-  const found = await discoverUploadSources(root, { hideOutside: false, ignoreDirs: BUILDER_IGNORE });
-  const meta = await readExportMeta(root, found.rows);
+  // 2026-12-01 (scan speed): the walk hands over every handle it met, so the per-icon files below are read
+  // through them — no path is walked twice, a file that is not there costs nothing, unchanged ones are not re-read
+  const walk = newWalkHandles();
+  const found = await discoverUploadSources(root, { hideOutside: false, ignoreDirs: BUILDER_IGNORE, walk });
+  const meta = await readExportMeta(root, found.rows, walk);
   const assets = assetsFromRows(found.rows, meta);
+  const [index, usage] = await Promise.all([readIconIndex(root, assets, walk), readUsage(root, assets, walk)]);
   return {
-    assets, rows: found.rows, excluded: found.excluded, index: await readIconIndex(root, assets), usage: await readUsage(root, assets),
+    assets, rows: found.rows, excluded: found.excluded, index, usage,
     audit: found.audit, corruptFiles: found.corruptFiles, unreadable: found.unreadable, withMetadata: meta.size,
   };
 }
@@ -49,14 +54,32 @@ export async function discoverBuilderAssets(root: DirHandleLike): Promise<Builde
  * used only when the record names THIS pair and has a title. A missing, corrupt or
  * foreign record simply leaves the file-name fallback (never guessed).
  */
-export async function readExportMeta(root: DirHandleLike, rows: readonly UploadRowSource[]): Promise<Map<string, ExportMeta>> {
+export async function readExportMeta(root: DirHandleLike, rows: readonly UploadRowSource[], walk?: WalkHandles): Promise<Map<string, ExportMeta>> {
   const out = new Map<string, ExportMeta>();
   for (let i = 0; i < rows.length; i += READ_BATCH) {
     const batch = rows.slice(i, i + READ_BATCH);
-    const metas = await Promise.all(batch.map((row) => exportMetaOf(root, row)));
+    const metas = await Promise.all(batch.map((row) => (walk === undefined ? exportMetaOf(root, row) : walkedExportMeta(root, row, walk))));
     metas.forEach((m, k) => { if (m !== null) out.set(batch[k].id, m); });
   }
   return out;
+}
+
+/** The same answer through the walk's handles: no export folder = nothing to read; an unchanged record is not read again. */
+async function walkedExportMeta(root: DirHandleLike, row: UploadRowSource, walk: WalkHandles): Promise<ExportMeta | null> {
+  const dirPath = exportDirOf(row.dirPath);
+  const dir = walk.dirs.get(dirPath);
+  if (dir === undefined) return null;
+  const path = `${dirPath}/export.json`;
+  const handle = await exportFileOf(root, path, dir);
+  if (handle === null) return null;
+  const raw = await cachedJson(root, path, handle);
+  if (raw === undefined) { forgetExportFile(root, path); return null; }
+  try {
+    const record = raw === null ? null : parseExportRecord(raw);
+    return record?.pair.id === row.id ? cleanExportMeta(record.metadata) : null;
+  } catch {
+    return null;
+  }
 }
 
 async function exportMetaOf(root: DirHandleLike, row: UploadRowSource): Promise<ExportMeta | null> {

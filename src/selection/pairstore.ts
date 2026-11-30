@@ -7,7 +7,7 @@
 // named, never guessed; a file that cannot be written throws, so the caller
 // keeps the decision in memory and can retry exactly that pair.
 
-import { probePath, tryGetFile, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
+import { probePath, tryGetFile, writeFileOverwrite, type DirHandleLike, type FileHandleLike } from "../lib/fs";
 import type { ReviewPair, SideRef } from "../lib/pairing";
 import {
   metaPathFor, parsePairMeta, serializePairMeta, toRecord, type PairMeta, type PairSide,
@@ -77,12 +77,14 @@ const PAIR_READ_CONCURRENCY = 16;
  * session cache (paircache) while its size and mtime are what the walk just saw
  * — a rescan of an unchanged folder reads none. In path order, by relPath.
  */
-export async function loadPairFiles(root: DirHandleLike, entries: readonly FileEntry[]): Promise<Map<string, MetaRead>> {
+/** `handles` (2026-12-01): the walk's file handles — a pair file is read through its own, with no path walk. */
+export async function loadPairFiles(root: DirHandleLike, entries: readonly FileEntry[], handles?: ReadonlyMap<string, FileHandleLike>): Promise<Map<string, MetaRead>> {
   const files = entries.filter((e) => e.name.toLowerCase().endsWith(".svg.json"));
   const reads = await mapLimited(files, PAIR_READ_CONCURRENCY, async (e) => {
     const hit = e.error === null ? cachedPairRead(root, e.relPath, e) : null;
     if (hit !== null) return hit;
-    const read = await loadMetaAt(root, e.relPath);
+    const known = handles?.get(e.relPath);
+    const read = known === undefined ? await loadMetaAt(root, e.relPath) : await readMeta(known, e.relPath);
     if (e.error === null) rememberPairRead(root, e.relPath, e, read);
     return read;
   });
@@ -120,6 +122,11 @@ export async function loadMetaAt(root: DirHandleLike, relPath: string): Promise<
   if (dir === null) return { meta: null, storedId: "", corrupt: false, missing: true };
   const fh = await tryGetFile(dir.dir, dir.name);
   if (!fh) return { meta: null, storedId: "", corrupt: false, missing: true };
+  return readMeta(fh, relPath);
+}
+
+/** One pair file read through its handle and rebased onto its place under the root. */
+async function readMeta(fh: FileHandleLike, relPath: string): Promise<MetaRead> {
   let text: string;
   try {
     text = await (await fh.getFile()).text();

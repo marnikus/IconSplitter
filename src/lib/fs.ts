@@ -40,29 +40,46 @@ export interface DirHandleLike {
  */
 export const WALK_CONCURRENCY = 24;
 
+/** Every handle a walk met, by root-relative path ("" = the root): later reads use them instead of walking the path again. */
+export interface WalkHandles { dirs: Map<string, DirHandleLike>; files: Map<string, FileHandleLike> }
+export const newWalkHandles = (): WalkHandles => ({ dirs: new Map(), files: new Map() });
+
+/**
+ * What a walk may skip (2026-12-01, scan speed): `stat` — only files it accepts are asked for their size and
+ * time (each is a call into the browser; the others are listed with size 0 / time 0). `handles` — filled with
+ * every folder (ignored ones too: they are known to exist) and file met.
+ */
+export interface WalkOptions { stat?: (name: string) => boolean; handles?: WalkHandles }
+
+interface Walk { ignore: string[]; limit: Limiter; opts: WalkOptions }
+
 /** Recursively snapshots a directory into a TreeNode (files get size/mtime). */
-export async function readDirTree(root: DirHandleLike, ignore: string[]): Promise<TreeNode> {
-  const limit = createLimiter(WALK_CONCURRENCY);
-  return { name: root.name, dir: true, children: await readChildren(root, ignore, limit) };
+export async function readDirTree(root: DirHandleLike, ignore: string[], opts: WalkOptions = {}): Promise<TreeNode> {
+  const walk: Walk = { ignore, limit: createLimiter(WALK_CONCURRENCY), opts };
+  opts.handles?.dirs.set("", root);
+  return { name: root.name, dir: true, children: await readChildren(root, "", walk) };
 }
 
-async function readChildren(dir: DirHandleLike, ignore: string[], limit: Limiter): Promise<TreeNode[]> {
+async function readChildren(dir: DirHandleLike, at: string, walk: Walk): Promise<TreeNode[]> {
   // The slot is held only while listing, never while the children are walked.
-  const handles = await limit(async () => {
+  const handles = await walk.limit(async () => {
     const list: (DirHandleLike | FileHandleLike)[] = [];
     for await (const [, handle] of dir.entries()) list.push(handle);
     return list;
   });
-  const nodes = await Promise.all(handles.map((handle) => toNode(handle, ignore, limit)));
+  const nodes = await Promise.all(handles.map((handle) => toNode(handle, at === "" ? handle.name : `${at}/${handle.name}`, walk)));
   return nodes.filter((node): node is TreeNode => node !== null);
 }
 
-async function toNode(handle: DirHandleLike | FileHandleLike, ignore: string[], limit: Limiter): Promise<TreeNode | null> {
+async function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk: Walk): Promise<TreeNode | null> {
   if (handle.kind === "directory") {
-    if (isIgnored(handle.name, ignore)) return null;
-    return { name: handle.name, dir: true, children: await readChildren(handle, ignore, limit) };
+    walk.opts.handles?.dirs.set(path, handle);
+    if (isIgnored(handle.name, walk.ignore)) return null;
+    return { name: handle.name, dir: true, children: await readChildren(handle, path, walk) };
   }
-  return limit(() => fileNode(handle));
+  walk.opts.handles?.files.set(path, handle);
+  if (walk.opts.stat !== undefined && !walk.opts.stat(handle.name)) return { name: handle.name, dir: false, size: 0, mtime: 0, error: null };
+  return walk.limit(() => fileNode(handle));
 }
 
 /** Two attempts: one immediate retry covers a temp-file swap mid-write. */

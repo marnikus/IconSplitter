@@ -6,10 +6,14 @@ import { validateSvg } from "../lib/svgvalidate";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { readSvgText } from "../svg/svgfiles";
+import { dropSvgText, keepSvgText, keptSvgText } from "./scancache";
 
 export interface AssetRender {
   ok: boolean; html: string; viewBox: string; ratio: number; error: string | null;
 }
+
+/** The real root behind a repository's cached one: the session's text cache is kept per real root. */
+const SESSION_ROOT = new WeakMap<DirHandleLike, DirHandleLike>();
 
 export interface AssetRepository {
   readonly dirRoot?: DirHandleLike;
@@ -23,6 +27,7 @@ export interface AssetRepository {
 
 export function createAssetRepository(root: DirHandleLike, assets: readonly BuilderIconAsset[]): AssetRepository {
   const cachedRoot = withDirCache(root);
+  SESSION_ROOT.set(cachedRoot, root);
   const byId = new Map(assets.map((asset) => [asset.id, asset]));
   const texts = new Map<string, string>();
   const inflight = new Map<string, Promise<string | null>>();
@@ -34,7 +39,7 @@ export function createAssetRepository(root: DirHandleLike, assets: readonly Buil
     fingerprintOf: (id) => byId.get(id)?.fingerprint ?? null,
     readSvg: (id) => readText(cachedRoot, byId.get(id), texts, inflight),
     render: (id) => renderAsset(cachedRoot, byId.get(id), texts, previews),
-    invalidate: () => { texts.clear(); inflight.clear(); previews.clear(); },
+    invalidate: () => { texts.clear(); inflight.clear(); previews.clear(); for (const a of assets) dropSvgText(root, a.svgPath); },
   };
 }
 
@@ -49,9 +54,15 @@ async function readText(
   if (pending !== undefined) return pending;
   const task = (async () => {
     try {
+      // 2026-12-01 (scan speed): a rescan makes a new repository — an icon whose file did not change is not read
+      // and validated again (the scan's fingerprint says so)
+      const session = SESSION_ROOT.get(root) ?? root;
+      const kept = keptSvgText(session, asset.svgPath, asset.fingerprint);
+      if (kept !== null) { cache.set(asset.id, kept); return kept; }
       const code = await readSvgText(root, asset.svgPath);
       if (code === null || !validateSvg(code).ok) return null;
       cache.set(asset.id, code);
+      keepSvgText(session, asset.svgPath, asset.fingerprint, code);
       return code;
     } finally {
       inflight?.delete(asset.id);

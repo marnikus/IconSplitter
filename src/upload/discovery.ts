@@ -6,7 +6,7 @@
 // `.svg.json` (I-78); the export source is the accepted preferred version, else newest valid.
 // Pure orchestration over lib/scan + lib/pairmeta + lib/svgfile.
 
-import { readDirTree, type DirHandleLike } from "../lib/fs";
+import { readDirTree, type DirHandleLike, type WalkHandles } from "../lib/fs";
 import { compareNames, walkTree, type FileEntry } from "../lib/scan";
 import { collectOrphanSvgs, countOrphans, groupByStem, svgFilesOf, type LoadedSidecar, type SvgFile } from "./svgfiles";
 import { directoryNames, inSplitScope, scopeOf } from "../lib/splitscope";
@@ -73,16 +73,22 @@ export interface DiscoveryOptions {
   ignoreDirs?: readonly string[];
   /** Override the split-scope rule; `undefined` keeps the folder's own rule. */
   hideOutside?: boolean;
+  /** Filled with every handle the walk met (2026-12-01): the caller's later reads need no path walk. */
+  walk?: WalkHandles;
 }
+
+/** The only files discovery needs a size and time of: SVGs (their fingerprint) and pair files (their cache key). */
+const NEEDS_STAT = /\.svg(\.json)?$/i;
 
 /** Scans the root: every approved item with a valid SVG, in deterministic order. */
 export async function discoverUploadSources(root: DirHandleLike, options: DiscoveryOptions = {}): Promise<UploadDiscovery> {
   const ignore = [...new Set([...EXPORT_IGNORE, ...(options.ignoreDirs ?? [])])];
-  const tree = await readDirTree(root, ignore);
+  // 2026-12-01: two thirds of a library's files are PNGs nothing here measures — they are listed, not opened
+  const tree = await readDirTree(root, ignore, { stat: (name) => NEEDS_STAT.test(name), ...(options.walk ? { handles: options.walk } : {}) });
   const entries = walkTree(tree, ignore);
   const rule = scopeOf(directoryNames(tree), root.name);
   const hideOutside = options.hideOutside ?? rule.hideOutside;
-  const loaded = await loadSidecars(root, entries);
+  const loaded = await loadSidecars(root, entries, options.walk);
   const svgs = svgFilesOf(entries);
   const byStem = groupByStem(svgs);
   const collected = collectAll(loaded, byStem, hideOutside);
@@ -146,8 +152,8 @@ function unreadableOf(entries: readonly FileEntry[]): { relPath: string; reason:
 
 /** Every `.svg.json` the walk found, read and rebased onto this root (I-49). */
 /** Every pair file, through the shared parallel + session-cached loader (2026-11-06). */
-async function loadSidecars(root: DirHandleLike, entries: readonly FileEntry[]): Promise<LoadedSidecar[]> {
-  const reads = await loadPairFiles(root, entries);
+async function loadSidecars(root: DirHandleLike, entries: readonly FileEntry[], walk?: WalkHandles): Promise<LoadedSidecar[]> {
+  const reads = await loadPairFiles(root, entries, walk?.files);
   return [...reads].map(([path, read]) => ({ meta: read.meta as PairMeta, path, corrupt: read.corrupt || read.meta === null }));
 }
 

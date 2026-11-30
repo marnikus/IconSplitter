@@ -1,7 +1,8 @@
 // usagestore.ts — reads and writes the per-icon `<svg>.usage.json` files beside the
 // approved SVGs, next to their `<svg>.index.json` (2026-11-13). A missing, corrupt
 // or foreign file means "never used". Written only when an artboard is exported.
-import { ensureDirPath, listChildNames, readTextAt, withDirCache, type DirHandleLike, type FileHandleLike } from "../lib/fs";
+import { ensureDirPath, listChildNames, readTextAt, withDirCache, type DirHandleLike, type FileHandleLike, type WalkHandles } from "../lib/fs";
+import { cachedJson } from "./scancache";
 import { createLimiter } from "../lib/limiter";
 import { bumpUsage, emptyUsage, parseUsageRecord, serializeUsageRecord, usagePathOf, type UsageRecord } from "../lib/svgBuilder/usage";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
@@ -18,14 +19,24 @@ function assetMapOf(assets: readonly BuilderIconAsset[]): ReadonlyMap<string, Bu
   return map;
 }
 
-export async function readUsage(root: DirHandleLike, assets: readonly BuilderIconAsset[]): Promise<Map<string, UsageRecord>> {
+/** `walk` (2026-12-01): the scan's handles — an icon never used has no file and costs nothing; an unchanged file is not read again. */
+export async function readUsage(root: DirHandleLike, assets: readonly BuilderIconAsset[], walk?: WalkHandles): Promise<Map<string, UsageRecord>> {
   const out = new Map<string, UsageRecord>();
   for (let i = 0; i < assets.length; i += READ_BATCH) {
     const batch = assets.slice(i, i + READ_BATCH);
-    const records = await Promise.all(batch.map((a) => readOne(root, a)));
+    const records = await Promise.all(batch.map((a) => (walk === undefined ? readOne(root, a) : readWalked(root, a, walk))));
     records.forEach((r, k) => { if (r !== null) out.set(batch[k].id, r); });
   }
   return out;
+}
+
+async function readWalked(root: DirHandleLike, asset: BuilderIconAsset, walk: WalkHandles): Promise<UsageRecord | null> {
+  const path = usagePathOf(asset.svgPath);
+  const handle = walk.files.get(path);
+  if (handle === undefined) return null;
+  const raw = await cachedJson(root, path, handle);
+  const record = raw === undefined || raw === null ? null : parseUsageRecord(raw);
+  return record !== null && record.id === asset.id ? record : null;
 }
 
 async function readOne(root: DirHandleLike, asset: BuilderIconAsset): Promise<UsageRecord | null> {
