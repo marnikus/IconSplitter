@@ -150,6 +150,12 @@ export function addSides(lists: SheetLists, made: FinalArtboard): { before: List
   return { before: { ...NO_CHANGE, artboardsOut: [made.id] }, after: { ...NO_CHANGE, artboardsIn: [{ at: lists.artboards.length, item: made }] } };
 }
 
+/** Several artboards added at once (＋ N Artboards, 2026-11-30): ONE undo step takes them all out again. */
+export function addManySides(lists: SheetLists, made: readonly FinalArtboard[]): { before: ListsDelta; after: ListsDelta } {
+  return { before: { ...NO_CHANGE, artboardsOut: made.map((a) => a.id) },
+    after: { ...NO_CHANGE, artboardsIn: made.map((item, k) => ({ at: lists.artboards.length + k, item })) } };
+}
+
 /** Artboards changed in place (↺ Template, 2026-11-23): each side takes them out and puts its version back at the same place — only these artboards. */
 export function replaceSides(lists: SheetLists, olds: readonly FinalArtboard[], news: readonly FinalArtboard[]): { before: ListsDelta; after: ListsDelta } {
   const ids = olds.map((a) => a.id);

@@ -50,7 +50,7 @@ function GenerateSelected({ b }: { b: BuilderApi }) {
 function ExportSelected({ b }: { b: BuilderApi }) {
   const count = b.artboardSel.checked.length > 0 ? b.artboardSel.checked.length : b.editingArtboardId !== null ? 1 : 0;
   const exp = useProcessSlot(builderExportSlot);
-  const running = exp?.status === "running" && exp.total > 0;
+  const running = exp?.status === "running" && exp.total > 0 && exp.kind === "export"; // not while ＋ N Artboards writes folders
   const label = running
     ? `⇪ Exporting ${exp.done}/${exp.total} (${Math.max(0, exp.total - exp.done)} left)`
     : `⇪ Export all selected${count > 0 ? ` (${count})` : ""}`;

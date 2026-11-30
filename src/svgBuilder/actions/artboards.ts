@@ -19,11 +19,10 @@ import { saveSheetConfig } from "../configstore";
 import { visibleArtboards } from "../artboardview";
 import { commitConfig, prefs } from "./config";
 import { startIcons, styleSetIcons } from "./startpick";
-import { seedArtboardFolder } from "./sheetexport";
 import { artboardFromStage, openArtboardOf } from "../artboarddraft";
 
 type ArtboardActions = Pick<BuilderActions,
-  "templateGesture" | "toggleTemplateCheck" | "setTemplateChecks" | "addArtboard" | "artboardGesture" | "toggleArtboardCheck"
+  "templateGesture" | "toggleTemplateCheck" | "setTemplateChecks" | "artboardGesture" | "toggleArtboardCheck"
   | "setArtboardChecks" | "renameArtboard" | "closeArtboard" | "resetArtboardLook" | "resetArtboardLooks" | "openArtboard" | "saveArtboard" | "resetArtboard" | "showArtboard">;
 
 export function artboardActions(get: () => BuilderActionContext): ArtboardActions {
@@ -31,7 +30,6 @@ export function artboardActions(get: () => BuilderActionContext): ArtboardAction
     templateGesture: (id, intent) => templateGesture(get(), id, intent),
     toggleTemplateCheck: (id) => { const c = get(); setTemplateSel(c, { ...c.model.templateSel, checked: toggleChecked(c.model.templateSel.checked, id) }); },
     setTemplateChecks: (ids, on) => { const c = get(); setTemplateSel(c, { ...c.model.templateSel, checked: setCheckedIds(c.model.templateSel.checked, ids, on) }); },
-    addArtboard: (templateId) => { const id = addArtboard(get(), templateId); if (id !== null) void seedArtboardFolder(get, id); },
     artboardGesture: (id, intent) => artboardGesture(get(), id, intent),
     toggleArtboardCheck: (id) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: toggleChecked(c.model.artboardSel.checked, id) } }); },
     setArtboardChecks: (ids, on) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: setCheckedIds(c.model.artboardSel.checked, ids, on) } }); },
@@ -52,7 +50,7 @@ function recordAdd(ctx: BuilderActionContext, made: FinalArtboard, label: string
   ctx.hist?.push({ type: "builderArtboards", label, origin: "svgBuilder", ids: ["artboards"], before, after });
 }
 
-function storeArtboards(ctx: BuilderActionContext, artboards: readonly FinalArtboard[]): void {
+export function storeArtboards(ctx: BuilderActionContext, artboards: readonly FinalArtboard[]): void {
   ctx.dispatch({ artboards });
   saveArtboards(artboards);
 }
@@ -75,7 +73,7 @@ function templateGesture(ctx: BuilderActionContext, id: string, intent: SelectIn
   if (opens) editTemplate(ctx, next.active!, false);
 }
 
-const artboardId = () => `art-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+export const artboardId = () => `art-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
 /** "+ Artboard": a new, empty final artboard of the template, opened on the stage to pick icons. */
 export function addArtboard(ctx: BuilderActionContext, templateId: string, guard = true): string | null {
@@ -195,7 +193,7 @@ export function openArtboardRow(ctx: BuilderActionContext, id: string): void {
  * Puts the artboard on the stage. Opening is navigation, not an edit: no undo
  * entry; edits stay a draft until ✓ Save artboard (artboarddraft.ts).
  */
-function openArtboard(ctx: BuilderActionContext, artboard: FinalArtboard): void {
+export function openArtboard(ctx: BuilderActionContext, artboard: FinalArtboard): void {
   const template = ctx.model.templates.find((t) => t.id === artboard.templateId);
   if (template === undefined) return ctx.say("This artboard's template is gone", true);
   const config = artboardConfig(template, artboard);

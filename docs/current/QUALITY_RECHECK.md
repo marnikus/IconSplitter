@@ -6245,3 +6245,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - `svg_builder_icon_location.test.ts` 3/3 (failed first: no export); tsc clean; eslint no new findings; quality gate passed. The button and the Explorer call have no test of their own; not checked in a browser.
 
 - 2026-11-30 — Style set sheet stays a style set (user report: Reshuffle mixed icons). `actions/stylesetsheet.ts` 62 lines / 8 fns, `styleset.ts` 53, `selection.ts` 144; gate passed on 5 changed files; `svg_builder_style_set_sheet` 9/9 (8 failed first), builder tests 379/379, tsc clean. Not viewed in a browser.
+
+- 2026-11-30 — ＋ N Artboards (count beside ＋ Artboard). New `lib/svgBuilder/batchpick.ts` 111 lines / 20 fns, `actions/batchartboards.ts` 99 / 15; gate passed on 12 changed files; `svg_builder_batch_pick` 9/9 + `svg_builder_batch_artboards` 5/5 (failed first: modules missing), builder tests 393/393, tsc clean; picker 410 ms for 10×32 cells over 1700 indexed icons. Not viewed in a browser.

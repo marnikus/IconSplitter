@@ -4,6 +4,7 @@
 import { styleOptions } from "../lib/svgBuilder/iconstyles";
 import MultiSelect from "../ui/MultiSelect";
 import { steppedTemplate } from "./stagenav";
+import { ADD_COUNT_MAX } from "./prefsstore";
 import type { BuilderApi } from "./useSvgBuilder";
 
 export default function SvgBuilderEditingLabel({ b }: { b: BuilderApi }) {
@@ -64,6 +65,13 @@ function SetStyles({ b }: { b: BuilderApi }) {
 }
 
 function AddButton({ b, templateId }: { b: BuilderApi; templateId: string }) {
-  return <button type="button" className="svg-btn bld-editing-add" data-testid="builder-editing-add-artboard"
-    title="Add a new artboard of this template and open it" onClick={() => b.actions.addArtboard(templateId)}>＋ Artboard</button>;
+  const n = b.prefs.addCount;
+  return <span className="bld-editing-batch">
+    <input type="number" min={1} max={ADD_COUNT_MAX} step={1} className="bld-editing-count" data-testid="builder-artboard-count" value={n}
+      aria-label="How many artboards ＋ Artboard makes" title="How many artboards one click makes — 2 or more: full sheets, all icons different, least used first"
+      onChange={(e) => b.actions.setAddCount(Number(e.target.value))} />
+    <button type="button" className="svg-btn bld-editing-add" data-testid="builder-editing-add-artboard"
+      title={n > 1 ? `Add ${n} full artboards of this template — all icons different, least used and least alike first` : "Add a new artboard of this template and open it"}
+      onClick={() => b.actions.addArtboard(templateId)}>{n > 1 ? `＋ ${n} Artboards` : "＋ Artboard"}</button>
+  </span>;
 }

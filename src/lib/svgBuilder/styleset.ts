@@ -26,7 +26,7 @@ export interface StyleSetPick {
 const byStyle = (a: string, b: string): number => (a === BASE_STYLE ? -1 : b === BASE_STYLE ? 1 : a.localeCompare(b));
 
 /** Each icon's wanted styles: base id → its asset ids, base first then by style name. */
-function groupsOf(p: StyleSetPick): string[][] {
+export function styleGroups(p: Pick<StyleSetPick, "assets" | "want" | "excluded">): string[][] {
   const out = new Map<string, string[]>();
   const off = new Set(p.excluded ?? []);
   for (const { id } of p.assets) {
@@ -39,7 +39,7 @@ function groupsOf(p: StyleSetPick): string[][] {
 
 export function styleSetIds(p: StyleSetPick): string[] {
   if (p.capacity <= 0) return [];
-  const all = groupsOf(p);
+  const all = styleGroups(p);
   const is = (id: string) => (g: string[]) => baseRowId(g[0]) === baseRowId(id);
   if (p.of !== undefined) return (all.find(is(p.of)) ?? []).slice(0, p.capacity);
   const others = p.avoid === undefined ? all : all.filter((g) => !is(p.avoid ?? "")(g));

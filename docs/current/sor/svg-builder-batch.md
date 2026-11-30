@@ -1,0 +1,46 @@
+# SVG Builder — ＋ N Artboards (2026-11-30)
+
+Owner: `src/svgBuilder/actions/batchartboards.ts` (action, folder progress),
+`src/lib/svgBuilder/batchpick.ts` (pure pick). Tests:
+`svg_builder_batch_pick`, `svg_builder_batch_artboards`.
+
+## The count
+
+A number field (`builder-artboard-count`, 1–50) sits joined to the stage's
+**＋ Artboard** (`builder-editing-add-artboard`). It is the remembered pref
+`addCount` (validated on read; anything else → 1). The button reads
+**＋ N Artboards** when N ≥ 2. The leave dialog's Save / Discard continues
+with the same count. The other ＋ Artboard buttons (template rows, artboard
+list) honour it too, since they call the same action.
+
+- **N = 1**: unchanged — one new artboard with one random start icon.
+- **N ≥ 2**: N artboards of the template, every cell filled, in ONE undo
+  step; the first one opens. The artboard limit (400) clamps the batch and the
+  toast says so.
+
+## The pick (`batchSheets`)
+
+- Every icon in the batch is **different**, and one object appears in one
+  style at most (`apple` and `apple~colored_wiggle` count as the same object).
+- **Least used first**: saved use (`<svg>.usage.json`, exported artboards)
+  plus pending use (icons on artboards not exported yet).
+- On equal use, the icon **least like** the icons already on that sheet wins:
+  greedy max cosine of the indexed image vectors (Icons indexing). Unindexed
+  icons count as the average closeness of the indexed ones.
+- Ties fall to a seeded random draw. Excluded icons and unchecked STYLES are
+  never used. When the library runs out the cells stay empty and the toast
+  counts them — never a repeat.
+
+## Style set templates (`styleSetSheets`)
+
+Each artboard shows a **different object** in the styles checked in SET
+STYLES: objects with the most of those styles first, then least used, then
+least like the objects already chosen. More artboards than objects → only as
+many artboards as there are objects.
+
+## Folders
+
+After the batch is made, each artboard's folder is written one by one under a
+live, cancellable `ProcessProgressBar` (the builder export bar,
+`kind: "create"`, prefix `builder-export`); a stopped run leaves the rest to be
+made on first use. The header's Export button keeps its own label meanwhile.

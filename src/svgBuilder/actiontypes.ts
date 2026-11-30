@@ -168,6 +168,8 @@ export interface BuilderActions {
   toggleTemplateCheck: (id: string) => void;
   setTemplateChecks: (ids: readonly string[], on: boolean) => void;
   addArtboard: (templateId: string) => void;
+  /** The count beside ＋ Artboard (2026-11-30): how many artboards one click makes, 1–50. */
+  setAddCount: (n: number) => void;
   artboardGesture: (id: string, intent: import("../lib/reviewselect").SelectIntent) => void;
   toggleArtboardCheck: (id: string) => void;
   setArtboardChecks: (ids: readonly string[], on: boolean) => void;

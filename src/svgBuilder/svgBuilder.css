@@ -465,6 +465,9 @@
 .bld-editing-bar { position: absolute; top: 10px; left: 10px; z-index: 3; display: flex; align-items: center; gap: 8px; max-width: calc(100% - 520px); }
 .bld-editing-bar .bld-editing { max-width: none; min-width: 0; }
 .bld-editing-add { flex: 0 0 auto; min-height: 36px; }
+/* ＋ N Artboards (2026-11-30): the count field joined to the button */
+.bld-editing-batch { display: inline-flex; align-items: stretch; gap: 4px; flex: 0 0 auto; }
+.bld-editing-count { width: 52px; min-height: 36px; text-align: center; }
 /* ◀ ▶ beside 📂 Location (2026-11-23): the previous / next template — small, paired, the app's own buttons. */
 .bld-editing-steps { flex: 0 0 auto; display: inline-flex; gap: 2px; }
 .bld-editing-step { min-height: 36px; min-width: 30px; padding: 0 8px; font-size: 11px; line-height: 1; }

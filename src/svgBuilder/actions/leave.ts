@@ -3,8 +3,8 @@
 // then go where the user was going. Cancel stays, edits kept.
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { editTemplate, saveTemplate } from "./templates";
-import { seedArtboardFolder } from "./sheetexport";
-import { addArtboard, openArtboardRow, saveArtboard } from "./artboards";
+import { openArtboardRow, saveArtboard } from "./artboards";
+import { addArtboards, seedFolders } from "./batchartboards";
 
 type LeaveActions = Pick<BuilderActions, "leaveSave" | "leaveDiscard" | "leaveCancel">;
 
@@ -21,6 +21,6 @@ function goOn(ctx: BuilderActionContext, get: () => BuilderActionContext): void 
   ctx.dispatch({ dialog: "none", leaveTo: null, editingTemplateId: null });
   if (to === null) return;
   if (to.kind === "template") editTemplate(ctx, to.id, false);
-  else if (to.kind === "add-artboard") { const id = addArtboard(ctx, to.id, false); if (id !== null) void seedArtboardFolder(get, id); }
+  else if (to.kind === "add-artboard") void seedFolders(get, addArtboards(ctx, to.id, false)); // the count holds here too (2026-11-30)
   else openArtboardRow(ctx, to.id);
 }
