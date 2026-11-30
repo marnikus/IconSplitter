@@ -80,3 +80,17 @@ Test: `pathedit_control_color.test.tsx`.
 Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
 `pathedit_groups.test.ts`, `pathedit_copy_drag.test.ts`, `pathedit_layer_order.test.ts`,
 `pathedit_select_undo.test.ts`, `pathedit_isolate.test.tsx`, `pathedit_draw_empty.test.tsx`.
+
+## Alt + drag copies (2026-11-30)
+
+`lib/pathedit/altcopy.ts`, test `pathedit_alt_drag_copy`. In the Select tool, an
+Alt press on a shape (its painted area, its drawn line, or a line of the
+selection) arms a copy, as in Figma. Once the pointer moves past the drag
+distance, the shapes are copied in place, each as its own new object written
+as a copy of the original's element (same look), and the COPIES move; the
+originals stay. A selected shape copies the whole selection, an unselected one
+itself with its group. The copies become the selection; copy + move are one
+undo step. A release without that move does what Alt did before (Alt + click
+on a line of the selection removes that segment, now on release). Alt on an
+anchor or handle, Alt + Shift and Alt + drag on empty space are unchanged.
+

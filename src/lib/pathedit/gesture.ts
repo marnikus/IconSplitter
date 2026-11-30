@@ -10,13 +10,13 @@
 // crossings around the click (hover shows it). Draw: empty click adds (a drag pulls
 // a smooth pair), segment click inserts; with no line active a line END is
 // picked up and drawn on (either end), the active line's other end closes it,
-// another open end joins (drawgesture.ts, 2026-11-26). Keys: Delete, Esc, Enter (= Finish), Ctrl+Z / Ctrl+Y.
+// another open end joins (drawgesture.ts, 2026-11-26). Alt + drag on a shape moves a copy (altcopy.ts). Keys: Delete, Esc, Enter, Ctrl+Z / Ctrl+Y.
 
 import { groupRefs, matesOf, withMates } from "./groups";
 import { paintedPieceAt } from "./fill";
-import { anchorsInRect, objectAt, snapPoint, type Hit, type Snap } from "./hit";
+import { anchorsInRect, snapPoint, type Hit, type Snap } from "./hit";
 import { hitOf } from "./hitof";
-import { isLocked, pickModel } from "./isolate";
+import { pickModel } from "./isolate";
 import { cutRegionAt, cutStretchAt, lineStretchHit, removeAt } from "./linegesture";
 import { nextIndex, type AnchorRef, type PathModel, type Pt } from "./model";
 import { breakSmooth, insertOnSegment, moveAnchors, moveHandle, pullHandles, toggleSmooth } from "./ops";
@@ -28,6 +28,7 @@ import { alongEdge, boxCenter, skewAngleFor, skewAnchors, skewedCorners, type Sk
 import { HIT_PX } from "./hitpx";
 import { afterPress, afterRelease, pressAmong } from "./pickdrag";
 import { linePressSub, pressLine } from "./strokepress";
+import { armCopy, pickedObject, startCopy, type CopyDrag } from "./altcopy";
 
 export interface PointerInput {
   p: Pt;
@@ -45,7 +46,8 @@ export interface PointerInput {
 }
 
 type Drag =
-  | { kind: "anchors"; before: PathModel; refs: AnchorRef[]; grab: AnchorRef; start: Pt; grabStart: Pt; minMove?: number; /** The selection a release without a move makes (pickdrag.ts). */ still?: Pick<EditSession, "objects" | "selection"> }
+  | { kind: "anchors"; before: PathModel; refs: AnchorRef[]; grab: AnchorRef; start: Pt; grabStart: Pt; minMove?: number; /** The selection a release without a move makes (pickdrag.ts). */ still?: Pick<EditSession, "objects" | "selection">; /** What undo goes back to when it is not `before` (an Alt + drag copy: the model before the copy). */ undoTo?: PathModel }
+  | CopyDrag
   | { kind: "handle"; before: PathModel; base: PathModel; ref: AnchorRef; side: "in" | "out" }
   | { kind: "marquee"; start: Pt; objects: number[]; base: AnchorRef[]; mode: SelectMode }
   | DrawDrag
@@ -132,7 +134,9 @@ function pressDown(st: EditorState, input: PointerInput): EditorState {
   const scaling = scaleDown(st, input);
   if (scaling !== null) return scaling;
   const hit = hitOf(st.session, input);
-  return st.session.tool === "draw" ? drawDown(st, input, hit) : selectDown(st, input, hit);
+  if (st.session.tool === "draw") return drawDown(st, input, hit);
+  const plain = selectDown(st, input, hit);
+  return armCopy(st, input, hit, afterPress(st.session, plain)) ?? plain;
 }
 
 /** A click on a path: it alone becomes the selection; with Shift it is added or removed. */
@@ -180,13 +184,6 @@ function pressOn(st: EditorState, input: PointerInput, hit: Exclude<Hit, { kind:
     return hit.kind === "segment" ? insertAt(st, hit) : withSession(st, { ...commit(s, toggleSmooth(s.model, hit.ref)), selection: [hit.ref] });
   }
   return grab(st, input, hit);
-}
-
-/** The shape a single click picks: within the click tolerance (Edit settings, screen px) of its line, or on its painted fill. */
-function pickedObject(s: EditSession, input: PointerInput): number | null {
-  const r = (input.pickPx ?? HIT_PX.pick) * input.unitsPerPx;
-  const target = isLocked(s, input.target ?? undefined) ? null : input.target; // isolate mode: a locked shape is not there to pick
-  return objectAt(pickModel(s), input.p, { anchor: r, handle: r, segment: r }) ?? target ?? null;
 }
 
 const sameRef = (a: AnchorRef, b: AnchorRef): boolean => a.sub === b.sub && a.i === b.i;
@@ -270,17 +267,27 @@ export function pointerMove(st: EditorState, input: PointerInput): EditorState {
   if (d.kind === "rotate") return withSession(st, preview(st.session, rotateAnchors(d.before, d.refs, d.center, rotateAngle(d.center, d.start, input.p, input.shift))));
   if (d.kind === "handle") return withSession(st, preview(st.session, moveHandle(d.base, d.ref, d.side, input.p)));
   if (d.kind === "marquee") return marqueeMove(st, d, input.p);
+  if (d.kind === "copy") return copyMove(st, d, input);
   const a = at(d.base, d.ref);
   const far = Math.hypot(input.p.x - a.x, input.p.y - a.y) > HIT_PX.pull * input.unitsPerPx;
   return withSession(st, preview(st.session, far ? pullHandles(d.base, d.ref, input.p, d.back) : d.base));
 }
 
+/** Alt + drag (altcopy.ts): past the drag distance the copies are made, then they move like a selection drag. */
+function copyMove(st: EditorState, d: CopyDrag, input: PointerInput): EditorState {
+  const made = startCopy(st.session, d, input.p);
+  if (made === null) return st;
+  const drag = { ...anchorDrag(made.session.model, made.refs, made.refs[0], d.start), undoTo: st.session.model } as Drag;
+  return anchorMove({ ...st, session: made.session, drag }, drag as Extract<Drag, { kind: "anchors" }>, input);
+}
+
 /** Release: the gesture becomes one undo step (a plain click changed nothing and records nothing). */
 export function pointerUp(st: EditorState): EditorState {
   const d = st.drag;
+  if (d?.kind === "copy") return d.fallback.drag === null ? d.fallback : pointerUp(d.fallback); // Alt + click: as before
   const cleared = { ...st, drag: null, snap: null, marquee: null, skewHint: null };
   if (d === null || d.kind === "marquee") return afterRelease(st, cleared);
-  return afterRelease(st, { ...cleared, session: commit(st.session, st.session.model, d.before) });
+  return afterRelease(st, { ...cleared, session: commit(st.session, st.session.model, d.kind === "anchors" ? d.undoTo ?? d.before : d.before) });
 }
 
 /** Ctrl + click on a line (2026-11-06): an anchor is inserted there (the shape is kept). */
