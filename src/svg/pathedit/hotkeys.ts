@@ -13,6 +13,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Alt+Click line", icon: "✄", text: "Remove the line between two points · the rest stays" },
   { keys: "Alt+Shift+Click line", icon: "✂", text: "Remove the part of a line between two crossings, or a tail" },
   { keys: "Alt+Shift+Click fill", icon: "◍", text: "Cut a filled area out — it becomes a hole" },
+  { keys: "Ctrl+Shift+Drag areas", icon: "⬣", text: "Join the areas you drag over into the shape on top where you start (it keeps its colour)" },
   { keys: "Drag", icon: "✥", text: "Move anchor, handle, segment · a selected line or fill moves everything selected" },
   { keys: "Drag empty", icon: "⬚", text: "Box-select anchors (replaces)" },
   { keys: "Shift+Box", icon: "⊞", text: "Add the boxed points" },

@@ -178,7 +178,7 @@ function findIntactSub(m: PathModel, face: CachedFace, p: Pt): number | null {
   return null;
 }
 
-function replaceGroupSubs(subs: SubPath[], byOwner: ReadonlyMap<number | undefined, SubPath[]>): SubPath[] {
+export function replaceGroupSubs(subs: SubPath[], byOwner: ReadonlyMap<number | undefined, SubPath[]>): SubPath[] {
   const placed = new Set<number | undefined>();
   const out: SubPath[] = [];
   for (const s of subs) {

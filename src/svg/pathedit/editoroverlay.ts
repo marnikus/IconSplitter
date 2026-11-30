@@ -8,7 +8,7 @@ import type { EditorState } from "../../lib/pathedit/gesture";
 import { editableSub } from "../../lib/pathedit/session";
 import { toPathData, type AnchorRef, type PathModel } from "../../lib/pathedit/model";
 import {
-  createScaleBoxPool, cutHintMarks, cutRegionMarks, handlesOf, marqueeBox, n, scaleBoxKeyOf,
+  createScaleBoxPool, cutHintMarks, cutRegionMarks, joinAreaMarks, handlesOf, marqueeBox, n, scaleBoxKeyOf,
   skewMarks, snapMarks, STYLE_ANCHOR, STYLE_ANCHOR_SEL, STYLE_GUIDE, SVG_NS, updateScaleBoxPool,
   type OverlayLook, type ScaleBoxPool,
 } from "./overlaymarks";
@@ -39,6 +39,7 @@ interface OverlayPool {
   guideOn: boolean | null;
   underKey: string;
   cutRegion: EditorState["cutRegionHint"];
+  join: EditorState["joinHint"];
   snap: EditorState["snap"];
   cutHint: EditorState["cutHint"];
   anchorModel: PathModel | null;
@@ -68,7 +69,7 @@ function createPool(svg: Element): OverlayPool {
   const pool: OverlayPool = {
     root, guideLayer, underLayer, anchorLayer, handleLayer, scaleLayer, topLayer, circles: [], scalePool: null,
     guideModel: null, guideObjects: null, guideOn: null,
-    underKey: "", cutRegion: undefined, snap: null, cutHint: undefined,
+    underKey: "", cutRegion: undefined, join: undefined, snap: null, cutHint: undefined,
     anchorModel: null, anchorObjects: null, anchorSel: null, anchorRadius: "",
     handleModel: null, handleObjects: null, handleSel: null, handleScale: "",
     topMarquee: null, topSkew: undefined, topBoxKey: "__init__",
@@ -107,12 +108,13 @@ function syncGuide(doc: Document, pool: OverlayPool, st: EditorState, guideOn: b
 
 function syncUnder(doc: Document, pool: OverlayPool, st: EditorState, look: OverlayLook): void {
   const key = `${look.u}:${look.anchorPx}`;
-  if (pool.underKey === key && pool.cutRegion === st.cutRegionHint && pool.snap === st.snap && pool.cutHint === st.cutHint) return;
+  if (pool.underKey === key && pool.cutRegion === st.cutRegionHint && pool.join === st.joinHint && pool.snap === st.snap && pool.cutHint === st.cutHint) return;
+  pool.join = st.joinHint;
   pool.underKey = key;
   pool.cutRegion = st.cutRegionHint;
   pool.snap = st.snap;
   pool.cutHint = st.cutHint;
-  replaceChildren(pool.underLayer, [...cutRegionMarks(doc, st), ...snapMarks(doc, st, look), ...cutHintMarks(doc, st)]);
+  replaceChildren(pool.underLayer, [...cutRegionMarks(doc, st), ...joinAreaMarks(doc, st), ...snapMarks(doc, st, look), ...cutHintMarks(doc, st)]);
 }
 
 type CircleSpec = Omit<CircleSlot, "el">;

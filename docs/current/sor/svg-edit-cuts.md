@@ -2,7 +2,7 @@
 
 [path editor](svg-path-editor.md) · [tail cutter](svg-tail-cutter.md)
 
-Two destructive gestures share **Alt + Shift** in edit mode. Both preview exactly
+Two destructive gestures share **Alt + Shift** in edit mode ([Ctrl+Shift joins areas](svg-edit-join.md)). Both preview exactly
 what they will remove, in red, while the keys are held, and both are ONE undo
 step (Ctrl+Z) with no anchor selection left behind. The legend under the artboard
 lists both (`hotkeys.ts`: "Alt+Shift+Click line" and "Alt+Shift+Click fill"), and

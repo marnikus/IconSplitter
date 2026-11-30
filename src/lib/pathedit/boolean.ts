@@ -217,6 +217,24 @@ export function subtractFaceFromGroup(
   return traceCycles(dir).map((c) => segsToSubPath(c, style)).filter((s): s is SubPath => s !== null);
 }
 
+/** The closed areas a join takes (join.ts): each outline, less its islands. */
+export interface JoinCell { segs: readonly CurveSeg[]; islands: readonly { segs: readonly CurveSeg[] }[] }
+
+/**
+ * One painted object reshaped by joined areas (2026-11-30, Ctrl+Shift drag): `grow` = it paints its own area
+ * and every joined cell; otherwise it keeps its own area less those cells. Traced like `subtractFaceFromGroup`.
+ */
+export function reshapeGroup(g: OwnerGroup, cells: readonly JoinCell[], grow: boolean): SubPath[] {
+  const style: Pick<SubPath, "owner" | "fillRule"> = {
+    ...(g.owner === undefined ? {} : { owner: g.owner }),
+    ...(g.rule === "evenodd" ? { fillRule: "evenodd" } : {}),
+  };
+  const edges = splitArrangement([...g.rings.flat(), ...cells.flatMap((c) => [...c.segs, ...c.islands.flatMap((h) => h.segs)])]);
+  const inCells = (q: Pt): boolean => cells.some((c) => segsWinding(c.segs, q) !== 0 && !c.islands.some((h) => segsWinding(h.segs, q) > 0));
+  const keep = (q: Pt): boolean => (grow ? ringsPaint(g.rings, g.rule, q) || inCells(q) : ringsPaint(g.rings, g.rule, q) && !inCells(q));
+  return traceCycles(directedBoundary(edges, keep)).map((c) => segsToSubPath(c, style)).filter((s): s is SubPath => s !== null);
+}
+
 export function paintingGroupsAt(m: PathModel, p: Pt): OwnerGroup[] {
   const byOwner = new Map<number | undefined, SubPath[]>();
   for (const s of m.subs) {

@@ -22,13 +22,13 @@ import { nextIndex, type AnchorRef, type PathModel, type Pt } from "./model";
 import { breakSmooth, insertOnSegment, moveAnchors, moveHandle, pullHandles, toggleSmooth } from "./ops";
 import { drawDown, type DrawDrag } from "./drawgesture";
 import { commit, preview, type EditSession } from "./session";
-import { rotateAnchors, rotateAngle, scaleAnchors, scaleFor, type Box, type BoxHandleId } from "./scale";
 import { boxCursorAt, boxTargetAt } from "./boxtarget";
-import { alongEdge, boxCenter, skewAngleFor, skewAnchors, skewedCorners, type SkewEdge } from "./skew";
 import { HIT_PX } from "./hitpx";
 import { afterPress, afterRelease, pressAmong } from "./pickdrag";
 import { linePressSub, pressLine } from "./strokepress";
 import { armCopy, pickedObject, startCopy, type CopyDrag } from "./altcopy";
+import { boxMove, isBoxDrag, type RotateDrag, type ScaleDrag, type SkewDrag } from "./boxdrag";
+import { joinDown, joinMove, joinUp, type JoinDrag } from "./joingesture";
 
 export interface PointerInput {
   p: Pt;
@@ -51,9 +51,7 @@ type Drag =
   | { kind: "handle"; before: PathModel; base: PathModel; ref: AnchorRef; side: "in" | "out" }
   | { kind: "marquee"; start: Pt; objects: number[]; base: AnchorRef[]; mode: SelectMode }
   | DrawDrag
-  | { kind: "scale"; before: PathModel; refs: AnchorRef[]; handle: BoxHandleId; box: Box; start: Pt }
-  | { kind: "rotate"; before: PathModel; refs: AnchorRef[]; center: Pt; start: Pt }
-  | { kind: "skew"; before: PathModel; refs: AnchorRef[]; edge: SkewEdge; box: Box; start: Pt };
+  | ScaleDrag | SkewDrag | RotateDrag | JoinDrag;
 
 /** How a click or box changes the anchor selection: plain replaces, Shift adds, Alt removes. */
 export type SelectMode = "replace" | "add" | "remove";
@@ -75,6 +73,8 @@ export interface EditorState {
   skewHint?: { angle: number; at: Pt; center: Pt; quad: Pt[] } | null;
   /** The last Alt + click that removed a segment: when it was and the session before it (an Alt + double-click undoes it). */
   lineCut?: { at: number; before: EditSession } | null;
+  /** Ctrl+Shift drag: the outlines of the areas it will join (joingesture.ts, 2026-11-30). */
+  joinHint?: Pt[][] | null;
   /** The session at the press of a drag: a selection it changed is an undo step on release (pickdrag.ts). */
   pickFrom?: EditSession;
 }
@@ -96,19 +96,6 @@ function scaleDown(st: EditorState, input: PointerInput): EditorState | null {
   if (t.kind === "skew") return { ...st, drag: { kind: "skew", ...base, edge: t.edge, box } };
   if (t.kind === "rotate") return { ...st, drag: { kind: "rotate", ...base, center: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 } } };
   return { ...st, drag: { kind: "scale", ...base, handle: t.handle, box } };
-}
-
-/** Corner: free; edge: one direction; Shift keeps the proportions. */
-function scaleMove(st: EditorState, d: Extract<Drag, { kind: "scale" }>, input: PointerInput): EditorState {
-  const f = scaleFor(d.handle, d.box, { dx: input.p.x - d.start.x, dy: input.p.y - d.start.y }, input.shift);
-  return withSession(st, preview(st.session, scaleAnchors(d.before, d.refs, f)));
-}
-
-/** An edge drag: skew by the angle the pointer's travel asks for (Shift: 15° steps), and say so. */
-function skewMove(st: EditorState, d: Extract<Drag, { kind: "skew" }>, input: PointerInput): EditorState {
-  const angle = skewAngleFor(d.edge, d.box, alongEdge(d.edge, d.start, input.p), input.shift);
-  const skewHint = { angle: (angle * 180) / Math.PI, at: input.p, center: boxCenter(d.box), quad: skewedCorners(d.box, d.edge, angle) };
-  return { ...withSession(st, preview(st.session, skewAnchors(d.before, d.refs, { edge: d.edge, box: d.box, angle }))), skewHint };
 }
 
 export function editorState(session: EditSession): EditorState {
@@ -135,6 +122,7 @@ function pressDown(st: EditorState, input: PointerInput): EditorState {
   if (scaling !== null) return scaling;
   const hit = hitOf(st.session, input);
   if (st.session.tool === "draw") return drawDown(st, input, hit);
+  const join = joinDown(st, input, hit); if (join !== null) return join;
   const plain = selectDown(st, input, hit);
   return armCopy(st, input, hit, afterPress(st.session, plain)) ?? plain;
 }
@@ -262,12 +250,16 @@ export function pointerMove(st: EditorState, input: PointerInput): EditorState {
   const d = st.drag;
   if (d === null) return st;
   if (d.kind === "anchors") return anchorMove(st, d, input);
-  if (d.kind === "scale") return scaleMove(st, d, input);
-  if (d.kind === "skew") return skewMove(st, d, input);
-  if (d.kind === "rotate") return withSession(st, preview(st.session, rotateAnchors(d.before, d.refs, d.center, rotateAngle(d.center, d.start, input.p, input.shift))));
+  if (isBoxDrag(d)) return boxMove(st, d, input);
   if (d.kind === "handle") return withSession(st, preview(st.session, moveHandle(d.base, d.ref, d.side, input.p)));
   if (d.kind === "marquee") return marqueeMove(st, d, input.p);
   if (d.kind === "copy") return copyMove(st, d, input);
+  if (d.kind === "join") return joinMove(st, d, input.p);
+  return pullMove(st, d, input);
+}
+
+/** Draw: a press dragged away pulls a smooth handle pair. */
+function pullMove(st: EditorState, d: DrawDrag, input: PointerInput): EditorState {
   const a = at(d.base, d.ref);
   const far = Math.hypot(input.p.x - a.x, input.p.y - a.y) > HIT_PX.pull * input.unitsPerPx;
   return withSession(st, preview(st.session, far ? pullHandles(d.base, d.ref, input.p, d.back) : d.base));
@@ -285,6 +277,7 @@ function copyMove(st: EditorState, d: CopyDrag, input: PointerInput): EditorStat
 export function pointerUp(st: EditorState): EditorState {
   const d = st.drag;
   if (d?.kind === "copy") return d.fallback.drag === null ? d.fallback : pointerUp(d.fallback); // Alt + click: as before
+  if (d?.kind === "join") return joinUp(st, d);
   const cleared = { ...st, drag: null, snap: null, marquee: null, skewHint: null };
   if (d === null || d.kind === "marquee") return afterRelease(st, cleared);
   return afterRelease(st, { ...cleared, session: commit(st.session, st.session.model, d.kind === "anchors" ? d.undoTo ?? d.before : d.before) });

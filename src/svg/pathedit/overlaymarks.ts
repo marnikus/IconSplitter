@@ -52,6 +52,8 @@ const STYLE_SNAP_END = important(`fill:none;stroke:${SNAP};stroke-width:2px`);
 const STYLE_SNAP_SEG = important(`fill:none;stroke:${SNAP};stroke-width:1.5px`);
 const STYLE_CUT_HINT = important("fill:none;stroke:#ff0000;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round");
 const STYLE_CUT_REGION = important("fill:rgba(255,0,0,0.22);stroke:#ff0000;stroke-width:2px;stroke-linejoin:round");
+/** Ctrl+Shift drag (2026-11-30): the areas to be joined, green — never the red of a cut. */
+const STYLE_JOIN_AREA = important("fill:rgba(0,180,90,0.22);stroke:#00a050;stroke-width:2px;stroke-linejoin:round");
 const STYLE_MARQUEE = important(`fill:${wash(8)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:4 3`);
 const STYLE_SCALE_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
 const STYLE_SCALE_SQ = important(`fill:#fff;stroke:${BLUE};stroke-width:1.2px`);
@@ -141,6 +143,12 @@ export function cutRegionMarks(doc: Document, st: EditorState): Element[] {
   if (pts == null || pts.length < 3) return [];
   const d = `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${n(p.x)} ${n(p.y)}`).join("")}Z`;
   return [styledEl(doc, "path", [["d", d], ["data-cut-region", ""]], STYLE_CUT_REGION)];
+}
+
+/** The areas a Ctrl+Shift drag will join (joingesture.ts). */
+export function joinAreaMarks(doc: Document, st: EditorState): Element[] {
+  return (st.joinHint ?? []).filter((pts) => pts.length >= 3).map((pts) =>
+    styledEl(doc, "path", [["d", `${pts.map((p, i) => `${i === 0 ? "M" : "L"}${n(p.x)} ${n(p.y)}`).join("")}Z`], ["data-join-area", ""]], STYLE_JOIN_AREA));
 }
 
 export function marqueeBox(doc: Document, st: EditorState): Element[] {
