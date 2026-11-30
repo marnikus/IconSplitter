@@ -20,10 +20,14 @@ type Perm = { queryPermission?: (d: unknown) => Promise<string>; requestPermissi
 const notFound = (name: string) => new DOMException(`"${name}" is in none of the combined folders`, "NotFoundError");
 const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);
 
+/** An unchecked folder and the place it holds in the list. */
+interface Parked { at: number; handle: DirHandleLike }
+
 /** Several real folders seen as one (the root, and every folder two members both have). */
 class CombinedDir implements DirHandleLike {
   readonly kind = "directory" as const;
-  constructor(readonly name: string, readonly members: readonly DirHandleLike[]) {}
+  /** `parked` (2026-12-01): folders of the list that are unchecked — kept, remembered, never read. */
+  constructor(readonly name: string, readonly members: readonly DirHandleLike[], readonly parked: readonly Parked[] = []) {}
 
   async getDirectoryHandle(name: string, opts?: Opts): Promise<DirHandleLike> {
     const found = (await Promise.all(this.members.map((m) => orNull(m.getDirectoryHandle(name))))).filter((d): d is DirHandleLike => d !== null);
@@ -113,8 +117,48 @@ export async function combineRoots(current: DirHandleLike, added: DirHandleLike)
   for (const next of membersOf(added)) {
     if (!(await Promise.all(members.map((m) => same(m, next)))).some(Boolean)) members.push(next);
   }
-  if (members.length === membersOf(current).length) return current;
-  return new CombinedDir(members.map((m) => m.name).join(" + "), members);
+  const list = foldersOf(current);
+  let changed = members.length !== membersOf(current).length;
+  // a folder that waits in the list unchecked is checked again instead of added twice (2026-12-01)
+  for (const next of membersOf(added)) {
+    for (const f of list) if (!f.on && await same(f.handle, next)) { f.on = true; changed = true; }
+  }
+  if (!changed) return current;
+  const fresh = members.filter((m) => !list.some((f) => f.handle === m)).map((handle) => ({ handle, on: true }));
+  return rootOf([...list.filter((f) => !fresh.some((x) => x.handle === f.handle)), ...fresh]) ?? current;
+}
+
+/** One folder of the list: checked (read) or not. */
+export interface ListedFolder { handle: DirHandleLike; on: boolean }
+
+/** Every folder of the list in its order, checked or not (a plain folder: itself, checked). */
+export function foldersOf(root: DirHandleLike): ListedFolder[] {
+  if (!(root instanceof CombinedDir)) return [{ handle: root, on: true }];
+  const out: ListedFolder[] = root.members.map((handle) => ({ handle, on: true }));
+  for (const p of [...root.parked].sort((a, b) => a.at - b.at)) out.splice(Math.min(p.at, out.length), 0, { handle: p.handle, on: false });
+  return out;
+}
+
+/** The root a list makes: null for none checked; the folder itself when it is the only one listed. */
+function rootOf(list: readonly ListedFolder[]): DirHandleLike | null {
+  const on = list.filter((f) => f.on).map((f) => f.handle);
+  if (on.length === 0) return null;
+  if (list.length === 1) return on[0];
+  const parked = list.flatMap((f, at) => (f.on ? [] : [{ at, handle: f.handle }]));
+  return new CombinedDir(on.map((m) => m.name).join(" + "), on, parked);
+}
+
+/** Folder `index` of the list checked or unchecked — the same root when that would leave none checked. */
+export function withFolderChecked(root: DirHandleLike, index: number, on: boolean): DirHandleLike {
+  const list = foldersOf(root).map((f, k) => (k === index ? { ...f, on } : f));
+  return rootOf(list) ?? root;
+}
+
+/** Folder `index` taken out of the list; when it was the only checked one, what is left is checked. */
+export function withoutFolder(root: DirHandleLike, index: number): DirHandleLike {
+  const list = foldersOf(root).filter((_, k) => k !== index);
+  if (list.length === 0) return root;
+  return rootOf(list) ?? rootOf(list.map((f) => ({ ...f, on: true }))) ?? root;
 }
 
 /** The member folder that holds the file at `path` ("/"-separated, relative to the root) — the first that does; null when none. */
@@ -130,18 +174,21 @@ export async function memberHolding(root: DirHandleLike, path: string): Promise<
   return null;
 }
 
-interface Packed { combined: 1; members: DirHandleLike[] }
+interface Packed { combined: 1; members: DirHandleLike[]; off?: number[] }
 const isPacked = (v: unknown): v is Packed => typeof v === "object" && v !== null && (v as Packed).combined === 1 && Array.isArray((v as Packed).members);
 
 /** What the handle store keeps: a real folder as it is, a combined root as its member folders. */
 export function packRoot(root: DirHandleLike): DirHandleLike | Packed {
-  return root instanceof CombinedDir ? { combined: 1, members: [...root.members] } : root;
+  if (!(root instanceof CombinedDir)) return root;
+  const list = foldersOf(root); // every listed folder in order; `off` = the unchecked places
+  return { combined: 1, members: list.map((f) => f.handle), off: list.flatMap((f, k) => (f.on ? [] : [k])) };
 }
 
 /** The stored value back as a root; null for a damaged record (RULE 13). */
 export function unpackRoot(stored: unknown): DirHandleLike | null {
   if (!isPacked(stored)) return typeof stored === "object" && stored !== null && (stored as DirHandleLike).kind === "directory" ? (stored as DirHandleLike) : null;
-  const members = stored.members.filter((m) => typeof m === "object" && m !== null && m.kind === "directory");
-  if (members.length === 0) return null;
-  return members.length === 1 ? members[0] : new CombinedDir(members.map((m) => m.name).join(" + "), members);
+  const off = new Set(Array.isArray(stored.off) ? stored.off.filter((n) => Number.isInteger(n)) : []);
+  const list = stored.members.map((m, k) => ({ handle: m, on: !off.has(k) })).filter((f) => typeof f.handle === "object" && f.handle !== null && f.handle.kind === "directory");
+  if (list.length === 0) return null;
+  return rootOf(list) ?? rootOf(list.map((f) => ({ ...f, on: true })));
 }

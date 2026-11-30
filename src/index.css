@@ -732,6 +732,14 @@
 
 /* ＋ Add folder (2026-11-30): joins another folder to the open one */
 .folder-add { min-height: 36px; white-space: nowrap; }
+/* FOLDERS dropdown (2026-12-01): the combined folders with checkboxes */
+.folder-menu { position: relative; display: inline-block; }
+.folder-menu > summary { list-style: none; cursor: pointer; min-height: 36px; display: inline-flex; align-items: center; white-space: nowrap; }
+.folder-menu > summary::-webkit-details-marker { display: none; }
+.folder-menu-list { position: absolute; z-index: 40; top: calc(100% + 4px); left: 0; min-width: 360px; max-width: 80vw; padding: 6px; border-radius: 8px; background: #0f1528; border: 1px solid #2a3350; box-shadow: 0 8px 24px #0008; }
+.folder-menu-row { display: flex; align-items: center; gap: 8px; padding: 4px 2px; }
+.folder-menu-row label { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.folder-menu-row code { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
 .folder-open:hover { background: #1d8b5e; border-color: #2fb37a; box-shadow: 0 0 0 3px #32d68b22; }
 .folder-open:active { background: #12583c; border-color: #17714c; box-shadow: none; transform: translateY(1px); }
 .folder-open:focus-visible { outline: 2px solid #7ef0bb; outline-offset: 2px; }

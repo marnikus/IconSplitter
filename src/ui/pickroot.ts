@@ -41,6 +41,12 @@ interface PickCapture extends RootPathInfo {
  * when the user cancels (or the API is missing) — and stores nothing then.
  */
 export async function pickRootWithPath(onPicked?: (handle: DirHandleLike) => void | Promise<void>): Promise<PickedRoot | null> {
+  const ready = nextRoot; // the FOLDERS dropdown (2026-12-01): the tab's own open step takes this root — no dialog
+  nextRoot = null;
+  if (ready !== null) {
+    await onPicked?.(ready);
+    return { handle: ready, path: "", how: null, clip: "text", added: "", grew: true };
+  }
   const base = addTo; // "＋ Add folder" (2026-11-30): this pick joins the tab's folder instead of replacing it
   addTo = null;
   const before = await readClipboardText();
@@ -58,6 +64,10 @@ export async function pickRootWithPath(onPicked?: (handle: DirHandleLike) => voi
 /** The folder the NEXT pick is added to (set by the ＋ Add folder button right before it opens the tab's own picker). */
 let addTo: DirHandleLike | null = null;
 export function addNextPickTo(root: DirHandleLike | null): void { addTo = root; }
+
+/** The root the NEXT pick answers with instead of opening the dialog (a folder checked, unchecked or removed in the list). */
+let nextRoot: DirHandleLike | null = null;
+export function queueRootForNextPick(root: DirHandleLike | null): void { nextRoot = root; }
 
 /**
  * The path of the picked folder: the before-dialog copy when it names the
@@ -109,6 +119,10 @@ export async function pickFolderFor(
  * say that the capture happened.
  */
 export function pickMessage(picked: PickedRoot): string | null {
+  if (picked.added === "") {
+    const n = membersOf(picked.handle).length;
+    return n === 1 ? `Reading “${picked.handle.name}”` : `Reading ${n} folders as one list`;
+  }
   if (picked.added !== undefined) {
     const n = membersOf(picked.handle).length;
     return picked.grew ? `“${picked.added}” added — ${n} folders are combined into one list` : `“${picked.added}” is already one of the combined folders`;

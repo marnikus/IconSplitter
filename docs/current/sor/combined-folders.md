@@ -17,6 +17,10 @@ folder** starts over with a single folder. The path row reads
 The combination is remembered per tab and restored on reload; one
 🔓 Restore access click asks the browser for every member.
 
+## The Folders dropdown (2026-12-01)
+
+With more than one folder in the list, **Folders n/N ▾** (`<open-folder testid>-folders`) sits beside ＋ Add folder: each folder with a checkbox (`…-folder-check-<k>`) and ✕ (`…-folder-remove-<k>`). Unchecked = kept in the list and remembered, but not read; ✕ = off the list (nothing on disk changes). The last checked folder cannot be unchecked; a list of one is a plain folder again. Each change hands the new root to the tab's own open step (`pickroot.queueRootForNextPick`: the next pick answers with it, no dialog), so every tab rescans the same way. Test `combined_root_folders`.
+
 ## How it works
 
 A combined root is a `DirHandleLike` like any folder, so no scan, read or write
@@ -29,7 +33,7 @@ in any tab knows about it:
   whose files share the longest start of its name (a sidecar lands beside its
   file), else the first member. A new root-level file or folder: the first.
 - `removeEntry` removes from every member that has the entry.
-- Stored as `{ combined: 1, members: [handles] }` (`packRoot` / `unpackRoot`,
+- Stored as `{ combined: 1, members: [handles], off: [unchecked places] }` (`packRoot` / `unpackRoot`,
   validated on read); a combined root has no full path of its own — each member
   keeps and restores its own (`knownroots.ts`).
 

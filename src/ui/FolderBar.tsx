@@ -14,8 +14,8 @@ import type { DirHandleLike } from "../lib/fs";
 import { bindingRevision, boundRootPathInfo, subscribeRootBindings } from "../lib/knownroots";
 import type { RootPathInfo } from "../lib/rootpath";
 import { bindPasteCapture } from "./rootcapture";
-import { isCombinedRoot, membersOf } from "../lib/combinedroot";
-import { addNextPickTo } from "./pickroot";
+import { foldersOf, isCombinedRoot, membersOf, withFolderChecked, withoutFolder } from "../lib/combinedroot";
+import { addNextPickTo, queueRootForNextPick } from "./pickroot";
 
 /** The full path of `root`, re-read whenever any tab captures one. */
 function useRootPath(root: DirHandleLike | null): RootPathInfo {
@@ -43,7 +43,37 @@ export function OpenFolderButton({ onClick, testid, root }: { onClick: () => voi
           ＋ Add folder
         </button>
       )}
+      {root != null && foldersOf(root).length > 1 && <FoldersMenu root={root} testid={testid} open={onClick} />}
     </>
+  );
+}
+
+/**
+ * FOLDERS ▾ (2026-12-01): the combined folders as a list with checkboxes — uncheck one to leave it out of the scan
+ * (it stays in the list), ✕ to take it out. Each change re-opens the tab's folder through its own open step.
+ */
+function FoldersMenu({ root, testid, open }: { root: DirHandleLike; testid: string; open: () => void }) {
+  useSyncExternalStore(subscribeRootBindings, bindingRevision, bindingRevision);
+  const list = foldersOf(root);
+  const checked = list.filter((f) => f.on).length;
+  const apply = (next: DirHandleLike) => { if (next !== root) { queueRootForNextPick(next); open(); } };
+  return (
+    <details className="folder-menu" data-testid={`${testid}-folders`}>
+      <summary className="svg-btn" title="The folders read as one list — uncheck one to leave it out, ✕ takes it off the list">Folders {checked}/{list.length} ▾</summary>
+      <div className="folder-menu-list" role="group" aria-label="Combined folders">
+        {list.map((f, k) => (
+          <div className="folder-menu-row" key={k} data-testid={`${testid}-folder-${k}`}>
+            <label title={boundRootPathInfo(f.handle).path || f.handle.name}>
+              <input type="checkbox" data-testid={`${testid}-folder-check-${k}`} checked={f.on} disabled={f.on && checked === 1}
+                onChange={(e) => apply(withFolderChecked(root, k, e.target.checked))} />
+              <code>{boundRootPathInfo(f.handle).path || f.handle.name}</code>
+            </label>
+            <button type="button" className="svg-btn tiny" data-testid={`${testid}-folder-remove-${k}`} title="Take this folder off the list (nothing on disk changes)"
+              aria-label={`Remove ${f.handle.name} from the list`} onClick={() => apply(withoutFolder(root, k))}>✕</button>
+          </div>
+        ))}
+      </div>
+    </details>
   );
 }
 
