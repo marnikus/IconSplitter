@@ -35,10 +35,13 @@ in any tab knows about it:
 
 ## SVG builder: icon-map.json
 
-Each member folder gets its OWN `icon-map.json`, listing only the icons it
-holds (`memberHolding`) with its own full path, so every map stays true when
-its folder is opened alone. The bar says
-`icon-map.json in each of the N combined folders`. 📂 on an icon opens the
+`icon-map.json` lives ONLY inside a `_split_output` folder (user rule,
+2026-11-30; `iconmapstore.ts`, test `svg_builder_iconmap_place`): the opened
+folder itself when it is `_split_output`, else the `_split_output` inside it
+(only the icons under it, paths relative to it). A folder with neither gets no
+map at all — the bar says so. With combined folders each member follows the
+same rule with only its own icons (`memberHolding`). Maps written elsewhere by
+older builds are not deleted by the app. 📂 on an icon opens the
 member folder that holds it.
 
 ## Limits

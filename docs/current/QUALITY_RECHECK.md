@@ -6281,3 +6281,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Edit mode: Ctrl + right-click fills the closed area with the current colour with any tool (`isQuickFill`). `svg_edit_ctrl_right_fill` 3/3 (2 failed first); the pointerdown / contextmenu wiring itself has no test. Not viewed in a browser.
 
 - 2026-11-30 — Builder data loss fixed: scans no longer prune saved artboards; sheet.json keeps unknown icons by id; emptied artboards restored from usage records. `svg_builder_keep_icons` 6/6, svg_builder 418/418, gate passed (`resolveIcons` CC 11 lint warning remains). Evidence on the user's disk: 57 sheet.json emptied 2026-11-26 19:51, 51 on 2026-11-30 23:40. Not viewed in a browser.
+
+- 2026-11-30 — icon-map.json is written only inside a `_split_output` folder (root itself, or the one inside it; none elsewhere). `svg_builder_iconmap_place` 4/4 (3 failed first); two older tests updated to the rule. Not viewed in a browser.

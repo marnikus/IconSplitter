@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 // combined_root_builder.test.tsx — ＋ Add folder end to end in the SVG builder
 // (2026-11-30): a second folder joins the open one, the library lists the icons
-// of both as one group, the row names both folders, each folder gets its own
-// icon-map.json with only its icons, and Open folder starts over with one.
+// of both as one group, the row names both folders, no icon-map.json is written
+// outside a _split_output folder, and Open folder starts over with one.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,7 +73,7 @@ afterEach(() => {
 });
 
 describe("＋ Add folder in the SVG builder", () => {
-  it("two folders become one library; each keeps its own icon-map.json; Open folder starts over", async () => {
+  it("two folders become one library; Open folder starts over", async () => {
     const a = library("Picked", "food", ["apple", "bread", "cake"]);
     const b = library("Other", "tools", ["gear", "bell"]);
     const c = library("Solo", "one", ["star"]);
@@ -91,7 +91,9 @@ describe("＋ Add folder in the SVG builder", () => {
     const kept = (stored.get("__svgBuilder__") as { source: FakeDir }).source;
     expect(membersOf(kept)).toEqual([a, b]); // remembered as both
 
-    await waitUntil(() => a.children.has("icon-map.json") && b.children.has("icon-map.json"), "a map in each folder");
+    // neither is (or holds) a _split_output folder: no icon-map.json is written into them (2026-11-30)
+    await settle(50);
+    expect(a.children.has("icon-map.json") || b.children.has("icon-map.json")).toBe(false);
 
     await click("builder-open-folder");
     await waitUntil(() => text("builder-library-count") === "1", "one folder again");

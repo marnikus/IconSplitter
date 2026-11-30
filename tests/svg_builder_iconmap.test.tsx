@@ -155,7 +155,8 @@ function addExportName(rootDir: FakeDir, dir: string, stem: string, name: string
 }
 
 describe("icon map — written after a scan, shown in the folder bar", () => {
-  it("writes icon-map.json in the scanned root and shows where it is", async () => {
+  it("writes icon-map.json in the scanned _split_output and shows where it is", async () => {
+    scanned.name = "_split_output"; // the map lives only inside a _split_output folder (2026-11-30)
     await openLibrary();
     const apple = all('[data-testid^="builder-asset-"]').find((el) => (el.getAttribute("title") ?? "").toLowerCase().includes("apple"))!;
     addExportName(scanned, "food icons", "apple", "apple", apple.dataset.assetId!);
