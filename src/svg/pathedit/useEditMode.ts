@@ -15,6 +15,7 @@ import { isLocked, toggleIsolate } from "../../lib/pathedit/isolate";
 import { liveOrder } from "./liveorder";
 import { livePaint } from "./livepaint";
 import { useEditFill } from "./useEditFill";
+import { useSelectedColor } from "./useSelectedColor";
 import { useEditShapes, type EditShapes } from "./useEditShapes";
 import { cachedPathTags, GEOMETRY, pathTagCount, type PathTag } from "../../lib/pathedit/svgdoc";
 import { PREVIEW_CSS } from "../../lib/svgpreview";
@@ -228,6 +229,7 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const shapes = useEditShapes(a.source, a.host, st, setSt);
   const isolate = useCallback(() => { if (st !== null) setSt({ ...st, session: toggleIsolate(st.session) }); }, [st, setSt]);
   useDimLocked(a.host, st, painted);
+  useSelectedColor(a.source, st); // the colour bar shows the selected object's colour (2026-11-30)
   const onKey = useModeKeys({ leave, resolveLeave, go, close, toggleView, st, setSt, cut, arrange, shapes, isolate });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
   return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, paintSelected: fill.paintSelected, shapes, isolate, autosave };

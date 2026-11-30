@@ -4,7 +4,9 @@
 // (every part stroked only) gets it as its stroke colour. A shape whose line was
 // expanded or dropped and that does not fill is left as it is. Pure.
 
+import { paintOf } from "./layertree";
 import type { PathModel } from "./model";
+import { cssToHex } from "./palette";
 
 type Part = "fill" | "stroke" | null;
 
@@ -25,4 +27,15 @@ export function colorObjects(m: PathModel, owners: readonly number[], color: str
     else if (part === "stroke") out = { ...out, strokes: { ...out.strokes, [o]: color } };
   }
   return out === m ? null : out;
+}
+
+/**
+ * The colour object `owner` shows (2026-11-30: the colour bar follows the selection): its fill, or a line-only
+ * shape's line colour — the session's own first, else the file's. Null when it is none or not a plain colour.
+ */
+export function objectColor(source: string, m: PathModel, owner: number): string | null {
+  const part = partOf(m, owner);
+  if (part === null) return null;
+  const paint = paintOf(source, m, owner);
+  return cssToHex(part === "fill" ? paint.fill : paint.stroke);
 }

@@ -6265,3 +6265,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Eyedropper: pipette cursor (CSS data-URL, hotspot 3 21) not covered by the box hover cursor; back to Select after a pick. `svg_edit_eyedrop` 4/4 (3 failed first), svg_edit + pathedit 506/506, eslint clean, gate passed. Not viewed in a browser.
 
 - 2026-11-30 — Isolate mode: crossings only between isolated objects (`isolate.ts` `onFreeLines` for line cut, fill cut, Fill tool; hints match). Multi-object isolate already worked: covered by new tests. `pathedit_isolate_cuts` 7/7 (2 failed first), `pathedit_isolate` 13/13, svg_edit + pathedit 515/515, eslint clean, gate passed. Tail cutter unchanged. Not viewed in a browser.
+
+- 2026-11-30 — Edit mode colour bar follows the selection (`useSelectedColor.ts`, `objectColor`; `layertree.paintOf` exported). `svg_edit_selected_color` 6/6 (failed first: module missing), svg_edit + pathedit 521/521, eslint clean, gate passed. Not viewed in a browser.

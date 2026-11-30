@@ -165,7 +165,7 @@ function fittedBox(subs: readonly SubPath[], pad: number): string {
 const colour = (css: string): string => cssToHex(css) ?? css;
 
 /** How object `owner` is painted: the file shape it is (or copies), with what the session set on it; a Fill-tool shape has only its fill. */
-function paintOf(source: string, m: PathModel, owner: number): { fill: string; stroke: string } {
+export function paintOf(source: string, m: PathModel, owner: number): { fill: string; stroke: string } {
   const add = m.adds?.find((a) => a.owner === owner);
   const pen = cachedPathTags(source)[add === undefined ? owner : add.like ?? -1]?.pen ?? { fill: "#000000", stroke: "none" };
   return { fill: m.paint?.[owner] ?? colour(pen.fill), stroke: colour(lineOf(m, owner, pen.stroke)) };
