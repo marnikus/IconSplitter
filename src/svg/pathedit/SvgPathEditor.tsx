@@ -15,7 +15,7 @@ import { EDIT_HOTKEYS } from "./hotkeys";
 import ZoomReset from "../../ui/ZoomReset";
 import PreviewBgPicker from "../../ui/PreviewBgPicker";
 import { previewFrame } from "../../lib/svgbackground";
-import { setEditSettings, useEditSettings } from "../editsettings";
+import { CONTROL_COLOR_DEFAULT, setEditSettings, useEditSettings } from "../editsettings";
 import { CutterSettingsButton, HideMarksButton } from "../tailcut/TailCutBar";
 import { useEditMode, type EditMode, type EditNav } from "./useEditMode";
 import EditColorBar from "./EditColorBar";
@@ -104,11 +104,12 @@ interface BoardProps {
 
 function Board({ host, board, margin, box, testid, label, mode }: BoardProps) {
   const picking = mode.st !== null && mode.st.session.objects.length === 0;
-  const frame = previewFrame(useEditSettings().bg);
+  const { bg, controlColor } = useEditSettings();
+  const frame = previewFrame(bg);
   return (
     <div ref={board} className={`svg-edit-board${frame.outline ? " contrast" : ""}`} style={{ width: box.width, height: box.height, background: frame.color }}>
       <div ref={margin} className="svg-edit-pasteboard" data-testid={`${testid}-pasteboard`} aria-hidden="true" />
-      <div ref={host} className="svg-preview editing" style={{ width: box.width, height: box.height, transform: mode.zoom.transform, transformOrigin: "0 0", ["--ov-z" as string]: mode.zoom.view.scale }}
+      <div ref={host} className="svg-preview editing" style={{ width: box.width, height: box.height, transform: mode.zoom.transform, transformOrigin: "0 0", ["--ov-z" as string]: mode.zoom.view.scale, ["--ov-c" as string]: controlColor }}
         role="img" aria-label={`${label} — editing`} data-testid={testid} data-stroke={mode.view} data-tool={mode.st?.session.tool ?? "select"} />
       <ZoomReset testid={testid} zoom={mode.zoom} />
       {picking && <p className="svg-edit-hint" data-testid={`${testid}-pick`}>Click a shape to edit · Shift+click adds · drag a box over anchors</p>}
@@ -134,6 +135,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
         {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
       </button>
       <BoardBg />
+      <ControlColor testid={testid} />
       <span className="svg-edit-position" data-testid={`${testid}-position`}>{position}</span>
       <CutTools testid={testid} cut={mode.cut} />
       <LayersToggle testid={testid} />
@@ -237,6 +239,21 @@ function LayersToggle({ testid }: { testid: string }) {
   return (
     <button type="button" className={`svg-btn tiny${layers ? " primary" : ""}`} aria-pressed={layers} data-testid={`${testid}-layers-toggle`}
       title="Show / hide the Layers panel: every object, group and layer, topmost first" onClick={() => setEditSettings({ layers: !layers })}>☰ Layers</button>
+  );
+}
+
+/** The colour of the controls (anchors, handles, the selection box), remembered (Edit settings); ↺ puts the blue back. */
+function ControlColor({ testid }: { testid: string }) {
+  const { controlColor } = useEditSettings();
+  return (
+    <label className="svg-edit-control-color" title="The colour of the controls: anchors, handles, the selection box — pick one that stands out on this artwork">
+      <span>Controls</span>
+      <input type="color" data-testid={`${testid}-control-color`} value={controlColor} onChange={(e) => setEditSettings({ controlColor: e.target.value })} />
+      {controlColor !== CONTROL_COLOR_DEFAULT && (
+        <button type="button" className="svg-btn tiny" data-testid={`${testid}-control-color-reset`} title="Back to the default blue"
+          onClick={() => setEditSettings({ controlColor: CONTROL_COLOR_DEFAULT })}>↺</button>
+      )}
+    </label>
   );
 }
 

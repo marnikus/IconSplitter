@@ -5,7 +5,7 @@
 
 import { useSyncExternalStore } from "react";
 import { HIT_PX } from "../lib/pathedit/gesture";
-import { DEFAULT_PREVIEW_BACKGROUND, parsePreviewBackground, type PreviewBackground } from "../lib/svgbackground";
+import { DEFAULT_PREVIEW_BACKGROUND, normalizeHex, parsePreviewBackground, type PreviewBackground } from "../lib/svgbackground";
 
 export const EDIT_SETTINGS_KEY = "iconSplitter.svg.editSettings.v1";
 export const ANCHOR_PX_MIN = 4;
@@ -14,6 +14,8 @@ export const ANCHOR_PX_DEFAULT = 10;
 export const PICK_PX_MIN = 2;
 export const PICK_PX_MAX = 40;
 export const PICK_PX_DEFAULT = HIT_PX.pick;
+/** The edit mode's controls (anchors, handles, the selection box) are blue unless the user picks another colour. */
+export const CONTROL_COLOR_DEFAULT = "#1a8cff";
 
 export interface EditSettings {
   /** The drawn anchor's diameter in screen pixels (handles are drawn a little smaller). */
@@ -26,6 +28,8 @@ export interface EditSettings {
   layers: boolean;
   /** Edit mode writes every finished change to the SVG file at once (2026-11-30); off by default. */
   autosave: boolean;
+  /** The colour the edit mode's controls are drawn in (2026-11-30), `#rrggbb`. */
+  controlColor: string;
 }
 
 function clamp(n: unknown, min: number, max: number, fallback: number): number {
@@ -35,8 +39,10 @@ function clamp(n: unknown, min: number, max: number, fallback: number): number {
 
 export const clampAnchorPx = (n: unknown): number => clamp(n, ANCHOR_PX_MIN, ANCHOR_PX_MAX, ANCHOR_PX_DEFAULT);
 export const clampPickPx = (n: unknown): number => clamp(n, PICK_PX_MIN, PICK_PX_MAX, PICK_PX_DEFAULT);
+/** A colour as `#rrggbb`, or `fallback` when it is not one. */
+const hexOr = (v: unknown, fallback: string): string => (typeof v === "string" ? normalizeHex(v) ?? fallback : fallback);
 
-const DEFAULTS: EditSettings = { anchorPx: ANCHOR_PX_DEFAULT, pickPx: PICK_PX_DEFAULT, bg: DEFAULT_PREVIEW_BACKGROUND, layers: true, autosave: false };
+const DEFAULTS: EditSettings = { anchorPx: ANCHOR_PX_DEFAULT, pickPx: PICK_PX_DEFAULT, bg: DEFAULT_PREVIEW_BACKGROUND, layers: true, autosave: false, controlColor: CONTROL_COLOR_DEFAULT };
 
 /** The artboard background: a stored one validated, else white. */
 function readBg(raw: unknown): PreviewBackground {
@@ -46,8 +52,8 @@ function readBg(raw: unknown): PreviewBackground {
 
 function read(): EditSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown; layers?: unknown; autosave?: unknown };
-    return { anchorPx: clampAnchorPx(raw.anchorPx), pickPx: clampPickPx(raw.pickPx), bg: readBg(raw.bg), layers: raw.layers !== false, autosave: raw.autosave === true };
+    const raw = JSON.parse(localStorage.getItem(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown; layers?: unknown; autosave?: unknown; controlColor?: unknown };
+    return { anchorPx: clampAnchorPx(raw.anchorPx), pickPx: clampPickPx(raw.pickPx), bg: readBg(raw.bg), layers: raw.layers !== false, autosave: raw.autosave === true, controlColor: hexOr(raw.controlColor, CONTROL_COLOR_DEFAULT) };
   } catch {
     return DEFAULTS;
   }
@@ -69,6 +75,7 @@ export function setEditSettings(patch: Partial<EditSettings>): void {
     bg: parsePreviewBackground(patch.bg ?? now.bg),
     layers: patch.layers ?? now.layers,
     autosave: patch.autosave ?? now.autosave,
+    controlColor: hexOr(patch.controlColor, now.controlColor),
   };
   try { localStorage.setItem(EDIT_SETTINGS_KEY, JSON.stringify(current)); } catch { /* kept for this session */ }
   for (const fn of [...listeners]) fn();

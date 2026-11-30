@@ -1,13 +1,17 @@
 // overlaymarks.ts — pure SVG element builders with pre-compiled !important CSS
 // constants for the path editor's overlay layers (handles, snap, cut hints,
-// marquee, scale/rotate box, and skew readout).
+// marquee, scale/rotate box, and skew readout). The controls' colour is ONE CSS
+// variable, `--ov-c` (Edit settings' control colour, set on the preview frame by
+// SvgPathEditor; blue when absent) — a new colour needs no redraw (2026-11-30).
 import type { EditorState } from "../../lib/pathedit/gesture";
 import { HIT_PX, scaleBoxOf } from "../../lib/pathedit/gesture";
 import { boxHandles, rotateHandleOf } from "../../lib/pathedit/scale";
 import { nextIndex, segmentCubic, type Anchor, type Pt } from "../../lib/pathedit/model";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
-const BLUE = "#1a8cff";
+const BLUE = "var(--ov-c, #1a8cff)";
+/** The control colour, mostly transparent: the wash inside the box-select and skew frames. */
+const wash = (percent: number): string => `color-mix(in srgb, ${BLUE} ${percent}%, transparent)`;
 const SNAP = "#ff5a36";
 
 export interface OverlayLook {
@@ -48,11 +52,11 @@ const STYLE_SNAP_END = important(`fill:none;stroke:${SNAP};stroke-width:2px`);
 const STYLE_SNAP_SEG = important(`fill:none;stroke:${SNAP};stroke-width:1.5px`);
 const STYLE_CUT_HINT = important("fill:none;stroke:#ff0000;stroke-width:4px;stroke-linecap:round;stroke-linejoin:round");
 const STYLE_CUT_REGION = important("fill:rgba(255,0,0,0.22);stroke:#ff0000;stroke-width:2px;stroke-linejoin:round");
-const STYLE_MARQUEE = important("fill:rgba(26,140,255,0.08);stroke:#1a8cff;stroke-width:1px;stroke-dasharray:4 3");
+const STYLE_MARQUEE = important(`fill:${wash(8)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:4 3`);
 const STYLE_SCALE_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
 const STYLE_SCALE_SQ = important(`fill:#fff;stroke:${BLUE};stroke-width:1.2px`);
 const STYLE_ROTATE_KNOB = important(`fill:#fff;stroke:${BLUE};stroke-width:1.4px`);
-const STYLE_SKEW_QUAD = important(`fill:rgba(26,140,255,0.06);stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
+const STYLE_SKEW_QUAD = important(`fill:${wash(6)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
 const STYLE_SKEW_PIVOT = important(`fill:none;stroke:${BLUE};stroke-width:1.2px`);
 const STYLE_SKEW_BACK = important("fill:#12182a;stroke:#35405e;stroke-width:1px");
 

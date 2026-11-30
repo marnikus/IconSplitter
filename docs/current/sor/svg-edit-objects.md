@@ -62,6 +62,18 @@ point (lines drawn in no object too).
 - Pasting into another SVG with nothing selected draws the piece like that
   file's first line shape.
 
+## Control colour
+
+The edit mode's controls — anchors, handles, the selection box with its knobs,
+the box-select and skew frames — are drawn in ONE colour: Edit setting
+`controlColor` (`#rrggbb`, default `#1a8cff`, validated on read). It is picked in
+the top bar (**Controls**, `<id>-control-color`; ↺ `<id>-control-color-reset`
+puts the blue back) or in ⚙ Edit settings (`svg-edit-control-color`). The
+preview frame carries it as the CSS variable `--ov-c`, which every control
+style reads (`overlaymarks.ts` `BLUE`, `wash`) — a new colour needs no redraw.
+Snap marks and cut hints stay red; the Ctrl-hover dots in the list stay blue.
+Test: `pathedit_control_color.test.tsx`.
+
 ## Handles and tests
 
 `<id>-split`, `<id>-combine`, `<id>-group`, `<id>-ungroup`, `<id>-shapes-note`, `<id>-isolate`.
