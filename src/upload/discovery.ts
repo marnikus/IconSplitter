@@ -8,9 +8,8 @@
 
 import { readDirTree, type DirHandleLike } from "../lib/fs";
 import { compareNames, walkTree, type FileEntry } from "../lib/scan";
+import { collectOrphanSvgs, countOrphans, groupByStem, svgFilesOf, type LoadedSidecar, type SvgFile } from "./svgfiles";
 import { directoryNames, inSplitScope, scopeOf } from "../lib/splitscope";
-import { parseAiName } from "../lib/naming";
-import { pairId } from "../lib/pairing";
 import { preferredVersion, svgStem } from "../lib/svgfile";
 import type { PairMeta } from "../lib/pairmeta";
 import { loadPairFiles } from "../selection/pairstore";
@@ -103,7 +102,7 @@ function collectAll(
   const rows: UploadRowSource[] = [];
   const excluded: UploadExclusion[] = [];
   const seen = new Set<string>();
-  const ctx: PairCtx = { byStem, hideOutside, rows, excluded };
+  const ctx: PairCtx = { byStem, byPath: pathIndex(byStem), hideOutside, rows, excluded };
   for (const { meta, path, corrupt } of loaded) {
     if (corrupt) continue; // reported via corruptFiles, never guessed
     if (seen.has(meta.id)) {
@@ -115,6 +114,13 @@ function collectAll(
   }
   collectOrphanSvgs(byStem, loaded, excluded);
   return { rows, excluded };
+}
+
+/** Every SVG file by its root-relative path. */
+function pathIndex(byStem: Map<string, Map<number, SvgFile>>): Map<string, SvgFile> {
+  const out = new Map<string, SvgFile>();
+  for (const group of byStem.values()) for (const svg of group.values()) out.set(svg.relPath, svg);
+  return out;
 }
 
 function auditOf(
@@ -138,8 +144,6 @@ function unreadableOf(entries: readonly FileEntry[]): { relPath: string; reason:
     .sort((a, b) => compareNames(a.relPath, b.relPath));
 }
 
-interface LoadedSidecar { meta: PairMeta; path: string; corrupt: boolean }
-
 /** Every `.svg.json` the walk found, read and rebased onto this root (I-49). */
 /** Every pair file, through the shared parallel + session-cached loader (2026-11-06). */
 async function loadSidecars(root: DirHandleLike, entries: readonly FileEntry[]): Promise<LoadedSidecar[]> {
@@ -147,47 +151,10 @@ async function loadSidecars(root: DirHandleLike, entries: readonly FileEntry[]):
   return [...reads].map(([path, read]) => ({ meta: read.meta as PairMeta, path, corrupt: read.corrupt || read.meta === null }));
 }
 
-interface SvgFile {
-  name: string;
-  relPath: string;
-  dirPath: string;
-  stem: string;
-  version: number;
-  size: number;
-  mtime: number;
-  error: string | null;
-}
-
-/** Versioned SVG files (`fog_AI.svg` = v1, `fog_AI_v2.svg` = v2). */
-function svgFilesOf(entries: readonly FileEntry[]): SvgFile[] {
-  return entries.flatMap((e) => {
-    const parsed = parseSvgFileName(e.name);
-    return parsed === null ? [] : [{ ...parsed, name: e.name, relPath: e.relPath, dirPath: e.dirPath, size: e.size, mtime: e.mtime, error: e.error }];
-  });
-}
-
-function parseSvgFileName(name: string): { stem: string; version: number } | null {
-  if (!name.toLowerCase().endsWith(".svg")) return null;
-  const versioned = /^(.*)_v(\d+)\.svg$/i.exec(name);
-  if (versioned !== null) return { stem: versioned[1], version: Number(versioned[2]) };
-  return { stem: name.slice(0, -".svg".length), version: 1 };
-}
-
-/** `${dirPath}/${stem}` → version → file (canonical walk order is kept). */
-function groupByStem(svgs: readonly SvgFile[]): Map<string, Map<number, SvgFile>> {
-  const out = new Map<string, Map<number, SvgFile>>();
-  for (const svg of svgs) {
-    const key = `${svg.dirPath}/${svg.stem}`;
-    const group = out.get(key) ?? new Map<number, SvgFile>();
-    group.set(svg.version, svg);
-    out.set(key, group);
-  }
-  return out;
-}
-
 /** The pair-collection context: shared maps plus the output lists. */
 interface PairCtx {
   byStem: Map<string, Map<number, SvgFile>>;
+  byPath: Map<string, SvgFile>;
   hideOutside: boolean;
   rows: UploadRowSource[];
   excluded: UploadExclusion[];
@@ -200,13 +167,14 @@ function collectPair(meta: PairMeta, path: string, ctx: PairCtx): void {
     return;
   }
   const group = ctx.byStem.get(`${meta.dirPath}/${svgStem(meta.ai.name)}`);
-  const valid = approvedValid(meta).filter((v) => fileFor(group, v.version) !== null);
+  const fileOf = (v: SvgVersion) => recordedFile(ctx.byPath, v) ?? fileFor(group, v.version);
+  const valid = approvedValid(meta).filter((v) => fileOf(v) !== null);
   if (valid.length === 0) {
     excludeUnusable(meta, ctx.excluded);
     return;
   }
   const selected = preferredVersion(approvedValid(meta), meta.preferred) ?? valid.reduce((a, b) => (b.version > a.version ? b : a));
-  const file = fileFor(group, selected.version);
+  const file = fileOf(selected);
   if (file === null) {
     ctx.excluded.push({ id: meta.id, relPath: meta.ai.relPath, kind: "no-valid-svg", reason: `Selected SVG v${selected.version} is missing or unreadable — no other version was substituted` });
     return;
@@ -231,48 +199,19 @@ function excludeUnusable(meta: PairMeta, excluded: UploadExclusion[]): void {
   });
 }
 
-/** The `${dir}/${stem}` key a sidecar path names (corrupt or not — the file exists). */
-function sidecarStemKey(path: string): string {
-  const at = path.lastIndexOf("/");
-  const dir = at < 0 ? "" : path.slice(0, at);
-  const file = path.slice(at + 1);
-  return `${dir}/${file.slice(0, -".svg.json".length)}`;
-}
-
-/** SVG files whose AI stem has no pair file: unapproved, reported not listed. */
-function collectOrphanSvgs(byStem: Map<string, Map<number, SvgFile>>, loaded: readonly LoadedSidecar[], excluded: UploadExclusion[]): void {
-  const covered = new Set(loaded.map((l) => sidecarStemKey(l.path)));
-  for (const [key, group] of [...byStem.entries()].sort((a, b) => compareNames(a[0], b[0]))) {
-    if (covered.has(key)) continue;
-    const stem = key.split("/").pop() ?? key;
-    const parsed = parseAiName(`${stem}.png`);
-    if (parsed === null) continue; // not an AI-named SVG: not a pair, just a file
-    const anyFile = [...group.values()][0];
-    excluded.push({
-      id: pairId(anyFile.dirPath, parsed.base, parsed.suffix),
-      relPath: anyFile.relPath,
-      kind: "no-sidecar",
-      reason: "no pair file — the approval lives in the pair's .svg.json",
-    });
-  }
-}
-
-function countOrphans(byStem: Map<string, Map<number, SvgFile>>, loaded: readonly LoadedSidecar[]): number {
-  const covered = new Set(loaded.map((l) => sidecarStemKey(l.path)));
-  let count = 0;
-  for (const key of byStem.keys()) {
-    if (covered.has(key)) continue;
-    const stem = key.split("/").pop() ?? key;
-    if (parseAiName(`${stem}.png`) !== null) count++;
-  }
-  return count;
-}
-
 /** Item approval gates all versions; select only generated, validation-ok artwork. */
 function approvedValid(meta: PairMeta): SvgVersion[] {
   return meta.review === "approved"
     ? meta.versions.filter((v) => v.status === "generated" && v.validation.ok)
     : [];
+}
+
+/** The file the version itself records (2026-11-30): a style registered from
+    existing files keeps its SVG under the variant's name (`…_05.svg`), which no
+    stem guess finds. A missing or unreadable recorded file falls back to the guess. */
+function recordedFile(byPath: Map<string, SvgFile>, v: SvgVersion): SvgFile | null {
+  const file = v.svgPath === "" ? undefined : byPath.get(v.svgPath);
+  return file === undefined || file.error !== null ? null : file;
 }
 
 function fileFor(group: Map<number, SvgFile> | undefined, version: number): SvgFile | null {

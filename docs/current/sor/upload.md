@@ -19,7 +19,10 @@ opt-in class as Generate SVG → Requesty; design
   export an older previously approved version; legacy files without item-level
   review derive it from the newest decided version. Pairs without approval or
   valid artwork, without a sidecar, outside split scope and duplicates are
-  reported with reasons, never listed. Export output never feeds discovery.
+  reported with reasons, never listed. A version's SVG is the file its pair file
+  records (`svgPath`) when that file is on disk — a style registered from
+  existing files keeps `…_<style>_05.svg` — else `<stem>.svg` / `<stem>_v<N>.svg`
+  (2026-11-30; `src/upload/svgfiles.ts` owns the file grouping and orphans). Export output never feeds discovery.
 * List selection follows [Batch's RULE 25 gestures](../rules/BEHAVIOR.md#rule-25)
   (I-73). An active row opens its metadata detail but is not checked by a plain
   click; checkbox/modifier clicks change checks. Header toggles visible approved
