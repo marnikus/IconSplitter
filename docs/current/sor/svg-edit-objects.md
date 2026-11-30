@@ -83,16 +83,12 @@ Tests: `pathedit_split_combine.test.ts`, `pathedit_split_ui.test.tsx`,
 
 ## Alt + drag copies (2026-11-30)
 
-`lib/pathedit/altcopy.ts`, test `pathedit_alt_drag_copy`. In the Select tool, an
-Alt press on a shape (its painted area, its drawn line, or a line of the
-selection) arms a copy, as in Figma. Once the pointer moves past the drag
-distance, the shapes are copied in place, each as its own new object written
-as a copy of the original's element (same look), and the COPIES move; the
-originals stay. A selected shape copies the whole selection, an unselected one
-itself with its group. The copies become the selection; copy + move are one
-undo step. A release without that move does what Alt did before (Alt + click
-on a line of the selection removes that segment, now on release). Alt on an
-anchor or handle, Alt + Shift and Alt + drag on empty space are unchanged.
-
+`lib/pathedit/altcopy.ts`, test `pathedit_alt_drag_copy`. Select tool, Alt on a
+shape (area, line, or a line of the selection), drag past the drag distance:
+copies are made in place (own objects, written as copies of the original
+element) and the copies move; originals stay. A selected shape copies the whole
+selection. Copies become the selection; one undo step. Released without that
+move, Alt does what it did before (on release). Alt on anchors / handles,
+Alt+Shift and Alt+drag on empty space are unchanged.
 
 **Rounded `<rect>`** (2026-11-30, `svgdoc.ts` `rectD`, test `pathedit_shapes`): `rx` / `ry` load as a quarter-ellipse curve per corner (one given stands for both, each at most half its side, as SVG reads them), so moving or editing it keeps the rounded corners. Before, it loaded as four square corners and the first edit wrote them.
