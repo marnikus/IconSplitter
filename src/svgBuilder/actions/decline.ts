@@ -16,6 +16,9 @@ function dropAssets(ctx: BuilderActionContext, ids: readonly string[]): void {
   const discovery = ctx.discovery;
   if (discovery === null) return;
   const drop = new Set(ids);
+  // the library no longer matches the last scan: the next scan must be taken even when the folder reads the same
+  // (2026-11-30: Undo of a decline rescans, and that scan was skipped as "nothing changed")
+  ctx.scanRefs.scanKey.current = null;
   ctx.setDiscovery({
     ...discovery, assets: discovery.assets.filter((a) => !drop.has(a.id)), rows: discovery.rows.filter((r) => !drop.has(r.id)),
   });
