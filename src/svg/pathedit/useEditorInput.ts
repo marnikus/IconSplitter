@@ -23,6 +23,7 @@ function hoverCursor(node: HTMLElement, c: { current: EditorInputCtx }, e: Point
   node.style.cursor = kind === null ? "" : kind === "rotate" ? ROTATE_CURSOR : kind;
 }
 import { isTextField } from "../../selection/hotkeys";
+import { isQuickFill } from "./useEditFill";
 
 /** Tools whose click paints or picks colour: a double-click never selects a line with them. */
 const PAINT_TOOLS: ReadonlySet<string> = new Set(["fill", "eyedrop"]);
@@ -109,6 +110,7 @@ function pointerHandlers(c: { current: EditorInputCtx }, node: HTMLElement): Rec
   return {
     pointerdown: (ev) => {
       const e = ev as PointerEvent;
+      if (isQuickFill(e)) { e.stopPropagation(); e.preventDefault(); pressTaken(c, e); return; } // Ctrl + right-click fills (2026-11-30)
       if (e.button !== 0) return;
       e.stopPropagation();
       e.preventDefault();
@@ -121,6 +123,8 @@ function pointerHandlers(c: { current: EditorInputCtx }, node: HTMLElement): Rec
     pointercancel: up,
     dblclick: (e) => { e.stopPropagation(); if (!PAINT_TOOLS.has(c.current.state?.session.tool ?? "select")) applyPointer(c, e as MouseEvent, doubleClick); },
     click: (e) => e.stopPropagation(),
+    // no browser menu over the fill gesture (on a Mac, Ctrl + click is itself the right-click)
+    contextmenu: (e) => { if ((e as MouseEvent).ctrlKey || (e as MouseEvent).metaKey) e.preventDefault(); },
   };
 }
 

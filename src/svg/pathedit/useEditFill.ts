@@ -50,6 +50,9 @@ function eyedrop(e: PointerEvent, st: EditorState, setSt: (st: EditorState) => v
   setSt({ ...st, session: setTool(next === null ? s : commit(s, next), "select") });
 }
 
+/** Ctrl (or ⌘) + right-click: fill the closed area there with the current colour, whatever the tool (2026-11-30). */
+export const isQuickFill = (e: Pick<MouseEvent, "button" | "ctrlKey" | "metaKey">): boolean => e.button === 2 && (e.ctrlKey || e.metaKey === true);
+
 export interface EditFill {
   /** A press on the artboard; true = the Fill tool used it. */
   onPress: (input: PointerInput, e: PointerEvent) => boolean;
@@ -64,9 +67,10 @@ export function useEditFill(source: string, st: EditorState | null, setSt: (st: 
     if (next !== null) setSt({ ...state, session: commit(state.session, next) });
   }, [setSt]);
   const onPress = useCallback((input: PointerInput, e: PointerEvent) => {
-    if (st !== null && st.session.tool === "eyedrop") { eyedrop(e, st, setSt); return true; }
-    if (st === null || st.session.tool !== "fill") return false;
-    if (e.altKey) pick(e, st.session.model);
+    const quick = isQuickFill(e); // Ctrl + right-click fills with any tool (2026-11-30)
+    if (st !== null && !quick && st.session.tool === "eyedrop") { eyedrop(e, st, setSt); return true; }
+    if (st === null || (!quick && st.session.tool !== "fill")) return false;
+    if (e.altKey && !quick) pick(e, st.session.model);
     else apply(st, onFreeLines(st.session, (m) => fillAt(m, input.p, getPalette().fg, pathTagCount(source)))); // isolate: free lines only
     return true;
   }, [st, source, apply, setSt]);

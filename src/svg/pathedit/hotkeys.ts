@@ -42,6 +42,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "V", icon: "⬉", text: "Select tool" },
   { keys: "P", icon: "✒", text: "Draw tool" },
   { keys: "K", icon: "🪣", text: "Fill tool: click a closed area to fill it with the current colour" },
+  { keys: "Ctrl+Right-click", icon: "🪣", text: "Fill the closed area under the pointer with the current colour — with any tool" },
   { keys: "Alt+Click (Fill)", icon: "⌖", text: "Pick the colour under the pointer · with Shift also save it as a swatch" },
   { keys: "X", icon: "⇄", text: "Swap the current and the second colour" },
   { keys: "I", icon: "💧", text: "Eyedropper: click a colour — it becomes the current colour and goes on the selected shapes (fill, or a line's stroke)" },
