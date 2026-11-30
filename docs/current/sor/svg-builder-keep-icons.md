@@ -43,3 +43,7 @@ and cannot be restored.
 ## Trash: short paths, 24 hours (2026-12-01)
 
 `removal.ts` `trashFolderOf`, `trashpurge.ts`, test `svg_builder_trash`. A removed folder's place is `_artboard_sheets/.removed versions/<stamp>~<start of its name>`, cut so it is NEVER longer than the path it came from: Windows refuses paths over 260 characters, and the old `<name>~<stamp>` made long export file names up to 20 characters longer, so such a template could not be removed (the real case: 255 → 275). After every scan, every `.removed versions` folder under `_artboard_sheets` loses the entries whose stamp is older than 24 hours (an entry without a stamp is never touched; said in a toast when something was deleted). Undo of a removal older than that brings the lists back without the folders.
+
+## Files at Windows' path limit (2026-12-01)
+
+`sheetmove.ts`, test `svg_builder_sheetmove_longpath`. The browser writes a file through a temporary `<name>.crswap` twin (7 characters more), so a file whose path is 253–259 characters cannot be COPIED to a path as long as its own (the user's library has 55 such sheet files). A folder move therefore (1) renames each file across with the browser's own `handle.move(dir, name)` when it exists — no copy, no twin; (2) else copies, into a trash place at least 8 characters shorter than the source (`trashFolderOf` `TWIN_ROOM`); (3) leaves out and counts a file or folder the target still cannot hold — said in a toast, never blocking the removal. Once a file was renamed across, a failed move never drops the target.

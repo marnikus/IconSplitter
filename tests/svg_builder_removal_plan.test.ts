@@ -26,7 +26,7 @@ const lists = { templates: [t1, t2], artboards: [a1, a2, a3] };
 describe("removal plan (2026-11-22)", () => {
   it("names a trash folder after the folder and a stamp; paths stay inside _artboard_sheets", () => {
     expect(trashStamp(new Date(2026, 10, 22, 9, 5, 7), "ab12")).toBe("20261122-090507-ab12");
-    expect(trashFolderOf(`${DAY}/one`, "S")).toBe(`${SHEETS_TRASH}/S~on`); // stamp first, cut so it is never longer than the source (2026-12-01)
+    expect(trashFolderOf(`${DAY}/one`, "S")).toBe(`${SHEETS_TRASH}/S`); // stamp first; the name only as far as the path stays 8 shorter than the source (2026-12-01)
     expect(SHEETS_TRASH).toBe("_artboard_sheets/.removed versions");
     expect([`${DAY}/one`, "_artboard_sheets/x", trashFolderOf(`${DAY}/one`, "S")].map(isSheetFolderPath)).toEqual([true, true, true]);
     expect(["_artboard_sheets", SHEETS_TRASH, "_artboard_sheets/../x", "other/x", "_artboard_sheets//x", "_artboard_sheets/./x", ""].map(isSheetFolderPath))

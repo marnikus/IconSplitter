@@ -49,9 +49,13 @@ export function trashStamp(now: Date, salt: string): string {
  * (2026-12-01): Windows refuses paths over 260 characters, and `<name>~<stamp>` made a removed folder's files
  * up to 20 characters longer than where they came from, so a template with long export names could not be removed.
  */
+const TWIN_ROOM = 8;
+
 export function trashFolderOf(path: string, stamp: string): string {
   const name = path.slice(path.lastIndexOf("/") + 1);
-  const room = path.length - SHEETS_TRASH.length - 1; // what the entry's own name may take
+  // what the entry's own name may take — less the browser's temporary `.crswap` twin (7 characters + 1): a file is
+  // written through it, so a copy needs a path that much SHORTER than a source at Windows' limit (2026-12-01)
+  const room = path.length - SHEETS_TRASH.length - 1 - TWIN_ROOM;
   const entry = `${stamp}~${name}`.slice(0, Math.max(stamp.length, room));
   return `${SHEETS_TRASH}/${entry.replace(/[~. ]+$/, "")}`;
 }
