@@ -16,7 +16,9 @@ const ROTATE_CURSOR = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns=
 function hoverCursor(node: HTMLElement, c: { current: EditorInputCtx }, e: PointerEvent): void {
   const { state, pathEl } = c.current;
   const path = pathEl();
-  const input = path === null || state === null || state.drag !== null ? null : inputOf(path, e, c.current.pickPx);
+  // the Fill / Eyedropper tools keep their own cursor (CSS) over the selection box too (2026-11-30)
+  const busy = state === null || state.drag !== null || PAINT_TOOLS.has(state.session.tool);
+  const input = path === null || busy ? null : inputOf(path, e, c.current.pickPx);
   const kind = input === null || state === null ? null : cursorAt(state, input);
   node.style.cursor = kind === null ? "" : kind === "rotate" ? ROTATE_CURSOR : kind;
 }

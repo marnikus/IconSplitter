@@ -2222,7 +2222,8 @@
 .svg-edit-dot.custom { background: conic-gradient(#e5484d, #f5a623, #46a758, #3e63dd, #8e4ec6, #e5484d); }
 .svg-edit-dot.custom input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .svg-preview.editing[data-tool="fill"] { cursor: cell; }
-.svg-preview.editing[data-tool="eyedrop"] { cursor: crosshair; }
+/* Eyedropper (I, 2026-11-30): a pipette whose tip (3, 21) is the picked point */
+.svg-preview.editing[data-tool="eyedrop"] { cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21l1.5-4.5L13 8l3 3-8.5 8.5zM14.5 6.5l2-2a2.1 2.1 0 0 1 3 3l-2 2zM12 7l5 5' stroke='%23fff' stroke-width='4'/%3E%3Cpath d='M3 21l1.5-4.5L13 8l3 3-8.5 8.5zM14.5 6.5l2-2a2.1 2.1 0 0 1 3 3l-2 2zM12 7l5 5' stroke='%23111' stroke-width='1.6'/%3E%3C/g%3E%3C/svg%3E") 3 21, crosshair; }
 .svg-edit-position { color: var(--v2-muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .svg-edit-spacer { flex: 1; }
 .svg-edit-cutnote { color: var(--v2-muted); font-size: 12px; white-space: nowrap; }

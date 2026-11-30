@@ -10,7 +10,7 @@ import { fillAt, paintObjects } from "../../lib/pathedit/bucket";
 import type { EditorState, PointerInput } from "../../lib/pathedit/gesture";
 import type { PathModel } from "../../lib/pathedit/model";
 import { cssToHex, saveSwatch, withFg } from "../../lib/pathedit/palette";
-import { commit, keepOrder, type EditSession } from "../../lib/pathedit/session";
+import { commit, keepOrder, setTool, type EditSession } from "../../lib/pathedit/session";
 import { colorObjects } from "../../lib/pathedit/recolour";
 import { pathTagCount } from "../../lib/pathedit/svgdoc";
 import { changePalette, getPalette } from "./editcolors";
@@ -38,12 +38,15 @@ function pick(e: PointerEvent, model: PathModel): void {
 /**
  * The eyedropper (2026-11-30, I): the colour drawn where the click is becomes the current colour and goes
  * on the selected shapes (a filled one's fill, a line-only one's stroke) — one undo step; the selection stays.
+ * Once a colour is taken, the Select tool is back (user, 2026-11-30).
  */
-function eyedrop(e: PointerEvent, st: EditorState, apply: (state: EditorState, next: PathModel | null) => void): void {
+function eyedrop(e: PointerEvent, st: EditorState, setSt: (st: EditorState) => void): void {
   const color = colorUnder(e, st.session.model);
   if (color === null) return;
   changePalette((p) => withFg(p, color));
-  if (st.session.objects.length > 0) apply(st, colorObjects(st.session.model, st.session.objects, color));
+  const s = st.session;
+  const next = s.objects.length > 0 ? colorObjects(s.model, s.objects, color) : null;
+  setSt({ ...st, session: setTool(next === null ? s : commit(s, next), "select") });
 }
 
 export interface EditFill {
@@ -60,12 +63,12 @@ export function useEditFill(source: string, st: EditorState | null, setSt: (st: 
     if (next !== null) setSt({ ...state, session: commit(state.session, next) });
   }, [setSt]);
   const onPress = useCallback((input: PointerInput, e: PointerEvent) => {
-    if (st !== null && st.session.tool === "eyedrop") { eyedrop(e, st, apply); return true; }
+    if (st !== null && st.session.tool === "eyedrop") { eyedrop(e, st, setSt); return true; }
     if (st === null || st.session.tool !== "fill") return false;
     if (e.altKey) pick(e, st.session.model);
     else apply(st, fillAt(st.session.model, input.p, getPalette().fg, pathTagCount(source)));
     return true;
-  }, [st, source, apply]);
+  }, [st, source, apply, setSt]);
   const fillSelected = useCallback(() => {
     if (st !== null && st.session.objects.length > 0) apply(st, paintObjects(st.session.model, st.session.objects, getPalette().fg));
   }, [st, apply]);

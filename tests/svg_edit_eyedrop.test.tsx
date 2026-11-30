@@ -6,6 +6,7 @@
 // shapes — a filled one's fill, a line-only one's stroke — as one undo step per
 // click. The click never changes the selection. Nothing selected: only the
 // current colour changes.
+import { readFileSync } from "node:fs";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -52,6 +53,14 @@ describe("the eyedropper", () => {
     expect(h.state.session.model.strokes?.[1]).toBe("#123456");
     expect(h.state.session.objects).toEqual([1]); // the selection stays
     expect(h.state.session.undo).toHaveLength(1);
+    expect(h.state.session.tool).toBe("select"); // back to Select once applied (2026-11-30)
+  });
+
+  it("shows an eyedropper cursor, its tip on the picked point", () => {
+    const css = readFileSync("src/index.css", "utf8");
+    const rule = /\.svg-preview\.editing\[data-tool="eyedrop"\]\s*\{[^}]*\}/.exec(css)?.[0] ?? "";
+    expect(rule).toMatch(/cursor:\s*url\("data:image\/svg\+xml/);
+    expect(rule).toMatch(/\)\s+\d+\s+\d+,\s*crosshair/); // hotspot, then a fallback
   });
 
   it("nothing selected: only the current colour changes", () => {
@@ -59,6 +68,7 @@ describe("the eyedropper", () => {
     h.press(0);
     expect(getPalette().fg).toBe("#123456");
     expect(h.state.session.undo).toHaveLength(0);
+    expect(h.state.session.tool).toBe("select");
   });
 
   it("a click on no shape does nothing", () => {
