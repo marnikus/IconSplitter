@@ -6271,3 +6271,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Edit mode Ctrl+Shift drag joins areas (new `join.ts`, `joingesture.ts`, `boxdrag.ts`; `boolean.ts` `reshapeGroup`). `gesture.ts` 300→292 lines, `pointerMove` CC back under 10 via `isBoxDrag`/`boxMove`/`pullMove`. `pathedit_join_areas` 5/5 (2 failed first), svg_edit + pathedit 526/526, eslint clean, gate passed. Not viewed in a browser.
 
 - 2026-11-30 — Edit mode Shift+click on a selected object's line takes the object off (fill click already did; adding already worked). `pathedit_shift_toggle` 5/5 (2 failed first), svg_edit + pathedit 531/531, eslint clean, gate passed; `gesture.ts` 296 lines. Not viewed in a browser.
+
+- 2026-11-30 — Builder icon compiler lost every shape after a baked (swapped) one. `svgAssetNodes.ts` follows the replacement and iterates with the next sibling taken first; `svg_builder_baked_shapes` 3/3 (3 failed first), svg_builder + upload 1834 pass, 10 `upload_flag_viewport` failures pre-existing (same 10 with the change stashed), eslint clean, gate passed. Real file `bubble-tea-sandwich…_v3.svg` compiles all shapes. Not viewed in a browser.

@@ -77,15 +77,27 @@ function keptAttrs(el: Element, tag: string, keepStrokes: boolean): [string, str
   return out;
 }
 
-function resolveUniform(el: Element): [number, number, number] {
+/**
+ * The element's own transform as a uniform [scale, dx, dy]. Any other transform is baked into its geometry —
+ * which swaps a basic shape for a `<path>` in place (upload/bake.ts); that replacement is the element returned
+ * (2026-11-30: the old, detached one was compiled and every shape after it was lost).
+ */
+function resolveUniform(el: Element): { el: Element; xform: [number, number, number] } {
   const raw = el.getAttribute("transform");
-  if (!raw || !raw.trim()) return [1, 0, 0];
+  if (!raw || !raw.trim()) return { el, xform: [1, 0, 0] };
   const { a, b, c, d, e, f } = parseTransform(raw);
   if (Math.abs(b) <= 1e-6 && Math.abs(c) <= 1e-6 && a > 1e-6 && Math.abs(a - d) <= 1e-6) {
-    return [a, e, f];
+    return { el, xform: [a, e, f] };
   }
+  return { el: bakedInPlace(el), xform: [1, 0, 0] };
+}
+
+/** Bakes the element's transform into its geometry; the element now in its place (a `<path>` when it was swapped). */
+function bakedInPlace(el: Element): Element {
+  const parent = el.parentElement, prev = el.previousElementSibling;
   bakeGeometry(el, identity());
-  return [1, 0, 0];
+  if (el.parentNode !== null) return el;
+  return (prev === null ? parent?.firstElementChild : prev.nextElementSibling) ?? el;
 }
 
 function compileRectOrRound(
@@ -149,17 +161,26 @@ function compileLeaf(el: Element, tag: string, xform: [number, number, number], 
   return null;
 }
 
-function compileElementInto(el: Element, parent: [number, number, number], keepStrokes: boolean, out: PreparedNode[]): void {
+const SKIPPED = new Set([...UNSAFE, "metadata", "title", "desc"]);
+
+/** Each child element, the next one taken BEFORE the visit — a visit may swap the child for its baked `<path>`. */
+function eachChild(el: Element, visit: (c: Element) => void): void {
+  for (let c = el.firstElementChild; c !== null;) {
+    const next = c.nextElementSibling;
+    visit(c);
+    c = next;
+  }
+}
+
+function compileElementInto(given: Element, parent: [number, number, number], keepStrokes: boolean, out: PreparedNode[]): void {
+  if (SKIPPED.has(given.localName.toLowerCase())) return;
+  const { el, xform: [ls, ldx, ldy] } = resolveUniform(given);
   const tag = el.localName.toLowerCase();
-  if (UNSAFE.has(tag) || tag === "metadata" || tag === "title" || tag === "desc") return;
-  const [ls, ldx, ldy] = resolveUniform(el);
   const cur: [number, number, number] = [parent[0] * ls, parent[1] + parent[0] * ldx, parent[2] + parent[0] * ldy];
   const leaf = compileLeaf(el, tag, cur, keepStrokes);
   if (leaf !== null) { out.push(leaf); return; }
   const children: PreparedNode[] = [];
-  for (let c = el.firstElementChild; c !== null; c = c.nextElementSibling) {
-    compileElementInto(c, cur, keepStrokes, children);
-  }
+  eachChild(el, (c) => compileElementInto(c, cur, keepStrokes, children));
   if (children.length === 0) return;
   const attrs = keptAttrs(el, tag, keepStrokes);
   if (tag === "g" && attrs.length === 0) { out.push(...children); return; }
@@ -168,9 +189,7 @@ function compileElementInto(el: Element, parent: [number, number, number], keepS
 
 export function compilePreparedNodes(root: Element, keepStrokes = false): PreparedNode[] {
   const out: PreparedNode[] = [];
-  for (let c = root.firstElementChild; c !== null; c = c.nextElementSibling) {
-    compileElementInto(c, [1, 0, 0], keepStrokes, out);
-  }
+  eachChild(root, (c) => compileElementInto(c, [1, 0, 0], keepStrokes, out));
   return out;
 }
 
