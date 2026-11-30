@@ -4,8 +4,9 @@
 // least used icons come first (saved + pending use); on equal use the one least
 // like the icons already picked wins (max cosine of the image vectors, picked
 // greedily). A Style set template gives each sheet a different OBJECT in its
-// wanted styles, the objects with the most of them first. Out of icons → the
-// cells stay empty (counted in `short`), never a repeat. Pure; seeded.
+// wanted styles. Only FULL artboards are made (2026-11-30, user): when the
+// different icons — or the objects with a wanted style for every cell — run out,
+// fewer sheets; `missing` counts those asked but not made. Pure; seeded.
 import { dot } from "../iconIndex/similarity";
 import { type Multi } from "../multifilter";
 import { baseRowId } from "../svgstyles";
@@ -24,7 +25,7 @@ export interface BatchInput {
   seed: number;
 }
 
-export interface BatchResult { sheets: string[][]; short: number }
+export interface BatchResult { sheets: string[][]; missing: number }
 
 interface Item { ids: string[]; base: string; fit: number; uses: number; vec: Float32Array | null }
 
@@ -80,7 +81,7 @@ function take(p: Pool, at: number): Item {
 
 const usesOf = (input: BatchInput, ids: readonly string[]) => ids.reduce((s, id) => s + (input.uses.get(id) ?? 0), 0);
 
-/** N full sheets of different icons. */
+/** Up to N full sheets of different icons; it stops at the first sheet the library cannot fill. */
 export function batchSheets(input: BatchInput): BatchResult {
   const off = new Set(input.excluded ?? []);
   const items = input.assets.filter((a) => !off.has(a.id))
@@ -91,20 +92,21 @@ export function batchSheets(input: BatchInput): BatchResult {
     resetNear(pool); // dissimilar within each sheet
     const sheet: string[] = [];
     for (let at = pickOne(pool); at >= 0 && sheet.length < input.capacity; at = sheet.length < input.capacity ? pickOne(pool) : -1) sheet.push(take(pool, at).ids[0]);
+    if (sheet.length < input.capacity) break; // never a half-filled artboard
     sheets.push(sheet);
   }
-  return { sheets, short: input.count * input.capacity - sheets.reduce((n, s) => n + s.length, 0) };
+  return { sheets, missing: input.count - sheets.length };
 }
 
-/** Style set: each sheet one different object in its wanted styles; fewer sheets when the objects run out. */
+/** Style set: each sheet one different object with a wanted style for EVERY cell; fewer sheets when such objects run out. */
 export function styleSetSheets(input: BatchInput & { want: Multi<string> }): BatchResult {
   const groups = styleGroups({ assets: input.assets, want: input.want, excluded: input.excluded });
-  const items = groups.map((ids): Item => ({ ids, base: baseRowId(ids[0]), fit: Math.min(ids.length, input.capacity),
+  const items = groups.filter((ids) => ids.length >= input.capacity).map((ids): Item => ({ ids, base: baseRowId(ids[0]), fit: Math.min(ids.length, input.capacity),
     uses: usesOf(input, ids), vec: input.vectorOf(ids[0]) }));
   const pool = poolOf(items, input.seed); // never reset: the objects differ across the batch
   const sheets: string[][] = [];
   for (let at = pickOne(pool); at >= 0 && sheets.length < input.count; at = sheets.length < input.count ? pickOne(pool) : -1) {
     sheets.push(take(pool, at).ids.slice(0, input.capacity));
   }
-  return { sheets, short: Math.max(0, input.count - sheets.length) * input.capacity };
+  return { sheets, missing: input.count - sheets.length };
 }

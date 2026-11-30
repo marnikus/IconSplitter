@@ -66,6 +66,13 @@ describe("＋ N Artboards", () => {
     expect(objects[0][0]).not.toBe(objects[1][0]);
   });
 
+  it("only full artboards: 10 asked, the library fills 4 — 4 made with a warning", () => {
+    const { ctx, model, said } = fakeCtx(10);
+    expect(addArtboards(ctx, "t1")).toHaveLength(4); // 8 different objects → 4 full sheets of 2
+    expect(made(model).every((a) => icons(a).length === 2)).toBe(true);
+    expect(said.join(" ")).toMatch(/only 4 of 10/i);
+  });
+
   it("the artboard limit clamps the batch and says so", () => {
     const full = Array.from({ length: ARTBOARD_LIMIT - 1 }, (_, i) => ({ id: `x${i}`, templateId: "t1", name: `x${i}`, placedIds: [], countedIds: [] }) as unknown as FinalArtboard);
     const { ctx, said } = fakeCtx(5, grid2(DEFAULT_CONFIG), full);

@@ -6251,3 +6251,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — ＋ N Artboards follow-up: count field keeps typed text (`SvgBuilderAddCount.tsx`, new), template-row and artboard-list ＋ buttons name the count, folder seeding never cancels a running export. `svg_builder_add_count_field` 3/3 (failed first), builder tests green, gate passed; worst case pick 1127 ms (50×32 over 1700 indexed icons). Not viewed in a browser.
 
 - 2026-11-30 — SVG Builder Auto-save checkbox + leave-flow fix (Save then ＋ Artboard lost the save). New `actions/autosave.ts` 40 lines / 7 fns; gate passed on 10 files after shortening `createBuilderActions` (31→30 lines); `svg_builder_auto_save` 6/6 (5 failed first, incl. the leave-save regression), builder tests 402 green, tsc clean. Not viewed in a browser.
+
+- 2026-11-30 — ＋ N Artboards makes only full artboards (user): `batchpick.ts` stops at the first unfillable sheet, Style set uses only objects with a wanted style per cell, `missing` replaces `short`; warning toast when fewer than asked. Batch tests 16/16 (5 failed first), builder tests green, gate passed. Not viewed in a browser.

@@ -53,11 +53,11 @@ export function addArtboards(ctx: BuilderActionContext, templateId: string, guar
   if (room <= 0) { ctx.say(`At most ${ARTBOARD_LIMIT} artboards — remove some first`, true); return []; }
   const picked = pickBatch(ctx, template, Math.min(want, room));
   const made = makeArtboards(ctx, template, picked.sheets.filter((s) => s.length > 0));
-  if (made.length === 0) { ctx.say("No icons to fill new artboards — open a folder with approved SVGs, or check more styles", true); return []; }
+  if (made.length === 0) { ctx.say(`No full artboard is possible — ${shortWhy(template)}`, true); return []; }
   ctx.dispatch({ templateSel: { ...ctx.model.templateSel, active: templateId } });
   openArtboard(ctx, made[0]);
   ctx.dispatch({ artboardSel: { ...ctx.model.artboardSel, active: made[0].id, anchor: made[0].id } });
-  ctx.say(batchNote(made.length, want, room, picked.short));
+  ctx.say(batchNote({ made: made.length, want, room, why: shortWhy(template) }), made.length < want);
   return made.map((a) => a.id);
 }
 
@@ -72,12 +72,18 @@ function makeArtboards(ctx: BuilderActionContext, template: SheetTemplate, sheet
   return made;
 }
 
-function batchNote(made: number, want: number, room: number, short: number): string {
-  const parts = [`${made} artboards added — all icons different, least used first`];
-  if (want > room) parts.push(`only ${room} fit: at most ${ARTBOARD_LIMIT} artboards (the limit)`);
-  else if (made < want) parts.push(`only ${made} of ${want}: the library ran out of different icons`);
-  if (short > 0) parts.push(`${short} cell(s) left empty — not enough different icons`);
-  return parts.join(" · ");
+/** Why fewer full artboards than asked (2026-11-30: only full ones are made). */
+function shortWhy(template: SheetTemplate): string {
+  const cells = template.config.grid.columns * template.config.grid.rows;
+  return template.config.grid.styleSet
+    ? `only those objects have a style checked in SET STYLES for each of the ${cells} cells (fewer cells or more styles make more)`
+    : `not enough different icons to fill all ${cells} cells of more`;
+}
+
+function batchNote(n: { made: number; want: number; room: number; why: string }): string {
+  const head = `${n.made} full artboard(s) added — all icons different, least used first`;
+  if (n.made < Math.min(n.want, n.room)) return `⚠ Only ${n.made} of ${n.want} made: ${n.why} · ${head}`;
+  return n.want > n.room ? `${head} · only ${n.room} fit: at most ${ARTBOARD_LIMIT} artboards (the limit)` : head;
 }
 
 /** Each new artboard's folder, one by one, with a live, cancellable progress bar when there are several. */

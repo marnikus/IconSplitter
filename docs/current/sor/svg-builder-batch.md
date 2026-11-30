@@ -17,8 +17,10 @@ list's (**＋ Add N artboards**) — names the count when N ≥ 2 and makes that
 many. The leave dialog's Save / Discard continues with the same count.
 
 - **N = 1**: unchanged — one new artboard with one random start icon.
-- **N ≥ 2**: N artboards of the template, every cell filled, in ONE undo
-  step; the first one opens. The artboard limit (400) clamps the batch and the
+- **N ≥ 2**: up to N artboards of the template, every cell filled, in ONE
+  undo step; the first one opens. **Only full artboards are made** (user,
+  2026-11-30): when fewer are possible (say 4 of 10), only those are made and
+  the toast warns `⚠ Only 4 of 10 made: <why>`; none possible → nothing made. The artboard limit (400) clamps the batch and the
   toast says so.
 
 ## The pick (`batchSheets`)
@@ -31,15 +33,16 @@ many. The leave dialog's Save / Discard continues with the same count.
   greedy max cosine of the indexed image vectors (Icons indexing). Unindexed
   icons count as the average closeness of the indexed ones.
 - Ties fall to a seeded random draw. Excluded icons and unchecked STYLES are
-  never used. When the library runs out the cells stay empty and the toast
-  counts them — never a repeat.
+  never used. Picking stops at the first sheet the library cannot fill —
+  never a half-filled artboard, never a repeat (`missing` counts the rest).
 
 ## Style set templates (`styleSetSheets`)
 
 Each artboard shows a **different object** in the styles checked in SET
-STYLES: objects with the most of those styles first, then least used, then
-least like the objects already chosen. More artboards than objects → only as
-many artboards as there are objects.
+STYLES. Only objects with a checked style for EVERY cell are used (3 cells →
+3 styles at least), least used first, then least like the objects already
+chosen. Fewer such objects than asked → only that many artboards, with the
+warning (fewer cells or more checked styles make more).
 
 ## Folders
 
