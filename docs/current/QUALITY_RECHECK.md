@@ -6283,3 +6283,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — Builder data loss fixed: scans no longer prune saved artboards; sheet.json keeps unknown icons by id; emptied artboards restored from usage records. `svg_builder_keep_icons` 6/6, svg_builder 418/418, gate passed (`resolveIcons` CC 11 lint warning remains). Evidence on the user's disk: 57 sheet.json emptied 2026-11-26 19:51, 51 on 2026-11-30 23:40. Not viewed in a browser.
 
 - 2026-11-30 — icon-map.json is written only inside a `_split_output` folder (root itself, or the one inside it; none elsewhere). `svg_builder_iconmap_place` 4/4 (3 failed first); two older tests updated to the rule. Not viewed in a browser.
+
+- 2026-11-30 — Builder remove (template / artboard) folder move: vanished files and `*.crswap` twins skipped, an already-gone source counts as removed, other failures name the folder, the move runs in the file-job chain (`exclusive`). `svg_builder_sheetmove_vanish` 4/4 (4 failed first), svg_builder 426/426, gate passed. The cause on the user's machine is inferred from the browser's NotFoundError text, not reproduced. Not viewed in a browser.

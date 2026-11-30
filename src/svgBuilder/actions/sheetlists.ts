@@ -23,6 +23,7 @@ import { saveTemplates } from "../templatestore";
 import { openArtboardRow, showLookOf } from "./artboards";
 import { ensureSheetsParent, sheetsRoot } from "./sheetsroot";
 import { showTemplate } from "./templates";
+import { exclusive } from "./sheetsync";
 
 type Get = () => BuilderActionContext;
 
@@ -69,7 +70,7 @@ async function moveFolders(get: Get, moves: readonly FolderMove[]): Promise<bool
   const root = sheetsRoot(get(), true);
   if (root === null) { get().say(`Open the folder that holds ${SHEETS_DIR} first — the folders move with the lists`, true); return false; }
   try {
-    await moveSheetFolders(root, moves);
+    await exclusive(() => moveSheetFolders(root, moves)); // never while the app's own file writer is at work (2026-11-30)
     return true;
   } catch (error) {
     get().say(`Folders not moved — ${error instanceof Error ? error.message : "the folder refused"}`, true);

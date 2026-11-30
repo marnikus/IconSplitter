@@ -35,3 +35,7 @@ name (`<svg>.usage.json` history, "<artboard id> <name>") gets those icons
 back: name order (the cell order is not recorded), cells kept, `countedIds`
 set. Said once in a toast. Artboards that were never exported have no record
 and cannot be restored.
+
+## Removing moves folders reliably (2026-11-30)
+
+`sheetmove.ts`, test `svg_builder_sheetmove_vanish`. ✕ on a template or artboard moves its folder into `.removed versions`. While copying, a file that is no longer there (the browser's temporary `*.crswap` twin, a file the app's own writer just replaced) is skipped, a source folder already gone counts as removed, and the move waits for the app's file writer (`sheetsync.exclusive`). Any other failure stops the move, clears the half copy and names the folder in the toast.
