@@ -86,12 +86,18 @@ function batchNote(n: { made: number; want: number; room: number; why: string })
   return n.want > n.room ? `${head} · only ${n.room} fit: at most ${ARTBOARD_LIMIT} artboards (the limit)` : head;
 }
 
+/** Several folders to write now? Never while an export runs — it is not cancelled for this; they are made on first use (2026-11-30). */
+function canSeed(get: () => BuilderActionContext, ids: readonly string[]): boolean {
+  if (ids.length === 0 || sheetsRoot(get(), true) === null) return false;
+  if (builderExportSlot.value?.status !== "running") return true;
+  get().say("New artboards' folders are made on first use — an export is running");
+  return false;
+}
+
 /** Each new artboard's folder, one by one, with a live, cancellable progress bar when there are several. */
 export async function seedFolders(get: () => BuilderActionContext, ids: readonly string[]): Promise<void> {
   if (ids.length === 1) { await seedArtboardFolder(get, ids[0]); return; }
-  if (ids.length === 0 || sheetsRoot(get(), true) === null) return;
-  // an export already on the bar is never cancelled for this: the folders are then made on first use (2026-11-30)
-  if (builderExportSlot.value?.status === "running") return get().say("New artboards' folders are made on first use — an export is running");
+  if (!canSeed(get, ids)) return;
   const run = beginBuilderExport(ids.length, "create");
   try {
     for (const id of ids) {
