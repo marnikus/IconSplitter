@@ -17,6 +17,7 @@ import SvgBuilderRowMeta from "./SvgBuilderRowMeta";
 import { pictureReady, useTextSubset } from "./textsubset";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import type { BuilderApi } from "./useSvgBuilder";
+import { addArtboardLabel } from "./SvgBuilderAddCount";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   if (b.templates.length === 0) return null;
@@ -83,7 +84,7 @@ function ArtboardGroupView({ b, template, artboards }: { b: BuilderApi; template
   return <div className="bld-artboard-group" data-testid={`builder-artboard-group-${template.id}`}>
     <div className="bld-artboard-group-head">
       <b>{template.name}</b><span>{artboards.length} artboard{artboards.length === 1 ? "" : "s"}</span>
-      <button type="button" className="svg-btn tiny" data-testid={`builder-artboard-add-${template.id}`} onClick={() => b.actions.addArtboard(template.id)}>＋ Add artboard</button>
+      <button type="button" className="svg-btn tiny" data-testid={`builder-artboard-add-${template.id}`} onClick={() => b.actions.addArtboard(template.id)}>{addArtboardLabel(b.prefs.addCount, "Add artboard")}</button>
     </div>
     {artboards.length === 0 && <p className="bld-templates-empty">No artboards yet — ＋ Add artboard, then pick its icons.</p>}
     {artboards.map((a) => <Fragment key={a.id}>

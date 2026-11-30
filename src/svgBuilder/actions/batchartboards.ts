@@ -10,7 +10,7 @@ import { batchSheets, styleSetSheets, type BatchResult } from "../../lib/svgBuil
 import { addManySides } from "../../lib/svgBuilder/removal";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { ADD_COUNT_MAX } from "../prefsstore";
-import { beginBuilderExport } from "../exportprogress";
+import { beginBuilderExport, builderExportSlot } from "../exportprogress";
 import { addArtboard, artboardId, openArtboard, storeArtboards } from "./artboards";
 import { prefs } from "./config";
 import { blockLeave } from "./leaveguard";
@@ -84,6 +84,8 @@ function batchNote(made: number, want: number, room: number, short: number): str
 export async function seedFolders(get: () => BuilderActionContext, ids: readonly string[]): Promise<void> {
   if (ids.length === 1) { await seedArtboardFolder(get, ids[0]); return; }
   if (ids.length === 0 || sheetsRoot(get(), true) === null) return;
+  // an export already on the bar is never cancelled for this: the folders are then made on first use (2026-11-30)
+  if (builderExportSlot.value?.status === "running") return get().say("New artboards' folders are made on first use — an export is running");
   const run = beginBuilderExport(ids.length, "create");
   try {
     for (const id of ids) {

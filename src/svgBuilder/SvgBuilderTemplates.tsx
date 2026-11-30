@@ -11,6 +11,7 @@ import ZoomSliderBase from "../ui/ZoomSliderBase";
 import { pictureReady, useTextSubset } from "./textsubset";
 import { removalScope } from "./artboardview";
 import type { BuilderApi } from "./useSvgBuilder";
+import { addArtboardLabel } from "./SvgBuilderAddCount";
 
 export default function SvgBuilderTemplates({ b }: { b: BuilderApi }) {
   const editing = b.templates.find((t) => t.id === b.editingTemplateId) ?? null;
@@ -108,7 +109,7 @@ function TemplateTop({ b, template, checked, count }: { b: BuilderApi; template:
       checked={checked} onChange={() => b.actions.toggleTemplateCheck(template.id)} />
     <span className="bld-template-count" data-testid={`builder-template-artboards-${template.id}`}>{count} artboard{count === 1 ? "" : "s"}</span>
     <button type="button" className="svg-btn tiny primary" data-testid={`builder-template-add-artboard-${template.id}`}
-      onClick={() => b.actions.addArtboard(template.id)} title="Add a final artboard with this design, then pick its icons">＋ Artboard</button>
+      onClick={() => b.actions.addArtboard(template.id)} title={b.prefs.addCount > 1 ? `Add ${b.prefs.addCount} full artboards of this design (the count beside the stage's ＋ Artboard)` : "Add a final artboard with this design, then pick its icons"}>{addArtboardLabel(b.prefs.addCount, "Artboard")}</button>
   </div>;
 }
 
