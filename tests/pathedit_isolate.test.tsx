@@ -124,6 +124,19 @@ describe("isolate mode on the edit surface", () => {
     expect(q("layer-o0")?.classList.contains("locked")).toBe(false);
   });
 
+  it("isolates EVERY selected object, not one — picked in the list with Ctrl, or by a Shift+click on the board (2026-11-30)", async () => {
+    await mount();
+    await press("layer-o0");
+    await act(async () => { q("layer-o2")?.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, ctrlKey: true })); });
+    await zero();
+    expect(shape(0).style.opacity).toBe("");
+    expect(shape(2).style.opacity).toBe("");
+    expect(shape(1).style.opacity).toBe("0.25");
+    expect(q("layer-o0")?.classList.contains("locked")).toBe(false);
+    expect(q("layer-o2")?.classList.contains("locked")).toBe(false);
+    expect(q("layer-o1")?.classList.contains("locked")).toBe(true);
+  });
+
   it("the button does the same, and the mode's background is light red at 5 %", async () => {
     await mount();
     await press("layer-o2");
@@ -134,5 +147,16 @@ describe("isolate mode on the edit surface", () => {
     const css = readFileSync("src/index.css", "utf8");
     expect(css).toMatch(/\.svg-edit-surface\.isolating \{ background: rgb\(255 64 64 \/ 5%\); \}/);
     expect(css).toMatch(/\.svg-edit-surface\.isolating \.svg-edit-board \{[^}]*inset 0 0 0 9999px rgb\(255 64 64 \/ 5%\)/);
+  });
+});
+
+describe("several objects isolated together (2026-11-30)", () => {
+  it("Shift+click and the box pick several; 0 isolates them all", () => {
+    let st = click(start(), on(10, 10, { target: 0 }));
+    st = click(st, on(70, 10, { target: 2, shift: true }));
+    expect(st.session.objects).toEqual([0, 2]);
+    expect(toggleIsolate(st.session).locked).toEqual([1]);
+    const boxed = pointerUp(pointerMove(pointerDown(start(), on(-5, -5)), on(55, 30)));
+    expect(toggleIsolate(boxed.session).locked).toEqual([2]);
   });
 });

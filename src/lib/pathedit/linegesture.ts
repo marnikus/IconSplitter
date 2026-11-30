@@ -9,7 +9,7 @@ import { pieceAnchors } from "./fill";
 import type { EditorState, PointerInput } from "./gesture";
 import type { Hit } from "./hit";
 import { hitOf } from "./hitof";
-import { pickModel } from "./isolate";
+import { onFreeLines, pickModel } from "./isolate";
 import type { AnchorRef, Pt } from "./model";
 import { removeSegment } from "./ops";
 import { cellHintAt, cutCellAt } from "./planarface";
@@ -44,14 +44,14 @@ export function removeAt(st: EditorState, hit: SegmentHit, time?: number): Edito
  * outside every closed shape — the click then selects as usual.
  */
 export function cutRegionAt(st: EditorState, p: Pt): EditorState {
-  const model = cutCellAt(st.session.model, p);
+  const model = onFreeLines(st.session, (m) => cutCellAt(m, p)); // isolate mode: only the isolated objects close areas
   if (model === null) return st;
   return withEdit(st, commit(st.session, model));
 }
 
 /** The closed outline a click would cut out, or null: the red mark of a fill region. */
 function regionHintAt(s: EditSession, p: Pt): Pt[] | null {
-  return cellHintAt(s.model, p);
+  return cellHintAt(pickModel(s), p);
 }
 
 const isStretchLine = (s: EditSession, sub: number): boolean => {
@@ -63,14 +63,14 @@ const isStretchLine = (s: EditSession, sub: number): boolean => {
 export function lineStretchHit(s: EditSession, input: PointerInput): SegmentHit | null {
   const hit = hitOf(s, input);
   if (hit.kind !== "segment" || !isStretchLine(s, hit.sub)) return null;
-  return stretchAt(s.model, hit.sub, hit.i + hit.t) === null ? null : hit;
+  return stretchAt(pickModel(s), hit.sub, hit.i + hit.t) === null ? null : hit; // isolate mode: locked lines do not cross
 }
 
 /** Alt + Shift + click on a line: the part between the two crossings around the click goes; anchors appear on the crossings. */
 export function cutStretchAt(st: EditorState, hit: SegmentHit): EditorState {
   if (!isStretchLine(st.session, hit.sub)) return st;
   const m = st.session.model;
-  const stretch = stretchAt(m, hit.sub, hit.i + hit.t);
+  const stretch = stretchAt(pickModel(st.session), hit.sub, hit.i + hit.t);
   const model = stretch === null ? null : removeStretch(m, hit.sub, stretch);
   return model === null ? st : withEdit(st, commit(st.session, model));
 }
@@ -87,7 +87,7 @@ const sameHint = (a: Pt[] | null | undefined, b: Pt[] | null): boolean => {
 function cutHintAt(s: EditSession, input: PointerInput): Pt[] | null {
   const hit = lineStretchHit(s, input);
   if (hit === null) return null;
-  const stretch = stretchAt(s.model, hit.sub, hit.i + hit.t);
+  const stretch = stretchAt(pickModel(s), hit.sub, hit.i + hit.t);
   return stretch === null ? null : stretchPoints(s.model, hit.sub, stretch);
 }
 

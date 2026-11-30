@@ -5,6 +5,9 @@
 // isolated ones, so an object made inside the mode (split off, pasted, filled)
 // is free. Picking looks at `pickModel`: the model with the locked objects'
 // lines taken out (their places in the model stay, so anchor picks stay valid).
+// Crossings are only between the isolated objects (2026-11-30, user): line
+// cuts, fill cuts and the Fill tool work on `pickModel` (`onFreeLines`), so a
+// locked object neither bounds a cut nor closes an area. Snapping still sees it.
 // Pure.
 
 import { ownersOf, type PathModel } from "./model";
@@ -24,6 +27,24 @@ export function toggleIsolate(s: EditSession): EditSession {
   }
   if (s.objects.length === 0) return s;
   return { ...s, locked: ownersOf(s.model).filter((o) => !s.objects.includes(o)).sort((a, b) => a - b) };
+}
+
+/**
+ * An edit worked out on the free objects' lines only (isolate mode; the plain model otherwise), with the
+ * locked objects' own subpaths put back in their places. Null when the edit made nothing — or when the locked
+ * subpaths no longer line up, so a locked object is never written without its geometry.
+ */
+export function onFreeLines(s: Pick<EditSession, "model" | "locked">, edit: (m: PathModel) => PathModel | null): PathModel | null {
+  const out = edit(pickModel(s));
+  return out === null || s.locked === undefined ? out : withLockedBack(s.model, out, s);
+}
+
+function withLockedBack(real: PathModel, out: PathModel, s: Pick<EditSession, "locked">): PathModel | null {
+  const queue = new Map<number, PathModel["subs"]>();
+  for (const sub of real.subs) if (isLocked(s, sub.owner)) queue.set(sub.owner as number, [...(queue.get(sub.owner as number) ?? []), sub]);
+  const subs = out.subs.map((sub) => (isLocked(s, sub.owner) ? queue.get(sub.owner as number)?.shift() : sub));
+  if (subs.some((x) => x === undefined) || [...queue.values()].some((q) => q.length > 0)) return null;
+  return { ...out, subs: subs as PathModel["subs"] };
 }
 
 const views = new WeakMap<PathModel, { locked: readonly number[]; view: PathModel }>();

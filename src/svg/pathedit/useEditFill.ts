@@ -12,6 +12,7 @@ import type { PathModel } from "../../lib/pathedit/model";
 import { cssToHex, saveSwatch, withFg } from "../../lib/pathedit/palette";
 import { commit, keepOrder, setTool, type EditSession } from "../../lib/pathedit/session";
 import { colorObjects } from "../../lib/pathedit/recolour";
+import { onFreeLines } from "../../lib/pathedit/isolate";
 import { pathTagCount } from "../../lib/pathedit/svgdoc";
 import { changePalette, getPalette } from "./editcolors";
 
@@ -66,7 +67,7 @@ export function useEditFill(source: string, st: EditorState | null, setSt: (st: 
     if (st !== null && st.session.tool === "eyedrop") { eyedrop(e, st, setSt); return true; }
     if (st === null || st.session.tool !== "fill") return false;
     if (e.altKey) pick(e, st.session.model);
-    else apply(st, fillAt(st.session.model, input.p, getPalette().fg, pathTagCount(source)));
+    else apply(st, onFreeLines(st.session, (m) => fillAt(m, input.p, getPalette().fg, pathTagCount(source)))); // isolate: free lines only
     return true;
   }, [st, source, apply, setSt]);
   const fillSelected = useCallback(() => {
