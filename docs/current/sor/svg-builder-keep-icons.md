@@ -39,3 +39,7 @@ and cannot be restored.
 ## Removing moves folders reliably (2026-11-30)
 
 `sheetmove.ts`, test `svg_builder_sheetmove_vanish`. ✕ on a template or artboard moves its folder into `.removed versions`. While copying, a file that is no longer there (the browser's temporary `*.crswap` twin, a file the app's own writer just replaced) is skipped, a source folder already gone counts as removed, and the move waits for the app's file writer (`sheetsync.exclusive`). Any other failure stops the move, clears the half copy and names the folder in the toast.
+
+## Trash: short paths, 24 hours (2026-12-01)
+
+`removal.ts` `trashFolderOf`, `trashpurge.ts`, test `svg_builder_trash`. A removed folder's place is `_artboard_sheets/.removed versions/<stamp>~<start of its name>`, cut so it is NEVER longer than the path it came from: Windows refuses paths over 260 characters, and the old `<name>~<stamp>` made long export file names up to 20 characters longer, so such a template could not be removed (the real case: 255 → 275). After every scan, every `.removed versions` folder under `_artboard_sheets` loses the entries whose stamp is older than 24 hours (an entry without a stamp is never touched; said in a toast when something was deleted). Undo of a removal older than that brings the lists back without the folders.

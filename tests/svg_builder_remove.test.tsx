@@ -131,7 +131,7 @@ describe("removing a template — at once, with its artboards and folder, one un
     expect(savedArtboards().map((a) => a.id)).toEqual([a3.id]);
     expect(q(`builder-template-${t1.id}`)).toBeNull();
     expect(trashed()).toHaveLength(1);
-    expect(trashed()[0].startsWith(`${nameOf(t1.folder)}~`)).toBe(true);
+    expect(trashed()[0]).toMatch(/^\d{8}-\d{6}-/); // the stamp first; never longer than where it came from (2026-12-01)
     const bin = dirAt(`${TRASH}/${trashed()[0]}`);
     expect(bin?.children.has("template.json")).toBe(true);
     expect(dirAt(`${TRASH}/${trashed()[0]}/${nameOf(a1.folder)}`)?.children.has("metadata.json")).toBe(true);

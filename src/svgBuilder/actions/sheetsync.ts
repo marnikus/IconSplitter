@@ -18,6 +18,7 @@ import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { knownSig, rememberSig } from "../filesigstore";
 import { backupSheetFile, jsonText, readSheetFile, writeSheetFile, type SheetFileRead } from "../sheetfiles";
 import { sheetsRoot } from "./sheetsroot";
+import { purgeSheetTrash } from "../trashpurge";
 import { blueprintOf } from "./templatefolder";
 
 type Get = () => BuilderActionContext;
@@ -30,8 +31,16 @@ export function exclusive<T>(job: () => Promise<T>): Promise<T> {
   return run;
 }
 
-export function sheetSyncActions(get: Get): Pick<BuilderActions, "syncSheetFiles"> {
-  return { syncSheetFiles: (scope) => { void exclusive(() => syncSheetFilesNow(get, scope)); } };
+export function sheetSyncActions(get: Get): Pick<BuilderActions, "syncSheetFiles" | "purgeTrash"> {
+  return { syncSheetFiles: (scope) => { void exclusive(() => syncSheetFilesNow(get, scope)); }, purgeTrash: () => { void exclusive(() => purgeTrashNow(get)); } };
+}
+
+/** The sheets' trash keeps 24 hours (trashpurge.ts); said only when something was deleted. */
+async function purgeTrashNow(get: Get): Promise<void> {
+  const root = sheetsRoot(get(), true);
+  if (root === null) return;
+  const n = await purgeSheetTrash(root).catch(() => 0);
+  if (n > 0) get().say(`Trash cleaned — ${n} removed item(s) older than 24 hours deleted from .removed versions`);
 }
 
 /** What one file should say; whether a differing copy from before fingerprints is known to be stale; whether a missing one is written. */

@@ -75,6 +75,7 @@ function useSheetJsonSync(model: BuilderModel, placedIds: readonly string[], act
 function useAutoRegister(model: BuilderModel, actions: BuilderActions): void {
   const on = model.autoRegister, scannedAssets = model.discovery?.assets ?? null;
   useEffect(() => { if (on && scannedAssets !== null) actions.registerSheets(true); }, [on, scannedAssets, actions]);
+  useEffect(() => { if (scannedAssets !== null) actions.purgeTrash(); }, [scannedAssets, actions]); // the trash keeps 24 hours (2026-12-01)
 }
 
 /** Auto-save (2026-11-30): a pause after an edit saves the open artboard or edited template. */

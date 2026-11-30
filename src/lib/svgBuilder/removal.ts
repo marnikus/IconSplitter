@@ -44,9 +44,16 @@ export function trashStamp(now: Date, salt: string): string {
   return `${day}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}-${salt}`;
 }
 
-/** `_artboard_sheets/.removed versions/<folder name>~<stamp>`. */
+/**
+ * `_artboard_sheets/.removed versions/<stamp>~<start of the folder name>` — never LONGER than `path` itself
+ * (2026-12-01): Windows refuses paths over 260 characters, and `<name>~<stamp>` made a removed folder's files
+ * up to 20 characters longer than where they came from, so a template with long export names could not be removed.
+ */
 export function trashFolderOf(path: string, stamp: string): string {
-  return `${SHEETS_TRASH}/${path.slice(path.lastIndexOf("/") + 1)}~${stamp}`;
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  const room = path.length - SHEETS_TRASH.length - 1; // what the entry's own name may take
+  const entry = `${stamp}~${name}`.slice(0, Math.max(stamp.length, room));
+  return `${SHEETS_TRASH}/${entry.replace(/[~. ]+$/, "")}`;
 }
 
 /** The outermost movable folders (one inside another moves with it), none holding a kept folder, each with its own trash place. */
@@ -105,7 +112,7 @@ function goneText(t: readonly SheetTemplate[], a: readonly FinalArtboard[]): str
 
 /** The toast: what went, where its folder waits, and that Undo brings it back. */
 export function removalSay(plan: RemovalPlan): string {
-  const where = plan.away.length === 0 ? "" : ` — ${plan.away.length === 1 ? "its folder is" : "their folders are"} in ${SHEETS_TRASH}`;
+  const where = plan.away.length === 0 ? "" : ` — ${plan.away.length === 1 ? "its folder is" : "their folders are"} in ${SHEETS_TRASH} for 24 hours`;
   const it = plan.goneTemplates.length + plan.goneArtboards.length === 1 ? "it" : "them";
   return `${goneText(plan.goneTemplates, plan.goneArtboards)}${where}. Undo brings ${it} back`;
 }

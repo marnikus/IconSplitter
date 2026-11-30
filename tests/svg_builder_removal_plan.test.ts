@@ -26,9 +26,9 @@ const lists = { templates: [t1, t2], artboards: [a1, a2, a3] };
 describe("removal plan (2026-11-22)", () => {
   it("names a trash folder after the folder and a stamp; paths stay inside _artboard_sheets", () => {
     expect(trashStamp(new Date(2026, 10, 22, 9, 5, 7), "ab12")).toBe("20261122-090507-ab12");
-    expect(trashFolderOf(`${DAY}/one`, "S")).toBe(`${SHEETS_TRASH}/one~S`);
+    expect(trashFolderOf(`${DAY}/one`, "S")).toBe(`${SHEETS_TRASH}/S~on`); // stamp first, cut so it is never longer than the source (2026-12-01)
     expect(SHEETS_TRASH).toBe("_artboard_sheets/.removed versions");
-    expect([`${DAY}/one`, "_artboard_sheets/x", `${SHEETS_TRASH}/one~S`].map(isSheetFolderPath)).toEqual([true, true, true]);
+    expect([`${DAY}/one`, "_artboard_sheets/x", trashFolderOf(`${DAY}/one`, "S")].map(isSheetFolderPath)).toEqual([true, true, true]);
     expect(["_artboard_sheets", SHEETS_TRASH, "_artboard_sheets/../x", "other/x", "_artboard_sheets//x", "_artboard_sheets/./x", ""].map(isSheetFolderPath))
       .toEqual([false, false, false, false, false, false, false]);
   });
@@ -38,11 +38,11 @@ describe("removal plan (2026-11-22)", () => {
     expect(plan.after.templates.map((t) => t.id)).toEqual(["t2"]);
     expect(plan.after.artboards.map((a) => a.id)).toEqual(["a3"]);
     expect(plan.goneArtboards.map((a) => a.id)).toEqual(["a1", "a2"]);
-    expect(plan.away).toEqual([{ from: `${DAY}/one`, to: `${SHEETS_TRASH}/one~S` }]);
-    expect(plan.back).toEqual([{ from: `${SHEETS_TRASH}/one~S`, to: `${DAY}/one` }]);
+    expect(plan.away).toEqual([{ from: `${DAY}/one`, to: trashFolderOf(`${DAY}/one`, "S") }]);
+    expect(plan.back).toEqual([{ from: trashFolderOf(`${DAY}/one`, "S"), to: `${DAY}/one` }]);
     expect(plan.before).toEqual(lists);
     expect(removalLabel(plan)).toBe("Remove template “T t1”");
-    expect(removalSay(plan)).toBe(`Template “T t1” removed with 2 artboards — its folder is in ${SHEETS_TRASH}. Undo brings them back`);
+    expect(removalSay(plan)).toBe(`Template “T t1” removed with 2 artboards — its folder is in ${SHEETS_TRASH} for 24 hours. Undo brings them back`);
     expect(templatesRemoval(lists, ["nope"], "S")).toBeNull();
   });
 
@@ -62,7 +62,7 @@ describe("removal plan (2026-11-22)", () => {
     expect(plan.away.map((m) => m.from)).toEqual([`${DAY}/one/artboard_01_x`, `${DAY}/two/artboard_01_x`]);
     expect(plan.away[0].to).not.toBe(plan.away[1].to); // the same folder name twice: distinct trash names
     expect(removalLabel(plan)).toBe("Remove 2 artboards");
-    expect(removalSay(artboardsRemoval(lists, ["a2"], "S")!)).toBe(`Artboard “A a2” removed — its folder is in ${SHEETS_TRASH}. Undo brings it back`);
+    expect(removalSay(artboardsRemoval(lists, ["a2"], "S")!)).toBe(`Artboard “A a2” removed — its folder is in ${SHEETS_TRASH} for 24 hours. Undo brings it back`);
     const bare = tpl("t9", null);
     expect(templatesRemoval({ templates: [bare], artboards: [] }, ["t9"], "S")!.away).toEqual([]);
     expect(artboardsRemoval(lists, [], "S")).toBeNull();
@@ -108,7 +108,7 @@ describe("removal plan (2026-11-22)", () => {
   });
 
   it("reads stored moves back field by field: only moves between sheet folders survive", () => {
-    const good = { from: `${DAY}/one`, to: `${SHEETS_TRASH}/one~S` };
+    const good = { from: `${DAY}/one`, to: trashFolderOf(`${DAY}/one`, "S") };
     expect(parseFolderMoves([good, { from: "../x", to: `${SHEETS_TRASH}/y` }, { from: `${DAY}/one` }, 7, null])).toEqual([good]);
     expect(parseFolderMoves("junk")).toEqual([]);
   });

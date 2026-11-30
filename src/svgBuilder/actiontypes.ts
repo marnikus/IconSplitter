@@ -139,6 +139,8 @@ export interface BuilderActions {
   /** Unsaved template edits (2026-11-14): back to the saved look (undoable); the leave question's three answers. */
   resetTemplate: () => void;
   leaveSave: () => void;
+  /** After a scan: what waits in the sheets' trash for more than 24 hours is deleted (2026-12-01, trashpurge.ts). */
+  purgeTrash: () => void;
   /** After a save in the leave flow, once the store shows it: go where the user was going (2026-11-30). */
   leaveGo: () => void;
   /** Auto-save (2026-11-30): the checkbox, and saving the open artboard / edited template now when it changed. */

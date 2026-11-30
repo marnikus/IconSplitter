@@ -6285,3 +6285,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-11-30 — icon-map.json is written only inside a `_split_output` folder (root itself, or the one inside it; none elsewhere). `svg_builder_iconmap_place` 4/4 (3 failed first); two older tests updated to the rule. Not viewed in a browser.
 
 - 2026-11-30 — Builder remove (template / artboard) folder move: vanished files and `*.crswap` twins skipped, an already-gone source counts as removed, other failures name the folder, the move runs in the file-job chain (`exclusive`). `svg_builder_sheetmove_vanish` 4/4 (4 failed first), svg_builder 426/426, gate passed. The cause on the user's machine is inferred from the browser's NotFoundError text, not reproduced. Not viewed in a browser.
+
+- 2026-12-01 — Builder remove failed on Windows MAX_PATH: trash place `<name>~<stamp>` made a 255-char file 275 (measured on the user's folder). `trashFolderOf` now never longer than the source; new `trashpurge.ts` deletes trash entries older than 24 h after each scan. `svg_builder_trash` 5/5 (2 failed first), four older tests updated, svg_builder 431/431, gate passed. Not viewed in a browser.
