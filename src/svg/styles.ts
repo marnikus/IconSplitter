@@ -37,7 +37,7 @@ function readPrefs(): StylePrefs {
 
 let prefs = readPrefs();
 const listeners = new Set<() => void>();
-function setPrefs(next: StylePrefs): void {
+export function setStylePrefs(next: StylePrefs): void {
   prefs = next;
   try { localStorage.setItem(STYLES_KEY, JSON.stringify(next)); } catch { /* private mode */ }
   for (const l of listeners) l();
@@ -241,7 +241,7 @@ export async function registerStyles(c: StyleCtx, ids: readonly string[]): Promi
     bar.fail();
     throw error;
   }
-  bar.finish(); setPrefs({ ...prefs, styles: [...styles].sort() });
+  bar.finish(); setStylePrefs({ ...prefs, styles: [...styles].sort() });
   if (c.discovery !== null) c.setRows(rowsForPrefs(c.discovery, c.refs));
   reportRegistration(c, { rows, total: bases.length, styles, failures });
 }
@@ -269,7 +269,7 @@ async function registerOne(bar: ReturnType<typeof beginRegister>, root: DirHandl
 
 /** The pinned bar's style switch: every row that has it shows that style; the selection follows. */
 export function switchStyle(c: StyleCtx, style: string | null, showAll = false): void {
-  setPrefs({ ...prefs, active: showAll ? prefs.active : style, showAll });
+  setStylePrefs({ ...prefs, active: showAll ? prefs.active : style, showAll });
   if (c.discovery === null) return;
   const next = rowsForPrefs(c.discovery, c.refs);
   const ids = new Set(next.map((r) => r.source.id));

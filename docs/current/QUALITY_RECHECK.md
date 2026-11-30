@@ -6231,3 +6231,7 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 ## 2026-11-30 — upload discovery uses the SVG a pair file records
 
 - `upload_discovery_recorded_svg.test.ts` 3/3 (1 failed first: the approved style pair was dropped); discovery, builder discovery, runexport, version chips 98/98; upload/builder/discovery tests 2012/2022 — the 10 failures are the known `upload_flag_viewport.test.ts` baseline; tsc clean; eslint clean; quality gate passed (discovery.ts 316 → 229 lines by moving file grouping/orphans to svgfiles.ts, 97 lines). Not checked in a browser.
+
+## 2026-11-30 — Generate SVG style list read from the pair files on disk
+
+- `svg_style_disk_list.test.tsx` 2/2 (both failed first); tests/svg_* 1191/1191 (146 files); tsc clean; eslint clean; quality gate passed (diskstyles.ts 32 lines, styles.ts 298). Not checked in a browser.

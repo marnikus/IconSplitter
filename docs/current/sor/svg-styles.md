@@ -7,6 +7,14 @@ style's own pair file inside that folder and grows the style list; the pinned
 switch (`svg-style-select`) swaps every row that has the style for its style
 row. Source: `src/svg/styles.ts`, `src/lib/svgstyles.ts`.
 
+* **The style list is the folders' (2026-11-30)**: no style name is coded in
+  the app, and the browser does not decide which exist. Each scan lists every
+  style a pair file on disk names (`<row id>~<style>`; `src/svg/diskstyles.ts`),
+  so a new browser or cleared site data needs no re-registering, and a style
+  with no pair file left drops out. An empty or unreadable scan keeps the list.
+  SVG to upload and the SVG builder list a style once one of its SVGs is
+  approved ([upload](upload.md)).
+
 * **One style pair file per row and style**: `<style stem>.svg.json` in the
   `_<style>` folder, id `<base pair id>~<style>`. Its `imageVersions` are the
   numbered variants (version N = variant `_NN`), so choosing a variant,

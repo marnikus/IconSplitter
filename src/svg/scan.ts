@@ -19,6 +19,7 @@ import { metaPathFor } from "../lib/pairmeta";
 import { STYLE_ID_SEP, styleRowId } from "../lib/svgstyles";
 import { clearDecisionsSinceScan } from "../selection/offline";
 import { rowsForAllStyles, styledRows, styleMetaPathAt, stylePrefs } from "./styles";
+import { adoptDiskStyles } from "./diskstyles";
 
 import { saveSourceIndex, type IndexEntry } from "../state/sourceindex";
 import { pruneChecked, toRow } from "./rowmodel";
@@ -58,6 +59,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
   s.setBusy("Scanning approved sources…");
   try {
     const found = await discoverApprovedSources(root);
+    adoptDiskStyles(found.metas, found.sources.length); // the style list is the folders' (2026-11-30)
     const styles = stylePrefs().styles;
     if (styles.length > 0) await loadStyleMetas(root, found, styles);
     const loaded = loadRows(found);
