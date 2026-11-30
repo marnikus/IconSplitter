@@ -11,6 +11,7 @@ import { saveSheetConfig } from "../configstore";
 import { META_HEIGHT, saveBuilderPrefs, type BuilderPrefs } from "../prefsstore";
 import { saveBuilderListView } from "../listview";
 import { isBuilderDefaultPrompt, saveBuilderPrompt } from "../promptstore";
+import { fillStyleSet } from "./stylesetsheet";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type ConfigActions = Pick<BuilderActions,
@@ -64,6 +65,7 @@ function applyLayoutPreset(ctx: BuilderActionContext, id: LayoutPresetId): void 
   const config = open ? applyPresetLayoutOnly(ctx.model.config, id) : applyPresetConfig(ctx.model.config, id);
   commitConfig(ctx, { config, label: `${preset.label} layout` });
   prefs(ctx, { layout: id, fit: true });
+  if (config.grid.styleSet) return fillStyleSet(ctx, config.grid.columns * config.grid.rows);
   ctx.say(`${preset.label} layout applied`);
 }
 

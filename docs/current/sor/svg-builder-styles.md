@@ -37,3 +37,11 @@ left stay empty, and a grid smaller than the styles takes only what fits.
 shown only for a Style set sheet) chooses which styles are used — all, one or
 several; it is the remembered pref `setStyles` and changes only artboards made
 afterwards. The header STYLES filter does not limit it.
+
+A Style set sheet **stays** one icon in its styles (`actions/stylesetsheet.ts`,
+test `svg_builder_style_set_sheet`): **Reshuffle** (stage, recipe, seed) draws
+ANOTHER icon and shows it in its styles; a **library click** shows the clicked
+icon's styles; a grid resize re-fits the same icon (more cells add its other
+styles, never another icon); an empty sheet's first draw is one icon; the
+artboard **×** leaves the cell empty; switching the layout on fills the sheet
+from its first icon at once. Locks are cleared by these fills.

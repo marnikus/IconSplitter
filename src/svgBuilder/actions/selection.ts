@@ -6,6 +6,7 @@ import { emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../
 import type { SelectionRecipe } from "../../lib/svgBuilder/types";
 import { saveBuilderListView } from "../listview";
 import { pruneArtboards } from "./artboards";
+import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf } from "./stylesetsheet";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type SelectionActions = Pick<BuilderActions,
@@ -52,6 +53,7 @@ function setRecipe(ctx: BuilderActionContext, patch: Partial<SelectionRecipe>): 
 function reshuffle(ctx: BuilderActionContext, recipe: SelectionRecipe, opts: { toast: boolean }): void {
   if (ctx.assets.length === 0) return ctx.say("Open a folder with approved SVGs first", true);
   if (ctx.pickable.length === 0) return ctx.say("No icon has a checked style — pick more in STYLES", true);
+  if (isStyleSet(ctx)) return reshuffleStyleSet(ctx); // one icon in its styles, never a mix (2026-11-30)
   if (recipe.mode === "similar" && ctx.reference.image === null) return ctx.say(NO_REFERENCE, true);
   const seed = ctx.model.seed + 1;
   const result = reshuffleSheet(pickOf(ctx, recipe, seed));
@@ -70,6 +72,7 @@ function toggleAsset(ctx: BuilderActionContext, id: string): void {
   const hole = ctx.placedIds.findIndex(isEmptySlot);
   if (hole < 0 && ctx.placedIds.length >= ctx.layout.capacity) return ctx.say(FULL_MESSAGE, true);
   if (ctx.model.excludedIds.includes(id)) ctx.dispatch({ excludedIds: ctx.model.excludedIds.filter((x) => x !== id) });
+  if (isStyleSet(ctx)) return showStyleSetOf(ctx, id);
   place(ctx, hole < 0 ? [...ctx.placedIds, id] : ctx.placedIds.map((x, i) => (i === hole ? id : x)), "Add an icon to the sheet");
 }
 
@@ -81,7 +84,7 @@ function excludeAsset(ctx: BuilderActionContext, id: string, keepEmpty: boolean)
   const at = ctx.placedIds.indexOf(id);
   if (at < 0) return;
   const lockedIds = ctx.model.lockedIds.filter((x) => x !== id);
-  if (keepEmpty) {
+  if (keepEmpty || isStyleSet(ctx)) { // a Style set sheet never draws another icon into the cell (2026-11-30)
     ctx.dispatch({ lockedIds });
     place(ctx, ctx.placedIds.map((x, i) => (i === at ? emptySlotFor(ctx.placedIds) : x)), "Remove an icon, keep its cell empty");
     return ctx.say("Icon removed — its cell is left empty");
@@ -114,11 +117,14 @@ function autoPlace(ctx: BuilderActionContext): void {
   pruneMarks(ctx, known);
   pruneArtboards(ctx, known); // saved artboards never keep an icon the library no longer has
   const kept = ctx.placedIds.filter((id) => known.has(id) || isEmptySlot(id));
-  if (kept.length !== ctx.placedIds.length) return ctx.setCheckedQuiet(kept.length > 0 ? kept : reshuffleSheet(pickOf(ctx, ctx.model.recipe, ctx.model.seed)).ids);
+  if (kept.length !== ctx.placedIds.length) return ctx.setCheckedQuiet(kept.length > 0 ? kept : firstDraw(ctx, ctx.model.recipe));
   if (ctx.placedIds.length > 0) return;
-  const recipe = ctx.model.recipe.mode === "similar" ? { ...ctx.model.recipe, mode: "random" as const } : ctx.model.recipe;
-  const result = reshuffleSheet(pickOf(ctx, recipe, ctx.model.seed));
-  ctx.setCheckedQuiet(result.ids);
+  ctx.setCheckedQuiet(firstDraw(ctx, ctx.model.recipe.mode === "similar" ? { ...ctx.model.recipe, mode: "random" as const } : ctx.model.recipe));
+}
+
+/** An empty sheet's icons: the recipe's draw — on a Style set sheet, one icon in its styles. */
+function firstDraw(ctx: BuilderActionContext, recipe: SelectionRecipe): string[] {
+  return isStyleSet(ctx) ? styleSetOf(ctx, {}) : reshuffleSheet(pickOf(ctx, recipe, ctx.model.seed)).ids;
 }
 
 /** Locks / exclusions of icons the scan no longer has are dropped (they would persist forever otherwise). */
@@ -131,6 +137,7 @@ function pruneMarks(ctx: BuilderActionContext, known: ReadonlySet<string>): void
 /** The grid's cell count changed: shrink truncates, grow appends seeded picks (no undo entry, no seed change). */
 function fitSelection(ctx: BuilderActionContext): void {
   if (ctx.assets.length === 0 || ctx.placedIds.length === 0) return;
+  if (isStyleSet(ctx)) return fitStyleSet(ctx);
   const next = resizeSheet(pickOf(ctx, ctx.model.recipe, ctx.model.seed));
   if (next.length !== ctx.placedIds.length || next.some((id, i) => id !== ctx.placedIds[i])) ctx.setCheckedQuiet(next);
 }

@@ -6243,3 +6243,5 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 ## 2026-11-30 — SVG builder: folder button on an icon's quick toolbar
 
 - `svg_builder_icon_location.test.ts` 3/3 (failed first: no export); tsc clean; eslint no new findings; quality gate passed. The button and the Explorer call have no test of their own; not checked in a browser.
+
+- 2026-11-30 — Style set sheet stays a style set (user report: Reshuffle mixed icons). `actions/stylesetsheet.ts` 62 lines / 8 fns, `styleset.ts` 53, `selection.ts` 144; gate passed on 5 changed files; `svg_builder_style_set_sheet` 9/9 (8 failed first), builder tests 379/379, tsc clean. Not viewed in a browser.
