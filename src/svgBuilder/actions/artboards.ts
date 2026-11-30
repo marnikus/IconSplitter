@@ -18,7 +18,7 @@ import { editTemplate, showTemplate } from "./templates";
 import { saveSheetConfig } from "../configstore";
 import { visibleArtboards } from "../artboardview";
 import { commitConfig, prefs } from "./config";
-import { startIcons } from "./startpick";
+import { startIcons, styleSetIcons } from "./startpick";
 import { seedArtboardFolder } from "./sheetexport";
 import { artboardFromStage, openArtboardOf } from "../artboarddraft";
 
@@ -84,15 +84,22 @@ export function addArtboard(ctx: BuilderActionContext, templateId: string, guard
   if (guard && blockLeave(ctx, { kind: "add-artboard", id: templateId })) return null;
   if (ctx.model.artboards.length >= ARTBOARD_LIMIT) { ctx.say(`At most ${ARTBOARD_LIMIT} artboards — remove some first`, true); return null; }
   const capacity = template.config.grid.columns * template.config.grid.rows;
-  const created = newArtboard(template, ctx.model.artboards, { now: new Date().toISOString(), id: artboardId(), placedIds: startIcons(ctx, capacity) });
+  const created = newArtboard(template, ctx.model.artboards, { now: new Date().toISOString(), id: artboardId(), placedIds: template.config.grid.styleSet ? styleSetIcons(ctx, capacity) : startIcons(ctx, capacity) });
   storeArtboards(ctx, [...ctx.model.artboards, created]);
   recordAdd(ctx, created, `Add artboard “${created.name}”`);
   const checked = ctx.model.templateSel.checked;
   ctx.dispatch({ templateSel: { ...ctx.model.templateSel, active: templateId, checked: checked.length > 0 && !checked.includes(templateId) ? [...checked, templateId] : checked } });
   openArtboard(ctx, created);
   ctx.dispatch({ artboardSel: { ...ctx.model.artboardSel, active: created.id, anchor: created.id } });
-  ctx.say(`Artboard “${created.name}” added — ${placedOnly(created.placedIds).length} icons and sample words to start; change any of them`);
+  ctx.say(addedNote(created, template.config.grid.styleSet));
   return created.id;
+}
+
+function addedNote(created: FinalArtboard, styleSet: boolean): string {
+  const n = placedOnly(created.placedIds).length;
+  if (!styleSet) return `Artboard “${created.name}” added — ${n} icons and sample words to start; change any of them`;
+  return n === 0 ? `Artboard “${created.name}” added empty — no icon has the styles checked beside ＋ Artboard`
+    : `Artboard “${created.name}” added — one icon in ${n} style(s); the other cells stay empty`;
 }
 
 function artboardGesture(ctx: BuilderActionContext, id: string, intent: SelectIntent): void {

@@ -58,7 +58,7 @@ describe("the Line masthead (2026-11-23)", () => {
   });
 
   it("the Line banner preset follows Plain grid: bottom, Line, dark words on the canvas", () => {
-    expect(LAYOUT_PRESETS.map((p) => p.id)).toEqual(["editorial", "masthead", "plain", "line"]);
+    expect(LAYOUT_PRESETS.map((p) => p.id)).toEqual(["editorial", "masthead", "plain", "line", "styles"]);
     const c = applyPresetConfig(DEFAULT_CONFIG, "line");
     expect(c.banner).toMatchObject({ position: "bottom", style: "line" });
     expect(c.banner.textColor).not.toBe(DEFAULT_CONFIG.banner.textColor); // readable on the light canvas

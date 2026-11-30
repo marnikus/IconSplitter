@@ -1,6 +1,8 @@
 // SvgBuilderEditingLabel.tsx — what the stage edits now (2026-11-14): a final
 // artboard (and the template it comes from) or a template. Shown at the stage's
 // top-left so a selected template and a selected row are never confused.
+import { styleOptions } from "../lib/svgBuilder/iconstyles";
+import MultiSelect from "../ui/MultiSelect";
 import { steppedTemplate } from "./stagenav";
 import type { BuilderApi } from "./useSvgBuilder";
 
@@ -50,6 +52,18 @@ function Location({ b }: { b: BuilderApi }) {
 
 /** ＋ Artboard beside the label (2026-11-16): a new artboard of the template being worked on. */
 function AddArtboard({ b, templateId }: { b: BuilderApi; templateId: string }) {
+  return <>{b.config.grid.styleSet && <SetStyles b={b} />}<AddButton b={b} templateId={templateId} /></>;
+}
+
+/** A "Style set" template (2026-11-30): which styles its next artboard shows of one icon — checked ones only. */
+function SetStyles({ b }: { b: BuilderApi }) {
+  return <span className="bld-editing-styles" title="The styles a new artboard of this Style set template shows of one icon">
+    <MultiSelect label="SET STYLES" testid="builder-set-styles" value={b.prefs.setStyles}
+      options={styleOptions(b.assets, b.prefs.setStyles)} onChange={b.actions.setSetStyles} />
+  </span>;
+}
+
+function AddButton({ b, templateId }: { b: BuilderApi; templateId: string }) {
   return <button type="button" className="svg-btn bld-editing-add" data-testid="builder-editing-add-artboard"
     title="Add a new artboard of this template and open it" onClick={() => b.actions.addArtboard(templateId)}>＋ Artboard</button>;
 }

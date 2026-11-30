@@ -47,8 +47,8 @@ describe("sheet config and layout", () => {
   it("has dark-app-friendly defaults and four presets (Line banner since 2026-11-23)", () => {
     expect(DEFAULT_CONFIG.artboard.width).toBeGreaterThan(600);
     expect(DEFAULT_CONFIG.icons.color).not.toBe("#000000");
-    expect(LAYOUT_PRESETS).toHaveLength(4);
-    expect(new Set(LAYOUT_PRESETS.map((p) => p.id)).size).toBe(4);
+    expect(LAYOUT_PRESETS).toHaveLength(5); // + Style set (2026-11-30)
+    expect(new Set(LAYOUT_PRESETS.map((p) => p.id)).size).toBe(5);
   });
 
   it("validates a stored config, dropping foreign fields", () => {

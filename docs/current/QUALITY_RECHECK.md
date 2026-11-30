@@ -6235,3 +6235,7 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 ## 2026-11-30 — Generate SVG style list read from the pair files on disk
 
 - `svg_style_disk_list.test.tsx` 2/2 (both failed first); tests/svg_* 1191/1191 (146 files); tsc clean; eslint clean; quality gate passed (diskstyles.ts 32 lines, styles.ts 298). Not checked in a browser.
+
+## 2026-11-30 — SVG builder: Style set layout
+
+- `svg_builder_style_set.test.ts` 9/9 (failed first: module missing); builder/sheet/preset tests 451/451 after three layout-count assertions were updated 4 → 5; tsc clean; eslint no new findings; quality gate passed (styleset.ts 43 lines). The ＋ Artboard wiring and the dropdown have no test of their own; not checked in a browser.

@@ -22,3 +22,18 @@ An icon's **style** is read from its id (`lib/svgBuilder/iconstyles.ts`): the ba
 - **Drawn with their own paints** (`lib/svgBuilder/stylepaint.ts`, `svgAsset.ts`): an icon of a registered style is never forced stroke-only. Each drawable element gets its effective fill, stroke and stroke width written on itself (resolved through its groups and `style`, SVG defaults otherwise; colours as `#RRGGBB`), so a stroke stays a stroke and a fill stays a fill. Line-stroke icons are drawn exactly as before (stroke-only, the sheet's ink and pen). Library tiles show colored icons in their own colours.
 - **The sheet's colored-icon settings** (`config.icons`, part of the look — templates, overrides, preset JSON): `coloredStroke` and `coloredStrokeWidth` change only stroke paints (the width in artboard px, like the outlined pen), `coloredFill` only fill paints; `""` / `0` = every icon's own. Set in Customize ▸ Icon style ▸ **Colored icons** (`SvgBuilderColoredStyle.tsx`, shown when the library has colored icons or a setting is in use) and in the colored-icon quick toolbar ([quick edit](svg-builder-quickedit.md)); each change is one undo step, ↺ puts the icons' own paint back.
 - **Banner icon**: a colored hero takes the banner's ink and Icon stroke on its strokes; its fills stay its own (or `coloredFill`).
+
+## Style set layout (2026-11-30)
+
+The fifth layout button, **Style set** (`builder-layout-styles`), marks the
+template's grid `styleSet: true` (default 3 × 1, no banner; on an open template
+only the flag and banner type change, and any other layout button clears it).
+**＋ Artboard** of such a template places ONE icon in its styles, a cell each:
+the base line stroke first, then its registered styles by name
+(`lib/svgBuilder/styleset.ts`). The icon is drawn at random among those with
+the most of the wanted styles; excluded icons are skipped. Cells with no style
+left stay empty, and a grid smaller than the styles takes only what fits.
+**SET STYLES** (`builder-set-styles`, a checkbox dropdown beside ＋ Artboard,
+shown only for a Style set sheet) chooses which styles are used — all, one or
+several; it is the remembered pref `setStyles` and changes only artboards made
+afterwards. The header STYLES filter does not limit it.

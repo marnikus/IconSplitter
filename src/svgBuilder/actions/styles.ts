@@ -9,8 +9,14 @@ import { placedOnly, withEmptyFor } from "../../lib/svgBuilder/slots";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { prefs } from "./config";
 
-export function styleActions(get: () => BuilderActionContext): Pick<BuilderActions, "setStyleFilter"> {
-  return { setStyleFilter: (next) => setStyleFilter(get(), next) };
+export function styleActions(get: () => BuilderActionContext): Pick<BuilderActions, "setStyleFilter" | "setSetStyles"> {
+  return { setStyleFilter: (next) => setStyleFilter(get(), next), setSetStyles: (next) => setSetStyles(get(), next) };
+}
+
+/** The styles the next "Style set" artboard is filled with (2026-11-30); artboards already made are untouched. */
+function setSetStyles(ctx: BuilderActionContext, next: Multi<string>): void {
+  prefs(ctx, { setStyles: next });
+  ctx.say(`Style set: new artboards use ${multiText(next, ALL_STYLES, styleLabel) || "all styles"}`);
 }
 
 function setStyleFilter(ctx: BuilderActionContext, next: Multi<string>): void {

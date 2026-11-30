@@ -14,7 +14,7 @@ const MODES: readonly SelectionMode[] = ["similar", "random", "filtered"];
 /** Reference "Glyph" defaults (FIXES §D); the banner copy is neutral, not "FOOD ICONS". */
 export const DEFAULT_CONFIG: SheetConfig = {
   artboard: { width: 1080, height: 660, background: "#F4F0E7", padding: 34, radius: 0, padSides: null },
-  grid: { columns: 8, rows: 4, gapX: 22, gapY: 18, captions: true, merges: [],
+  grid: { columns: 8, rows: 4, gapX: 22, gapY: 18, captions: true, merges: [], styleSet: false,
     captionColor: "#787A6C", captionSize: 9, captionCase: "upper", captionGap: 0 },
   icons: { box: 52, strokeWidth: 1.4, color: "#202A24", linecap: "round", coloredStroke: "", coloredStrokeWidth: 0, coloredFill: "" },
   banner: { position: "left", size: 242, background: "#17271F", accent: "#D9F36C",
@@ -28,7 +28,7 @@ export const DEFAULT_CONFIG: SheetConfig = {
 /** The 8 swatches shown under Canvas and Stroke colour. */
 export const SWATCHES: readonly string[] = ["#17271F", "#202A24", "#3D5A44", "#D9F36C", "#F4F0E7", "#FBFAF6", "#E7B37C", "#C96B4B"];
 
-export type LayoutPresetId = "editorial" | "masthead" | "plain" | "line";
+export type LayoutPresetId = "editorial" | "masthead" | "plain" | "line" | "styles";
 export interface LayoutPreset { id: LayoutPresetId; label: string; hint: string; patch: (d: SheetConfig) => SheetConfig }
 
 export const LAYOUT_PRESETS: readonly LayoutPreset[] = [
@@ -53,6 +53,13 @@ export const LAYOUT_PRESETS: readonly LayoutPreset[] = [
     banner: { ...d.banner, position: "bottom", style: "line", size: 76, hero: false, divider: false,
       textColor: "#4A3B1F", subtitleColor: "#4A3B1F", lineColor: "#E8C547", lineWidth: 1.5 },
   }) },
+  // 2026-11-30: one icon in its different styles, a cell each (styleset.ts)
+  { id: "styles", label: "Style set", hint: "One icon in each of its styles — pick the styles beside ＋ Artboard", patch: (d) => ({
+    artboard: { ...d.artboard, height: 420, background: "#FBFAF6", padding: 46 },
+    grid: { ...d.grid, columns: 3, rows: 1, gapX: 40, gapY: 26, captions: false, styleSet: true },
+    icons: { ...d.icons, box: 160, strokeWidth: 1.8 },
+    banner: { ...d.banner, position: "none" },
+  }) },
 ];
 
 /** A preset resets every value of its groups to the defaults + its patch, keeping the user's banner copy and hero. */
@@ -75,7 +82,8 @@ export function applyPresetLayoutOnly(current: SheetConfig, id: LayoutPresetId):
   const look = applyPresetConfig(current, id).banner;
   const pick = (src: SheetConfig["banner"], keys: readonly (keyof SheetConfig["banner"])[]) => Object.fromEntries(keys.map((k) => [k, src[k]]));
   const banner = { ...current.banner, ...pick(look, BANNER_TYPE_KEYS), ...pick(DEFAULT_CONFIG.banner, TEXT_PLACEMENT_KEYS) };
-  return parseSheetConfig({ ...copyConfig(current), banner });
+  // the Style set button switches that fill on; any other layout switches it off (2026-11-30)
+  return parseSheetConfig({ ...copyConfig(current), grid: { ...current.grid, styleSet: id === "styles" }, banner });
 }
 
 /** A look (preset or saved template) on the current sheet: its banner words and hero are kept. */
@@ -115,13 +123,13 @@ function parseArtboard(raw: unknown): SheetConfig["artboard"] {
 
 function parseGrid(raw: unknown): SheetConfig["grid"] {
   const d = DEFAULT_CONFIG.grid;
-  if (!isRecord(raw)) return { ...d, merges: [] };
+  if (!isRecord(raw)) return { ...d, merges: [], styleSet: false };
   return { columns: num(RANGES.columns, raw.columns, d.columns), rows: num(RANGES.rows, raw.rows, d.rows),
     gapX: num(RANGES.gapX, raw.gapX, d.gapX), gapY: num(RANGES.gapY, raw.gapY, d.gapY),
     captions: bool(raw.captions, d.captions), captionColor: hex(raw.captionColor, d.captionColor),
     captionSize: num(RANGES.captionSize, raw.captionSize, d.captionSize),
     captionCase: oneOf(raw.captionCase, ["upper", "normal"], d.captionCase) as CaptionCase,
-    captionGap: num(RANGES.captionGap, raw.captionGap, d.captionGap), merges: parseMerges(raw.merges) };
+    captionGap: num(RANGES.captionGap, raw.captionGap, d.captionGap), merges: parseMerges(raw.merges), styleSet: raw.styleSet === true };
 }
 
 function parseIcons(raw: unknown): SheetConfig["icons"] {

@@ -87,6 +87,8 @@ export interface SheetConfig {
     captionGap: number;
     /** Big icons (2026-11-23, merges.ts): a 2 × 2 square by its top-left cell, which cell's icon (0–3), its own stroke (0 = the sheet's). */
     merges: { col: number; row: number; pick: number; strokeWidth: number }[];
+    /** "Style set" layout (2026-11-30, styleset.ts): a new artboard shows ONE icon in its different styles, a cell each. */
+    styleSet: boolean;
   };
   icons: {
     box: number; strokeWidth: number; color: string; linecap: "round" | "square";
