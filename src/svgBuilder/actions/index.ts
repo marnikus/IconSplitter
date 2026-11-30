@@ -24,6 +24,7 @@ import { styleActions } from "./styles";
 import { stageNavActions } from "./stagenav";
 import { mergeActions } from "./merges";
 import { batchArtboardActions } from "./batchartboards";
+import { autoSaveActions } from "./autosave";
 
 export function createBuilderActions(get: () => BuilderActionContext): BuilderActions {
   const folder = folderActions(get);
@@ -49,9 +50,9 @@ export function createBuilderActions(get: () => BuilderActionContext): BuilderAc
   const styles = styleActions(get);
   const walk = stageNavActions(get);
   const merges = mergeActions(get);
-  const batch = batchArtboardActions(get);
   return {
-    ...folder, ...config, ...selection, ...provider, ...exported, ...ui, ...indexing, ...templates, ...presetJson, ...artboards, ...artboardMeta, ...decline, ...leave, ...sheetExport, ...metaEdit, ...artboardRename, ...location, ...register, ...lists, ...files, ...styles, ...walk, ...merges, ...batch,
+    ...folder, ...config, ...selection, ...provider, ...exported, ...ui, ...indexing, ...templates, ...presetJson, ...artboards, ...artboardMeta, ...decline, ...leave, ...sheetExport, ...metaEdit, ...artboardRename, ...location, ...register, ...lists, ...files, ...styles, ...walk, ...merges,
+    ...batchArtboardActions(get), ...autoSaveActions(get),
     presets: get().presetActions,
   };
 }

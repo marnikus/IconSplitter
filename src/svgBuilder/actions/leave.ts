@@ -2,15 +2,18 @@
 // template or the open artboard: Save writes it, Discard drops the edits; both
 // then go where the user was going. Cancel stays, edits kept.
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
-import { editTemplate, saveTemplate } from "./templates";
+import { editTemplate, saveTemplateToFolder } from "./templates";
 import { openArtboardRow, saveArtboard } from "./artboards";
 import { addArtboards, seedFolders } from "./batchartboards";
 
-type LeaveActions = Pick<BuilderActions, "leaveSave" | "leaveDiscard" | "leaveCancel">;
+type LeaveActions = Pick<BuilderActions, "leaveSave" | "leaveDiscard" | "leaveCancel" | "leaveGo">;
 
 export function leaveActions(get: () => BuilderActionContext): LeaveActions {
   return {
-    leaveSave: () => { const c = get(); if (c.model.editingArtboardId !== null) saveArtboard(c); else saveTemplate(c); goOn(c, get); },
+    // saved first; going on waits one render (dialog "leave-go", useSvgBuilder) so the next step sees the save — 2026-11-30:
+    // ＋ Artboard right after used to write the list as it was before the save
+    leaveSave: () => { const c = get(); if (c.model.editingArtboardId !== null) saveArtboard(c); else saveTemplateToFolder(get); c.dispatch({ dialog: "leave-go" }); },
+    leaveGo: () => goOn(get(), get),
     leaveDiscard: () => goOn(get(), get),
     leaveCancel: () => get().dispatch({ dialog: "none", leaveTo: null }),
   };

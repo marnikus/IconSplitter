@@ -14,6 +14,7 @@ import { bindBuilderSvgEdit } from "./iconedit";
 import { useArtboardUndo } from "./useArtboardUndo";
 import { useSheetFileMirror } from "./useSheetFileMirror";
 import type { BuilderActions } from "./actiontypes";
+import { AUTO_SAVE_PAUSE_MS } from "./actions/autosave";
 
 export interface BuilderApi extends BuilderModel, BuilderComputed {
   checked: readonly string[];
@@ -41,6 +42,8 @@ export function useSvgBuilder(): BuilderApi {
   useSheetJsonSync(model, slice.checked, actions);
   useSheetFileMirror(model, actions); // before auto-register: a folder's first full file check is queued first
   useAutoRegister(model, actions);
+  useAutoSave(model, slice.checked, actions);
+  useLeaveSteps(model.dialog, actions);
   return {
     ...model, ...computed,
     checked: slice.checked, activeId: slice.activeId, anchorId: slice.anchorId, actions,
@@ -72,6 +75,24 @@ function useSheetJsonSync(model: BuilderModel, placedIds: readonly string[], act
 function useAutoRegister(model: BuilderModel, actions: BuilderActions): void {
   const on = model.autoRegister, scannedAssets = model.discovery?.assets ?? null;
   useEffect(() => { if (on && scannedAssets !== null) actions.registerSheets(true); }, [on, scannedAssets, actions]);
+}
+
+/** Auto-save (2026-11-30): a pause after an edit saves the open artboard or edited template. */
+function useAutoSave(model: BuilderModel, placedIds: readonly string[], actions: BuilderActions): void {
+  const on = model.prefs.autoSave;
+  useEffect(() => {
+    if (!on) return undefined;
+    const t = setTimeout(() => actions.autoSaveEdits(), AUTO_SAVE_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [on, actions, model.config, placedIds, model.lockedIds, model.metadata, model.editingArtboardId, model.editingTemplateId]);
+}
+
+/** The leave flow's hidden steps (2026-11-30): Auto-save saves; after any save the next step runs on the fresh store. */
+function useLeaveSteps(dialog: BuilderModel["dialog"], actions: BuilderActions): void {
+  useEffect(() => {
+    if (dialog === "leave-auto") actions.leaveSave();
+    else if (dialog === "leave-go") actions.leaveGo();
+  }, [dialog, actions]);
 }
 
 export type { BuilderIconAsset, BuilderListView, SelectionRecipe, SheetConfig, SheetDocument, SheetLayout };

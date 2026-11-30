@@ -42,6 +42,12 @@ function withFolder(get: () => BuilderActionContext, saved: SheetTemplate | null
   if (saved !== null) void writeTemplateFolder(get, saved, currentJson(get()));
 }
 
+/** ✓ Save template's whole save — the list and its folder's template.json (leave question, Auto-save; 2026-11-30). */
+export function saveTemplateToFolder(get: () => BuilderActionContext, quiet = false): void {
+  const ctx = get();
+  withFolder(get, saveTemplate(quiet ? { ...ctx, say: () => undefined } : ctx));
+}
+
 export function saveTemplate(ctx: BuilderActionContext): SheetTemplate | null {
   const editing = ctx.model.templates.find((t) => t.id === ctx.model.editingTemplateId);
   if (editing === undefined) return saveAsNew(ctx);

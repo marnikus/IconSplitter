@@ -41,12 +41,14 @@ export interface BuilderPrefs {
   metaTitleToBanner: boolean;
   /** How many artboards ＋ Artboard makes (2026-11-30, actions/batchartboards.ts): 1 = one start artboard, more = full sheets. */
   addCount: number;
+  /** Auto-save (2026-11-30, actions/autosave.ts): template and artboard edits saved by themselves; leaving never asks. */
+  autoSave: boolean;
 }
 
 export const ADD_COUNT_MAX = 50;
 const countOf = (raw: unknown): number => (Number.isInteger(raw) && (raw as number) >= 1 && (raw as number) <= ADD_COUNT_MAX ? raw as number : 1);
 
-export const DEFAULT_BUILDER_PREFS: BuilderPrefs = { zoom: 1, fit: true, providerOpen: true, layout: "editorial", metaOpen: true, metaHeight: null, showScores: true, scoreOpacity: 100, templateZoom: 140, showUsage: true, showGuides: false, guideOpacity: 70, styles: ALL_STYLES, setStyles: ALL_STYLES, metaFullSheet: false, metaTitleToBanner: true, addCount: 1 };
+export const DEFAULT_BUILDER_PREFS: BuilderPrefs = { zoom: 1, fit: true, providerOpen: true, layout: "editorial", metaOpen: true, metaHeight: null, showScores: true, scoreOpacity: 100, templateZoom: 140, showUsage: true, showGuides: false, guideOpacity: 70, styles: ALL_STYLES, setStyles: ALL_STYLES, metaFullSheet: false, metaTitleToBanner: true, addCount: 1, autoSave: false };
 export const META_HEIGHT = { min: 160, max: 1200 } as const;
 const LAYOUTS: readonly BuilderLayoutChoice[] = ["editorial", "masthead", "plain", "line", "styles", "custom"];
 
@@ -70,6 +72,7 @@ export function parseBuilderPrefs(raw: unknown): BuilderPrefs {
     metaFullSheet: raw.metaFullSheet === true,
     metaTitleToBanner: raw.metaTitleToBanner !== false,
     addCount: countOf(raw.addCount),
+    autoSave: raw.autoSave === true,
   };
 }
 

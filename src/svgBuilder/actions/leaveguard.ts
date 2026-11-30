@@ -22,6 +22,7 @@ export function unsavedSubject(ctx: Pick<BuilderActionContext, "model" | "placed
 /** True (and the question opens) when leaving would lose edits; false = go on. */
 export function blockLeave(ctx: BuilderActionContext, to: LeaveTarget): boolean {
   if (unsavedSubject(ctx) === null) return false;
-  ctx.dispatch({ dialog: "leave-template", leaveTo: to });
+  // Auto-save (2026-11-30): no question — saved, then on (useSvgBuilder runs the steps)
+  ctx.dispatch({ dialog: ctx.model.prefs.autoSave ? "leave-auto" : "leave-template", leaveTo: to });
   return true;
 }
