@@ -41,8 +41,9 @@ export function presetJsonOf(input: PresetJsonInput): Record<string, unknown> {
   const byId = new Map(input.assets.map((a) => [a.id, a]));
   const icons = input.placedIds.map((id) => {
     const asset = byId.get(id);
-    if (isEmptySlot(id) || asset === undefined) return null;
-    return { name: iconWord(asset), id };
+    if (isEmptySlot(id)) return null;
+    // an icon the library does not have right now is written by its id — never dropped (2026-11-30: sheets were emptied on disk)
+    return asset === undefined ? { id } : { name: iconWord(asset), id };
   });
   const locked = input.lockedIds.flatMap((id) => { const a = byId.get(id); return a === undefined ? [] : [iconWord(a)]; });
   return {
@@ -88,6 +89,12 @@ function refText(ref: Exclude<IconRef, null>): string {
   return typeof ref === "string" ? ref : (ref.name ?? ref.title ?? ref.file ?? ref.id ?? "?");
 }
 
+/** The id a reference carries itself: an icon not in the library right now keeps its cell by it (2026-11-30); a bare name has none. */
+function ownId(ref: IconRef): string | undefined {
+  if (ref === null || typeof ref === "string" || typeof ref.id !== "string") return undefined;
+  return ref.id !== "" && !isEmptySlot(ref.id) ? ref.id : undefined;
+}
+
 /** The placement the JSON describes: ids in cell order (empty cells kept), and what was not found. */
 export function resolveIcons(refs: readonly unknown[], assets: readonly BuilderIconAsset[]): { ids: string[]; unresolved: string[] } {
   const picked: (string | null)[] = [];
@@ -98,9 +105,10 @@ export function resolveIcons(refs: readonly unknown[], assets: readonly BuilderI
     if (ref === undefined) continue;
     const hit = ref === null ? undefined : findIcon(ref, assets);
     if (ref !== null && hit === undefined) unresolved.push(refText(ref));
-    const fresh = hit !== undefined && !seen.has(hit.id);
-    if (fresh) seen.add(hit.id);
-    picked.push(fresh ? hit.id : null);
+    const id = hit?.id ?? ownId(ref);
+    const fresh = id !== undefined && !seen.has(id);
+    if (fresh) seen.add(id);
+    picked.push(fresh ? id : null);
   }
   const holes = freshEmpty([...seen], picked.filter((id) => id === null).length); // one pass, however many cells (2026-11-23)
   let k = 0;

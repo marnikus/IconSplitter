@@ -1,0 +1,37 @@
+# SVG Builder — saved artboards keep their icons (2026-11-30)
+
+Owners: `actions/selection.ts` `autoPlace`, `actions/artboards.ts`
+`openArtboard`, `lib/svgBuilder/presetjson.ts` (`presetJsonOf`, `resolveIcons`),
+`lib/svgBuilder/restoreicons.ts` + `actions/restoreicons.ts`. Test:
+`svg_builder_keep_icons`.
+
+## The rule
+
+An artboard's icons are removed only by the user (×, 🗑 decline, editing the
+sheet). What the open folder holds NEVER removes them:
+
+- A scan does not touch saved artboards (`pruneArtboards` is called by 🗑
+  decline only).
+- Opening an artboard puts every icon id on the stage; the stage of an open
+  artboard is not filtered by the library either.
+- `sheet.json` writes an icon the library does not have right now as `{ "id" }`
+  (no name) instead of dropping it, and reading keeps a cell whose entry has an
+  id the library does not have (it is still counted as unresolved). Only a
+  bare name that matches nothing leaves its cell empty.
+- An icon not in the library is simply not drawn; it shows again when its
+  folder is the library.
+
+## Why (the incident)
+
+Before, every scan removed from EVERY saved artboard the icons the scanned
+library lacked (another folder opened, a partial scan, a discovery bug), and
+the emptied artboards were then written to their `sheet.json`. On the user's
+disk 57 sheets were emptied on 2026-11-26 and 51 more on 2026-11-30.
+
+## Restore
+
+After each scan, an artboard with NO icon left that the icons' export records
+name (`<svg>.usage.json` history, "<artboard id> <name>") gets those icons
+back: name order (the cell order is not recorded), cells kept, `countedIds`
+set. Said once in a toast. Artboards that were never exported have no record
+and cannot be restored.

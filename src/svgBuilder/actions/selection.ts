@@ -5,7 +5,7 @@ import { recipeCaption, refillOne, reshuffleSheet, resizeSheet, shortfallMessage
 import { emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../lib/svgBuilder/slots";
 import type { SelectionRecipe } from "../../lib/svgBuilder/types";
 import { saveBuilderListView } from "../listview";
-import { pruneArtboards } from "./artboards";
+import { restoreEmptied } from "./restoreicons";
 import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf } from "./stylesetsheet";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
@@ -115,8 +115,11 @@ function autoPlace(ctx: BuilderActionContext): void {
   if (ctx.assets.length === 0) return;
   const known = new Set(ctx.assets.map((a) => a.id));
   pruneMarks(ctx, known);
-  pruneArtboards(ctx, known); // saved artboards never keep an icon the library no longer has
-  const kept = ctx.placedIds.filter((id) => known.has(id) || isEmptySlot(id));
+  // 2026-11-30: a scan NEVER takes icons off saved artboards (it emptied whole sets of finished sheets when another
+  // folder, or a partial scan, was the library). An icon the library does not have now is kept and just not drawn.
+  restoreEmptied(ctx);
+  const open = ctx.model.editingArtboardId !== null; // the open artboard's stage keeps its icons too
+  const kept = open ? ctx.placedIds : ctx.placedIds.filter((id) => known.has(id) || isEmptySlot(id));
   if (kept.length !== ctx.placedIds.length) return ctx.setCheckedQuiet(kept.length > 0 ? kept : firstDraw(ctx, ctx.model.recipe));
   if (ctx.placedIds.length > 0) return;
   ctx.setCheckedQuiet(firstDraw(ctx, ctx.model.recipe.mode === "similar" ? { ...ctx.model.recipe, mode: "random" as const } : ctx.model.recipe));

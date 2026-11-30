@@ -8,6 +8,7 @@ Start at [AGENTS](../../AGENTS.md). Pick a task row. Pages ≤ 9 KB.
 |---|---|---|---|
 | Single sheets | [sor/sheets](sor/sheets.md) → [selectors/sheets](selectors/sheets.md) | — | [core](sor/invariants/core.md) |
 | Combined folders (＋ Add folder, every tab) | [sor/combined-folders](sor/combined-folders.md) | — | — |
+| Builder: artboards keep their icons | [sor/svg-builder-keep-icons](sor/svg-builder-keep-icons.md) | — | — |
 | Batch folders | [sor/batch](sor/batch.md) → [selectors/batch](selectors/batch.md) | [four-point](sor/topics/four-point-batch.md) · [export names](sor/topics/export-naming.md) | [batch](sor/invariants/batch.md) |
 | Selection V2 | [sor/selection](sor/selection.md) → [selectors/selection](selectors/selection.md) | [pair files](sor/topics/pair-files.md) | [selection](sor/invariants/selection.md) |
 | Generate SVG | [sor/svg-generation](sor/svg-generation.md) → [selectors/svg-generation](selectors/svg-generation.md) | [results](sor/svg-generation-results.md) · [prompts](sor/svg-generation-prompts.md) · [runs](sor/svg-parallel-runs.md) · [web](sor/svg-web-generation.md) · [editor](sor/svg-path-editor.md) · [tailcut](sor/svg-tail-cutter.md) · [zoom](sor/preview-zoom.md) · [paste](sor/svg-clipboard-paste.md) · [list](selectors/svg-generation-list.md) · [rows](selectors/svg-generation-list-rows.md) · [run](selectors/svg-generation-run.md) · [dialogs](selectors/svg-generation-dialogs.md) | [svg](sor/invariants/svg.md) · [run](sor/invariants/svg-run.md) |

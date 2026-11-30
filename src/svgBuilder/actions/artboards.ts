@@ -198,8 +198,8 @@ export function openArtboard(ctx: BuilderActionContext, artboard: FinalArtboard)
   if (template === undefined) return ctx.say("This artboard's template is gone", true);
   const config = artboardConfig(template, artboard);
   const capacity = config.grid.columns * config.grid.rows;
-  const known = ctx.assets.length > 0 ? new Set(ctx.assets.map((a) => a.id)) : null;
-  const ids = padEmpty((known === null ? artboard : artboardsWithout([artboard], known)[0]).placedIds.slice(0, capacity), capacity);
+  // every icon of the artboard goes on the stage — one the library does not have right now keeps its cell (2026-11-30)
+  const ids = padEmpty(artboard.placedIds.slice(0, capacity), capacity);
   ctx.dispatch({ config, lockedIds: artboard.lockedIds, metadata: artboard.metadata, editingArtboardId: artboard.id, editingTemplateId: null,
     // the open artboard is always listed under a selected template (2026-11-14); callers make it the active row
     templateSel: showing(ctx.model.templateSel, artboard.templateId) });
