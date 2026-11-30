@@ -9,21 +9,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } fro
 import { editorState, type EditorState } from "../../lib/pathedit/gesture";
 import { IDENTITY, invertAffine, MODEL_EXTRAS, multiplyAffine, type Affine, type PathModel } from "../../lib/pathedit/model";
 import { addedData, changedPreviewData, hasDirtyObjects, loadObjects, writeObjects } from "../../lib/pathedit/objects";
-import { newSession, setTool, type Tool } from "../../lib/pathedit/session";
+import { newSession } from "../../lib/pathedit/session";
 import { arrangeSession, type Arrange } from "../../lib/pathedit/layers";
 import { isLocked, toggleIsolate } from "../../lib/pathedit/isolate";
 import { liveOrder } from "./liveorder";
 import { livePaint } from "./livepaint";
 import { useEditFill } from "./useEditFill";
 import { useEditShapes, type EditShapes } from "./useEditShapes";
-import { changePalette } from "./editcolors";
-import { swapColors } from "../../lib/pathedit/palette";
 import { cachedPathTags, GEOMETRY, pathTagCount, type PathTag } from "../../lib/pathedit/svgdoc";
 import { PREVIEW_CSS } from "../../lib/svgpreview";
 import { useEditSettings } from "../editsettings";
 import { SVG_STROKE_SHEET } from "../strokesheet";
 import { clearEditOverlay, drawEditOverlay } from "./editoroverlay";
-import { modalKeyAction, type ModalAction } from "./hotkeys";
+import { useModeKeys } from "./useModeKeys";
 import { cutIntoSession, useEditorTailCut, type EditorTailCut } from "./useEditorTailCut";
 import { useRowMoves } from "./useRowMoves";
 import { useAutosave, type Autosave } from "./useEditAutosave";
@@ -177,6 +175,8 @@ export interface EditModeArgs {
   source: string;
   html: string;
   onFinish: (markup: string) => void;
+  /** Leaves the edit mode without writing (Esc, and Enter with nothing edited). */
+  onClose?: () => void;
   /** The host's writer for "Save changes after edit"; absent = this editor cannot save by itself. */
   onAutoSave?: (markup: string) => Promise<boolean>;
   nav?: EditNav;
@@ -187,7 +187,7 @@ export interface EditMode {
   setSt: (st: EditorState) => void;
   view: StrokeView;
   toggleView: () => void;
-  leave: 1 | -1 | null;
+  leave: 1 | -1 | "close" | null;
   resolveLeave: (choice: "save" | "discard" | "stay") => void;
   go: (dir: 1 | -1, mode: "ask" | "save" | "discard" | "save-approve" | "discard-decline") => void;
   finish: () => void;
@@ -219,69 +219,14 @@ export function useEditMode(a: EditModeArgs): EditMode {
   }, [st, setSt, matrices]);
   const cut = useEditorTailCut({ host: a.host, getCurrent, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
   const autosave = useAutosave({ st, source: a.source, text: () => (dirty ? markup() : a.source), save: a.onAutoSave });
-  const { leave, resolveLeave, go, finish } = useRowMoves({ nav: a.nav, onFinish: a.onFinish, autosave: autosave.on }, markup);
+  const { leave, resolveLeave, go, finish, close } = useRowMoves({ nav: a.nav, onFinish: a.onFinish, onClose: a.onClose, dirty, autosave: autosave.on }, markup);
   const toggleView = useCallback(() => setView((v) => (v === "thin" ? "preset" : "thin")), []);
   const arrange = useCallback((how: Arrange) => { if (st !== null) setSt({ ...st, session: arrangeSession(a.source, st.session, how) }); }, [st, setSt, a.source]);
   const fill = useEditFill(a.source, st, setSt);
   const shapes = useEditShapes(a.source, a.host, st, setSt);
   const isolate = useCallback(() => { if (st !== null) setSt({ ...st, session: toggleIsolate(st.session) }); }, [st, setSt]);
   useDimLocked(a.host, st, painted);
-  const onKey = useModeKeys({ leave, resolveLeave, go, toggleView, st, setSt, cut, arrange, shapes, isolate });
+  const onKey = useModeKeys({ leave, resolveLeave, go, close, toggleView, st, setSt, cut, arrange, shapes, isolate });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
   return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, shapes, isolate, autosave };
-}
-
-interface KeyParts {
-  leave: 1 | -1 | null;
-  resolveLeave: EditMode["resolveLeave"];
-  go: EditMode["go"];
-  cut: EditorTailCut;
-  toggleView: () => void;
-  st: EditorState | null;
-  setSt: (st: EditorState) => void;
-  arrange: (how: Arrange) => void;
-  shapes: EditShapes;
-  isolate: () => void;
-}
-
-function useModeKeys(k: KeyParts): (e: KeyboardEvent) => boolean {
-  return (e: KeyboardEvent) => {
-    if (k.leave !== null) {
-      if (e.key === "Escape") k.resolveLeave("stay");
-      if (e.key === "Enter") k.resolveLeave("save");
-      return true;
-    }
-    const action = modalKeyAction(e);
-    if (action === null) return false;
-    if ((action === "prev" || action === "next") && (k.st?.session.selection.length ?? 0) > 0) return false;
-    runAction(action, k);
-    return true;
-  };
-}
-
-function runAction(action: ModalAction, k: KeyParts): void {
-  const tool = (t: Tool) => { if (k.st !== null) k.setSt({ ...k.st, session: setTool(k.st.session, t) }); };
-  const run: Record<ModalAction, () => void> = {
-    prev: () => k.go(-1, "ask"),
-    next: () => k.go(1, "ask"),
-    "save-next": () => k.go(1, "save-approve"),
-    "decline-next": () => k.go(1, "discard-decline"),
-    "toggle-stroke": k.toggleView,
-    "tool-select": () => tool("select"),
-    "tool-draw": () => tool("draw"),
-    "tool-fill": () => tool("fill"),
-    "swap-colors": () => changePalette(swapColors),
-    "expand-stroke": k.shapes.expand,
-    divide: k.shapes.divide,
-    group: k.shapes.group,
-    ungroup: k.shapes.ungroup,
-    isolate: k.isolate,
-    "cut-highlight": k.cut.highlight,
-    "cut-apply": k.cut.apply,
-    "layer-forward": () => k.arrange("forward"),
-    "layer-backward": () => k.arrange("backward"),
-    "layer-front": () => k.arrange("front"),
-    "layer-back": () => k.arrange("back"),
-  };
-  run[action]();
 }

@@ -74,7 +74,7 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
   const margin = useRef<HTMLDivElement | null>(null);
   const layers = useEditSettings().layers;
   const box = useFittedBox(art.ok ? art.ratio : 1, p.box, besideWidth(p.aside !== undefined, layers));
-  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, onAutoSave: p.onAutoSave, nav: p.nav });
+  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, onClose: p.onCancel, onAutoSave: p.onAutoSave, nav: p.nav });
   return (
     <div className={surfaceClass(mode.st)} data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
       <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
@@ -86,7 +86,7 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
         <LayersColumn testid={p.testid} source={p.source} mode={mode} />
       </div>
       <Legend testid={p.testid} />
-      {mode.leave !== null && <LeaveDialog testid={p.testid} onAnswer={mode.resolveLeave} />}
+      {mode.leave !== null && <LeaveDialog testid={p.testid} closing={mode.leave === "close"} onAnswer={mode.resolveLeave} />}
     </div>
   );
 }
@@ -142,7 +142,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <AutosaveToggle testid={testid} autosave={mode.autosave} />
       <span className="svg-edit-spacer" />
       <button type="button" className="svg-btn tiny primary" data-testid={`${testid}-finish`} disabled={!mode.dirty}
-        title="Write the edited shapes into the SVG (Enter) — one undo step" onClick={mode.finish}>Finish edit</button>
+        title="Write the edited shapes into the SVG and leave (Enter) — one undo step. With nothing edited, Enter just leaves" onClick={mode.finish}>Finish edit</button>
       <button type="button" className="svg-edit-cancel" data-testid={`${testid}-cancel`} onClick={onCancel}
         title={mode.autosave.on ? "Close — the changes are saved already; Undo in the list takes the whole edit back" : "Close and drop this session's changes"}>
         {mode.autosave.on ? "Close" : "Cancel"}
@@ -283,12 +283,14 @@ function Legend({ testid }: { testid: string }) {
   );
 }
 
-function LeaveDialog({ testid, onAnswer }: { testid: string; onAnswer: (c: "save" | "discard" | "stay") => void }) {
+/** Asked before unsaved changes are left behind: on the way to another SVG, or (`closing`, Esc) out of the edit mode. */
+function LeaveDialog({ testid, closing, onAnswer }: { testid: string; closing: boolean; onAnswer: (c: "save" | "discard" | "stay") => void }) {
+  const then = closing ? "leave" : "go";
   return (
     <div className="svg-edit-leave" role="alertdialog" aria-label="Unsaved changes" data-testid={`${testid}-leave`}>
       <p>This artboard has unsaved changes.</p>
-      <button type="button" className="svg-btn primary" data-testid={`${testid}-leave-save`} onClick={() => onAnswer("save")}>Save and go (Enter)</button>
-      <button type="button" className="svg-btn danger" data-testid={`${testid}-leave-discard`} onClick={() => onAnswer("discard")}>Discard and go</button>
+      <button type="button" className="svg-btn primary" data-testid={`${testid}-leave-save`} onClick={() => onAnswer("save")}>Save and {then} (Enter)</button>
+      <button type="button" className="svg-btn danger" data-testid={`${testid}-leave-discard`} onClick={() => onAnswer("discard")}>Discard and {then}</button>
       <button type="button" className="svg-btn" data-testid={`${testid}-leave-stay`} onClick={() => onAnswer("stay")}>Stay (Esc)</button>
     </div>
   );
