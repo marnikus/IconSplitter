@@ -60,3 +60,24 @@ characters more) and Windows allows 260. `fitStemToDir` now probes with the
 twin's length, shortens the working name too when a hand-made folder makes it
 too long, and ends at `sheet` rather than returning a name that cannot be
 written. Working names of at most 48 characters are trusted without a probe.
+
+## No write over a file without a checked copy (2026-12-01)
+
+User: "the app rewrites the json with the older version in the app — do not
+rewrite the file, do a copy first, then read the copy to make sure old and new
+are the same." Two causes, both closed; tests in `svg_builder_register_sync`
+("no file is written over without a checked copy").
+
+- **A lossy read made the file the app's own.** Register remembered the
+  fingerprint of every edited file it read, also one it could not take in whole.
+  From then on the file counted as the app's older copy and sync wrote the app's
+  state over it. Now a `sheet.json` that is not valid JSON, or lists icons beyond
+  its sheet's drawn cells (`SheetRead.overflow`, `RegisterPlan.overflow`), is
+  read but NOT adopted: it stays an outside edit, the app never writes over it,
+  and the Register toast says how many icons did not fit.
+- **Writes kept no copy.** `sheetfiles.keepSheetCopy` copies the text about to
+  be replaced into the folder's `.removed versions` (24 hours, `trashpurge.ts`),
+  reads the copy back and compares it. Sync (`actions/sheetsync.ts`) calls it
+  before every write over a different text; the stage (`actions/sheetjson.ts`)
+  before replacing any text it did not itself write last. No good copy: the
+  file is left, and sync says so.

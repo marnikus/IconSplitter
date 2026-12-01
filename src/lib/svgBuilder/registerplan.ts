@@ -5,8 +5,10 @@
 // updated when its file was changed outside the app: the app fingerprints every
 // file it writes or reads (sheetsync.ts), so its own copies — an older one, a
 // live draft — are never read back. A template.json from before fingerprints is
-// read only when it is newer than the template's last save. Every file read is
-// handed back (`adopt`) so its fingerprint is remembered.
+// read only when it is newer than the template's last save. Every file read
+// WHOLE is handed back (`adopt`) so its fingerprint is remembered; one that is
+// not valid JSON, or lists icons that did not fit, stays an outside edit — the
+// app never writes over it (2026-12-01).
 import { DEFAULT_CONFIG } from "./config";
 import { newArtboard, type FinalArtboard } from "./artboards";
 import { overridesOf } from "./lookoverrides";
@@ -43,6 +45,8 @@ export interface RegisterPlan {
   unresolved: number;
   /** Edited files that could not be read (not valid JSON): nothing was taken from them — said, never skipped silently (2026-12-01). */
   unreadable: string[];
+  /** Icons that edited sheet.json files list beyond their sheet's drawn cells; those files stay the user's. */
+  overflow: number;
 }
 
 interface Work { input: RegisterInput; plan: RegisterPlan; sig: (path: string) => string | undefined; forced: boolean }
@@ -75,11 +79,21 @@ function artboardOf(a: FoundArtboard, template: SheetTemplate, input: RegisterIn
   return { ...base, ...wordsOf(preset, template), folder: a.folder, metadata: acceptedWhenValid(meta ?? preset?.metadata ?? null) };
 }
 
-/** True — and its fingerprint adopted — when the file was changed outside the app. */
+/** True when the file was changed outside the app (or its template is read again). */
 function edited(w: Work, path: string, text: string | null): text is string {
-  if (text === null || (!w.forced && fileState(text, w.sig(path)) !== "edited")) return false;
-  w.plan.adopt.push([path, text]);
-  return true;
+  return text !== null && (w.forced || fileState(text, w.sig(path)) === "edited");
+}
+
+/** An edited sheet.json onto the artboard; adopted only when all of it was taken in. */
+function readSheet(w: Work, x: FinalArtboard, a: FoundArtboard, base: SheetTemplate): FinalArtboard {
+  const path = `${a.folder}/sheet.json`, text = a.sheet;
+  if (!edited(w, path, text)) return x;
+  const read = artboardFromSheet(x, base, text, w.input.assets);
+  if (read === null) { w.plan.unreadable.push(path); return x; }
+  w.plan.unresolved += read.unresolved.length;
+  w.plan.overflow += read.overflow;
+  if (read.overflow === 0) w.plan.adopt.push([path, text]);
+  return read.artboard;
 }
 
 function addTemplate(w: Work, f: FoundTemplate): SheetTemplate | null {
@@ -96,9 +110,9 @@ function updateTemplate(w: Work, t: SheetTemplate, f: FoundTemplate): void {
   const path = `${f.folder}/template.json`;
   const state = fileState(f.json, w.sig(path));
   if (!w.forced && state !== "edited" && !(state === "legacy" && !olderThanSave(f.modified, t.updated))) return;
-  w.plan.adopt.push([path, f.json]);
   const look = templateLookFromFile(t, f.json);
   if (look === null) { w.plan.unreadable.push(path); return; }
+  w.plan.adopt.push([path, f.json]);
   if (sameLook(look, t.config)) return;
   w.plan.templates = w.plan.templates.map((x) => (x.id === t.id ? { ...x, config: look, updated: w.input.now } : x));
   w.plan.updated.templates.push(t.id);
@@ -113,16 +127,11 @@ function addArtboard(w: Work, a: FoundArtboard, base: SheetTemplate): void {
 
 /** A known artboard: its sheet.json / metadata.json read back when changed outside the app; look changes against `base`. */
 function updateArtboard(w: Work, x: FinalArtboard, a: FoundArtboard, base: SheetTemplate): void {
-  let next = x;
-  if (edited(w, `${a.folder}/sheet.json`, a.sheet)) {
-    const read = artboardFromSheet(next, base, a.sheet, w.input.assets);
-    if (read !== null) { next = read.artboard; w.plan.unresolved += read.unresolved.length; }
-    else w.plan.unreadable.push(`${a.folder}/sheet.json`);
-  }
+  let next = readSheet(w, x, a, base);
   if (edited(w, `${a.folder}/metadata.json`, a.meta)) {
     const read = artboardFromMetaFile(next, a.meta);
     if (read === null) w.plan.unreadable.push(`${a.folder}/metadata.json`);
-    else next = read;
+    else { next = read; w.plan.adopt.push([`${a.folder}/metadata.json`, a.meta]); }
   }
   if (sameArtboard(next, x, base)) return;
   w.plan.artboards = w.plan.artboards.map((y) => (y.id === x.id ? { ...next, updated: w.input.now } : y));
@@ -136,7 +145,7 @@ function updateArtboard(w: Work, x: FinalArtboard, a: FoundArtboard, base: Sheet
  */
 export function registerPlan(input: RegisterInput): RegisterPlan {
   const plan: RegisterPlan = { templates: [...input.templates], artboards: [...input.artboards], added: { templates: 0, artboards: 0 },
-    updated: { templates: [], artboards: [] }, adopt: [], unresolved: 0, unreadable: [] };
+    updated: { templates: [], artboards: [] }, adopt: [], unresolved: 0, unreadable: [], overflow: 0 };
   const w: Work = { input, plan, sig: input.sig ?? (() => undefined), forced: false };
   for (const f of input.found) {
     w.forced = input.force?.has(f.folder) === true;

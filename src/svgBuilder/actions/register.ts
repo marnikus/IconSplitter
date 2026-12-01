@@ -86,6 +86,7 @@ function reportOf(plan: RegisterPlan, kept: string | null): string {
     ...(added.templates + added.artboards > 0 ? [`Registered ${added.templates} template(s) and ${added.artboards} artboard(s) found in ${SHEETS_DIR}`] : []),
     ...(updated.templates.length + updated.artboards.length > 0 ? [`updated ${updated.templates.length} template(s) and ${updated.artboards.length} artboard(s) from their edited files`] : []),
     ...(plan.unresolved > 0 ? [`${plan.unresolved} icon name(s) not in the library — those cells stay empty`] : []),
+    ...(plan.overflow > 0 ? [`${plan.overflow} icon(s) did not fit their sheet's cells — those sheet.json files are left as they are, the app does not write over them`] : []),
     ...(plan.unreadable.length > 0 ? [`${plan.unreadable.length} edited file(s) are not valid JSON and were not read: ${plan.unreadable.slice(0, 3).join(", ")}${plan.unreadable.length > 3 ? " …" : ""}`] : []),
     ...(kept !== null ? [`“${kept}” on the stage keeps your unsaved edits — ↺ Reset shows its files' version`] : []),
   ].join(" · ");
@@ -102,7 +103,7 @@ function applyPlan(get: Get, before: BuilderActionContext, plan: RegisterPlan, q
   saveTemplates(plan.templates);
   saveArtboards(plan.artboards);
   const kept = followOnStage(before, plan);
-  get().say(reportOf(plan, kept), plan.unresolved > 0 || plan.unreadable.length > 0 || kept !== null);
+  get().say(reportOf(plan, kept), plan.unresolved > 0 || plan.overflow > 0 || plan.unreadable.length > 0 || kept !== null);
 }
 
 async function registerNow(get: Get, quiet: boolean): Promise<void> {

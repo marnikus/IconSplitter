@@ -9,13 +9,21 @@ import type { DirHandleLike } from "../../lib/fs";
 import { fileState, sigOf } from "../../lib/svgBuilder/sheetsync";
 import type { BuilderActionContext } from "../actiontypes";
 import { knownSig } from "../filesigstore";
-import { jsonText, readSheetFile, writeSheetFile } from "../sheetfiles";
+import { jsonText, keepSheetCopy, readSheetFile, writeSheetFile } from "../sheetfiles";
 import { currentJson } from "./presetjson";
 import { sheetsRoot } from "./sheetsroot";
 
 export const SHEET_JSON = "sheet.json";
 /** Files already reported as changed outside the app (said once until written again). */
 const warned = new Set<string>();
+/** What the stage itself last wrote per file: any OTHER text found there is copied aside before the stage replaces it (2026-12-01). */
+const staged = new Map<string, string>();
+
+/** True when the text on disk may be replaced: the stage's own last write, or a checked copy of it is kept. */
+async function safeToReplace(root: DirHandleLike, path: string, onDisk: string | null): Promise<boolean> {
+  if (onDisk === null || staged.get(path) === sigOf(onDisk)) return true;
+  return keepSheetCopy(root, path, onDisk);
+}
 
 function refuse(get: () => BuilderActionContext, path: string, name: string): false {
   if (!warned.has(path)) {
@@ -43,7 +51,9 @@ export async function writeSheetJson(get: () => BuilderActionContext, folder?: s
   try {
     const file = await readSheetFile(target.root, target.path);
     if (file !== null && fileState(file.text, knownSig(target.path)) === "edited") return refuse(get, target.path, target.name);
+    if (!(await safeToReplace(target.root, target.path, file?.text ?? null))) return false;
     await writeSheetFile(target.root, target.path, text);
+    staged.set(target.path, sigOf(text));
     warned.delete(target.path);
     return true;
   } catch { return false; }

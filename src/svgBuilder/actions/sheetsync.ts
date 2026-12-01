@@ -2,13 +2,13 @@
 // Every artboard's sheet.json (unless it is open: the stage writes that one) and
 // metadata.json follow its SAVED state — rewritten when the artboard or its
 // template's look changes — and template.json follows its template. A file
-// changed outside the app is never overwritten (🗂 Register reads it); a file
-// from before fingerprints that differs is copied into `.removed versions` first.
+// changed outside the app is never overwritten (🗂 Register reads it); any file
+// the app replaces is first copied into `.removed versions` and the copy read
+// back (2026-12-01) — no good copy, no write.
 // A folder removed by hand is not made again. All file work runs one job at a
 // time (`exclusive`), Register included.
 import { probePath, type DirHandleLike } from "../../lib/fs";
 import type { FinalArtboard } from "../../lib/svgBuilder/artboards";
-import { trashStamp } from "../../lib/svgBuilder/removal";
 import {
   artboardFromSheet, artboardSheetJson, fileState, metaFileJson, olderThanSave, sameArtboard, sameLook, sameMetaFile, syncDecision,
   templateLookFromFile, type SyncAction,
@@ -16,7 +16,7 @@ import {
 import type { SheetTemplate } from "../../lib/svgBuilder/templates";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { knownSig, rememberSig } from "../filesigstore";
-import { backupSheetFile, jsonText, readSheetFile, writeSheetFile, type SheetFileRead } from "../sheetfiles";
+import { jsonText, keepSheetCopy, readSheetFile, writeSheetFile, type SheetFileRead } from "../sheetfiles";
 import { sheetsRoot } from "./sheetsroot";
 import { purgeSheetTrash } from "../trashpurge";
 import { blueprintOf } from "./templatefolder";
@@ -46,9 +46,7 @@ async function purgeTrashNow(get: Get): Promise<void> {
 /** What one file should say; whether a differing copy from before fingerprints is known to be stale; whether a missing one is written. */
 interface FileSpec { path: string; same: (text: string) => boolean; next: (old: string | null) => string; legacyStale: (file: SheetFileRead) => boolean; writeMissing: boolean }
 
-interface Tally { replaced: number }
-
-const stampNow = () => trashStamp(new Date(), Math.random().toString(36).slice(2, 6));
+interface Tally { replaced: number; left: string[] }
 
 function actionFor(spec: FileSpec, file: SheetFileRead | null): SyncAction {
   if (file === null) return spec.writeMissing ? "write" : "keep";
@@ -61,11 +59,13 @@ async function syncFile(root: DirHandleLike, spec: FileSpec, tally: Tally): Prom
   const action = actionFor(spec, file);
   if (action === "keep") return;
   if (action === "adopt" && file !== null) return rememberSig(spec.path, file.text);
-  if (action === "backup-write" && file !== null) {
-    await backupSheetFile(root, spec.path, file.text, stampNow());
-    tally.replaced += 1;
+  const next = spec.next(file?.text ?? null);
+  if (file !== null && file.text !== next) {
+    // the text about to be replaced is kept and checked first (2026-12-01: a wrongly read file was written over, its icons gone)
+    if (!(await keepSheetCopy(root, spec.path, file.text))) { tally.left.push(spec.path); return; }
+    if (action === "backup-write") tally.replaced += 1;
   }
-  await writeSheetFile(root, spec.path, spec.next(file?.text ?? null));
+  await writeSheetFile(root, spec.path, next);
 }
 
 /** template.json: the template's look; a differing copy from before fingerprints is stale when older than its last save. */
@@ -117,11 +117,12 @@ export async function syncSheetFilesNow(get: Get, scope: "all" | readonly string
   const ctx = get();
   const root = sheetsRoot(ctx, true);
   if (root === null || ctx.model.discovery === null) return;
-  const tally: Tally = { replaced: 0 };
+  const tally: Tally = { replaced: 0, left: [] };
   try {
     await syncScope(ctx, root, scope, tally);
   } catch (error) {
     get().say(`Sheet files not brought up to date — ${error instanceof Error ? error.message : "the folder refused"}`, true);
   }
-  if (tally.replaced > 0) get().say(`${tally.replaced} JSON file(s) from before this version differed from the app and were replaced — the old copies are in the .removed versions beside them`);
+  if (tally.left.length > 0) get().say(`${tally.left.length} JSON file(s) not written over — no copy could be kept in .removed versions: ${tally.left.slice(0, 2).join(", ")}`, true);
+  else if (tally.replaced > 0) get().say(`${tally.replaced} JSON file(s) from before this version differed from the app and were replaced — the old copies are in the .removed versions beside them`);
 }

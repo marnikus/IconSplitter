@@ -380,3 +380,87 @@ describe("a merged-cell template and an edited sheet.json (2026-12-01)", () => {
     expect((jsonAt(`${a1.folder}/sheet.json`)!.icons as unknown[]).filter((x) => x !== null)).toHaveLength(9);
   });
 });
+
+// 2026-12-01 (user): "the app rewrites the json … with the older version in the app. Do not rewrite the file: do a
+// copy first, then read the copy to make sure old and new are the same." A file the app read with a loss (icons that
+// did not fit, not valid JSON) stays the user's; and before the app writes over ANY file, the old text is in the trash.
+describe("no file is written over without a checked copy (2026-12-01)", () => {
+  const trashOf = (folder: string) => [...(dirAt(`${folder}/.removed versions`)?.children.values() ?? [])] as FakeFile[];
+
+  it("the app's own older sheet.json is copied into .removed versions before the newer one is written", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    await addArtboard(t1.id); // a1 is no longer open
+    const old = fileAt(`${a1.folder}/sheet.json`)!.text;
+    const columns = JSON.parse(old).config.grid.columns as number;
+    await click(`builder-template-${t1.id}`);
+    await click("builder-columns-inc");
+    await click("builder-template-save");
+    await waitUntil(() => jsonAt(`${a1.folder}/sheet.json`)!.config.grid.columns === columns + 1, "a1's sheet.json follows its template");
+    const copies = trashOf(a1.folder).filter((f) => f.name.startsWith("sheet.json~"));
+    expect(copies).toHaveLength(1);
+    expect(copies[0].text).toBe(old);
+  });
+
+  it("when the copy cannot be made the file is NOT written over, and the app says so", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    await addArtboard(t1.id);
+    const old = fileAt(`${a1.folder}/sheet.json`)!.text;
+    vi.spyOn(dirAt(a1.folder)!, "getDirectoryHandle").mockRejectedValue(new Error("refused"));
+    await click(`builder-template-${t1.id}`);
+    await click("builder-columns-inc");
+    await click("builder-template-save");
+    await waitUntil(() => /not written over/.test(text("builder-toast")), "the app says the file was left");
+    expect(fileAt(`${a1.folder}/sheet.json`)!.text).toBe(old);
+  });
+
+  it("the stage copies a text it did not write itself (an outside edit Register read) once, before writing over it", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    editJson(`${a1.folder}/sheet.json`, (raw) => { raw.config.banner.title = "Outside words"; });
+    const outside = fileAt(`${a1.folder}/sheet.json`)!.text;
+    await register();
+    await waitUntil(() => savedArtboards()[0].title === "Outside words", "the outside edit is read");
+    await typeIn("builder-title", "First words");
+    await waitUntil(() => jsonAt(`${a1.folder}/sheet.json`)!.config.banner.title === "First words", "the draft is in sheet.json");
+    await typeIn("builder-title", "Second words");
+    await waitUntil(() => jsonAt(`${a1.folder}/sheet.json`)!.config.banner.title === "Second words", "the second draft is in sheet.json");
+    const copies = trashOf(a1.folder);
+    expect(copies).toHaveLength(1);
+    expect(copies[0].text).toBe(outside);
+  });
+
+  it("a sheet.json with more icons than the sheet has cells is read, said, and stays the user's file", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    await addArtboard(t1.id);
+    const ids = [...new Set([...host.querySelectorAll('[data-testid^="builder-asset-"]')].map((el) => (el as HTMLElement).dataset.assetId).filter((x): x is string => x !== undefined))];
+    editJson(`${a1.folder}/sheet.json`, (raw) => { raw.config.grid.columns = 2; raw.config.grid.rows = 2; raw.icons = ids.slice(0, 6).map((id) => ({ id })); });
+    const mine = fileAt(`${a1.folder}/sheet.json`)!.text;
+    await register();
+    expect(text("builder-toast")).toMatch(/2 icon\(s\) did not fit/);
+    await settle(1500);
+    expect(fileAt(`${a1.folder}/sheet.json`)!.text).toBe(mine);
+    await register();
+    await settle(1500);
+    expect(fileAt(`${a1.folder}/sheet.json`)!.text).toBe(mine);
+  });
+
+  it("a sheet.json that is not valid JSON is never written over", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    await addArtboard(t1.id);
+    const file = fileAt(`${a1.folder}/sheet.json`)!;
+    file.data = null; file.text = "{ \"icons\": [ half written"; file.size = file.text.length; file.mtime = Date.now() + 60_000;
+    await register();
+    expect(text("builder-toast")).toMatch(/not valid JSON/);
+    await settle(1500);
+    expect(fileAt(`${a1.folder}/sheet.json`)!.text).toBe("{ \"icons\": [ half written");
+  });
+});

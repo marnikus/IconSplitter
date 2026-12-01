@@ -9,6 +9,7 @@ import { fnv1a32 } from "../pairing";
 import { sanitizeUploadName } from "../upload/uploadname";
 import { artboardConfig, type FinalArtboard } from "./artboards";
 import { overridesOf } from "./lookoverrides";
+import { visiblePositions } from "./merges";
 import { acceptSheetMetadata, cleanSheetMetadata, editSheetMetadata, emptySheetMetadata } from "./metadata";
 import { presetJsonOf, readPresetJson } from "./presetjson";
 import { isEmptySlot } from "./slots";
@@ -98,7 +99,13 @@ export function acceptedWhenValid(m: SheetMetadata | null): SheetMetadata | null
   return accepted.state === "accepted" ? accepted : m;
 }
 
-export interface SheetRead { artboard: FinalArtboard; unresolved: string[] }
+/** `overflow`: icons the file lists beyond the sheet's drawn cells — they are on no cell (2026-12-01). */
+export interface SheetRead { artboard: FinalArtboard; unresolved: string[]; overflow: number }
+
+/** Icons listed beyond the grid's drawn cells. */
+function overflowOf(placed: readonly string[] | null, grid: SheetConfig["grid"]): number {
+  return placed === null ? 0 : placed.slice(visiblePositions(grid).length).filter((id) => !isEmptySlot(id)).length;
+}
 
 /** An edited sheet.json onto its artboard: words, hero, captions, icons by name, locks, look changes (against `template`), metadata; null when unreadable. */
 export function artboardFromSheet(a: FinalArtboard, template: SheetTemplate, text: string, assets: readonly BuilderIconAsset[]): SheetRead | null {
@@ -114,7 +121,7 @@ export function artboardFromSheet(a: FinalArtboard, template: SheetTemplate, tex
     ...(rawUpload ? { uploadName: rawUpload } : {}),
   };
   if (!rawUpload) delete artboard.uploadName;
-  return { artboard, unresolved: p.unresolved };
+  return { artboard, unresolved: p.unresolved, overflow: overflowOf(p.placedIds, p.config.grid) };
 }
 
 /** An edited metadata.json onto its artboard's metadata; null when it is not a JSON object. */
