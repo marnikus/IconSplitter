@@ -293,3 +293,90 @@ describe("an artboard folder added outside the app (2026-12-01)", () => {
     expect(text("builder-toast").replace(/[^—]*: PNG: No canvas context for PNG export/g, "")).not.toMatch(/could not|not be found|error|JPEG|EPS|SVG:/i);
   });
 });
+
+// 2026-12-01 (user): a template with a big 2 × 2 icon — a sheet.json listing every icon must come back whole.
+// On the user's disk such sheets lost exactly the list entries 0, 1 and 8: the three cells under the big icon.
+describe("a merged-cell template and an edited sheet.json (2026-12-01)", () => {
+  const named = (path: string) => (jsonAt(path)!.icons as Array<{ name?: string; id?: string } | null>);
+
+  it("every icon of the file is on the artboard, on the stage and still in the file afterwards", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    // the template gets a 4 × 3 grid with a big icon over its first 2 × 2 cells, its icon from the bottom-left cell
+    editJson(`${t1.folder}/template.json`, (raw) => { raw.config.grid.columns = 4; raw.config.grid.rows = 3; raw.config.grid.merges = [{ col: 0, row: 0, pick: 2, strokeWidth: 0 }]; });
+    await register();
+    await waitUntil(() => (savedTemplates()[0].config?.grid as any).merges?.length === 1, "the template has its big cell");
+    const a1 = await addArtboard(t1.id);
+    // 12 cells, 3 under the big icon: 9 drawn cells — a person lists 9 icons by name
+    const ids = [...new Set([...host.querySelectorAll('[data-testid^="builder-asset-"]')].map((el) => (el as HTMLElement).dataset.assetId).filter((x): x is string => x !== undefined))];
+    const nine = ids.slice(0, 9).map((id) => ({ id }));
+    expect(nine).toHaveLength(9);
+    editJson(`${a1.folder}/sheet.json`, (raw) => { raw.icons = nine; raw.config.grid.columns = 4; raw.config.grid.rows = 3; raw.config.grid.merges = [{ col: 0, row: 0, pick: 2, strokeWidth: 0 }]; });
+    await register();
+    const made = () => savedArtboards().find((a) => a.id === a1.id)!;
+    await settle(1500);
+    if (realIcons(made().placedIds).length !== 9) throw new Error("DBG " + JSON.stringify({ placed: made().placedIds, file: named(`${a1.folder}/sheet.json`), toast: text("builder-toast") }));
+    await waitUntil(() => realIcons(made().placedIds).length === 9, "all nine icons are on the artboard");
+    await settle(1500); // the app brings its files in step, the stage follows
+    expect(realIcons(made().placedIds)).toHaveLength(9);
+    expect(named(`${a1.folder}/sheet.json`).filter((x) => x !== null)).toHaveLength(9);
+    // open another thing and come back: still nine, in the app and in the file
+    await click(`builder-template-open-${t1.id}`);
+    await settle(300);
+    await act(async () => { q(`builder-artboard-${a1.id}`)!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
+    await settle(1500);
+    expect(realIcons(made().placedIds)).toHaveLength(9);
+    expect(named(`${a1.folder}/sheet.json`).filter((x) => x !== null)).toHaveLength(9);
+    expect(host.querySelectorAll('[data-testid="builder-artboard"] [data-asset-id]').length).toBeGreaterThanOrEqual(9);
+
+    // the same nine written ONE ENTRY PER GRID CELL, null under the big icon (cells 0, 1 and 5; cell 4 gives it): all nine again, none shifted
+    const byCell = Array.from({ length: 12 }, (_, pos) => pos).map((pos) => ([0, 1, 5].includes(pos) ? null : { id: ids[pos < 5 ? pos - 2 : pos - 3] }));
+    editJson(`${a1.folder}/sheet.json`, (raw) => { delete raw.iconOrder; raw.icons = byCell; raw.name = "by cell"; raw.config.banner.title = "BY CELL"; });
+    await register();
+    await waitUntil(() => made().title === "BY CELL", "the by-cell file is read");
+    expect(realIcons(made().placedIds)).toHaveLength(9);
+    expect(made().placedIds!.slice(0, 9)).toEqual(ids.slice(0, 9)); // the first drawn cell holds the first icon — nothing empty in front
+    await settle(1500);
+    expect(jsonAt(`${a1.folder}/sheet.json`)!.iconOrder).toBe("drawn"); // the app's own copy says its form
+    expect(named(`${a1.folder}/sheet.json`).filter((x) => x !== null)).toHaveLength(9);
+  });
+
+  it("with Automatic save on, going between a plain artboard and the merged one never drops its icons", async () => {
+    await openLibrary();
+    const plain = await saveTemplate();
+    const p1 = await addArtboard(plain.id);
+    const t1 = await saveTemplate();
+    editJson(`${t1.folder}/template.json`, (raw) => { raw.config.grid.columns = 4; raw.config.grid.rows = 3; raw.config.grid.merges = [{ col: 0, row: 0, pick: 2, strokeWidth: 0 }]; });
+    await register();
+    const merged = () => savedTemplates().find((t) => t.id === t1.id)!;
+    await waitUntil(() => (merged().config?.grid as any).merges?.length === 1, "the template has its big cell");
+    const a1 = await addArtboard(t1.id);
+    const ids = [...new Set([...host.querySelectorAll('[data-testid^="builder-asset-"]')].map((el) => (el as HTMLElement).dataset.assetId).filter((x): x is string => x !== undefined))];
+    editJson(`${a1.folder}/sheet.json`, (raw) => { raw.icons = ids.slice(0, 9).map((id) => ({ id })); raw.config.grid.columns = 4; raw.config.grid.rows = 3; raw.config.grid.merges = [{ col: 0, row: 0, pick: 2, strokeWidth: 0 }]; });
+    await register();
+    const made = () => savedArtboards().find((a) => a.id === a1.id)!;
+    await waitUntil(() => realIcons(made().placedIds).length === 9, "all nine icons are on the artboard");
+    const box = q("builder-auto-save") as HTMLInputElement;
+    await act(async () => { box.click(); });
+    const open = async (id: string, wait: number) => { await act(async () => { q(`builder-artboard-${id}`)!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }); await settle(wait); };
+    await click(`builder-template-check-${plain.id}`); // both templates' artboards are listed
+    await click(`builder-template-check-${t1.id}`);
+    for (const wait of [0, 50, 700, 0, 1500]) { await open(p1.id, wait); await open(a1.id, wait); }
+    // a reload with the merged artboard open (Automatic register on): boot, scan, register and save all run again
+    await click("builder-auto-register");
+    for (let round = 0; round < 2; round += 1) {
+      await act(async () => { ui.unmount(); });
+      mount();
+      await click("tab-svg-builder");
+      await click("builder-open-folder");
+      await waitUntil(() => text("builder-library-count") === "12", "library scanned after the reload");
+      await settle(2500);
+      if (realIcons(made().placedIds).length !== 9) throw new Error("DBG reload " + round + " " + JSON.stringify(made().placedIds));
+      for (const t of [plain.id, t1.id]) if (!(q(`builder-template-check-${t}`) as HTMLInputElement).checked) await click(`builder-template-check-${t}`);
+      await open(p1.id, 300); await open(a1.id, 900);
+    }
+    await settle(1500);
+    expect(realIcons(made().placedIds)).toHaveLength(9);
+    expect((jsonAt(`${a1.folder}/sheet.json`)!.icons as unknown[]).filter((x) => x !== null)).toHaveLength(9);
+  });
+});

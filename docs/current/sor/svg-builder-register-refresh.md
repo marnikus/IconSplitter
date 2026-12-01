@@ -29,10 +29,22 @@ its `sheet.json` metadata), or an edited `metadata.json` — and passes
 validation is **accepted as it arrives**. Invalid metadata stays a draft / an
 edit for the user to fix.
 
-**✓ Accept metadata** (`builder-accept-metadata`, beside Register) accepts
-every valid draft of the checked artboards, else of the checked templates'
-artboards, else of the open one. Invalid ones are left and counted in the
-toast.
+**✓ Accept metadata (N)** (`builder-accept-metadata`, in the Final artboards
+selection bar beside ✦ Generate metadata; N = checked artboards still waiting)
+accepts every valid draft of the checked artboards. Invalid ones are left and
+counted in the toast.
+
+## Icons by grid cell or by drawn cell (2026-12-01)
+
+`lib/svgBuilder/iconorder.ts`, test `svg_builder_icons_by_cell`. On a grid
+with a big 2 × 2 icon a `sheet.json` may list its icons one per DRAWN cell
+(`"iconOrder": "drawn"`, what the app writes) or one per GRID cell with null
+under the big icon and the big icon at the cell its merge's `pick` names
+(`"iconOrder": "cells"`). Without `iconOrder`, a list that is null (or ends)
+at every cell under a big icon, with an icon at the big icon's own cell, is
+read by cell. Before, every list was read as drawn cells: a by-cell list
+shifted by three per big icon — empty cells at the start, the last icons
+dropped (the user's 7 × 3 sheets: entries 0, 1 and 8 empty).
 
 ## Export name the folder can write
 

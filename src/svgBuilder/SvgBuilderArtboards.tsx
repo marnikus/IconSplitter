@@ -46,6 +46,7 @@ function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {
       <button type="button" className="svg-btn tiny" data-testid="builder-artboards-metadata" disabled={scope.length === 0}
         onClick={() => b.actions.generateArtboardsMetadata(scope)} title="One sheet-metadata request per checked artboard, after you confirm the exact requests">
         ✦ Generate metadata ({scope.length})</button>
+      <AcceptMetadata b={b} scope={scope} />
       <button type="button" className="svg-btn tiny" data-testid="builder-artboards-rename" disabled={scope.length === 0}
         onClick={() => b.actions.renameArtboardsForUpload(scope)}
         title="Rename exported files of checked artboards from Title + Description (keeps ID and working name unchanged)">
@@ -57,6 +58,14 @@ function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {
         onClick={b.actions.closeArtboard} title="Stop writing stage edits into the open artboard">Done</button>}
     </div>
   </div>;
+}
+
+/** ✓ Accept metadata (N) (2026-12-01): every valid metadata draft of the checked artboards accepted at once; N = those still waiting. */
+function AcceptMetadata({ b, scope }: { b: BuilderApi; scope: readonly string[] }) {
+  const waiting = b.artboards.filter((a) => scope.includes(a.id) && a.metadata !== null && a.metadata.state !== "accepted").length;
+  return <button type="button" className="svg-btn tiny" data-testid="builder-accept-metadata" disabled={scope.length === 0}
+    title="Accept the metadata of every checked artboard that passes validation — invalid ones are left as they are and counted"
+    onClick={b.actions.acceptSelectedMetadata}>✓ Accept metadata ({waiting})</button>;
 }
 
 /** ↺ Template (N) (2026-11-23): the checked artboards in view that changed their own look follow their templates again. */

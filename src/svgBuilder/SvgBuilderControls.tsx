@@ -76,9 +76,6 @@ export function RegisterControl({ b }: { b: BuilderApi }) {
     <button type="button" className="svg-btn" data-testid="builder-register" disabled={b.root === null}
       title="Find template folders (template.json) and artboard folders (sheet.json / metadata.json) added or changed by hand under _artboard_sheets. Check templates first to read THEIR files and their artboards' files again, whatever changed"
       onClick={() => b.actions.registerSheets()}>🗂 Register templates and artboards</button>
-    <button type="button" className="svg-btn" data-testid="builder-accept-metadata" disabled={b.artboards.length === 0}
-      title="Accept the metadata of every checked artboard (else of the checked templates' artboards, else the open one) that passes validation — invalid ones are left as they are"
-      onClick={b.actions.acceptSelectedMetadata}>✓ Accept metadata</button>
     <label className="v2-chip" title="Register them after every scan of the folder">
       <input type="checkbox" data-testid="builder-auto-register" checked={b.autoRegister} onChange={(e) => b.actions.setAutoRegister(e.target.checked)} /> Automatic register
     </label>

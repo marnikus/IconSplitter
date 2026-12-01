@@ -12,6 +12,7 @@ import { cleanSheetMetadata, sheetMetadataFingerprint, validateSheetMetadata } f
 import { parseSelectionRecipe } from "./selection";
 import { freshEmpty, isEmptySlot } from "./slots";
 import type { BuilderIconAsset, SelectionRecipe, SheetConfig, SheetMetadata } from "./types";
+import { drawnFromCells, ICON_ORDER_WRITTEN, iconOrderOf } from "./iconorder";
 
 export const PRESET_FORMAT = "iconsplitter-sheet-preset";
 export const PRESET_VERSION = 2;
@@ -48,7 +49,8 @@ export function presetJsonOf(input: PresetJsonInput): Record<string, unknown> {
   const locked = input.lockedIds.flatMap((id) => { const a = byId.get(id); return a === undefined ? [] : [iconWord(a)]; });
   return {
     format: PRESET_FORMAT, version: PRESET_VERSION, name: input.name, config: input.config,
-    icons: trimNulls(icons), lockedIcons: locked, seed: input.seed, recipe: input.recipe,
+    // the icons are the DRAWN cells in order (iconorder.ts, 2026-12-01): said outright, so a big icon never makes the list ambiguous
+    iconOrder: ICON_ORDER_WRITTEN, icons: trimNulls(icons), lockedIcons: locked, seed: input.seed, recipe: input.recipe,
     ...(input.metadata === null ? {} : { metadata: { title: input.metadata.title, description: input.metadata.description, tags: input.metadata.tags } }),
   };
 }
@@ -146,9 +148,10 @@ export function readPresetJson(text: string, current: SheetConfig, assets: reado
   let raw: unknown;
   try { raw = JSON.parse(text) as unknown; } catch (err) { return { ok: false, error: `not valid JSON — ${(err as Error).message}` }; }
   if (!isRecord(raw)) return { ok: false, error: "the JSON must be an object { … }" };
-  const placement = placementOf(raw, assets);
+  const config = mergeConfig(current, raw.config);
+  const placement = placementOf(raw, assets, config.grid);
   return { ok: true, preset: {
-    config: mergeConfig(current, raw.config), placedIds: placement.ids,
+    config, placedIds: placement.ids,
     lockedIds: locksOf(raw, assets, placement.ids), seed: seedOf(raw.seed),
     recipe: isRecord(raw.recipe) ? parseSelectionRecipe(raw.recipe) : null,
     metadata: isRecord(raw.metadata) ? metadataOf(raw.metadata) : undefined,
@@ -169,8 +172,12 @@ function seedOf(raw: unknown): number | null {
 }
 
 /** `icons` (names) wins; the older `placedIds` / `selection` (ids) still load. */
-function placementOf(raw: Record<string, unknown>, assets: readonly BuilderIconAsset[]): { ids: string[] | null; unresolved: string[] } {
-  if (Array.isArray(raw.icons)) return resolveIcons(raw.icons, assets);
+function placementOf(raw: Record<string, unknown>, assets: readonly BuilderIconAsset[], grid: SheetConfig["grid"]): { ids: string[] | null; unresolved: string[] } {
+  if (Array.isArray(raw.icons)) {
+    // one entry per grid cell (null under a big icon) or per drawn cell: both are read (iconorder.ts, 2026-12-01)
+    const byCell = iconOrderOf(raw.iconOrder, raw.icons, grid) === "cells";
+    return resolveIcons(byCell ? drawnFromCells(raw.icons, grid) : raw.icons, assets);
+  }
   const legacy = Array.isArray(raw.placedIds) ? raw.placedIds : (Array.isArray(raw.selection) ? raw.selection : null);
   if (legacy === null) return { ids: null, unresolved: [] };
   return resolveIcons(legacy.filter((id) => typeof id === "string").map((id) => ({ id })), assets);
@@ -195,6 +202,7 @@ export function presetSchemaText(): string {
     "config.banner hero style: heroScale " + range("heroScale") + " (% icon size), heroStroke " + range("heroStroke") + " (icon stroke px), ringScale " + range("ringScale") + " (% circle size), ringStroke " + range("ringStroke") + " (circle stroke px, 0 hides the circles).",
     "config.banner text placement: textPadding " + range("textPadding") + " (inset of the text from the banner edge), titleDx/titleDy and subtitleDx/subtitleDy " + range("textOffset") + " (move the text by exact pixels).",
     "icons: the grid's icons in cell order (left to right, top to bottom) — each an Icon Name from the list below (or {\"name\": …}); null leaves a cell empty. Names not in the list are reported and skipped.",
+    "iconOrder: \"drawn\" (default) = one entry per DRAWN cell — a big 2×2 icon (config.grid.merges) is ONE entry where it stands; \"cells\" = one entry per grid cell (columns × rows), null in the three cells under a big icon and the big icon at the cell its merge's pick names. Say which one you write.",
     "lockedIcons: names that keep their cell when the sheet is reshuffled. seed: a number (reshuffle seed). Any field left out keeps the sheet's current value.",
   ].join("\n");
 }
