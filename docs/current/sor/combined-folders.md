@@ -53,5 +53,9 @@ member folder that holds it.
 - Root-level app files (legacy `review-decisions.json`, `_artboard_sheets`)
   are read first-member-first and created in the first member.
 - The same pair id in two folders lists both rows; nothing is de-duplicated.
-- 📂 Location of a builder sheet and other full-path features need a single
-  folder's path: with combined folders they copy the relative path only.
+- 📂 Location (2026-12-01, `combinedroot.homeRootOf`, `ui/locate.ts` `placeOf`,
+  test `combined_root_location`): the place is built from the MEMBER folder that
+  really holds the item — its own full path — in every tab and for a builder
+  sheet's folder. Before, a combined root gave a relative path that Explorer
+  could not open, and it looked like success. A Location that does not open is
+  now said as a problem (red), with the reason.

@@ -174,6 +174,28 @@ export async function memberHolding(root: DirHandleLike, path: string): Promise<
   return null;
 }
 
+/** Does `member` hold `path` — as a folder or as a file? */
+async function holdsPath(member: DirHandleLike, path: string): Promise<boolean> {
+  const parts = path.split("/").filter((p) => p !== "");
+  const last = parts.pop();
+  if (last === undefined) return true;
+  let dir: DirHandleLike | null = member;
+  for (const part of parts) dir = dir === null ? null : await orNull(dir.getDirectoryHandle(part));
+  if (dir === null) return false;
+  return (await orNull(dir.getDirectoryHandle(last))) !== null || (await orNull(dir.getFileHandle(last))) !== null;
+}
+
+/**
+ * The real folder an item lives in (2026-12-01): a plain root is its own home; of a combined root, the first
+ * member that holds `path` (a folder or a file) — the first member when none does. Full paths, Explorer and
+ * anything else that needs ONE place on disk start from here.
+ */
+export async function homeRootOf(root: DirHandleLike, path: string): Promise<DirHandleLike> {
+  if (!(root instanceof CombinedDir)) return root;
+  for (const member of root.members) if (await holdsPath(member, path)) return member;
+  return root.members[0];
+}
+
 interface Packed { combined: 1; members: DirHandleLike[]; off?: number[] }
 const isPacked = (v: unknown): v is Packed => typeof v === "object" && v !== null && (v as Packed).combined === 1 && Array.isArray((v as Packed).members);
 

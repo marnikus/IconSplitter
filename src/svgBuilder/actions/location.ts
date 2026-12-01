@@ -8,7 +8,7 @@ import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { revealPath } from "../../ui/locate";
 import { probePath } from "../../lib/fs";
 import { boundRootPathInfo } from "../../lib/knownroots";
-import { isCombinedRoot, memberHolding } from "../../lib/combinedroot";
+import { homeRootOf, isCombinedRoot, memberHolding } from "../../lib/combinedroot";
 import { seedArtboardFolder } from "./sheetexport";
 import { ensureSheetsParent, sheetsRoot, sheetsRootPath } from "./sheetsroot";
 import { writeTemplateFolder } from "./templatefolder";
@@ -55,7 +55,10 @@ async function openLocation(get: () => BuilderActionContext): Promise<void> {
   const ctx = get();
   const rel = made ?? locationOf(ctx);
   if (rel === null) return ctx.say(ctx.model.root === null ? "Open the folder first — sheets are saved inside it" : "Its folder could not be made — see the message before this one", true);
-  const root = sheetsRootPath(ctx);
+  // combined folders (2026-12-01): the full path of the member folder that really holds this sheet folder
+  const sheets = sheetsRoot(ctx, true);
+  const home = sheets === null ? null : await homeRootOf(sheets, rel);
+  const root = home !== null && home !== sheets ? boundRootPathInfo(home).path : sheetsRootPath(ctx);
   await revealPath({ folder: root === "" ? rel : explorerPathOf(root, rel), say: ctx.say });
 }
 
