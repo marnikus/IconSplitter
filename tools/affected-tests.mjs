@@ -155,7 +155,7 @@ const git = (args) => {
   }
 };
 
-/** The compare ref: --base, else the merge base with origin/main, else HEAD~1. */
+/** The compare ref: --base, else the merge base with origin/main, else HEAD~1. `--changed` = HEAD: only what is not committed yet. */
 function compareBase(argValue) {
   if (argValue !== undefined) {
     if (!REF_SHAPED.test(argValue)) return { base: null, why: `--base "${argValue}" is not a git ref` };
@@ -179,7 +179,7 @@ function main(argv) {
   const asJson = argv.includes("--json");
   const run = argv.includes("--run");
   const explicit = argValue("--files");
-  const { base, why } = compareBase(argValue("--base"));
+  const { base, why } = compareBase(argv.includes("--changed") ? "HEAD" : argValue("--base"));
   const changed = explicit !== undefined ? explicit.split(",").filter(Boolean).map(toPosix) : changedPaths(base);
   const repo = collectRepo();
   const out = base === null && explicit === undefined
@@ -199,7 +199,11 @@ function main(argv) {
     if (!out.all) for (const t of tests) console.log(`  run: ${t}`);
   }
   if (!run) return 0;
-  const done = spawnSync("npx", ["vitest", "run", ...tests], { cwd: ROOT, stdio: "inherit" });
+  if (tests.length === 0) { console.log("affected: nothing to run"); return 0; }
+  // vitest's own entry through this Node (2026-12-01): `npx` is a .cmd on Windows, which spawnSync cannot start
+  // without a shell — `--run` did nothing there. The complete suite is run with no list at all (no command-line limit to meet).
+  const done = spawnSync(process.execPath, [join(ROOT, "node_modules", "vitest", "vitest.mjs"), "run", ...(out.all ? [] : tests)], { cwd: ROOT, stdio: "inherit" });
+  if (done.error) console.error(`affected: vitest did not start — ${done.error.message}`);
   return done.status ?? 1;
 }
 

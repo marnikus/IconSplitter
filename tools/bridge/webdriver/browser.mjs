@@ -72,6 +72,11 @@ export function browserFix(naming) {
 
 /** The browser executable to launch, or an honest fix hint. */
 export function findBrowser(env, naming) {
+  // An explicit choice is never replaced by another browser (2026-12-01): a set override that does not exist is
+  // "not found" — it used to fall through to an installed Chrome, so on a machine that has one the tests that
+  // say "no browser" launched the real browser and waited 30 s each for their time-out.
+  const override = String(env[naming.browserEnv] ?? "").trim();
+  if (override !== "") return existsSync(override) ? { found: true, path: override } : { found: false, path: null, fix: browserFix(naming) };
   const candidates = absoluteCandidates(env, naming);
   const found = candidates.find((candidate) => existsSync(candidate))
     ?? fromPath(env, ["google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "microsoft-edge", "chrome", "msedge"]);

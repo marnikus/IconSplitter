@@ -13,9 +13,15 @@ export const GEOMETRY_TESTS: string[] = [
 ];
 
 /** Avoid Vitest 5's implicit single worker on 2 CPUs without oversubscribing low-memory hosts. */
+/**
+ * Up to 6 CPUs the cap stays 4 (measured on 2-vCPU hosts: more oversubscribes). A bigger machine gets up to 6,
+ * two cores left free (2026-12-01, 12 cores / 128 GiB: 4 workers 87 s; 6 workers 69–75 s with the same failures
+ * every run; 8 workers 61–101 s and timing tests started to fail — faster on a quiet run, not reliably).
+ */
 export function mainWorkerBudget(cpus = availableParallelism(), memoryBytes = totalmem()): number {
   const memorySlots = Math.floor(memoryBytes * 0.75 / (768 * 1024 ** 2));
-  return Math.max(1, Math.min(4, cpus, memorySlots));
+  const cap = cpus <= 6 ? 4 : Math.min(6, cpus - 2);
+  return Math.max(1, Math.min(cap, cpus, memorySlots));
 }
 
 export function harnessProjects() {

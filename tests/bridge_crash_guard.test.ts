@@ -13,6 +13,7 @@ import { afterEach, describe, expect, it } from "vitest";
 // @ts-expect-error — the helper's modules ship untyped to the app build
 import { createReplyReader } from "../tools/bridge/ftps/reply.mjs";
 import { installCrashGuards } from "../tools/bridge/guards.mjs";
+import { pathToFileURL } from "node:url";
 
 const SERVER = path.resolve("tools/bridge/server.mjs");
 const SUPERVISE = path.resolve("tools/bridge/supervise.mjs");
@@ -156,7 +157,8 @@ describe("a stray error is logged, not fatal", () => {
     const dir = tempDir("guard-live-");
     const script = path.join(dir, "worker.mjs");
     writeFileSync(script, [
-      `import { installCrashGuards } from ${JSON.stringify(path.resolve("tools/bridge/guards.mjs"))};`,
+      // a file URL: a Windows drive path ("D:\…") is not a module specifier (2026-12-01)
+      `import { installCrashGuards } from ${JSON.stringify(pathToFileURL(path.resolve("tools/bridge/guards.mjs")).href)};`,
       "installCrashGuards(process, { log: (line) => console.log(`guard: ${line}`) });",
       "Promise.reject(new Error('abandoned upload timer'));",
       "setTimeout(() => { console.log('alive'); }, 200);",

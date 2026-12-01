@@ -6,7 +6,11 @@ import { coveragePolicy, harnessProjects, mainWorkerBudget, NATIVE_TESTS, GEOMET
 describe('resource-aware, isolated harness policy', () => {
   it('uses both available sandbox CPUs, caps large hosts and respects memory/single-core limits', () => {
     expect(mainWorkerBudget(2, 4 * 1024 ** 3)).toBe(2);
-    expect(mainWorkerBudget(64, 64 * 1024 ** 3)).toBe(4);
+    expect(mainWorkerBudget(64, 64 * 1024 ** 3)).toBe(6); // a big machine: up to 6 (2026-12-01)
+    expect(mainWorkerBudget(12, 128 * 1024 ** 3)).toBe(6);
+    expect(mainWorkerBudget(8, 64 * 1024 ** 3)).toBe(6); // two cores left free
+    expect(mainWorkerBudget(4, 64 * 1024 ** 3)).toBe(4); // small hosts as before
+    expect(mainWorkerBudget(6, 64 * 1024 ** 3)).toBe(4);
     expect(mainWorkerBudget(8, 1024 ** 3)).toBe(1);
     expect(mainWorkerBudget(1, 4 * 1024 ** 3)).toBe(1);
     expect(mainWorkerBudget()).toBeGreaterThanOrEqual(1);

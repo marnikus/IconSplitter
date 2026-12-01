@@ -65,7 +65,8 @@ describe("Getty web remembered cookies", () => {
         expires: 1893456000, httpOnly: true, secure: true, sameSite: "Lax",
       }]);
       // Only the owner may read the session token.
-      expect(statSync(path.join(dir, SESSION_COOKIE_FILE)).mode & 0o777).toBe(0o600);
+      // POSIX permission bits; Windows has none to read back (its files answer 0o666 whatever was asked)
+      if (process.platform !== "win32") expect(statSync(path.join(dir, SESSION_COOKIE_FILE)).mode & 0o777).toBe(0o600);
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
