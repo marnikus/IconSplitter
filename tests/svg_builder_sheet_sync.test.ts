@@ -13,7 +13,7 @@ import { presetJsonOf } from "../src/lib/svgBuilder/presetjson";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 import {
   artboardFromMetaFile, artboardFromSheet, artboardSheetJson, fileState, metaFileJson, olderThanSave, parseFileSigs, sameArtboard, sameMetaFile, sigOf,
-  syncDecision, templateLookFromFile,
+  sheetFormCurrent, syncDecision, templateLookFromFile,
 } from "../src/lib/svgBuilder/sheetsync";
 
 const asset = (id: string, name: string) => ({ id, name, title: name, label: name, base: name, suffix: "_AI.svg" }) as unknown as BuilderIconAsset;
@@ -49,6 +49,21 @@ describe("fingerprints and file states", () => {
     expect(olderThanSave(Date.parse(saved) - 1000, saved)).toBe(false); // the disk's clock steps
     expect(olderThanSave(Date.parse(saved) + 5000, saved)).toBe(false);
     expect(olderThanSave(0, "not a date")).toBe(false);
+  });
+});
+
+describe("a sheet file in an older form (2026-12-01)", () => {
+  const withBig = (iconOrder?: string) => JSON.stringify({ ...(iconOrder ? { iconOrder } : {}), config: { grid: { merges: [{ col: 0, row: 0, pick: 0, strokeWidth: 0 }] } }, icons: ["Bowl"] });
+  it("on a grid with a big icon, only a list marked one-entry-per-grid-cell is the current form — the app writes its own older files again", () => {
+    expect(sheetFormCurrent(withBig("cells"))).toBe(true);
+    expect(sheetFormCurrent(withBig("drawn"))).toBe(false);
+    expect(sheetFormCurrent(withBig())).toBe(false);
+  });
+  it("without a big icon, or without an icon list, there is one form only", () => {
+    expect(sheetFormCurrent(JSON.stringify({ config: { grid: { merges: [] } }, icons: ["Bowl"] }))).toBe(true);
+    expect(sheetFormCurrent(JSON.stringify({ icons: ["Bowl"] }))).toBe(true);
+    expect(sheetFormCurrent(withBig().replace('"icons":["Bowl"]', '"x":1'))).toBe(true);
+    expect(sheetFormCurrent("{nope")).toBe(true);
   });
 });
 

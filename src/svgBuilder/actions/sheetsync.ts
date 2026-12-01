@@ -10,7 +10,7 @@
 import { probePath, type DirHandleLike } from "../../lib/fs";
 import type { FinalArtboard } from "../../lib/svgBuilder/artboards";
 import {
-  artboardFromSheet, artboardSheetJson, fileState, metaFileJson, olderThanSave, sameArtboard, sameLook, sameMetaFile, syncDecision,
+  artboardFromSheet, artboardSheetJson, fileState, metaFileJson, olderThanSave, sameArtboard, sameLook, sameMetaFile, sheetFormCurrent, syncDecision,
   templateLookFromFile, type SyncAction,
 } from "../../lib/svgBuilder/sheetsync";
 import type { SheetTemplate } from "../../lib/svgBuilder/templates";
@@ -82,7 +82,7 @@ function templateSpec(ctx: BuilderActionContext, t: SheetTemplate, folder: strin
 function sheetSpec(ctx: BuilderActionContext, a: FinalArtboard, t: SheetTemplate, folder: string): FileSpec {
   return {
     path: `${folder}/sheet.json`, writeMissing: true,
-    same: (text) => { const read = artboardFromSheet(a, t, text, ctx.assets); return read !== null && sameArtboard(read.artboard, a, t); },
+    same: (text) => { const read = artboardFromSheet(a, t, text, ctx.assets); return read !== null && sameArtboard(read.artboard, a, t) && sheetFormCurrent(text); },
     next: () => jsonText(artboardSheetJson(a, t, { assets: ctx.assets, seed: ctx.model.seed, recipe: ctx.model.recipe })),
     legacyStale: () => true,
   };

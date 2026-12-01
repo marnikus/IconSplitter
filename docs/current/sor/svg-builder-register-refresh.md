@@ -92,3 +92,26 @@ merged one: shifted, three icons cut, empty cells elsewhere.
 template's before the file is read, so the icon list is always read for the
 grid it will be drawn on. Test: `svg_builder_icons_by_cell`, "a sheet.json
 that drops its template's big icon".
+
+## Every layout simulated (2026-12-01)
+
+`tests/svg_builder_icon_lists_sim.test.ts` runs 1,848 grids (2–8 columns ×
+2–5 rows; no big icon, one at every position with every pick, two to four at
+once, merges the grid ignores) × 10 sheets each (full, random gaps, gaps
+chosen to confuse), with its own model of the grid. Guaranteed:
+
+- what the app saves reads back exactly, any gaps, any layout;
+- a FULL sheet reads right per grid cell, per grid cell with filler icons
+  under big icons, and per drawn cell, under every `iconOrder` mark;
+- a by-cell list with gaps reads right when marked `"cells"`, or at full
+  length when a big icon holds an icon;
+- read against a template → saved → read again is stable, whatever merges the
+  file carries.
+
+Not decidable: a per-DRAWN-cell list whose gaps sit exactly where a by-cell
+list is empty (1,843 of 18,480, almost all built on purpose). The app never
+writes that form, and `sheetFormCurrent` makes sync write the app's own older
+merged-grid files again in the by-cell form (copy kept first).
+
+Found by the simulation: an entry that is no reference (a number, a list) was
+skipped and moved every later icon one cell; it is an empty cell now.

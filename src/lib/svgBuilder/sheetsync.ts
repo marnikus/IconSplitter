@@ -113,6 +113,18 @@ function withTemplateMerges(text: string, template: SheetTemplate): string {
   return JSON.stringify({ ...raw, config: { ...raw.config, grid: { ...raw.config.grid, merges: template.config.grid.merges } } });
 }
 
+/**
+ * False for a sheet.json on a grid with big icons whose icon list is not marked one-entry-per-grid-cell: the older
+ * forms can be misread when their gaps fall where a by-cell list is empty, so the app writes its own such files
+ * again in the current form (2026-12-01). One form only without a big icon or without an icon list.
+ */
+export function sheetFormCurrent(text: string): boolean {
+  const raw = parseJson(text);
+  if (!isRecord(raw) || !Array.isArray(raw.icons) || !isRecord(raw.config) || !isRecord(raw.config.grid)) return true;
+  const merges = raw.config.grid.merges;
+  return !Array.isArray(merges) || merges.length === 0 || raw.iconOrder === "cells";
+}
+
 /** Icons listed beyond the grid's drawn cells. */
 function overflowOf(placed: readonly string[] | null, grid: SheetConfig["grid"]): number {
   return placed === null ? 0 : placed.slice(visiblePositions(grid).length).filter((id) => !isEmptySlot(id)).length;

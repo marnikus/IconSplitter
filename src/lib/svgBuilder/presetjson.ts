@@ -113,8 +113,8 @@ export function resolveIcons(refs: readonly unknown[], assets: readonly BuilderI
   const seen = new Set<string>();
   const unresolved: string[] = [];
   for (const raw of refs) {
-    const ref = asRef(raw);
-    if (ref === undefined) continue;
+    // an entry that is no reference (a number, a list) is an empty cell: skipping it moved every later icon one cell (2026-12-01)
+    const ref = asRef(raw) ?? null;
     const hit = ref === null ? undefined : findIcon(ref, assets);
     if (ref !== null && hit === undefined) unresolved.push(refText(ref));
     const id = hit?.id ?? ownId(ref);
