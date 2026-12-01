@@ -102,6 +102,17 @@ export function acceptedWhenValid(m: SheetMetadata | null): SheetMetadata | null
 /** `overflow`: icons the file lists beyond the sheet's drawn cells — they are on no cell (2026-12-01). */
 export interface SheetRead { artboard: FinalArtboard; unresolved: string[]; overflow: number }
 
+/**
+ * The file's text with its grid's big icons set to the TEMPLATE's (2026-12-01). Big icons belong to the template:
+ * an artboard cannot hold its own (the override is never stored). A file that dropped or moved them was read for
+ * that other grid and then drawn on the template's — icons shifted, some cut, empty cells elsewhere.
+ */
+function withTemplateMerges(text: string, template: SheetTemplate): string {
+  const raw = parseJson(text);
+  if (!isRecord(raw) || !isRecord(raw.config) || !isRecord(raw.config.grid)) return text;
+  return JSON.stringify({ ...raw, config: { ...raw.config, grid: { ...raw.config.grid, merges: template.config.grid.merges } } });
+}
+
 /** Icons listed beyond the grid's drawn cells. */
 function overflowOf(placed: readonly string[] | null, grid: SheetConfig["grid"]): number {
   return placed === null ? 0 : placed.slice(visiblePositions(grid).length).filter((id) => !isEmptySlot(id)).length;
@@ -109,7 +120,7 @@ function overflowOf(placed: readonly string[] | null, grid: SheetConfig["grid"])
 
 /** An edited sheet.json onto its artboard: words, hero, captions, icons by name, locks, look changes (against `template`), metadata; null when unreadable. */
 export function artboardFromSheet(a: FinalArtboard, template: SheetTemplate, text: string, assets: readonly BuilderIconAsset[]): SheetRead | null {
-  const read = readPresetJson(text, artboardConfig(template, a), assets);
+  const read = readPresetJson(withTemplateMerges(text, template), artboardConfig(template, a), assets);
   if (!read.ok) return null;
   const raw = parseJson(text);
   const rawUpload = isRecord(raw) && typeof raw.uploadName === "string" ? (sanitizeUploadName(raw.uploadName) || undefined) : a.uploadName;

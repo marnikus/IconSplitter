@@ -81,3 +81,14 @@ are the same." Two causes, both closed; tests in `svg_builder_register_sync`
   before every write over a different text; the stage (`actions/sheetjson.ts`)
   before replacing any text it did not itself write last. No good copy: the
   file is left, and sync says so.
+
+## Big icons are the template's (2026-12-01)
+
+The user's file was refilled with 21 icons and `"merges": []`. An artboard
+cannot hold its own big icons (`parseOverrides` keeps plain values only), so
+the list was read for a plain 7 × 3 grid and then drawn on the template's
+merged one: shifted, three icons cut, empty cells elsewhere.
+`sheetsync.withTemplateMerges` now sets the file's `config.grid.merges` to the
+template's before the file is read, so the icon list is always read for the
+grid it will be drawn on. Test: `svg_builder_icons_by_cell`, "a sheet.json
+that drops its template's big icon".
