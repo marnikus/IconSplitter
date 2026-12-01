@@ -337,7 +337,7 @@ describe("a merged-cell template and an edited sheet.json (2026-12-01)", () => {
     expect(realIcons(made().placedIds)).toHaveLength(9);
     expect(made().placedIds!.slice(0, 9)).toEqual(ids.slice(0, 9)); // the first drawn cell holds the first icon — nothing empty in front
     await settle(1500);
-    expect(jsonAt(`${a1.folder}/sheet.json`)!.iconOrder).toBe("drawn"); // the app's own copy says its form
+    expect(jsonAt(`${a1.folder}/sheet.json`)!.iconOrder).toBe("cells"); // the app's own copy says its form
     expect(named(`${a1.folder}/sheet.json`).filter((x) => x !== null)).toHaveLength(9);
   });
 

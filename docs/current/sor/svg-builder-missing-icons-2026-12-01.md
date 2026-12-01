@@ -37,13 +37,19 @@ Reading both forms was fixed in commit `7019bea6` (`iconorder.ts`). The two
 sheets were already saved in the shifted state; the later build then wrote that
 state back with `"iconOrder": "drawn"`, which keeps it as it is.
 
+## Second cut, 02:24 — the mark was trusted
+
+The file was filled again (18 icons, by cell) but kept the app's
+`"iconOrder": "drawn"`. The app believed the mark, cut the list at 18 entries
+and saved it: 15 icons again. Fixed the same day: the list decides its form
+before the mark does, and the app writes the by-cell form itself
+(`svg-builder-register-refresh.md`).
+
 ## What is still open
 
-- **The two sheets.** Their files still hold the shifted list. Changing
-  `"iconOrder"` to `"cells"` in each file and pressing Register reads them as
-  written per cell: the 15 icons return to their cells and the big icon is the
-  right one. The three icons of the last cells are not in any file and must be
-  added again.
+- **The two sheets.** Their files hold the cut list. They now open with the 15
+  icons in their own cells and the right big icon; the last three cells are
+  empty. Those three icons are in no file and must be added again.
 - **Silent drop.** A list longer than the sheet's drawn cells is cut without a
   message. Register should say how many icons did not fit.
 - **Overwrite after reading.** Register rewrites a file it has just read in the

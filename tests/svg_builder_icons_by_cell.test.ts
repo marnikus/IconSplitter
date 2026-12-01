@@ -42,15 +42,40 @@ describe("icons listed one per grid cell, null under the big icon", () => {
   it("`iconOrder` says it outright, whatever the list looks like", () => {
     const filled = Array.from({ length: 21 }, (_, pos) => ({ id: `i${pos}` })); // someone filled the hidden cells too
     expect(read({ iconOrder: "cells", icons: filled }).slice(0, 3)).toEqual(["i2", "i3", "i4"]);
-    expect(read({ iconOrder: "drawn", icons: byCell.slice(0, 18) }).slice(2, 4)).toEqual(["i2", "i3"]); // as written: drawn cells, two empty first
+    expect(read({ iconOrder: "drawn", icons: [null, null, { id: "i2" }, { id: "i3" }] }).slice(2, 4)).toEqual(["i2", "i3"]); // drawn cells, two empty first: no icon at the big icon's own cell
+  });
+
+  // 2026-12-01, the user's second try: another tool filled the app's own file (which said "drawn") with 21 by-cell
+  // entries and kept the mark. The app believed the mark, cut the list at 18 and saved the cut list back.
+  it("a by-cell list that still carries the app's old \"drawn\" mark is read by cell — all 18 icons, none cut", () => {
+    const ids = read({ iconOrder: "drawn", icons: byCell });
+    expect(real(ids)).toHaveLength(18);
+    expect(ids.slice(0, 3)).toEqual(["i2", "i3", "i4"]);
+    expect(ids[17]).toBe("i20");
+  });
+
+  it("the other way round: 18 icons listed one per DRAWN cell in a file that says \"cells\" — an icon stands where a by-cell list must be empty, so it is drawn", () => {
+    const drawn = Array.from({ length: 18 }, (_, k) => ({ id: `i${k}` }));
+    const ids = read({ iconOrder: "cells", icons: drawn });
+    expect(real(ids)).toHaveLength(18);
+    expect(ids.slice(0, 2)).toEqual(["i0", "i1"]);
+  });
+
+  it("the file the cut left behind (18 entries, null at 0, 1, 8, marked \"drawn\") opens with its 15 icons in their own cells", () => {
+    const ids = read({ iconOrder: "drawn", icons: byCell.slice(0, 18) });
+    expect(ids.slice(0, 15)).toEqual(["i2", "i3", "i4", "i5", "i6", "i7", "i9", "i10", "i11", "i12", "i13", "i14", "i15", "i16", "i17"]);
   });
 });
 
 describe("what the app writes", () => {
-  it("is marked as drawn cells and reads back exactly — also with empty cells where a by-cell list would have its nulls", () => {
+  it("is one entry per GRID cell, marked so, and reads back exactly — an edit that keeps the mark keeps the form", () => {
     const placed = ["~empty:0", "~empty:1", "i2", "i3", "i4", "i5", "i6", "i7", "~empty:2", "i9"];
     const json = presetJsonOf({ name: "S", config: MERGED, placedIds: placed, lockedIds: [], seed: 1, recipe: DEFAULT_SELECTION_RECIPE, metadata: null, assets: ASSETS });
-    expect(json.iconOrder).toBe("drawn");
+    expect(json.iconOrder).toBe("cells");
+    const icons = json.icons as ({ id: string } | null)[];
+    expect([icons[0], icons[1], icons[8]]).toEqual([null, null, null]); // under the big icon
+    expect(icons[7]?.id).toBe("i5"); // the big icon, at the cell that gives it
+    expect(icons[4]?.id).toBe("i2"); // the third drawn cell is grid cell 4
     const back = read(json);
     expect(back.map((id) => (isEmptySlot(id) ? "" : id))).toEqual(placed.map((id) => (isEmptySlot(id) ? "" : id)));
   });

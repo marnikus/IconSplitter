@@ -38,13 +38,20 @@ counted in the toast.
 
 `lib/svgBuilder/iconorder.ts`, test `svg_builder_icons_by_cell`. On a grid
 with a big 2 × 2 icon a `sheet.json` may list its icons one per DRAWN cell
-(`"iconOrder": "drawn"`, what the app writes) or one per GRID cell with null
-under the big icon and the big icon at the cell its merge's `pick` names
-(`"iconOrder": "cells"`). Without `iconOrder`, a list that is null (or ends)
-at every cell under a big icon, with an icon at the big icon's own cell, is
-read by cell. Before, every list was read as drawn cells: a by-cell list
-shifted by three per big icon — empty cells at the start, the last icons
-dropped (the user's 7 × 3 sheets: entries 0, 1 and 8 empty).
+or one per GRID cell with null under the big icon and the big icon at the cell
+its merge's `pick` names. The app writes the by-cell form, marked
+`"iconOrder": "cells"`. The mark is not proof — tools keep it and write the
+other form — so `iconOrderOf` asks the list first:
+
+1. more entries than drawn cells: by cell;
+2. an icon at a cell under a big icon: drawn;
+3. null (or ended) at every such cell, an icon at a big icon's own cell: by cell;
+4. otherwise the mark, default drawn.
+
+Before, every list was read as drawn cells: a by-cell list shifted by three
+per big icon — empty cells first, the last icons dropped (the user's 7 × 3
+sheets: entries 0, 1 and 8 empty). A first fix trusted `"drawn"`; a tool then
+wrote 21 by-cell entries under that mark and three icons were cut again.
 
 ## Export name the folder can write
 
