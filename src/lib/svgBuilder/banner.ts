@@ -17,6 +17,7 @@ export { applyCase };
 import { attr, round, textWidth } from "./markup";
 import { bannerGround } from "./bannerline";
 import type { Rect, SheetConfig } from "./types";
+import { widthFitted } from "./bannerwidth";
 
 type Banner = SheetConfig["banner"];
 /** Draws the hero icon centred in a square; returns "" when no hero artwork is available. */
@@ -38,7 +39,8 @@ export function bannerMarkup(input: BannerArgs): string {
   const side = banner.position === "left" || banner.position === "right";
   // a Line banner lays out like a Solid one, on the canvas colour (its rule and hero ring mix with it)
   const look = banner.style === "line" ? { ...banner, background: a.canvas ?? banner.background } : banner;
-  const laid: Laid = { ...a, banner: look, frame: box, box: inset(box, banner.textPadding) };
+  // every line stays inside the banner's sides: a text too wide is drawn at the largest size that fits (bannerwidth.ts, 2026-12-01)
+  const laid: Laid = widthFitted({ ...a, banner: look, frame: box, box: inset(box, banner.textPadding) }, side);
   const body = banner.style === "split" ? (side ? splitSide(laid) : splitEdge(laid)) : (side ? solidSide(laid) : solidEdge(laid));
   return `<g data-banner="true">${bannerGround(box, banner)}${body}</g>`;
 }
@@ -112,7 +114,7 @@ export function spreadInkBoxes(config: SheetConfig, layout: { banner: Rect | nul
   const raw = config.banner;
   if (layout.banner === null || !canRebalance(raw) || !(raw.edgeSpread || raw.autoRebalance)) return null;
   const banner = raw.autoRebalance ? { ...raw, ...rebalancedBanner(raw) } : raw;
-  const laid: Laid = { banner, box: inset(layout.banner, banner.textPadding), frame: layout.banner, artboardWidth: config.artboard.width, title: banner.title, subtitle: banner.subtitle, hero: () => "" };
+  const laid: Laid = widthFitted({ banner, box: inset(layout.banner, banner.textPadding), frame: layout.banner, artboardWidth: config.artboard.width, title: banner.title, subtitle: banner.subtitle, hero: () => "" }, isColumn(banner));
   if (isColumn(banner)) return columnInkBoxes(laid);
   const g = spreadGeometry(laid);
   const title = inkRect(g.inkStart, g.titleTop, g.banner.titleSize, g.fit.title);

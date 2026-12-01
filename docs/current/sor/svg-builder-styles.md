@@ -58,3 +58,7 @@ old shared `coloredStroke / coloredFill / coloredStrokeWidth` (configs saved
 before); once edited it has its own. The banner icon keeps its ink and pen on
 strokes and its style's own fill. Saved per-style values are validated on read
 (style names only, hex colours, widths in range).
+
+## Banner text stays inside the banner (2026-12-01)
+
+`lib/svgBuilder/bannerwidth.ts` `widthFitted`, test `svg_builder_banner_width`. Wrapping breaks between words, so one long word in a narrow banner was drawn wider than the banner. Before layout (the drawing and the ▦ Guides alike) the title and the subtitle each keep the user's size or, when their widest line would not fit, get the LARGEST whole size whose widest line fits the banner's text box less a side padding (5 % of its width, at least 8 px) — never bigger than the user's size, never below the size range. The wrap is asked again at every size tried. The stored `titleSize` / `subtitleSize` are not changed: widening the banner draws the text at the user's size again. Fits are cached by their inputs.
