@@ -86,6 +86,7 @@ function reportOf(plan: RegisterPlan, kept: string | null): string {
     ...(added.templates + added.artboards > 0 ? [`Registered ${added.templates} template(s) and ${added.artboards} artboard(s) found in ${SHEETS_DIR}`] : []),
     ...(updated.templates.length + updated.artboards.length > 0 ? [`updated ${updated.templates.length} template(s) and ${updated.artboards.length} artboard(s) from their edited files`] : []),
     ...(plan.unresolved > 0 ? [`${plan.unresolved} icon name(s) not in the library — those cells stay empty`] : []),
+    ...(plan.unreadable.length > 0 ? [`${plan.unreadable.length} edited file(s) are not valid JSON and were not read: ${plan.unreadable.slice(0, 3).join(", ")}${plan.unreadable.length > 3 ? " …" : ""}`] : []),
     ...(kept !== null ? [`“${kept}” on the stage keeps your unsaved edits — ↺ Reset shows its files' version`] : []),
   ].join(" · ");
 }
@@ -93,14 +94,15 @@ function reportOf(plan: RegisterPlan, kept: string | null): string {
 function applyPlan(get: Get, before: BuilderActionContext, plan: RegisterPlan, quiet: boolean): void {
   const changes = plan.added.templates + plan.added.artboards + plan.updated.templates.length + plan.updated.artboards.length;
   if (changes === 0) {
-    if (!quiet) get().say("Nothing new or changed — every template and artboard folder matches its files");
+    if (plan.unreadable.length > 0) get().say(reportOf(plan, null), true);
+    else if (!quiet) get().say("Nothing new or changed — every template and artboard folder matches its files");
     return;
   }
   before.dispatch({ templates: plan.templates, artboards: plan.artboards });
   saveTemplates(plan.templates);
   saveArtboards(plan.artboards);
   const kept = followOnStage(before, plan);
-  get().say(reportOf(plan, kept), plan.unresolved > 0 || kept !== null);
+  get().say(reportOf(plan, kept), plan.unresolved > 0 || plan.unreadable.length > 0 || kept !== null);
 }
 
 async function registerNow(get: Get, quiet: boolean): Promise<void> {
@@ -112,8 +114,11 @@ async function registerNow(get: Get, quiet: boolean): Promise<void> {
   }
   const found = await findSheetFolders(root);
   const before = get();
+  // the CHECKED templates are read again from their files whatever the app believes it wrote (2026-12-01): the click's refresh
+  const checked = new Set(before.model.templateSel.checked);
+  const force = quiet ? undefined : new Set(before.model.templates.filter((t) => checked.has(t.id) && typeof t.folder === "string").map((t) => t.folder as string));
   const plan = registerPlan({ found, templates: before.model.templates, artboards: before.model.artboards, assets: before.assets,
-    now: new Date().toISOString(), newId: uid, sig: knownSig });
+    now: new Date().toISOString(), newId: uid, sig: knownSig, ...(force !== undefined && force.size > 0 ? { force } : {}) });
   for (const [path, text] of plan.adopt) rememberSig(path, text);
   applyPlan(get, before, plan, quiet);
   await syncSheetFilesNow(get, "all");

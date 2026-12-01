@@ -80,9 +80,19 @@ function findIcon(ref: Exclude<IconRef, null>, assets: readonly BuilderIconAsset
   ];
   for (const test of tries) {
     const hit = assets.find(test);
-    if (hit !== undefined) return hit;
+    if (hit !== undefined) return named(r, hit, assets);
   }
   return undefined;
+}
+
+/**
+ * A person edits the NAME and leaves the old id beside it (2026-12-01): when the entry's name is another
+ * icon's name, that icon is meant — the stale id no longer decides. A name that matches nothing changes nothing.
+ */
+function named(r: { name?: string; id?: string }, hit: BuilderIconAsset, assets: readonly BuilderIconAsset[]): BuilderIconAsset {
+  const want = norm(r.name);
+  if (want === "" || r.id !== hit.id || norm(iconWord(hit)) === want || norm(hit.name) === want) return hit;
+  return assets.find((a) => norm(a.name) === want || norm(iconWord(a)) === want) ?? hit;
 }
 
 function refText(ref: Exclude<IconRef, null>): string {

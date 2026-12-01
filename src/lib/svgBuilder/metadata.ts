@@ -102,6 +102,23 @@ export function editSheetMetadata(current: SheetMetadata | null, patch: Partial<
   return { ...base, ...patch, state };
 }
 
+/**
+ * ✓ Accept metadata for a selection (2026-12-01): every listed artboard's metadata that is not accepted yet and
+ * passes validation becomes accepted; an invalid one is left as it is and counted; none / accepted ones are skipped.
+ */
+export function acceptAllValid<T extends { id: string; metadata: SheetMetadata | null }>(artboards: readonly T[], ids: readonly string[]): { artboards: T[]; accepted: number; invalid: number } {
+  const want = new Set(ids);
+  let accepted = 0, invalid = 0;
+  const next = artboards.map((a) => {
+    if (!want.has(a.id) || a.metadata === null || a.metadata.state === "accepted") return a;
+    const done = acceptSheetMetadata(a.metadata);
+    if (done.state !== "accepted") { invalid += 1; return a; }
+    accepted += 1;
+    return { ...a, metadata: done };
+  });
+  return { artboards: next, accepted, invalid };
+}
+
 /** Accept: re-validated; "accepted", or "invalid" with the exact rule violations. */
 export function acceptSheetMetadata(fields: SheetMetadataFields): SheetMetadata {
   const clean = cleanSheetMetadata(fields);

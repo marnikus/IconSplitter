@@ -9,7 +9,7 @@ import { fnv1a32 } from "../pairing";
 import { sanitizeUploadName } from "../upload/uploadname";
 import { artboardConfig, type FinalArtboard } from "./artboards";
 import { overridesOf } from "./lookoverrides";
-import { cleanSheetMetadata, editSheetMetadata, emptySheetMetadata } from "./metadata";
+import { acceptSheetMetadata, cleanSheetMetadata, editSheetMetadata, emptySheetMetadata } from "./metadata";
 import { presetJsonOf, readPresetJson } from "./presetjson";
 import { isEmptySlot } from "./slots";
 import { lookOf, type SheetTemplate } from "./templates";
@@ -85,7 +85,17 @@ function editedMetadata(current: SheetMetadata | null, raw: unknown): SheetMetad
   if (sameFields(current, raw)) return current;
   const fields = cleanSheetMetadata(raw);
   if (fields.title === "" && fields.description === "" && fields.tags.length === 0) return null;
-  return editSheetMetadata(current, fields);
+  return acceptedWhenValid(editSheetMetadata(current, fields));
+}
+
+/**
+ * Metadata that arrived in a FILE (2026-12-01, user): words written outside the app that pass validation are
+ * accepted as they arrive — no ✓ Accept click; invalid ones stay as they were read (a draft / an edit to fix).
+ */
+export function acceptedWhenValid(m: SheetMetadata | null): SheetMetadata | null {
+  if (m === null || m.state === "accepted") return m;
+  const accepted = acceptSheetMetadata(m);
+  return accepted.state === "accepted" ? accepted : m;
 }
 
 export interface SheetRead { artboard: FinalArtboard; unresolved: string[] }

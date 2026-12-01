@@ -205,6 +205,8 @@ export interface BuilderActions {
   /** An artboard row's metadata editor (2026-11-15): edit its fields, ✓ Accept re-validates; saved into that artboard. */
   editArtboardMetadata: (id: string, patch: Partial<SheetMetadataFields>) => void;
   acceptArtboardMetadata: (id: string) => void;
+  /** ✓ Accept metadata (2026-12-01): every valid draft of the checked artboards (else of the checked templates, else the open one). */
+  acceptSelectedMetadata: () => void;
   /** Upload file naming (`workName` stays; exported files use `uploadName`). */
   setArtboardUploadName: (id: string, next: string | null) => void;
   renameArtboardsForUpload: (ids: readonly string[]) => void;

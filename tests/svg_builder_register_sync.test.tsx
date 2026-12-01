@@ -242,3 +242,54 @@ describe("🗂 Register reads back files edited outside the app (2026-11-22)", (
     expect(jsonAt(`${t1.folder}/template.json`)!.config.banner.background).not.toBe("#00FF00");
   });
 });
+
+// 2026-12-01 (user): an artboard folder ADDED outside the app is registered, a later small edit of its files
+// is read by the next Register, it exports without an error, and its valid metadata is accepted as it arrives.
+describe("an artboard folder added outside the app (2026-12-01)", () => {
+  const META = { title: "Asian noodle soup bowl icon set", description: "Healthy enjoyment of hot meals. Bowls contain noodles steam and chopsticks",
+    tags: ["icon", "pictogram", "vector", "stroke", "line", "editable", "web", "noodles", "bowl", "steam", "soup"] };
+
+  /** A person copies an artboard folder in Explorer and edits the copy. */
+  function copyArtboardFolder(from: string, name: string, edit: (sheet: Record<string, any>) => void): string {
+    const parent = dirAt(from.slice(0, from.lastIndexOf("/")))!;
+    const made = new FakeDir(name);
+    parent.children.set(name, made);
+    const sheet = JSON.parse(fileAt(`${from}/sheet.json`)!.text) as Record<string, any>;
+    edit(sheet);
+    const put = (file: string, value: unknown) => { const t = `${JSON.stringify(value, null, 2)}\n`; made.children.set(file, new FakeFile(file, t.length, Date.now() + 60_000, t)); };
+    put("sheet.json", sheet);
+    put("metadata.json", META);
+    return `${from.slice(0, from.lastIndexOf("/"))}/${name}`;
+  }
+
+  it("is registered with its valid metadata ACCEPTED; a later small edit is read by the next Register; it exports", async () => {
+    await openLibrary();
+    const t1 = await saveTemplate();
+    const a1 = await addArtboard(t1.id);
+    const folder = copyArtboardFolder(a1.folder, "artboard_09_by_hand", (s) => { s.config.banner.title = "BY HAND"; });
+    await register();
+    await waitUntil(() => savedArtboards().length === 2, "the hand-made artboard is registered");
+    const made = () => savedArtboards().find((a) => a.folder === folder)!;
+    expect(made().title).toBe("BY HAND");
+    expect(made().metadata).toMatchObject({ title: META.title, state: "accepted" }); // valid metadata written outside the app: accepted as it arrives
+
+    editJson(`${folder}/sheet.json`, (raw) => { raw.config.banner.title = "BY HAND 2"; });
+    await register();
+    await waitUntil(() => made().title === "BY HAND 2", "the small edit is read back");
+
+    editJson(`${folder}/metadata.json`, (raw) => { raw.title = "Asian noodle soup bowl icon collection"; });
+    await register();
+    await waitUntil(() => made().metadata?.title === "Asian noodle soup bowl icon collection", "the edited metadata is read back");
+    expect(made().metadata?.state).toBe("accepted");
+
+    // ✓ Accept metadata works on the checked artboards: a draft edited in the app is accepted in one click
+    await click(`builder-artboard-check-${made().id}`);
+    expect(q("builder-accept-metadata")).not.toBeNull();
+    await click("builder-accept-metadata");
+    expect(text("builder-toast")).toMatch(/No draft to accept|accepted on/);
+    await click("builder-export-selected");
+    await waitUntil(() => dirAt(`${folder}/export`) !== undefined && [...dirAt(`${folder}/export`)!.children.keys()].some((n) => n.endsWith(".svg")), "exported into its own folder");
+    // this DOM has no canvas, so the PNG is the one file it cannot make; nothing else may be reported
+    expect(text("builder-toast").replace(/[^—]*: PNG: No canvas context for PNG export/g, "")).not.toMatch(/could not|not be found|error|JPEG|EPS|SVG:/i);
+  });
+});

@@ -80,7 +80,7 @@ describe("what an edited file means", () => {
     expect(artboardFromSheet(board, tpl, sheetOf(board), assets)!.artboard.overrides).toEqual({});
   });
 
-  it("metadata: an edit of accepted metadata is 'edited' until Accept; the same words keep it as it is; cleared fields = none", () => {
+  it("metadata: a VALID edit from a file is accepted as it arrives (2026-12-01), an invalid one stays an edit; the same words keep it; cleared fields = none", () => {
     const tags = ["icon", "pictogram", "vector", "stroke", "line", "editable", "web", "kitchen", "cooking", "recipe"];
     const fields = { title: "Kitchen line icons for cooking apps", description: "Simple outline kitchen icons for recipe and cooking apps", tags };
     const accepted = { ...board, metadata: acceptSheetMetadata(fields) };
@@ -88,11 +88,13 @@ describe("what an edited file means", () => {
     const same = artboardFromMetaFile(accepted, JSON.stringify({ state: "accepted", ...fields }))!;
     expect(same.metadata).toBe(accepted.metadata);
     const edited = artboardFromMetaFile(accepted, JSON.stringify({ state: "accepted", ...fields, title: "Kitchen outline icons for cooking apps" }))!;
-    expect(edited.metadata).toMatchObject({ title: "Kitchen outline icons for cooking apps", state: "edited" });
+    expect(edited.metadata).toMatchObject({ title: "Kitchen outline icons for cooking apps", state: "accepted" });
+    const broken = artboardFromMetaFile(accepted, JSON.stringify({ ...fields, title: "x" }))!; // fails validation: waits for the user
+    expect(broken.metadata).toMatchObject({ title: "X", state: "edited" });
     expect(artboardFromMetaFile(accepted, JSON.stringify({ title: "", description: "", tags: [] }))!.metadata).toBeNull();
     expect(artboardFromMetaFile(accepted, "[1]")).toBeNull();
     const merged = metaFileJson(JSON.stringify({ v: 1, at: "then", prompt: "P", model: "M", artboardTitle: "AI title", title: "old" }), edited.metadata);
-    expect(merged).toMatchObject({ v: 1, at: "then", prompt: "P", model: "M", artboardTitle: "AI title", title: "Kitchen outline icons for cooking apps", state: "edited" });
+    expect(merged).toMatchObject({ v: 1, at: "then", prompt: "P", model: "M", artboardTitle: "AI title", title: "Kitchen outline icons for cooking apps", state: "accepted" });
     expect(metaFileJson(null, null)).toMatchObject({ state: "empty", title: "", description: "", tags: [] });
     // the file already says what the app holds only with the same words AND state
     expect(sameMetaFile(JSON.stringify(metaFileJson(null, accepted.metadata)), accepted.metadata)).toBe(true);
