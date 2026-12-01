@@ -10,7 +10,7 @@
 import { describe, expect, it } from "vitest";
 import { artboardConfig, newArtboard } from "../src/lib/svgBuilder/artboards";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
-import { artboardFromSheet } from "../src/lib/svgBuilder/sheetsync";
+import { artboardFromSheet, artboardSheetJson, sameArtboard } from "../src/lib/svgBuilder/sheetsync";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { presetJsonOf, readPresetJson } from "../src/lib/svgBuilder/presetjson";
 import { DEFAULT_SELECTION_RECIPE } from "../src/lib/svgBuilder/selection";
@@ -109,4 +109,43 @@ describe("a sheet.json that drops its template's big icon", () => {
     const read = artboardFromSheet(board, tpl, file([{ col: 3, row: 0, pick: 0, strokeWidth: 2 }]), ASSETS)!;
     expect(read.artboard.placedIds.slice(0, 6)).toEqual(["i2", "i3", "i4", "i5", "i6", "i7"]);
   });
+});
+
+// 2026-12-01 (user): "make sure this 18 icon sheet with merge will be resaved correct — all 18 icons preserved, the
+// big icon as well, no empty cell in the final." The user's INFRASTRUCTURE WORKS file as pasted: 21 entries one per
+// grid cell, null at 0, 1 and 8, still marked "drawn", the last three icons by id only.
+describe("the user's 18-icon sheet with a big icon, read and saved again", () => {
+  const IDS = ["pair_40c30e01", "pair_d617ad1b", "pair_24016fab", "pair_7b31f055", "pair_d1f0575d", "pair_99383253", "pair_071c05b6", "pair_78a981bf", "pair_c8be2381",
+    "pair_977c2b77", "pair_b6f95685", "pair_773669fe", "pair_e988339d", "pair_ef6ec7e9", "pair_6a6abba0", "pair_7ed2eed1", "pair_beeba06f", "pair_62730f11"];
+  const cellsOf = () => { const rest = [...IDS]; return Array.from({ length: 21 }, (_, pos) => ([0, 1, 8].includes(pos) ? null : (rest.length > 3 ? { name: `n-${rest[0]}`, id: rest.shift()! } : { id: rest.shift()! }))); };
+  const userFile = () => JSON.stringify({ format: "iconsplitter-sheet-preset", version: 2, name: "INFRASTRUCTURE WORKS",
+    config: { grid: { columns: 7, rows: 3, merges: [{ col: 0, row: 0, pick: 2, strokeWidth: 5 }] } }, iconOrder: "drawn", icons: cellsOf(), lockedIcons: [] });
+  const tpl = newTemplate(parseSheetConfig(MERGED), [], "2026-12-01T00:00:00.000Z", "tpl-u");
+  const board = newArtboard(tpl, [], { now: "t", id: "art-u", placedIds: [] });
+  const library = (known: readonly string[]) => known.map((id) => ({ ...asset(id), name: `n-${id}` }) as BuilderIconAsset);
+  const save = (a: typeof board, assets: readonly BuilderIconAsset[]) => artboardSheetJson(a, tpl, { assets, seed: 2841, recipe: DEFAULT_SELECTION_RECIPE });
+
+  for (const [what, known] of [["every icon in the library", IDS], ["the last three icons not in the library right now", IDS.slice(0, 15)]] as const) {
+    it(`${what}: 18 icons on 18 drawn cells, the big icon its own, no empty cell — and the saved file reads back the same`, () => {
+      const assets = library(known);
+      const read = artboardFromSheet(board, tpl, userFile(), assets)!;
+      expect(read.artboard.placedIds).toEqual(IDS); // in order: five of row one, the big icon (cell 7), then the rest
+      expect(read.artboard.placedIds[5]).toBe("pair_99383253"); // download-icon-14 at the big icon's cell
+      expect(read.overflow).toBe(0);
+      expect(artboardConfig(tpl, read.artboard).grid.merges).toEqual([{ col: 0, row: 0, pick: 2, strokeWidth: 5 }]);
+
+      const saved = save(read.artboard, assets) as { iconOrder: string; icons: ({ id: string } | null)[]; config: SheetConfig };
+      expect(saved.iconOrder).toBe("cells");
+      expect(saved.config.grid.merges).toHaveLength(1);
+      expect(saved.icons).toHaveLength(21);
+      expect(saved.icons.map((x, pos) => (x === null ? pos : null)).filter((x) => x !== null)).toEqual([0, 1, 8]); // empty only under the big icon
+      expect(saved.icons.filter((x) => x !== null).map((x) => x!.id)).toEqual(IDS);
+      expect(saved.icons[7]?.id).toBe("pair_99383253");
+
+      const again = artboardFromSheet(read.artboard, tpl, JSON.stringify(saved), assets)!;
+      expect(again.artboard.placedIds).toEqual(IDS);
+      expect(sameArtboard(again.artboard, read.artboard, tpl)).toBe(true); // nothing to write a second time
+      expect(JSON.stringify(save(again.artboard, assets))).toBe(JSON.stringify(saved)); // saving again changes nothing
+    });
+  }
 });
