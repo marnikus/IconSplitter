@@ -396,6 +396,7 @@ describe("final artboards — the list under the templates", () => {
     await click(`builder-template-add-artboard-${tpl.id}`);
     const [a1, a2] = savedArtboards();
     expect(q("builder-export-selected")?.textContent).toContain("(1)"); // nothing checked: the open artboard
+    expect(q("builder-export-selected")?.textContent).toContain("Export package"); // 2026-12-01: the same name as the Export menu's item — one operation
     await clickWith(`builder-artboard-check-${a1.id}`, {});
     await clickWith(`builder-artboard-check-${a2.id}`, {});
     await click("builder-export-selected");

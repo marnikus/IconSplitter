@@ -187,7 +187,7 @@ export interface BuilderActions {
   generateArtboardsMetadata: (ids: readonly string[]) => void;
   confirmArtboardsMetadata: () => void;
   cancelArtboardsMetadata: () => void;
-  /** Export all selected (2026-11-14): the checked artboards (else the open one) as stock packages under `_artboard_sheets`. */
+  /** Export package (2026-11-14): the checked artboards (else the open one) as stock packages under `_artboard_sheets`. */
   exportSelectedArtboards: () => void;
   /** Rewrites the open artboard's sheet.json from the stage (2026-11-16). */
   syncSheetJson: () => void;

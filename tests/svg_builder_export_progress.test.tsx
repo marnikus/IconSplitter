@@ -162,7 +162,7 @@ describe("SVG builder artboard export live progress bar", () => {
     expect(text("builder-export-progress-remaining")).toBe("0 remaining");
     expect(text("builder-export-progress-percent")).toBe("100%");
     expect(text("builder-export-progress-icon")).toBe("✓");
-    expect(text("builder-export-selected")).toBe("⇪ Export all selected (3)");
+    expect(text("builder-export-selected")).toBe("⇪ Export package (3)");
   });
 
   it("cancelling mid-run stops before remaining artboards and preserves exact partial completed and remaining counts", async () => {

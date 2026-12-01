@@ -1,4 +1,4 @@
-// actions/sheetexport.ts — "Export all selected" (2026-11-14): every checked
+// actions/sheetexport.ts — "Export package" (2026-11-14): every checked
 // artboard (else the open one) is composed from its SAVED state and written as
 // a stock package into the scanned root under `_artboard_sheets/…/export`
 // (sheetfolders.ts, sheetpackage.ts, sheetwriter.ts). Its folder is remembered

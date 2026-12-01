@@ -46,14 +46,14 @@ function GenerateSelected({ b }: { b: BuilderApi }) {
     onClick={run}>✦ Generate metadata{ids.length > 0 ? ` (${ids.length})` : ""}</button>;
 }
 
-/** Export all selected (2026-11-14): the checked artboards (else the open one) into `_artboard_sheets` in the folder. */
+/** Export package (2026-11-14; named like the Export menu's item 2026-12-01 — both run `exportSelectedArtboards`): the checked artboards (else the open one) into `_artboard_sheets` in the folder. */
 function ExportSelected({ b }: { b: BuilderApi }) {
   const count = b.artboardSel.checked.length > 0 ? b.artboardSel.checked.length : b.editingArtboardId !== null ? 1 : 0;
   const exp = useProcessSlot(builderExportSlot);
   const running = exp?.status === "running" && exp.total > 0 && exp.kind === "export"; // not while ＋ N Artboards writes folders
   const label = running
     ? `⇪ Exporting ${exp.done}/${exp.total} (${Math.max(0, exp.total - exp.done)} left)`
-    : `⇪ Export all selected${count > 0 ? ` (${count})` : ""}`;
+    : `⇪ Export package${count > 0 ? ` (${count})` : ""}`;
   return <button type="button" className="svg-btn primary" data-testid="builder-export-selected" disabled={count === 0 || b.root === null || b.busy !== null}
     title="Save each checked artboard (else the open one) as SVG + JPG + EPS + PNG + export.json under _artboard_sheets in the folder"
     onClick={b.actions.exportSelectedArtboards}>{label}</button>;
