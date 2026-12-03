@@ -8,7 +8,7 @@
 // size BESIDE the panel with a thin line to the tile; the arrows only step the
 // popover, Enter or a click accepts, Escape closes it.
 
-import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { DirHandleLike } from "../lib/fs";
 import { orderVariants, popoverPlacement, variantLayout, type VariantTile } from "../lib/variantgrid";
@@ -32,9 +32,11 @@ export default function VariantGrid(p: VariantGridProps) {
   const layout = useMemo(() => variantLayout(order.length, p.box.width, p.box.height), [order.length, p.box.width, p.box.height]);
   const [hover, setHover] = useState<number | null>(null);
   const panel = useRef<HTMLDivElement | null>(null);
-  const onKey = useGridKeys(order, hover, setHover, p.onPick);
+  const [focused, setFocused] = useState(false);
+  useGridKeys({ order, hover, setHover, onPick: p.onPick, active: hover !== null || focused });
   return (
-    <div ref={panel} className="variant-grid" data-testid={`svg-ai-grid-${p.id}`} tabIndex={0} onKeyDown={onKey}
+    <div ref={panel} className="variant-grid" data-testid={`svg-ai-grid-${p.id}`} tabIndex={0}
+      onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
       onMouseLeave={() => setHover(null)} aria-label="AI source variants: click to accept, ← → to step the preview">
       {order.map((v, i) => (
         <GridTile key={v.key} rootRef={p.rootRef} id={p.id} variant={v} tile={layout.tiles[i]} active={v.key === p.selected}
@@ -48,19 +50,35 @@ export default function VariantGrid(p: VariantGridProps) {
   );
 }
 
-/** ← → step the popover through the variants, Enter accepts the shown one, Escape closes it. */
-function useGridKeys(order: Variant[], hover: number | null, setHover: (i: number | null) => void, onPick: VariantGridProps["onPick"]) {
-  return useCallback((e: KeyboardEvent<HTMLDivElement>) => {
-    const n = order.length;
-    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-      const step = e.key === "ArrowRight" ? 1 : -1;
-      setHover(((hover ?? (step > 0 ? -1 : 0)) + step + n) % n);
-    } else if (e.key === "Enter" && hover !== null) onPick(order[hover].version);
-    else if (e.key === "Escape") setHover(null);
-    else return;
-    e.preventDefault();
-    e.stopPropagation();
-  }, [order, hover, setHover, onPick]);
+interface GridKeys { order: Variant[]; hover: number | null; setHover: (i: number | null) => void; onPick: VariantGridProps["onPick"]; active: boolean }
+
+/** A key typed into a field belongs to the field. */
+const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/**
+ * While a tile is hovered (focus not needed) or the grid is focused: ← → step
+ * the popover through the variants, Enter accepts the shown one, Escape closes
+ * it. A window listener, so plain mouse hover is enough; keys typed into a
+ * field are left alone, and the list's own keys never see the ones handled.
+ */
+function useGridKeys({ order, hover, setHover, onPick, active }: GridKeys): void {
+  useEffect(() => {
+    if (!active) return undefined;
+    const onKey = (e: globalThis.KeyboardEvent) => {
+      if (typing(e.target)) return;
+      const n = order.length;
+      if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+        const step = e.key === "ArrowRight" ? 1 : -1;
+        setHover(((hover ?? (step > 0 ? -1 : 0)) + step + n) % n);
+      } else if (e.key === "Enter" && hover !== null) onPick(order[hover].version);
+      else if (e.key === "Escape") setHover(null);
+      else return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [active, order, hover, setHover, onPick]);
 }
 
 interface TileProps {

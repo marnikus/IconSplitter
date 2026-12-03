@@ -1050,6 +1050,24 @@ describe("the AI-source variant grid", () => {
     expect(popover()).toBeNull();
   });
 
+  it("while a tile is only HOVERED (no focus), ← → from the keyboard step the popover; typing in a field is never caught", async () => {
+    await mountWithImages();
+    await regenerateRow();
+    await act(async () => { tile("orig")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+    const press = async (k: string, target: EventTarget = window) => { await act(async () => { target.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }); };
+    await press("ArrowRight");
+    expect(popover()?.textContent).toContain("v1");
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    await press("ArrowRight", field);
+    expect(popover()?.textContent).toContain("v1"); // a key typed in a field stays the field's
+    field.remove();
+    await press("Escape");
+    expect(popover()).toBeNull();
+    await press("ArrowRight");
+    expect(popover()).toBeNull(); // no hover, no focus: the keys are not ours
+  });
+
   it("the Variants drop list switches back to the single preview with chips, and stays chosen", async () => {
     await mountWithImages();
     await regenerateRow();

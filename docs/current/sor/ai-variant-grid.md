@@ -40,8 +40,8 @@ do not change.
 - **Grid size:** columns × rows (each at least 2, up to 12) are chosen so the
   square cell is largest in the box. Tiles therefore follow the box's shape
   and never grow as the count grows.
-- **Labels:** each tile carries its label in the top-left corner
-  (`original`, `v1` …).
+- **Labels:** each tile carries its label in the top-right corner
+  (`original`, `v1` …), clear of the slot's `AI source` tag.
 - **Images:** shown with `object-fit: contain`.
 - **Box size:** the big tile's image reports its pixel size, which sets the
   box the same way the single preview did.
@@ -53,8 +53,10 @@ do not change.
   kept inside the viewport. A thin line runs from the hovered tile's centre to
   the popover. The popover renders in `document.body` with `position: fixed`,
   so no row clips it and the grid stays visible.
-- **Keys:** with the grid hovered or focused, ← → step the popover through the
-  variants and wrap at the ends. Stepping never accepts. Enter accepts the
+- **Keys:** while a tile is hovered (focus not needed) or the grid is focused,
+  ← → step the popover through the variants and wrap at the ends. A window
+  listener catches them; keys typed into an input, textarea, select or
+  editable element are left alone. Stepping never accepts. Enter accepts the
   variant shown, and Escape closes the popover. The keys are stopped at the
   grid, so the list's own keys do not run.
 - **Click:** a click accepts that tile's variant through the same `onMain`
@@ -66,4 +68,5 @@ do not change.
 
 The popover position and the line were not checked in a real browser.
 happy-dom has no layout, so the placement rule is tested in
-`lib/variantgrid` only.
+`lib/variantgrid` only. The preview corner (🗑, Paste) stays at the
+bottom-right above the grid and can cover part of the last small tile.
