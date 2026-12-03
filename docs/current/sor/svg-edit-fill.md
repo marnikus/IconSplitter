@@ -47,7 +47,9 @@ Handles: `<id>-expand`, `<id>-divide`. Tests: `pathedit_expand_divide.test.ts`.
 `<id>-tool-fill`, `<id>-color`, `-color-fg`, `-color-bg`, `-color-swap`,
 `-color-hex`, `-color-swatch-RRGGBB`, `-color-custom`, `-color-saved-RRGGBB`,
 `-color-save`, `-color-screen`, `-color-fill-selected`.
-Tests: `pathedit_fill_bucket.test.ts`, `svg_edit_fill_ui.test.tsx`.
+Tests: `pathedit_fill_bucket.test.ts`, `svg_edit_fill_ui.test.tsx`,
+`pathedit_fill_closed_holes.test.ts` (holes closed only by several overlapping
+fills, fills + lines, a curve, thick strokes; 2026-12-03).
 
 ## Group and Ungroup (2026-11-28)
 
