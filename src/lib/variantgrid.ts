@@ -5,8 +5,8 @@
 // big tile plus everyone else) whose square cell is largest in the area, so
 // tiles shrink as the count grows and follow the area's shape. One variant
 // fills the area. The hover popover (about the area's size) sits beside the
-// panel — right when it fits, else left — inside the viewport, with a line
-// from the hovered tile's centre to its near edge. Pure.
+// panel — right when it fits, else left — inside the viewport (no line to the
+// tile since 2026-12-03, user). Pure.
 
 export interface VariantTile { x: number; y: number; size: number; big: boolean }
 export interface VariantLayout { tiles: VariantTile[]; cell: number; cols: number; rows: number }
@@ -49,17 +49,16 @@ export function orderVariants(keys: readonly string[], selected: string): string
 }
 
 export interface Box { x: number; y: number; width: number; height: number }
-export interface PopoverInput { panel: Box; tile: Box; size: number; viewport: { width: number; height: number } }
-export interface PopoverPlacement { left: number; top: number; line: { x1: number; y1: number; x2: number; y2: number } }
+export interface PopoverInput { panel: Box; size: number; viewport: { width: number; height: number } }
+export interface PopoverPlacement { left: number; top: number }
 
 const GAP = 16;
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-/** Where the hover popover goes: beside the panel, inside the viewport, a line from the tile to it. */
-export function popoverPlacement({ panel, tile, size, viewport }: PopoverInput): PopoverPlacement {
+/** Where the hover popover goes: beside the panel, inside the viewport. */
+export function popoverPlacement({ panel, size, viewport }: PopoverInput): PopoverPlacement {
   const right = panel.x + panel.width + GAP + size <= viewport.width;
   const left = right ? panel.x + panel.width + GAP : Math.max(0, panel.x - GAP - size);
   const top = clamp(panel.y + panel.height / 2 - size / 2, 0, Math.max(0, viewport.height - size));
-  const x1 = tile.x + tile.width / 2, y1 = tile.y + tile.height / 2;
-  return { left, top, line: { x1, y1, x2: right ? left : left + size, y2: clamp(y1, top, top + size) } };
+  return { left, top };
 }

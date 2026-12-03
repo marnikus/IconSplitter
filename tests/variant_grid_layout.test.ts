@@ -2,7 +2,7 @@
 // all variants at once in the preview's own area, the selected one 2 × 2 at the
 // top-left, the others smaller tiles around it that shrink as their number grows
 // (1 to 20 variants plus the original); a hover popover about the area's size
-// beside the panel with a line to the hovered tile.
+// beside the panel (no line to the tile since 2026-12-03, user).
 import { describe, expect, it } from "vitest";
 import { orderVariants, popoverPlacement, variantLayout } from "../src/lib/variantgrid";
 
@@ -56,18 +56,14 @@ describe("variant order", () => {
 
 describe("hover popover placement", () => {
   const viewport = { width: 1600, height: 900 };
-  it("opens to the right of the panel when it fits, with a line from the tile to the popover", () => {
-    const p = popoverPlacement({ panel: { x: 100, y: 100, width: 300, height: 300 }, tile: { x: 250, y: 150, width: 50, height: 50 }, size: 300, viewport });
+  it("opens to the right of the panel when it fits", () => {
+    const p = popoverPlacement({ panel: { x: 100, y: 100, width: 300, height: 300 }, size: 300, viewport });
     expect(p.left).toBeGreaterThanOrEqual(400);
-    expect(p.line.x1).toBe(275);
-    expect(p.line.y1).toBe(175);
-    expect(p.line.x2).toBe(p.left);
   });
   it("opens to the left when the right side has no room, and stays inside the viewport", () => {
-    const p = popoverPlacement({ panel: { x: 1300, y: 700, width: 280, height: 180 }, tile: { x: 1310, y: 710, width: 40, height: 40 }, size: 300, viewport });
+    const p = popoverPlacement({ panel: { x: 1300, y: 700, width: 280, height: 180 }, size: 300, viewport });
     expect(p.left + 300).toBeLessThanOrEqual(1300);
     expect(p.top + 300).toBeLessThanOrEqual(900);
     expect(p.top).toBeGreaterThanOrEqual(0);
-    expect(p.line.x2).toBe(p.left + 300);
   });
 });

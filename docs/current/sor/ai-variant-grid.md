@@ -3,8 +3,8 @@
 Owner: `src/lib/variantgrid.ts` (geometry, pure), `src/svg/VariantGrid.tsx`
 (grid, tiles, hover popover), `src/svg/aivariants.ts` (a row's variants),
 `src/ui/variantview.ts` + `src/ui/VariantViewSelect.tsx` (the switch).
-Tests: `tests/variant_grid_layout.test.ts`, `tests/svg_imgreg_ui.test.tsx`
-("the AI-source variant grid"). Selectors: [ai-variant-grid](../selectors/ai-variant-grid.md).
+Tests: `tests/variant_grid_layout.test.ts`, `tests/variant_grid_popover.test.tsx`,
+`tests/svg_imgreg_ui.test.tsx` ("the AI-source variant grid"). Selectors: [ai-variant-grid](../selectors/ai-variant-grid.md).
 
 Added 2026-12-03 (user): pick an AI-source variant seeing every variant at
 once, instead of one big preview with `original` / `v1` … chips under it.
@@ -51,9 +51,13 @@ do not change.
 
 - **Hover popover:** hovering a tile opens a large preview about the size of
   the area, beside the panel: on the right when it fits, else on the left,
-  kept inside the viewport. A thin line runs from the hovered tile's centre to
-  the popover. The popover renders in `document.body` with `position: fixed`,
-  so no row clips it and the grid stays visible.
+  kept inside the viewport, with no connecting line (removed 2026-12-03, user).
+  The popover renders in `document.body` with `position: fixed`, so no row
+  clips it and the grid stays visible.
+- **One at a time, closes by itself:** only one popover is open across all
+  rows; hovering another grid closes the first. Any scroll (the window or a
+  list, caught in capture) and any pointer move outside the grid close it,
+  because a list scrolled under a still pointer sends no mouseleave.
 - **Keys:** while a tile is hovered (focus not needed) or the grid is focused,
   ← → step the popover through the variants and wrap at the ends. A window
   listener catches them; keys typed into an input, textarea, select or
@@ -67,7 +71,7 @@ do not change.
 
 ## Known limits
 
-The popover position and the line were not checked in a real browser.
+The popover position was not checked in a real browser.
 happy-dom has no layout, so the placement rule is tested in
 `lib/variantgrid` only. The preview corner (🗑, Paste) stays at the
 bottom-right above the grid and can cover part of the last small tile.

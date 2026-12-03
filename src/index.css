@@ -2580,7 +2580,5 @@
 .variant-popover img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .variant-popover .variant-tile-label { top: 10px; right: auto; left: 10px; font-size: 11px; line-height: 16px; }
 .variant-popover-hint { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 4px; background: rgba(11, 16, 32, 0.85); color: #fff; font-size: 10px; white-space: nowrap; }
-.variant-popover-line { position: fixed; inset: 0; z-index: 999; pointer-events: none; }
-.variant-popover-line line { stroke: #a99bff; stroke-width: 1; stroke-opacity: 0.8; }
 .variant-view-select { padding: 1px 4px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px; background: #0f172a; color: #e2e8f0; font-size: 12px; }
 .variant-view { display: inline-flex; align-items: center; gap: 6px; color: var(--v2-muted, #8a93ad); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
