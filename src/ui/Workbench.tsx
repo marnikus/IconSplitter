@@ -22,7 +22,6 @@ import { armCompletionSound } from "./completionSound";
 import ScrollTopButton from "./ScrollTopButton";
 import ActivityBars from "./ActivityBars";
 import LazyPreviewsToggle from "./LazyPreviewsToggle";
-import VariantViewSelect from "./VariantViewSelect";
 import { useScrollMemory } from "./scrollmemory";
 
 const TABS: { id: AppState["tab"]; label: string; testid: string }[] = [
@@ -81,7 +80,6 @@ function Nav({ tab }: { tab: AppState["tab"] }) {
         <TabBar tab={tab} />
         <div className="ml-auto flex items-center gap-3">
           <LazyPreviewsToggle />
-          <VariantViewSelect />
           <HistoryBar />
         </div>
       </div>

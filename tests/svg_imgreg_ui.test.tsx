@@ -24,7 +24,6 @@ import { resetAppStore } from "../src/state/appstore";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import SvgPanel from "../src/svg/SvgPanel";
 import { setVariantView } from "../src/ui/variantview";
-import VariantViewSelect from "../src/ui/VariantViewSelect";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { dropDb } from "./helpers/idb";
 import { streamFrames, transport, type Transport } from "./helpers/svgtransport";
@@ -1068,21 +1067,19 @@ describe("the AI-source variant grid", () => {
     expect(popover()).toBeNull(); // no hover, no focus: the keys are not ours
   });
 
-  it("the Variants drop list switches back to the single preview with chips, and stays chosen", async () => {
+  it("the Variants drop list sits in the tab's pinned toolbar and switches back to the single preview with chips", async () => {
     await mountWithImages();
     await regenerateRow();
-    const box = document.createElement("div");
-    document.body.appendChild(box);
-    const bar = createRoot(box);
-    await act(async () => { bar.render(<VariantViewSelect />); });
-    const select = box.querySelector("[data-testid=variant-view-select]") as HTMLSelectElement;
+    const select = q("[data-testid=svg-bulk] [data-testid=variant-view-select]") as HTMLSelectElement;
+    expect(select).not.toBeNull();
     expect(select.value).toBe("grid");
     await act(async () => { select.value = "chips"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     await settle();
     expect(q(`[data-testid=svg-ai-grid-${FOG}]`)).toBeNull();
     expect(q(`[data-testid=svg-ai-bar-${FOG}]`)!.contains(q(`[data-testid=svg-ai-chip-${FOG}-1]`))).toBe(true);
     expect(window.localStorage.getItem("iconSplitter.ui.variantView.v1")).toBe("chips");
-    await act(async () => { bar.unmount(); });
-    box.remove();
+    await act(async () => { select.value = "grid"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    expect(q(`[data-testid=svg-ai-grid-${FOG}]`)).not.toBeNull();
   });
 });

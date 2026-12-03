@@ -18,8 +18,9 @@ preview as before.
 
 ## The switch
 
-The top bar's **Variants** drop list (beside Lazy previews) is one global,
-per-browser choice, key `iconSplitter.ui.variantView.v1`:
+The **Variants** drop list in the Generate SVG pinned toolbar (right of the
+ZOOM slider; first put in the top bar, moved the same day at the user's
+request) is one global, per-browser choice, key `iconSplitter.ui.variantView.v1`:
 
 - **Grid** (default): the variant grid below. The AI-source strip keeps its
   in-flight bar and last failure, but not the chips.

@@ -2583,3 +2583,4 @@
 .variant-popover-line { position: fixed; inset: 0; z-index: 999; pointer-events: none; }
 .variant-popover-line line { stroke: #a99bff; stroke-width: 1; stroke-opacity: 0.8; }
 .variant-view-select { padding: 1px 4px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px; background: #0f172a; color: #e2e8f0; font-size: 12px; }
+.variant-view { display: inline-flex; align-items: center; gap: 6px; color: var(--v2-muted, #8a93ad); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
