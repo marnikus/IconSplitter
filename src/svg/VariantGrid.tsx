@@ -1,0 +1,115 @@
+// VariantGrid.tsx — the AI-source variant grid (2026-12-03, user): every variant
+// of a row's AI source at once, in the preview's own area. The chosen (main)
+// one is the 2 × 2 tile at the top-left; the others are small tiles around it,
+// each with its "v" label in the corner (lib/variantgrid lays them out). A
+// click accepts that variant as the main source — the same onMain owner as the
+// version chips, and each tile keeps the chip's testid and data-active. Hover
+// (or ← → while the grid is hovered or focused) opens a popover about the area's
+// size BESIDE the panel with a thin line to the tile; the arrows only step the
+// popover, Enter or a click accepts, Escape closes it.
+
+import { useCallback, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { createPortal } from "react-dom";
+import type { DirHandleLike } from "../lib/fs";
+import { orderVariants, popoverPlacement, variantLayout, type VariantTile } from "../lib/variantgrid";
+import { useImageUrl } from "./useimageurl";
+
+export interface Variant { key: string; label: string; path: string; version: number | null }
+
+export interface VariantGridProps {
+  rootRef: { current: DirHandleLike | null };
+  id: string;
+  variants: Variant[];
+  selected: string;
+  box: { width: number; height: number };
+  onPick: (version: number | null) => void;
+  onDims: (d: { w: number; h: number }) => void;
+}
+
+export default function VariantGrid(p: VariantGridProps) {
+  const order = useMemo(() => orderVariants(p.variants.map((v) => v.key), p.selected)
+    .map((k) => p.variants.find((v) => v.key === k)!), [p.variants, p.selected]);
+  const layout = useMemo(() => variantLayout(order.length, p.box.width, p.box.height), [order.length, p.box.width, p.box.height]);
+  const [hover, setHover] = useState<number | null>(null);
+  const panel = useRef<HTMLDivElement | null>(null);
+  const onKey = useGridKeys(order, hover, setHover, p.onPick);
+  return (
+    <div ref={panel} className="variant-grid" data-testid={`svg-ai-grid-${p.id}`} tabIndex={0} onKeyDown={onKey}
+      onMouseLeave={() => setHover(null)} aria-label="AI source variants: click to accept, ← → to step the preview">
+      {order.map((v, i) => (
+        <GridTile key={v.key} rootRef={p.rootRef} id={p.id} variant={v} tile={layout.tiles[i]} active={v.key === p.selected}
+          onHover={() => setHover(i)} onPick={p.onPick} onDims={i === 0 ? p.onDims : undefined} />
+      ))}
+      {hover !== null && order[hover] && (
+        <VariantPopover rootRef={p.rootRef} id={p.id} variant={order[hover]} panel={panel.current} tile={layout.tiles[hover]}
+          size={Math.max(p.box.width, p.box.height)} />
+      )}
+    </div>
+  );
+}
+
+/** ← → step the popover through the variants, Enter accepts the shown one, Escape closes it. */
+function useGridKeys(order: Variant[], hover: number | null, setHover: (i: number | null) => void, onPick: VariantGridProps["onPick"]) {
+  return useCallback((e: KeyboardEvent<HTMLDivElement>) => {
+    const n = order.length;
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const step = e.key === "ArrowRight" ? 1 : -1;
+      setHover(((hover ?? (step > 0 ? -1 : 0)) + step + n) % n);
+    } else if (e.key === "Enter" && hover !== null) onPick(order[hover].version);
+    else if (e.key === "Escape") setHover(null);
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, [order, hover, setHover, onPick]);
+}
+
+interface TileProps {
+  rootRef: VariantGridProps["rootRef"];
+  id: string;
+  variant: Variant;
+  tile: VariantTile;
+  active: boolean;
+  onHover: () => void;
+  onPick: VariantGridProps["onPick"];
+  onDims?: VariantGridProps["onDims"];
+}
+
+function GridTile({ rootRef, id, variant, tile, active, onHover, onPick, onDims }: TileProps) {
+  const url = useImageUrl(rootRef, variant.path);
+  const style = { left: tile.x, top: tile.y, width: tile.size, height: tile.size };
+  return (
+    <button type="button" className={`variant-tile${tile.big ? " big" : ""}${active ? " active" : ""}`} style={style}
+      data-testid={`svg-ai-chip-${id}-${variant.key}`} data-active={active ? "true" : "false"} aria-pressed={active}
+      title={active ? "The AI source in use — click to accept it again" : `Accept ${variant.label} as the AI source`}
+      onMouseEnter={onHover} onFocus={onHover} onClick={(e) => { e.stopPropagation(); onPick(variant.version); }}>
+      {url !== null && <img src={url} alt={variant.label} loading="lazy" draggable={false}
+        onLoad={onDims ? (e) => { const t = e.currentTarget; if (t.naturalWidth > 0) onDims({ w: t.naturalWidth, h: t.naturalHeight }); } : undefined} />}
+      <span className="variant-tile-label">{variant.label}</span>
+    </button>
+  );
+}
+
+interface PopoverProps { rootRef: VariantGridProps["rootRef"]; id: string; variant: Variant; panel: HTMLDivElement | null; tile: VariantTile; size: number }
+
+/** The large preview beside the panel, with a line to the hovered tile; fixed, so no row clips it. */
+function VariantPopover({ rootRef, id, variant, panel, tile, size }: PopoverProps) {
+  const url = useImageUrl(rootRef, variant.path);
+  const r = panel?.getBoundingClientRect() ?? { x: 0, y: 0, width: 0, height: 0 };
+  const viewport = { width: window.innerWidth, height: window.innerHeight };
+  const big = Math.min(size, viewport.width - 32, viewport.height - 16);
+  const p = popoverPlacement({ panel: { x: r.x, y: r.y, width: r.width, height: r.height },
+    tile: { x: r.x + tile.x, y: r.y + tile.y, width: tile.size, height: tile.size }, size: big, viewport });
+  return createPortal(
+    <>
+      <svg className="variant-popover-line" width={viewport.width} height={viewport.height} aria-hidden="true">
+        <line x1={p.line.x1} y1={p.line.y1} x2={p.line.x2} y2={p.line.y2} />
+      </svg>
+      <div className="variant-popover" data-testid={`svg-ai-popover-${id}`} style={{ left: p.left, top: p.top, width: big, height: big }}>
+        {url !== null && <img src={url} alt={`${variant.label} — large preview`} />}
+        <span className="variant-tile-label">{variant.label}</span>
+        <span className="variant-popover-hint">← → step · Enter accept · Esc close</span>
+      </div>
+    </>,
+    document.body,
+  );
+}

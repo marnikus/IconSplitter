@@ -17,7 +17,7 @@
 // click shows that version, through the same preferVersion owner as the
 // Versions dialog) under the SVG preview, and an empty cell where a Base ·
 // Stroke preview has no versions of its own — a chip set can never land under
-// a preview it does not belong to, whatever the number of previews.
+// a preview it does not belong to, whatever the number of previews. Variant grid: useAiMedia.
 
 import { aiCorner, Corner, mainVersionOf, svgCorner } from "./previewtrash";
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
@@ -37,6 +37,9 @@ import { SVG_STROKE_SHEET } from "./strokesheet";
 import type { SvgRow } from "./types";
 import { useRowTailMarks } from "./tailcut/tailreview";
 import { useCutSettings } from "./tailcut/cutsettings";
+import { useVariantView } from "../ui/variantview";
+import VariantGrid from "./VariantGrid";
+import { selectedVariantKey, variantsOf } from "./aivariants";
 import type { TailMarks } from "./tailcut/tailmarks";
 
 export interface SvgThumbsProps {
@@ -72,13 +75,13 @@ function SvgThumbsView({ rootRef, rootToken, row, thumb, bg, aiActions, onPrefer
   const onOpen = useMemo(() => (canEdit ? () => openSvgEditor(id) : undefined), [canEdit, id]);
   const frame = useMemo(() => previewFrame(bg), [bg]);
   const svgSide = svgSlot({ svg, art, thumb, id, stem: row.source.stem, version: target?.version ?? 0, frame, marks, onOpen, trash: svgCorner(target, id) });
-  const aiBar = useMemo(() => (aiActions === undefined ? null : <AiSourceBar row={row} ai={aiActions} />), [row, aiActions]);
+  const { aiBar, media } = useAiMedia({ rootRef, row, aiActions, box: aiBox, onDims: setAiNat });
   const svgBar = useMemo(
     () => svgBarOf(row, svg, onPreferSvg === undefined ? null : <SvgVersionChips row={row} onPrefer={onPreferSvg} />, review),
     [row, svg, onPreferSvg, review],
   );
   const sides: PreviewSide[] = [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
-    aiSide({ row, id, box: aiBox, url: ai, onDims: setAiNat, bar: aiBar }),
+    aiSide({ row, id, box: aiBox, url: ai, onDims: setAiNat, bar: aiBar, media }),
     { slot: svgSide, bar: svgBar }];
   return (
     <div className="svg-pair-with-bar">
@@ -89,6 +92,19 @@ function SvgThumbsView({ rootRef, rootToken, row, thumb, bg, aiActions, onPrefer
 }
 
 export default memo(SvgThumbsView);
+
+interface AiMediaArgs { rootRef: SvgThumbsProps["rootRef"]; row: SvgRow; aiActions?: AiBarActions; box: { width: number; height: number }; onDims: (d: Dims) => void }
+
+/** The AI side's strip and media: the variant grid (2026-12-03) replaces the single preview + chips when chosen and there is a choice. */
+function useAiMedia({ rootRef, row, aiActions, box, onDims }: AiMediaArgs): { aiBar: ReactNode; media: ReactNode } {
+  const variants = useMemo(() => variantsOf(row), [row]);
+  const grid = useVariantView() === "grid" && aiActions !== undefined && variants.length > 1;
+  const aiBar = useMemo(() => (aiActions === undefined ? null : <AiSourceBar row={row} ai={aiActions} chips={!grid} />), [row, aiActions, grid]);
+  const id = row.source.id;
+  const media = grid && aiActions ? <VariantGrid rootRef={rootRef} id={id} variants={variants} selected={selectedVariantKey(row)}
+    box={box} onPick={(v) => aiActions.onMain(id, v)} onDims={onDims} /> : undefined;
+  return { aiBar, media };
+}
 
 /** A preview slot together with the bar cell that sits under it. */
 interface PreviewSide {
@@ -116,13 +132,15 @@ interface AiSideArgs {
   /** Reports the raster's own pixel size, which sets the box. */
   onDims: (d: Dims | null) => void;
   bar: ReactNode;
+  /** Replaces the single image: the variant grid. */
+  media?: ReactNode;
 }
 
 /** The AI source side: the main image, with the corner 🗑 of the accepted regeneration. */
-function aiSide({ row, id, box, url, onDims, bar }: AiSideArgs): PreviewSide {
+function aiSide({ row, id, box, url, onDims, bar, media }: AiSideArgs): PreviewSide {
   return {
     slot: { tag: "AI source", testid: `svg-ai-${id}`, width: box.width, height: box.height,
-      children: <><Thumb url={url} alt={row.source.name} testid={`svg-ai-img-${id}`} onDims={onDims} />
+      children: <>{media ?? <Thumb url={url} alt={row.source.name} testid={`svg-ai-img-${id}`} onDims={onDims} />}
         {url !== null && <Corner id={id} side="ai" trash={aiCorner(row.meta, id)} />}</> },
     bar,
   };
@@ -193,8 +211,6 @@ function Thumb({ url, alt, testid, onDims }: ThumbProps) {
     : <img className="svg-thumb" src={url} alt={alt} loading="lazy" onLoad={onLoad} data-testid={testid} />;
 }
 
-/** Object URL for the AI image, cached for the session (RULE 10). */
-
 /** What the AI-source strip shows and does for its row (wired from the panel's actions). */
 interface AiBarActions {
   /** The row's AI image is being regenerated right now (svg/imgactions). */
@@ -210,8 +226,8 @@ interface AiBarActions {
  * declares; the "◍ Regenerate image" action lives in the decision cell).
  * Nothing to show = no strip.
  */
-function AiSourceBar({ row, ai }: { row: SvgRow; ai: AiBarActions }) {
-  const strip = stripOf(row, ai.running);
+function AiSourceBar({ row, ai, chips }: { row: SvgRow; ai: AiBarActions; chips: boolean }) {
+  const strip = stripOf(row, ai.running, chips);
   if (strip === null) return null;
   const id = row.source.id;
   return (
@@ -220,7 +236,7 @@ function AiSourceBar({ row, ai }: { row: SvgRow; ai: AiBarActions }) {
         <span className="svg-progress-mini" data-testid={`svg-ai-running-${id}`} role="progressbar"
           aria-label="Regenerating the AI source image"><span /></span>
       )}
-      <VersionChips row={row} onMain={ai.onMain} />
+      {chips && <VersionChips row={row} onMain={ai.onMain} />}
       {strip.failure !== null && (
         <small className="svg-error" data-testid={`svg-ai-error-${id}`} title={strip.failure}>Last image attempt failed: {strip.failure}</small>
       )}
@@ -229,10 +245,10 @@ function AiSourceBar({ row, ai }: { row: SvgRow; ai: AiBarActions }) {
 }
 
 /** What the strip has to show — null when nothing is in flight, chosen or failed. */
-function stripOf(row: SvgRow, running: boolean): { failure: string | null } | null {
+function stripOf(row: SvgRow, running: boolean, withChips: boolean): { failure: string | null } | null {
   const versions = row.meta?.imageVersions ?? [];
   const failure = running ? null : lastImageFailure(versions);
-  const chips = versions.some((v) => v.status === "done");
+  const chips = withChips && versions.some((v) => v.status === "done");
   return running || chips || failure !== null ? { failure } : null;
 }
 

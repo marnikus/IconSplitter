@@ -23,6 +23,8 @@ import { getLogState } from "../src/log/logstore";
 import { resetAppStore } from "../src/state/appstore";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import SvgPanel from "../src/svg/SvgPanel";
+import { setVariantView } from "../src/ui/variantview";
+import VariantViewSelect from "../src/ui/VariantViewSelect";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { dropDb } from "./helpers/idb";
 import { streamFrames, transport, type Transport } from "./helpers/svgtransport";
@@ -290,6 +292,7 @@ describe("image regeneration — the dialog is a real overlay (RC2)", () => {
 
 describe("image regeneration — the confirmed batch", () => {
   it("the dialog shows the image provider, the prompt and the shared presets; Generate writes version 1 and makes it main", async () => {
+    setVariantView("chips"); // the chip strip's placement (the grid: "the AI-source variant grid" below)
     await mountWithImages();
     await click(q("[data-testid=svg-check-all]")!);
     await click(q("[data-testid=svg-bulk-image-regen]")!);
@@ -994,4 +997,74 @@ it("Stop in automatic mode saves only the sent group, skips later requests and k
   expect(txt("[data-testid=svg-image-progress-completed]")).toBe("2 completed / 4");
   expect(txt("[data-testid=svg-image-progress-percent]")).toBe("50%");
   expect(txt("[data-testid=svg-image-progress-title]")).toContain("stopped");
+});
+
+// 2026-12-03 (user): every AI-source variant at once in the preview area — the chosen one 2 × 2 top-left,
+// a hover popover beside the panel, ← → stepping the popover, Enter or a click accepting; a top-bar drop
+// list switches between this grid and the earlier chips.
+describe("the AI-source variant grid", () => {
+  const tile = (key: string) => q(`[data-testid=svg-ai-grid-${FOG}] [data-testid=svg-ai-chip-${FOG}-${key}]`);
+  const popover = () => document.body.querySelector(`[data-testid=svg-ai-popover-${FOG}]`);
+
+  it("is the default: the original and v1 as tiles INSIDE the AI-source preview, the main one big and first; no chips in the strip", async () => {
+    await mountWithImages();
+    await regenerateRow();
+    const grid = q(`[data-testid=svg-ai-grid-${FOG}]`)!;
+    expect(q(`[data-testid=svg-ai-${FOG}]`)!.contains(grid)).toBe(true);
+    const tiles = [...grid.querySelectorAll("[data-testid^=svg-ai-chip-]")];
+    expect(tiles.map((t) => t.getAttribute("data-testid"))).toEqual([`svg-ai-chip-${FOG}-1`, `svg-ai-chip-${FOG}-orig`]);
+    expect(tile("1")!.classList.contains("big")).toBe(true);
+    expect(tile("1")!.getAttribute("data-active")).toBe("true");
+    expect(tile("orig")!.textContent).toContain("original");
+    expect(q(`[data-testid=svg-ai-bar-${FOG}]`)?.querySelector("[data-testid^=svg-ai-chip-]") ?? null).toBeNull();
+  });
+
+  it("a click on a tile accepts that variant; it becomes the big first tile", async () => {
+    await mountWithImages();
+    await regenerateRow();
+    await click(tile("orig")!);
+    await settle();
+    expect(metaNow().imagePreferred).toBeNull();
+    const first = q(`[data-testid=svg-ai-grid-${FOG}] [data-testid^=svg-ai-chip-]`)!;
+    expect(first.getAttribute("data-testid")).toBe(`svg-ai-chip-${FOG}-orig`);
+    expect(first.getAttribute("data-active")).toBe("true");
+  });
+
+  it("hover opens the large preview beside the panel; ← → only step it, Enter accepts, Escape closes", async () => {
+    await mountWithImages();
+    await regenerateRow();
+    await act(async () => { tile("orig")!.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
+    expect(popover()?.textContent).toContain("original");
+    expect(host.contains(popover())).toBe(false); // in document.body, so no row clips it
+    const grid = q(`[data-testid=svg-ai-grid-${FOG}]`)!;
+    const key = async (k: string) => { await act(async () => { grid.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true })); }); };
+    await key("ArrowRight");
+    expect(popover()?.textContent).toContain("v1");
+    expect(metaNow().imagePreferred).toBe(1); // stepping never accepts
+    await key("ArrowRight");
+    expect(popover()?.textContent).toContain("original");
+    await key("Enter");
+    await settle();
+    expect(metaNow().imagePreferred).toBeNull();
+    await key("Escape");
+    expect(popover()).toBeNull();
+  });
+
+  it("the Variants drop list switches back to the single preview with chips, and stays chosen", async () => {
+    await mountWithImages();
+    await regenerateRow();
+    const box = document.createElement("div");
+    document.body.appendChild(box);
+    const bar = createRoot(box);
+    await act(async () => { bar.render(<VariantViewSelect />); });
+    const select = box.querySelector("[data-testid=variant-view-select]") as HTMLSelectElement;
+    expect(select.value).toBe("grid");
+    await act(async () => { select.value = "chips"; select.dispatchEvent(new Event("change", { bubbles: true })); });
+    await settle();
+    expect(q(`[data-testid=svg-ai-grid-${FOG}]`)).toBeNull();
+    expect(q(`[data-testid=svg-ai-bar-${FOG}]`)!.contains(q(`[data-testid=svg-ai-chip-${FOG}-1]`))).toBe(true);
+    expect(window.localStorage.getItem("iconSplitter.ui.variantView.v1")).toBe("chips");
+    await act(async () => { bar.unmount(); });
+    box.remove();
+  });
 });

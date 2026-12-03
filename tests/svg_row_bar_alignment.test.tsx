@@ -10,6 +10,7 @@
 // first: this helper installs the in-memory folder store before any app module binds the real one
 import { FOG, click, host, installSvgPanelHooks, mount, q, settle, unmountPanel } from "./helpers/svgpanel";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { setVariantView } from "../src/ui/variantview";
 import { readFileSync } from "node:fs";
 import { parsePairMeta, serializePairMeta } from "../src/lib/pairmeta";
 import { mainImageOf } from "../src/lib/svgimgreg";
@@ -21,6 +22,7 @@ import { svgVersion } from "./helpers/svgpair";
 
 installSvgPanelHooks();
 beforeEach(() => {
+  setVariantView("chips"); // this file pins the chip strips; the variant grid has its own tests (2026-12-03)
   resetStylePrefs();
   vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200 })));
 });
