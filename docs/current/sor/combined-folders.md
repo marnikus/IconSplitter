@@ -59,3 +59,26 @@ member folder that holds it.
   sheet's folder. Before, a combined root gave a relative path that Explorer
   could not open, and it looked like success. A Location that does not open is
   now said as a problem (red), with the reason.
+
+## Folder filter
+
+Added 2026-12-03 (user): with two or more checked folders, the Generate SVG
+list has a **Folder** filter (`svg-filter-folder`, a multi-select). It offers
+"All folders" and one option per checked folder, named after the folder; the
+same name twice is numbered, e.g. `Picked (2)`. Owner: `lib/foldermembers.ts`,
+wired by `svg/usefoldermembership.ts` and applied in `svg/rowmodel.visibleRows`.
+
+- **Hides only:** picking folders hides the other folders' rows. Unchecking a
+  folder in the Folders menu is different: it takes that folder out of the scan.
+- **Which folder a row comes from:** worked out after each scan, per directory.
+  A directory only one folder has settles every row in it. Where several
+  folders share a directory, each file is checked, and the first folder holding
+  it wins, as everywhere in combined roots. The cost is about directories ×
+  folders (`tests/folder_membership.test.ts` pins it), not rows × depth.
+- **Until it is known:** every row stays shown, so the list never flashes
+  empty. A remembered pick that names a folder no longer listed filters
+  nothing.
+- **Remembered** with the list view (`"folder:N"`, by position among the
+  checked folders) and reset by "× Clear filters".
+
+Other tabs do not have the Folder filter yet.

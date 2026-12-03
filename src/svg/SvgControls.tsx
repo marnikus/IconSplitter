@@ -90,7 +90,7 @@ function SvgControlsView(p: SvgControlsProps) {
           onConfig={p.onConfig} onParams={p.onParams} onRefreshModels={p.onRefreshModels}
           onDismissNote={p.onDismissNote} onSaveKey={p.onSaveKey} onForgetKey={p.onForgetKey} onToggleOpen={p.onProviderOpen} />
       </div>
-      <SvgListFilters filter={p.filter} sort={p.sort} sortDir={p.sortDir} shown={p.shown} total={p.total}
+      <SvgListFilters root={p.root} filter={p.filter} sort={p.sort} sortDir={p.sortDir} shown={p.shown} total={p.total}
         onFilter={p.onFilter} onSort={p.onSort} onSortDir={p.onSortDir} onClear={p.onClearFilters} />
     </section>
   );

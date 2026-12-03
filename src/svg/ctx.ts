@@ -26,6 +26,8 @@ import type { SvgCtx, SvgSetters } from "./actions";
 import type { Discovery } from "./sources";
 import type { CatalogModel } from "../lib/modelcaps";
 import type { RunProgress, SvgRefs, SvgRow } from "./types";
+import { useFolderMembership } from "./usefoldermembership";
+import type { DirHandleLike } from "../lib/fs";
 
 export function useSvgCtx(model: SvgModel, dispatch: Dispatch<SvgAction>): SvgCtx {
   const refsRef = useRef<SvgRefs | null>(null);
@@ -36,7 +38,8 @@ export function useSvgCtx(model: SvgModel, dispatch: Dispatch<SvgAction>): SvgCt
   const say = useSay(dispatch);
   const bridge = useScanBridge(refs, dispatch, say);
   const setCatalog = useCallback((catalog: CatalogModel[] | null) => dispatch({ type: "catalog", catalog }), [dispatch]);
-  const derived = useDerived(model, svg.checked);
+  const folderOf = useFolderMembership(refs.root as { current: DirHandleLike | null }, model.rootToken, model.rows);
+  const derived = useDerived(model, svg.checked, folderOf);
   useSvgBoot(refs, { ...bridge, setCatalog, baseUrl: model.config.baseUrl });
   useModelSync(model, dispatch, say);
   useSvgPersist(model);
@@ -192,11 +195,11 @@ function checkedVisibleFast(visibleIds: readonly string[], orderMap: ReadonlyMap
 }
 
 /** The filtered/sorted view, its totals and the request count, derived only. */
-function useDerived(model: SvgModel, checked: string[]): Pick<SvgCtx, "visible" | "totals" | "header" | "affected" | "requests"> {
+function useDerived(model: SvgModel, checked: string[], folderOf?: ReadonlyMap<string, number>): Pick<SvgCtx, "visible" | "totals" | "header" | "affected" | "requests"> {
   const sortChecks = isSelectionSort(model.sort) ? checked : undefined;
   const filtered = useMemo(
-    () => visibleRows(model.rows, model.filter, model.sort, { order: model.order, checked: sortChecks, dir: model.sortDir }),
-    [model.rows, model.filter, model.sort, model.sortDir, model.order, sortChecks],
+    () => visibleRows(model.rows, model.filter, model.sort, { order: model.order, checked: sortChecks, dir: model.sortDir, folderOf }),
+    [model.rows, model.filter, model.sort, model.sortDir, model.order, sortChecks, folderOf],
   );
   const visible = useMemo(() => withQueued(filtered, model.queue), [filtered, model.queue]);
   const totals = useMemo(() => usageTotals(filtered.map(toListRow)), [filtered]);

@@ -15,6 +15,7 @@ import * as fakeIndexedDb from "fake-indexeddb";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { pairId } from "../src/lib/pairing";
+import { combineRoots } from "../src/lib/combinedroot";
 import { newPairMeta, serializePairMeta } from "../src/lib/pairmeta";
 import { compositeLayout } from "../src/lib/svgcomposite";
 import { clearApiKey, saveApiKey } from "../src/svg/keystore";
@@ -1081,5 +1082,50 @@ describe("the AI-source variant grid", () => {
     await act(async () => { select.value = "grid"; select.dispatchEvent(new Event("change", { bubbles: true })); });
     await settle();
     expect(q(`[data-testid=svg-ai-grid-${FOG}]`)).not.toBeNull();
+  });
+});
+
+// 2026-12-03 (user): with several folders added as root, the list can be filtered by those folders.
+describe("the Folder filter of a combined root", () => {
+  const SAW = pairId("tools", "saw", "");
+  /** A second folder with tools/saw; the first folder's decisions approve it too (root files: the first folder wins). */
+  async function twoFolders(): Promise<{ a: FakeDir; root: Awaited<ReturnType<typeof combineRoots>> }> {
+    const a = makeRoot();
+    const recs = [{ pair_id: FOG, source: `${FOG}.png`, ai_result: `${FOG}_AI.png`, decision: "approved", reviewed_at: "2026-10-01T09:00:00.000Z" },
+      { pair_id: SAW, source: `${SAW}.png`, ai_result: `${SAW}_AI.png`, decision: "approved", reviewed_at: "2026-10-01T09:00:00.000Z" }];
+    a.children.set("review-decisions.json", new FakeFile("review-decisions.json", 10, 10, JSON.stringify({ records: recs })));
+    const b = new FakeDir("second"), tools = new FakeDir("tools");
+    tools.children.set("saw.png", new FakeFile("saw.png", 12, 3000, "a"));
+    tools.children.set("saw_AI.png", new FakeFile("saw_AI.png", 20, 3100, "b"));
+    const m = newPairMeta({ id: SAW, base: "saw", suffix: "", dirPath: "tools",
+      ai: { relPath: "tools/saw_AI.png", name: "saw_AI.png", fingerprint: "20:3100" },
+      source: { relPath: "tools/saw.png", name: "saw.png", fingerprint: "12:3000" } });
+    tools.children.set("saw_AI.svg.json", new FakeFile("saw_AI.svg.json", 10, 3200, serializePairMeta(m)));
+    b.children.set("tools", tools);
+    return { a, root: await combineRoots(a, b) };
+  }
+
+  it("one folder: no Folder filter", async () => {
+    await mount();
+    expect(q("[data-testid=svg-filter-folder]")).toBeNull();
+  });
+
+  it("two folders: picking one shows only its rows; All folders brings every row back", async () => {
+    const { root } = await twoFolders();
+    w.showDirectoryPicker = () => Promise.resolve(root);
+    await act(async () => { const r = createRoot(host); ui = r; r.render(<HistoryProvider><SvgPanel /></HistoryProvider>); });
+    await settle();
+    await click(q("[data-testid=svg-open-folder]")!);
+    await waitFor(() => q(`[data-testid=svg-row-${SAW}]`) !== null && q(`[data-testid=svg-row-${FOG}]`) !== null, "both folders' rows listed");
+    await click(q("[data-testid=svg-filter-folder]")!);
+    const opt = (v: string) => q(`[data-testid="svg-filter-folder-opt-${v}"]`);
+    expect(opt("folder:0")?.closest("label")?.textContent).toContain("split_root");
+    expect(opt("folder:1")?.closest("label")?.textContent).toContain("second");
+    await click(opt("folder:1")!);
+    await waitFor(() => q(`[data-testid=svg-row-${FOG}]`) === null, "the first folder's row is hidden");
+    expect(q(`[data-testid=svg-row-${SAW}]`)).not.toBeNull();
+    expect(txt("[data-testid=svg-shown]")).toMatch(/Showing 1 of 2/);
+    await click(q("[data-testid=svg-clear-filters]")!);
+    await waitFor(() => q(`[data-testid=svg-row-${FOG}]`) !== null, "every row back");
   });
 });

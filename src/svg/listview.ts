@@ -4,7 +4,7 @@
 
 import type { StyleFilter } from "../lib/svglist";
 import { isRecord } from "../lib/isrecord";
-import { parseMulti } from "../lib/multifilter";
+import { parseAnyMulti, parseMulti, type Multi } from "../lib/multifilter";
 import { ALL_SVG_FILTER, naturalDir, type GenFilter, type SvgDir, type SvgListFilter, type SvgSort } from "../lib/svglist";
 import { REVIEW_STATUSES } from "../lib/svgmodel";
 import { LIST_VIEW_KEYS, loadListView } from "../state/listviewstore";
@@ -26,6 +26,13 @@ function parseStyleFilter(raw: unknown): SvgListFilter["style"] {
   return isStyleFilter(raw) ? raw : "all";
 }
 
+/** Remembered folder picks: "folder:N" only (which folders those are is checked when the list applies them). */
+function parseFolders(raw: unknown): Multi<string> {
+  const v = parseAnyMulti(raw, "all");
+  const kept = (typeof v === "string" ? [v] : [...v]).filter((x) => /^folder:\d+$/.test(x));
+  return kept.length === 0 ? "all" : kept.length === 1 ? kept[0] : kept;
+}
+
 export function parseSvgListView(raw: unknown): SvgListView {
   const v = isRecord(raw) ? raw : {};
   const f = isRecord(v.filter) ? v.filter : {};
@@ -36,6 +43,7 @@ export function parseSvgListView(raw: unknown): SvgListView {
       review: parseMulti(f.review, ["all", ...REVIEW_STATUSES], "all"),
       search: typeof f.search === "string" ? f.search : ALL_SVG_FILTER.search,
       style: parseStyleFilter(f.style),
+      folders: parseFolders(f.folders),
     },
     sort,
     sortDir: v.sortDir === "asc" || v.sortDir === "desc" ? v.sortDir : naturalDir(sort),

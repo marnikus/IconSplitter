@@ -50,7 +50,7 @@ export function usePanelControlProps(g: SvgGenApi) {
     onSwitchConnection: g.switchConnection, onAddConnection: g.addConnection, onRemoveConnection: g.removeConnection,
     onConnectionMeta: g.setConnectionMeta, onImage: g.setImage, onFilter: g.setFilter,
     onSort: g.setSort, onSortDir: g.setSortDir,
-    onClearFilters: () => g.setFilter({ generation: "all", review: "all", search: "" }),
+    onClearFilters: () => g.setFilter({ generation: "all", review: "all", search: "", folders: "all" }),
   });
   return { prompt, cbs };
 }

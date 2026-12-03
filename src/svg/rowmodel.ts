@@ -18,6 +18,7 @@ import type { SvgSource } from "./sources";
 import { STYLE_ID_SEP } from "../lib/svgstyles";
 import type { SvgRow } from "./types";
 import { queuedIds, type QueueItem } from "./runqueue";
+import { inFolders } from "../lib/foldermembers";
 
 /** The newest valid version: what the row previews AND what Copy reads. */
 export interface SvgTarget {
@@ -171,12 +172,14 @@ export interface SvgListView {
   checked?: readonly string[];
   /** The one direction control; absent = the chosen order's own direction. */
   dir?: SvgDir;
+  /** relPath → added folder (lib/foldermembers); absent = not known (the Folder filter keeps everything). */
+  folderOf?: ReadonlyMap<string, number>;
 }
 
 /** Filter/sort copies; ordinary sorts respect the pin, state groups follow live flags. */
 export function visibleRows(rows: SvgRow[], filter: SvgListFilter, sort: SvgSort, view: SvgListView = {}): SvgRow[] {
   const byId = new Map(rows.map((r) => [r.source.id, r]));
-  const kept = applySvgFilters([...byId.values()].map(toListRow), filter);
+  const kept = applySvgFilters([...byId.values()].map(toListRow), filter).filter((l) => inFolders(l.relPath, filter.folders, view.folderOf));
   const sorted = sortSvgRows(kept, sort, view.checked, view.dir).map((l) => l.id);
   const ordered = isStateSort(sort) ? sorted : pinOrder(view.order ?? [], sorted);
   return ordered.flatMap((id) => {

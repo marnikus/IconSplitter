@@ -40,9 +40,11 @@ export interface SvgListFilter {
   search: string;
   /** Optional: older saved views have none (= all). */
   style?: Multi<StyleFilter>;
+  /** Added folders ("folder:N", lib/foldermembers, 2026-12-03); applied in svg/rowmodel.visibleRows. */
+  folders?: Multi<string>;
 }
 
-export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all" };
+export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all", folders: "all" };
 
 /** The row fields a filter or sort may look at. */
 export interface SvgListRow {
@@ -85,16 +87,16 @@ function inStyle(row: SvgListRow, want: Multi<StyleFilter> | undefined): boolean
   const styles = list.filter((w) => w === "base" || w.startsWith("style:")).map((w) => (w === "base" ? "base" : w.slice(6)));
   const states = list.filter((w) => w === "ai" || w === "svg" || w === "both" || w === "styled" || w === "none");
   if (styles.length > 0 && !styles.includes(row.styleName ?? "base")) return false;
-  if (states.length === 0) return true;
-  const hasAi = row.hasAi ?? (row.style === "ai");
-  const hasSvg = row.hasSvg ?? (row.style === "svg");
-  return states.some((s) => {
-    if (s === "ai") return hasAi;
-    if (s === "svg") return hasSvg;
-    if (s === "both") return hasAi && hasSvg;
-    if (s === "styled") return (row.style ?? "none") !== "none" || (hasAi && hasSvg);
-    return (row.style ?? "none") === "none";
-  });
+  return states.length === 0 || states.some((s) => inStyleState(row, s));
+}
+
+/** One picked state (AI source, SVG generated, both, styled, none) against the row. */
+function inStyleState(row: SvgListRow, s: StyleFilter): boolean {
+  const ai = row.hasAi ?? (row.style === "ai");
+  const svg = row.hasSvg ?? (row.style === "svg");
+  const styled = (row.style ?? "none") !== "none";
+  const test: Record<string, boolean> = { ai, svg, both: ai && svg, styled: styled || (ai && svg) };
+  return test[s] ?? !styled;
 }
 
 function inGeneration(row: SvgListRow, want: Multi<GenFilter>): boolean {

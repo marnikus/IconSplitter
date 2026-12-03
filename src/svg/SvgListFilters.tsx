@@ -13,6 +13,20 @@ const REVIEW_OPTIONS: [string, string][] = [["all", "All reviews"], ...REVIEW_ST
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { useStylePrefs } from "./styles";
+import type { DirHandleLike } from "../lib/fs";
+import { folderLabels } from "../lib/foldermembers";
+
+/**
+ * Folder filter (2026-12-03, user): with two or more folders added as root, show only the items of the
+ * picked ones. It only HIDES rows — unchecking a folder in the Folders menu takes it out of the scan.
+ */
+function FolderFilterSelect({ root, filter, onFilter }: { root: DirHandleLike | null; filter: SvgListFilter; onFilter: (patch: Partial<SvgListFilter>) => void }) {
+  const options = folderLabels(root);
+  if (options.length === 0) return null;
+  return <MultiSelect label="Folder" testid="svg-filter-folder" value={filter.folders ?? "all"}
+    options={[["all", "All folders"], ...options]}
+    onChange={(v) => onFilter({ folders: v as SvgListFilter["folders"] })} />;
+}
 
 /** Style filter (2026-11-16): filter by style (Base · Line Stroke or registered styles) and/or state (AI source, SVG generated, both). */
 function StyleFilterSelect({ filter, onFilter }: { filter: SvgListFilter; onFilter: (patch: Partial<SvgListFilter>) => void }) {
@@ -59,8 +73,8 @@ function SortDirection({ dir, onDir }: { dir: SvgDir; onDir: (d: SvgDir) => void
   );
 }
 
-export default function SvgListFilters({ filter, sort, sortDir, shown, total, onFilter, onSort, onSortDir, onClear }: {
-  filter: SvgListFilter; sort: SvgSort; sortDir: SvgDir; shown: number; total: number;
+export default function SvgListFilters({ root = null, filter, sort, sortDir, shown, total, onFilter, onSort, onSortDir, onClear }: {
+  root?: DirHandleLike | null; filter: SvgListFilter; sort: SvgSort; sortDir: SvgDir; shown: number; total: number;
   onFilter: (patch: Partial<SvgListFilter>) => void; onSort: (s: SvgSort) => void;
   onSortDir: (d: SvgDir) => void; onClear: () => void;
 }) {
@@ -74,6 +88,7 @@ export default function SvgListFilters({ filter, sort, sortDir, shown, total, on
         options={REVIEW_OPTIONS}
         onChange={(v) => onFilter({ review: v as SvgListFilter["review"] })} />
       <StyleFilterSelect filter={filter} onFilter={onFilter} />
+      <FolderFilterSelect root={root} filter={filter} onFilter={onFilter} />
       <Select label="Sort by" testid="svg-sort" value={sort}
         options={SORT_OPTIONS}
         onChange={(v) => onSort(v as SvgSort)} />

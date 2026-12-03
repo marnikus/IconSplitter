@@ -8,7 +8,10 @@ Filters: `svg-filter-generation` (all / not generated / generating / generated
 `svg-sort` (date / svg-created / ai-created / name / generation / review / cost /
 selected / unselected / unapproved / approved), `svg-sort-dir` (one direction
 arrow, `data-dir`, reverses any order), `svg-search` (name too), `svg-shown`
-("Showing N of M"), `svg-clear-filters`.
+("Showing N of M"), `svg-clear-filters` (resets the Folder filter too),
+`svg-filter-folder` (2026-12-03; only with two or more checked folders: "All
+folders" / one option per folder, `svg-filter-folder-opt-folder:N`; see
+[combined folders](../sor/combined-folders.md#folder-filter)).
 
 ## Bulk bar (`svg-bulk`)
 
