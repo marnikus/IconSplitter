@@ -129,7 +129,7 @@ describe("several SVGs already in the folder", () => {
   it("keeps an approval the pair already had", async () => {
     const source = svgSource(FOG, { name: "fog_AI.png" });
     const approved = [svgVersion("architecture/fog_AI.svg", { version: 1, review: "approved" })];
-    const root = rootWith({ "fog_AI_v2.svg": V2 }, approved);
+    const root = rootWith({ "fog_AI.svg": V1, "fog_AI_v2.svg": V2 }, approved); // v1's file is there: a record without one is taken out (2026-12-03)
     const { ctx } = ctxFor(root, approved);
     ctx.rows = [toRow(source, pairMetaFor(source, approved, "approved"), false)];
     await runRegisterFor(ctx as never, [FOG]);

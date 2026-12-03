@@ -108,22 +108,35 @@ export interface ImportTally {
   others?: readonly string[];
   /** The one pair this was about, when a single row was selected. */
   stem?: string;
+  /** Recorded versions whose file was no longer in the folder, taken out (2026-12-03). */
+  removed?: number;
 }
 
 /** One honest line for the toast: what happened, and what did not (RULE 9). */
 export function importSummary(t: ImportTally): { text: string; err: boolean } {
-  if (t.registered > 0) {
-    const shown = t.shown === null ? "" : ` — v${t.shown} is now shown`;
-    const skipped = t.skipped === 0 ? "" : ` · ${t.skipped} skipped (not a valid SVG)`;
-    return {
-      text: `${t.registered} existing SVG${t.registered === 1 ? "" : "s"} registered${shown}${skipped}${otherNote(t.others ?? [])}`,
-      err: false,
-    };
-  }
+  if (t.registered > 0) return { text: registeredText(t), err: false };
+  if ((t.removed ?? 0) > 0) return { text: removedText(t), err: false };
   if (t.skipped > 0) {
     return { text: `${t.skipped} SVG file${t.skipped === 1 ? "" : "s"} found but none could be registered`, err: true };
   }
   return { text: nothingText(t), err: false };
+}
+
+const shownNote = (t: ImportTally) => (t.shown === null ? "" : ` — v${t.shown} is now shown`);
+const skippedNote = (t: ImportTally) => (t.skipped === 0 ? "" : ` · ${t.skipped} skipped (not a valid SVG)`);
+
+/** Files were registered: how many, the one shown, and what else happened. */
+function registeredText(t: ImportTally): string {
+  const removed = t.removed ?? 0;
+  const gone = removed === 0 ? "" : ` · ${removed} no longer in the folder removed`;
+  return `${t.registered} existing SVG${t.registered === 1 ? "" : "s"} registered${shownNote(t)}${gone}${skippedNote(t)}${otherNote(t.others ?? [])}`;
+}
+
+/** Nothing new, but records whose file is gone were taken out (2026-12-03). */
+function removedText(t: ImportTally): string {
+  const removed = t.removed ?? 0;
+  const of = t.stem === undefined ? `${t.folders} item${t.folders === 1 ? "" : "s"}` : t.stem;
+  return `${removed} SVG version${removed === 1 ? "" : "s"} no longer in the folder removed from ${of}${shownNote(t)}${skippedNote(t)}`;
 }
 
 /** The other SVGs the folder held, said briefly so a wrong file is noticed at once. */
@@ -164,4 +177,27 @@ export function planRepairs(self: Naming, files: readonly string[], versions: re
     out.push({ name, version, replaces: v.version });
   }
   return out;
+}
+
+/** The folder part of a root-relative path ("" at the root). */
+const folderOf = (svgPath: string): string => svgPath.slice(0, Math.max(0, svgPath.lastIndexOf("/")));
+
+/**
+ * Recorded versions whose file is gone (2026-12-03, user: an SVG deleted in the
+ * folder still showed as a version that could not display). Only a "generated"
+ * record claims a file; one in another folder than the listed one is not judged.
+ */
+export function planMissing(dirPath: string, files: readonly string[], versions: readonly SvgVersion[]): number[] {
+  const onDisk = new Set(files.map((f) => f.toLowerCase()));
+  return versions
+    .filter((v) => v.status === "generated" && v.svgPath !== "" && folderOf(v.svgPath) === dirPath && !onDisk.has(nameOf(v.svgPath).toLowerCase()))
+    .map((v) => v.version);
+}
+
+/** The pair without those versions; a shown one that left falls back to the newest readable one left. */
+export function withoutGone<T extends { versions: SvgVersion[]; preferred: number | null }>(meta: T, gone: readonly number[]): T {
+  if (gone.length === 0) return meta;
+  const versions = meta.versions.filter((v) => !gone.includes(v.version));
+  const preferred = meta.preferred !== null && gone.includes(meta.preferred) ? newestReadable(versions) : meta.preferred;
+  return { ...meta, versions, preferred };
 }

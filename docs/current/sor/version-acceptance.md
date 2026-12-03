@@ -66,6 +66,9 @@ existing SVGs (N)** in the bulk bar (`svg-register-existing`, 2026-11-01) closes
 - The pair's own `<stem>.svg.json` is written once through the usual verified path. The item's
   review status is put back afterwards: registering a FILE is not a review decision, so an
   approval, a decline or `needs-review` survives it, and a fresh item stays `pending`.
+- **The record follows the folder** (2026-12-03): a `generated` version of this folder whose
+  file is gone is removed from the pair file; a removed shown one falls back to the newest
+  left. Failed records and an unlistable folder are left alone (`planMissing`).
 - A record carries the found file's own modification time (`fileTime`), so the
   [SVG-created order](list-state-sorting.md) dates old artwork honestly.
 - The **newest readable version becomes `preferred`** — the row shows it, Copy/Code read it and

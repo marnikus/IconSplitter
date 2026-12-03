@@ -13,6 +13,8 @@
 // Honest edges: a file that is unreadable or does not validate is counted and said
 // out loud, never recorded as a version; a pair whose record cannot be read is left
 // alone; a busy source is refused; nothing on disk is ever renamed or deleted.
+// The record follows the folder (2026-12-03, user): a recorded SVG version whose
+// file is no longer there is taken out of the pair file (lib/svgimport planMissing).
 
 import { useCallback, useRef } from "react";
 import type { DirHandleLike } from "../lib/fs";
@@ -21,11 +23,11 @@ import { withPreferred } from "../lib/pairpreferred";
 import { parseSvg, validateSvg } from "../lib/svgvalidate";
 import { countIcons } from "../lib/svgicons";
 import type { SvgVersion } from "../lib/svgmodel";
-import { importSummary, newestReadable, planImport, planRepairs, type ImportTally, type RepairFile } from "../lib/svgimport";
+import { importSummary, newestReadable, planImport, planMissing, planRepairs, withoutGone, type ImportTally, type RepairFile } from "../lib/svgimport";
 import { log } from "../log/logstore";
 import { saveMetaAt } from "../selection/pairstore";
 import { metaForSource } from "./sources";
-import { listSvgFiles, readSvgFile } from "./svgfiles";
+import { readSvgFile, svgFilesIn } from "./svgfiles";
 import { rebuiltRow } from "./styles";
 import { beginRegister } from "./registerprogress";
 import { reserveSources, SOURCE_BUSY } from "./jobstate";
@@ -46,6 +48,8 @@ interface FolderOutcome {
   shown: number | null;
   /** SVG files that are another pair's (or nobody's) — said out loud. */
   others: string[];
+  /** Recorded versions taken out because their file is gone. */
+  removed: number;
 }
 
 /**
@@ -67,7 +71,7 @@ export async function runRegisterFor(c: RegisterCtx, ids: string[]): Promise<voi
 }
 
 async function runRegister(c: RegisterCtx, root: DirHandleLike, rows: SvgRow[]): Promise<void> {
-  const tally: ImportTally = { registered: 0, skipped: 0, folders: rows.length, shown: null, others: [] };
+  const tally: ImportTally = { registered: 0, skipped: 0, folders: rows.length, shown: null, others: [], removed: 0 };
   if (rows.length === 1) tally.stem = rows[0].source.stem;
   const bar = beginRegister(c.refs, "svg", rows.length);
   try {
@@ -77,6 +81,7 @@ async function runRegister(c: RegisterCtx, root: DirHandleLike, rows: SvgRow[]):
       const out = await registerOne(c, root, row);
       tally.registered += out.registered;
       tally.skipped += out.skipped;
+      tally.removed = (tally.removed ?? 0) + out.removed;
       tally.others = [...(tally.others ?? []), ...out.others];
       if (out.shown !== null) tally.shown = Math.max(tally.shown ?? 0, out.shown);
       bar.settled({ registered: out.registered, skipped: out.skipped });
@@ -95,21 +100,24 @@ async function runRegister(c: RegisterCtx, root: DirHandleLike, rows: SvgRow[]):
   c.say(line.text, line.err);
 }
 
-/** One pair's folder: plan from its file names, validate each document, write once. */
+/** One pair's folder: drop records whose file is gone, plan from its file names, validate each document, write once. */
 async function registerOne(c: RegisterCtx, root: DirHandleLike, row: SvgRow): Promise<FolderOutcome> {
-  const base = c.refs.metas.get(row.source.id) ?? row.meta ?? metaForSource(row.source, null);
-  const names = await listSvgFiles(root, row.source);
+  const known = c.refs.metas.get(row.source.id) ?? row.meta ?? metaForSource(row.source, null);
+  const listed = await svgFilesIn(root, row.source);
+  const names = listed ?? [];
+  const gone = listed === null ? [] : planMissing(row.source.dirPath, names, known.versions);
+  const base = withoutGone(known, gone);
   const plan = planImport(namingOf(row), names, base.versions, siblingsOf(c, row));
   const repairs = planRepairs(namingOf(row), names, base.versions);
-  if (plan.fresh.length === 0 && repairs.length === 0) {
-    return { meta: base, registered: 0, skipped: 0, shown: null, others: plan.others };
-  }
-  const read = await readAll(root, row, base.review, [...plan.fresh, ...repairs]);
+  const done: SaveDone = { registered: 0, skipped: 0, others: plan.others, removed: gone.length };
+  const todo = [...plan.fresh, ...repairs];
+  const read = todo.length === 0 ? { records: [], skipped: 0 } : await readAll(root, row, base.review, todo);
   if (read.records.length === 0) {
-    return { meta: base, registered: 0, skipped: read.skipped, shown: null, others: plan.others };
+    const kept = { ...done, skipped: read.skipped };
+    return gone.length === 0 ? { meta: known, shown: null, ...kept } : save(c, row, base, kept);
   }
   const meta = applyRecords(withoutRenumbered(base, repairs, read.records), read.records);
-  return save(c, row, meta, { registered: read.records.length, skipped: read.skipped, others: plan.others });
+  return save(c, row, meta, { ...done, registered: read.records.length, skipped: read.skipped });
 }
 
 /** The candidate files, each read and validated; unreadable ones are counted. */
@@ -174,7 +182,7 @@ function applyRecords(base: PairMeta, records: readonly SvgVersion[]): PairMeta 
 async function save(c: RegisterCtx, row: SvgRow, meta: PairMeta, done: SaveDone): Promise<FolderOutcome> {
   const root = c.refs.root.current as DirHandleLike | null;
   const registered = done.registered;
-  const failed: FolderOutcome = { meta: row.meta, registered: 0, skipped: done.skipped, shown: null, others: done.others };
+  const failed: FolderOutcome = { meta: row.meta, registered: 0, skipped: done.skipped, shown: null, others: done.others, removed: 0 };
   if (root === null) {
     c.say(`Could not save the SVG versions of ${row.source.name}`, true);
     return failed;
@@ -187,7 +195,7 @@ async function save(c: RegisterCtx, row: SvgRow, meta: PairMeta, done: SaveDone)
   }
   c.refs.metas.set(row.source.id, meta);
   c.setRowsFn((rows) => rows.map((r) => (r.source.id === row.source.id ? rebuiltRow(r, meta, false, (x) => c.refs.metas.get(x)) : r)));
-  return { meta, registered, skipped: done.skipped, shown: meta.preferred, others: done.others };
+  return { meta, registered, skipped: done.skipped, shown: meta.preferred, others: done.others, removed: done.removed };
 }
 
 /** What the write reports: how many records were registered or repaired. */
@@ -195,6 +203,7 @@ interface SaveDone {
   registered: number;
   skipped: number;
   others: string[];
+  removed: number;
 }
 
 /** The button's handler: reads the latest context, so one callback serves every render. */
