@@ -10,6 +10,7 @@ import { pickModel } from "./isolate";
 import { ownersOf, type PathModel, type SubPath } from "./model";
 import { breakAtAnchors, deleteAnchors, moveAnchors } from "./ops";
 import { commit, keepOrder, recordPick, redoSession, undoSession, type EditSession } from "./session";
+import { leaveTransform } from "./transform";
 
 const withSession = (st: EditorState, session: EditSession): EditorState => ({ ...st, session });
 
@@ -31,6 +32,7 @@ function selectAll(s: EditSession): EditSession {
 
 /** Esc ends a draw in progress, else clears the selected anchors, else the selected paths. */
 function escape(s: EditSession): EditSession {
+  if (s.transform !== undefined) return leaveTransform(s); // transform mode ends first; the selection stays
   if (s.active !== null) return { ...s, active: null };
   return s.selection.length > 0 ? { ...s, selection: [] } : { ...s, objects: [] };
 }
@@ -119,7 +121,9 @@ function pressKey(st: EditorState, k: KeyInput): { state: EditorState; handled: 
   const key = k.key.toLowerCase();
   const nudged = arrowKey(st, k, key);
   if (nudged !== null) return { state: nudged, handled: true, finish: false };
-  if (!k.ctrl && key === "enter") return { state: st, handled: true, finish: true };
+  if (!k.ctrl && key === "enter") { // in transform mode Enter only ends it (2026-12-04)
+    return st.session.transform === undefined ? { state: st, handled: true, finish: true } : { state: withSession(st, leaveTransform(st.session)), handled: true, finish: false };
+  }
   const ctrl = k.ctrl ? CTRL_KEYS[key] : undefined;
   if (ctrl !== undefined) return { state: withSession(st, ctrl(st.session, k.shift)), handled: true, finish: false };
   const plain = k.ctrl ? undefined : PLAIN_KEYS[key];

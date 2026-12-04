@@ -5,7 +5,8 @@
 // SvgPathEditor; blue when absent) — a new colour needs no redraw (2026-11-30).
 import type { EditorState } from "../../lib/pathedit/gesture";
 import { HIT_PX, scaleBoxOf } from "../../lib/pathedit/gesture";
-import { boxHandles, rotateHandleOf } from "../../lib/pathedit/scale";
+import { boxHandles, rotateHandleOf, type Box } from "../../lib/pathedit/scale";
+import { transformPivot } from "../../lib/pathedit/transform";
 import { nextIndex, segmentCubic, type Anchor, type Pt } from "../../lib/pathedit/model";
 
 export const SVG_NS = "http://www.w3.org/2000/svg";
@@ -56,6 +57,10 @@ const STYLE_CUT_REGION = important("fill:rgba(255,0,0,0.22);stroke:#ff0000;strok
 const STYLE_JOIN_AREA = important("fill:rgba(0,180,90,0.22);stroke:#00a050;stroke-width:2px;stroke-linejoin:round");
 const STYLE_MARQUEE = important(`fill:${wash(8)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:4 3`);
 const STYLE_SCALE_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
+/** Transform mode (Ctrl+T, 2026-12-04): a solid box, and the anchor point as a ring with a cross. */
+const STYLE_TRANSFORM_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1.2px`);
+const STYLE_PIVOT = important(`fill:none;stroke:${BLUE};stroke-width:1.5px`);
+const STYLE_PIVOT_DOT = important(`fill:${BLUE};stroke:none`);
 const STYLE_SCALE_SQ = important(`fill:#fff;stroke:${BLUE};stroke-width:1.2px`);
 const STYLE_ROTATE_KNOB = important(`fill:#fff;stroke:${BLUE};stroke-width:1.4px`);
 const STYLE_SKEW_QUAD = important(`fill:${wash(6)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
@@ -160,7 +165,9 @@ export function marqueeBox(doc: Document, st: EditorState): Element[] {
 
 export function scaleBoxKeyOf(st: EditorState): string {
   const box = scaleBoxOf(st.session);
-  return box === null ? "" : `${n(box.x0)}:${n(box.y0)}:${n(box.x1)}:${n(box.y1)}`;
+  if (box === null) return "";
+  const pivot = transformPivot(st.session, box);
+  return `${n(box.x0)}:${n(box.y0)}:${n(box.x1)}:${n(box.y1)}${pivot === null ? "" : `|${n(pivot.x)}:${n(pivot.y)}`}`;
 }
 
 export interface ScaleBoxPool {
@@ -169,6 +176,28 @@ export interface ScaleBoxPool {
   handles: Element[];
   stem: Element;
   circle: Element;
+  /** Transform mode's anchor point: a ring, a cross and a dot (in the group only while the mode is on). */
+  pivot: Element;
+}
+
+function pivotMark(doc: Document): Element {
+  const g = doc.createElementNS(SVG_NS, "g");
+  g.setAttribute("data-transform-pivot", "");
+  g.append(styledEl(doc, "circle", [["data-pivot-ring", ""]], STYLE_PIVOT), styledEl(doc, "line", [["data-pivot-h", ""]], STYLE_PIVOT),
+    styledEl(doc, "line", [["data-pivot-v", ""]], STYLE_PIVOT), styledEl(doc, "circle", [["data-pivot-dot", ""]], STYLE_PIVOT_DOT));
+  return g;
+}
+
+/** The anchor point at `p`, sized in screen pixels; taken out of the box when null. */
+function placePivot(group: Element, mark: Element, p: Pt | null, u: number): void {
+  if (p === null) { mark.remove(); return; }
+  if (mark.parentNode !== group) group.append(mark);
+  const [ring, h, v, dot] = Array.from(mark.children);
+  const r = 7 * u, arm = 11 * u;
+  for (const [el, attrs] of [[ring, { cx: p.x, cy: p.y, r }], [dot, { cx: p.x, cy: p.y, r: 1.6 * u }],
+    [h, { x1: p.x - arm, y1: p.y, x2: p.x + arm, y2: p.y }], [v, { x1: p.x, y1: p.y - arm, x2: p.x, y2: p.y + arm }]] as const) {
+    for (const [k, val] of Object.entries(attrs)) el.setAttribute(k, n(val));
+  }
 }
 
 export function createScaleBoxPool(doc: Document): ScaleBoxPool {
@@ -178,8 +207,23 @@ export function createScaleBoxPool(doc: Document): ScaleBoxPool {
   const handles = ids.map((id) => styledEl(doc, "rect", [["data-scale-handle", id]], STYLE_SCALE_SQ));
   const stem = styledEl(doc, "line", [["data-rotate-stem", ""]], STYLE_HANDLE_ARM);
   const circle = styledEl(doc, "circle", [["data-rotate-handle", ""]], STYLE_ROTATE_KNOB);
+  const pivot = pivotMark(doc);
   group.append(rect, ...handles, stem, circle);
-  return { group, rect, handles, stem, circle };
+  return { group, rect, handles, stem, circle, pivot };
+}
+
+/** The eight scale handles round `box`, `pad` outside it. */
+function placeHandles(pool: ScaleBoxPool, box: Box, pad: number, u: number): void {
+  const s = 3.5 * u;
+  const w = n(2 * s);
+  const hs = boxHandles(box, pad);
+  for (let i = 0; i < hs.length; i++) {
+    const el = pool.handles[i];
+    el.setAttribute("x", n(hs[i].p.x - s));
+    el.setAttribute("y", n(hs[i].p.y - s));
+    el.setAttribute("width", w);
+    el.setAttribute("height", w);
+  }
 }
 
 export function updateScaleBoxPool(pool: ScaleBoxPool, st: EditorState, look: OverlayLook): boolean {
@@ -190,16 +234,10 @@ export function updateScaleBoxPool(pool: ScaleBoxPool, st: EditorState, look: Ov
   pool.rect.setAttribute("y", n(box.y0 - pad));
   pool.rect.setAttribute("width", n(box.x1 - box.x0 + 2 * pad));
   pool.rect.setAttribute("height", n(box.y1 - box.y0 + 2 * pad));
-  const s = 3.5 * look.u;
-  const w = n(2 * s);
-  const hs = boxHandles(box, pad);
-  for (let i = 0; i < hs.length; i++) {
-    const el = pool.handles[i];
-    el.setAttribute("x", n(hs[i].p.x - s));
-    el.setAttribute("y", n(hs[i].p.y - s));
-    el.setAttribute("width", w);
-    el.setAttribute("height", w);
-  }
+  const pivot = transformPivot(st.session, box);
+  pool.rect.setAttribute("style", pivot === null ? STYLE_SCALE_BOX : STYLE_TRANSFORM_BOX);
+  placeHandles(pool, box, pad, look.u);
+  placePivot(pool.group, pool.pivot, pivot, look.u);
   const knob = rotateHandleOf(box, pad, HIT_PX.rotateStem * look.u);
   const kx = n(knob.x), ky = n(knob.y);
   pool.stem.setAttribute("x1", kx);

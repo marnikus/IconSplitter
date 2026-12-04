@@ -30,6 +30,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Shift+Box handle", icon: "⊡", text: "Scale keeping proportions" },
   { keys: "Drag box edge", icon: "▱", text: "Skew the selected points by angle around the box centre (Shift: 15° steps)" },
   { keys: "Drag ○ / outside a corner", icon: "⟳", text: "Rotate the selected points (Shift: 15° steps)" },
+  { keys: "Ctrl+T / E", icon: "⤧", text: "Transform the selected objects: drag the ⊕ anchor point anywhere; rotation turns around it, Shift+handle scales evenly around it · Esc / Enter / again to end" },
   { keys: "Delete", icon: "⌫", text: "Delete points, keep the line joined" },
   { keys: "Ctrl+Delete", icon: "✂", text: "Break the line at the points" },
   { keys: "Esc", icon: "⎋", text: "End path · deselect · then leave edit mode (asks to save changes)" },
@@ -65,14 +66,16 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
 ];
 
 export type ModalAction = "prev" | "next" | "save-next" | "decline-next" | "toggle-stroke" | "tool-select" | "tool-draw" | "cut-highlight" | "cut-apply"
-  | "layer-forward" | "layer-backward" | "layer-front" | "layer-back" | "tool-fill" | "swap-colors" | "expand-stroke" | "divide" | "group" | "ungroup" | "isolate" | "tool-eyedrop";
+  | "layer-forward" | "layer-backward" | "layer-front" | "layer-back" | "tool-fill" | "swap-colors" | "expand-stroke" | "divide" | "group" | "ungroup" | "isolate" | "tool-eyedrop"
+  | "transform";
 
-const PLAIN: Record<string, ModalAction> = { arrowleft: "prev", arrowright: "next", i: "tool-eyedrop", v: "tool-select", p: "tool-draw", k: "tool-fill", x: "swap-colors", "0": "isolate" };
+/** E = transform mode too (Illustrator's Free Transform key): Chrome keeps Ctrl+T for a new tab (2026-12-04). */
+const PLAIN: Record<string, ModalAction> = { arrowleft: "prev", arrowright: "next", i: "tool-eyedrop", v: "tool-select", p: "tool-draw", k: "tool-fill", x: "swap-colors", "0": "isolate", e: "transform" };
 /** Shift alone (2026-11-30): Shift+I is the stroke view now that I is the eyedropper. */
 const SHIFT: Record<string, ModalAction> = { i: "toggle-stroke" };
 const CTRL_SHIFT: Record<string, ModalAction> = { s: "save-next", x: "decline-next", e: "expand-stroke", d: "divide", g: "ungroup" };
 /** The tail cutter: Ctrl+J highlights, Ctrl+L applies (Ctrl+Z, C, V … stay the session's own). */
-const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group" };
+const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group", t: "transform" };
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & { code?: string };
 

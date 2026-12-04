@@ -7,6 +7,7 @@ import type { EditorState } from "../../lib/pathedit/gesture";
 import type { Arrange } from "../../lib/pathedit/layers";
 import { swapColors } from "../../lib/pathedit/palette";
 import { setTool, type Tool } from "../../lib/pathedit/session";
+import { toggleTransform } from "../../lib/pathedit/transform";
 import { changePalette } from "./editcolors";
 import { modalKeyAction, type ModalAction } from "./hotkeys";
 import type { EditMode } from "./useEditMode";
@@ -72,6 +73,7 @@ function runAction(action: ModalAction, k: KeyParts): void {
     group: k.shapes.group,
     ungroup: k.shapes.ungroup,
     isolate: k.isolate,
+    transform: () => { if (k.st !== null) k.setSt({ ...k.st, session: toggleTransform(k.st.session) }); },
     "cut-highlight": k.cut.highlight,
     "cut-apply": k.cut.apply,
     "layer-forward": () => k.arrange("forward"),

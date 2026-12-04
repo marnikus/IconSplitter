@@ -22,12 +22,12 @@ import { nextIndex, type AnchorRef, type PathModel, type Pt } from "./model";
 import { breakSmooth, insertOnSegment, moveAnchors, moveHandle, pullHandles, toggleSmooth } from "./ops";
 import { drawDown, type DrawDrag } from "./drawgesture";
 import { commit, preview, type EditSession } from "./session";
-import { boxCursorAt, boxTargetAt } from "./boxtarget";
+import { boxCursorAt } from "./boxtarget";
 import { HIT_PX } from "./hitpx";
 import { afterPress, afterRelease, pressAmong, withoutObject } from "./pickdrag";
 import { linePressSub, pressLine } from "./strokepress";
 import { armCopy, pickedObject, startCopy, type CopyDrag } from "./altcopy";
-import { boxMove, isBoxDrag, type RotateDrag, type ScaleDrag, type SkewDrag } from "./boxdrag";
+import { boxDown, boxMove, isBoxDrag, type PivotDrag, type RotateDrag, type ScaleDrag, type SkewDrag } from "./boxdrag";
 import { joinDown, joinMove, joinUp, type JoinDrag } from "./joingesture";
 
 export interface PointerInput {
@@ -51,7 +51,7 @@ type Drag =
   | { kind: "handle"; before: PathModel; base: PathModel; ref: AnchorRef; side: "in" | "out" }
   | { kind: "marquee"; start: Pt; objects: number[]; base: AnchorRef[]; mode: SelectMode }
   | DrawDrag
-  | ScaleDrag | SkewDrag | RotateDrag | JoinDrag;
+  | ScaleDrag | SkewDrag | RotateDrag | PivotDrag | JoinDrag;
 
 /** How a click or box changes the anchor selection: plain replaces, Shift adds, Alt removes. */
 export type SelectMode = "replace" | "add" | "remove";
@@ -89,17 +89,6 @@ export function cursorAt(st: EditorState, input: PointerInput): string | null {
   return st.drag === null && !(input.alt && input.shift) ? boxCursorAt(st.session, input.p, input.unitsPerPx) : null;
 }
 
-/** A press on the box: the knob or a corner zone starts a rotation, a handle a scale drag, an edge a distortion. */
-function scaleDown(st: EditorState, input: PointerInput): EditorState | null {
-  const t = boxTargetAt(st.session, input.p, input.unitsPerPx);
-  if (t === null) return null;
-  const { box } = t;
-  const base = { before: st.session.model, refs: st.session.selection, start: input.p };
-  if (t.kind === "skew") return { ...st, drag: { kind: "skew", ...base, edge: t.edge, box } };
-  if (t.kind === "rotate") return { ...st, drag: { kind: "rotate", ...base, center: { x: (box.x0 + box.x1) / 2, y: (box.y0 + box.y1) / 2 } } };
-  return { ...st, drag: { kind: "scale", ...base, handle: t.handle, box } };
-}
-
 export function editorState(session: EditSession): EditorState {
   return { session, drag: null, snap: null, marquee: null };
 }
@@ -120,7 +109,7 @@ function pressDown(st: EditorState, input: PointerInput): EditorState {
     const cut = cutRegionAt(st, input.p);
     if (cut !== st) return cut;
   }
-  const scaling = scaleDown(st, input);
+  const scaling = boxDown(st, input); // the box (boxdrag.ts): handles, knob, edges, transform mode's anchor point
   if (scaling !== null) return scaling;
   const hit = hitOf(st.session, input);
   if (st.session.tool === "draw") return drawDown(st, input, hit);

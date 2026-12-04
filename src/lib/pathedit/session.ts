@@ -12,6 +12,7 @@
 // edit, and Ctrl+Z went back through selections while the curve stayed).
 
 import { cloneModel, MODEL_EXTRAS, toPathData, type AnchorRef, type PathModel } from "./model";
+import type { TransformMode } from "./transform";
 
 /** "eyedrop" (2026-11-30, I): a click copies the colour there onto the selected shapes (useEditFill.ts). */
 export type Tool = "select" | "draw" | "fill" | "eyedrop";
@@ -41,6 +42,8 @@ export interface EditSession {
   /** Edits applied since the session began (commit / record / redo +1, undo -1), never capped: where a selection step sits. */
   edits?: number;
   repicks?: PickStep[];
+  /** Transform mode (transform.ts, Ctrl+T): where its anchor point sits in the box; absent = the mode is off. */
+  transform?: TransformMode;
   /** Isolate mode (isolate.ts): the objects that cannot be picked while it is on; absent = the mode is off. */
   locked?: number[];
 }

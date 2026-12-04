@@ -21,6 +21,7 @@ import { useEditMode, type EditMode, type EditNav } from "./useEditMode";
 import EditColorBar from "./EditColorBar";
 import EditLayersPanel from "./EditLayersPanel";
 import type { EditorTailCut } from "./useEditorTailCut";
+import TransformButton from "./TransformButton";
 
 export type { EditNav } from "./useEditMode";
 
@@ -126,6 +127,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
   return (
     <div className="svg-edit-toolbar" data-testid={`${testid}-toolbar`}>
       <ToolButtons testid={testid} st={st} onTool={(t) => st && mode.setSt({ ...st, session: setTool(st.session, t) })} />
+      <TransformButton testid={testid} st={st} setSt={mode.setSt} />
       <EditColorBar testid={testid} selected={st?.session.objects.length ?? 0} onFillSelected={mode.fillSelected} onColor={mode.paintSelected} />
       <ShapeTools testid={testid} none={(st?.session.objects.length ?? 0) === 0} mode={mode} />
       <ObjectTools testid={testid} st={st} shapes={mode.shapes} />

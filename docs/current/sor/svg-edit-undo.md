@@ -21,7 +21,8 @@ The session's history lives only while edit mode is open. Finish writes ONE
 - **Merged on purpose:** arrow presses within 0.8 s are one step, but only when
   nothing else happened since the previous nudge (no undo, click or edit).
   Colour changes in a row from the colour bar are one step the same way.
-- **No step:** a press or drag that changes nothing, the tool, isolate mode.
+- **No step:** a press or drag that changes nothing, the tool, isolate mode,
+  transform mode and its anchor point ([transform](svg-edit-transform.md)).
 
 ## One timeline (2026-12-04)
 
