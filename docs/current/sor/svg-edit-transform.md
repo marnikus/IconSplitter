@@ -21,6 +21,14 @@ selected objects, around an anchor point the user can move.
   Nothing selected: nothing happens (the button is disabled).
 - **Off:** Ctrl+T / E / ⤧ again, **Esc** or **Enter**. The selection stays;
   Enter does not leave the edit mode while transform mode is on.
+- Each press says what happened (`<id>-shapes-note`): on with its hints,
+  "Transform ended", or "Nothing to transform" with nothing picked.
+- **Undo / redo** clear the picked points; in transform mode the objects are
+  taken whole again, so the box and anchor point stay (`retakeTransform`).
+- A mode whose box is gone (nothing picked, another tool) counts as off: the
+  next Ctrl+T / E turns it on at once.
+- Known limit: with the anchor point right next to the handle being
+  Shift-dragged, a small move scales a lot (the factor is measured from it).
 
 ## The anchor point
 

@@ -16,6 +16,7 @@ import { expandStrokes } from "../../lib/pathedit/outline";
 import { cssToHex } from "../../lib/pathedit/palette";
 import { commit, type EditSession } from "../../lib/pathedit/session";
 import { combineSession, splitSession } from "../../lib/pathedit/split";
+import { toggleTransform, transformPivot } from "../../lib/pathedit/transform";
 
 /** The file's looks, with each drawn shape's colours as the browser shows them. */
 export function drawnLooks(source: string, root: ShadowRoot | null): ShapeLook[] {
@@ -38,7 +39,9 @@ export interface EditShapes {
   /** The picked lines / pieces become objects of their own; everything picked becomes one object. */
   split: () => void;
   combine: () => void;
-  /** What the last of these four did, or why it did nothing ("" before the first). */
+  /** Transform mode on / off (Ctrl+T, E, ⤧; 2026-12-04). */
+  transform: () => void;
+  /** What the last of these did, or why it did nothing ("" before the first). */
   note: string;
 }
 
@@ -48,6 +51,8 @@ const SAID = {
   ungroup: ["Ungrouped", "Nothing to ungroup — nothing picked is in a group"],
   split: ["Split into separate objects", "Nothing to split — pick a line or piece of a bigger object"],
   combine: ["Combined into one object", "Nothing to combine — pick two or more objects"],
+  transform: ["Transform: drag ⊕ to move the anchor point · rotation turns around it · Shift + a handle scales evenly around it · Esc ends",
+    "Nothing to transform — pick a shape or a group first"],
 } as const;
 
 type Make = (m: PathModel, owners: readonly number[], looks: ShapeLook[]) => PathModel | null;
@@ -79,5 +84,9 @@ export function useEditShapes(source: string, host: RefObject<HTMLElement | null
   const ungroup = useCallback(() => change(ungroupSession, SAID.ungroup), [change]);
   const split = useCallback(() => change(splitSession, SAID.split), [change]);
   const combine = useCallback(() => change(combineSession, SAID.combine), [change]);
-  return { expand, divide, group, ungroup, split, combine, note };
+  const transform = useCallback(() => {
+    const ending = st !== null && transformPivot(st.session) !== null;
+    change(toggleTransform, ending ? ["Transform ended", ""] : SAID.transform);
+  }, [st, change]);
+  return { expand, divide, group, ungroup, split, combine, transform, note };
 }

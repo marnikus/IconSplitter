@@ -24,12 +24,23 @@ function wholeSelection(s: EditSession): AnchorRef[] {
   return subs.flatMap((k) => s.model.subs[k].anchors.map((_, i) => ({ sub: k, i })));
 }
 
-/** Ctrl+T / E: transform mode on for the selected objects (the Select tool, the box round them whole), or off. */
+/**
+ * Ctrl+T / E: transform mode on for the selected objects (the Select tool, the
+ * box round them whole), or off. Only a SHOWN mode is turned off: one whose box
+ * is gone (nothing picked, another tool) is taken up again at once.
+ */
 export function toggleTransform(s: EditSession): EditSession {
-  if (s.transform !== undefined) return leaveTransform(s);
+  if (transformPivot(s) !== null) return leaveTransform(s);
   const selection = wholeSelection(s);
   if (selection.length < 2) return s;
   return { ...setTool(s, "select"), selection, transform: { u: 0.5, v: 0.5, objects: [...s.objects] } };
+}
+
+/** After an undo / redo (which clear the picked points): the mode's objects whole again, or the mode off when too little is left. */
+export function retakeTransform(s: EditSession): EditSession {
+  if (s.transform === undefined) return s;
+  const selection = wholeSelection(s);
+  return selection.length < 2 ? leaveTransform(s) : { ...s, selection };
 }
 
 /** Transform mode off; the selection stays. */

@@ -60,6 +60,17 @@ describe("transform mode in the editor", () => {
     expect(shadow().querySelector("[data-scale-box]")).not.toBeNull(); // still selected: the box stays
   });
 
+  it("E with nothing selected says so; turning the mode on and off says so too", async () => {
+    await press("Escape"); // deselect the only shape
+    await press("e");
+    expect(q("[data-testid=e-shapes-note]")?.textContent).toMatch(/Nothing to transform/);
+    await press("a", { ctrlKey: true });
+    await press("e");
+    expect(q("[data-testid=e-shapes-note]")?.textContent).toMatch(/anchor point/);
+    await press("e");
+    expect(q("[data-testid=e-shapes-note]")?.textContent).toMatch(/ended/);
+  });
+
   it("the ⤧ button turns it on and off; with nothing selected it is disabled", async () => {
     await press("Escape"); // the file's only shape starts selected: Esc deselects it
     expect((q("[data-testid=e-transform]") as HTMLButtonElement).disabled).toBe(true);

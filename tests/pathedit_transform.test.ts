@@ -131,6 +131,26 @@ describe("Ctrl+T transform mode", () => {
     expect(toPathData(st.session.model)).toBe(before);
   });
 
+  it("after Ctrl+Z the mode still shows its box and anchor point, and the next Shift-scale works", () => {
+    let st = transforming();
+    const se = handle(st.session, "se");
+    st = drag(st, at(se.x, se.y), [se.x + 20, se.y + 20], { shift: true });
+    st = keyDown(st, { key: "z", ctrl: true, shift: false }).state;
+    expect(transformPivot(st.session)).toEqual({ x: 30, y: 30 });
+    const again = handle(st.session, "se");
+    st = drag(st, at(again.x, again.y), [again.x + 20, again.y + 20], { shift: true });
+    const b = boxOf(st.session);
+    expect((b.x0 + b.x1) / 2).toBeCloseTo(30);
+    expect(b.x1 - b.x0).toBeGreaterThan(40);
+  });
+
+  it("when the box is gone (nothing picked), one Ctrl+T / E brings the mode back — it does not first turn it off", () => {
+    const hidden = { ...transforming().session, selection: [] };
+    expect(transformPivot(hidden)).toBeNull();
+    const back = toggleTransform(hidden);
+    expect(transformPivot(back)).toEqual({ x: 30, y: 30 });
+  });
+
   it("Esc and Enter end transform mode and keep the selection; Enter does not leave the edit mode", () => {
     const esc = keyDown(transforming(), { key: "Escape", ctrl: false, shift: false });
     expect(transformPivot(esc.state.session)).toBeNull();
