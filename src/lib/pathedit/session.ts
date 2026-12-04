@@ -2,6 +2,14 @@
 // untouched original, the working model, the session's own undo / redo (thrown
 // away by Cancel), the selection, the tool and Draw's open subpath. Finish is
 // allowed only when the working copy differs from the original. Pure.
+//
+// ONE timeline (2026-12-04, user: a curve-handle change was skipped by Ctrl+Z):
+// edits (`undo` / `redo`, models) and selection changes (`picks` / `repicks`)
+// are steps of one history. Each selection step is placed by `edits` — the
+// number of edits applied since the session began, never capped — so the order
+// stays right once the 50-step cap drops old edits (it used to be placed by the
+// capped stack's length: past 50 edits every selection looked newer than every
+// edit, and Ctrl+Z went back through selections while the curve stayed).
 
 import { cloneModel, MODEL_EXTRAS, toPathData, type AnchorRef, type PathModel } from "./model";
 
@@ -12,7 +20,7 @@ export type Tool = "select" | "draw" | "fill" | "eyedrop";
 export const MAX_SESSION_HISTORY = 50;
 function capped<T>(list: T[]): T[] { return list.slice(-MAX_SESSION_HISTORY); }
 
-/** A change of the selection alone, as an undo step (2026-11-29): the selection BEFORE it, made when `at` edits were on the undo stack. */
+/** A change of the selection alone, as an undo step (2026-11-29): the selection BEFORE it, made when `at` edits had been applied (`EditSession.edits`). */
 export interface PickStep { at: number; objects: number[]; selection: AnchorRef[] }
 
 export interface EditSession {
@@ -30,14 +38,19 @@ export interface EditSession {
   objects: number[];
   /** The selection changes that can be undone / redone, in order with the edits (`PickStep.at`). */
   picks?: PickStep[];
+  /** Edits applied since the session began (commit / record / redo +1, undo -1), never capped: where a selection step sits. */
+  edits?: number;
   repicks?: PickStep[];
   /** Isolate mode (isolate.ts): the objects that cannot be picked while it is on; absent = the mode is off. */
   locked?: number[];
 }
 
 export function newSession(model: PathModel, objects: number[] = []): EditSession {
-  return { original: cloneModel(model), model: cloneModel(model), undo: [], redo: [], selection: [], tool: "select", active: null, objects };
+  return { original: cloneModel(model), model: cloneModel(model), undo: [], redo: [], selection: [], tool: "select", active: null, objects, edits: 0 };
 }
+
+/** Where the session is on the timeline: edits applied since it began (an older session: its stack's length). */
+const placeOf = (s: EditSession): number => s.edits ?? s.undo.length;
 
 /** Can subpath `sub` be hit and edited — does it belong to a selected object? Unowned subpaths always can. */
 export function editableSub(s: EditSession, sub: number): boolean {
@@ -48,8 +61,8 @@ export function editableSub(s: EditSession, sub: number): boolean {
 /** A finished step: `before` goes on the undo stack (the model when the gesture began). */
 export function commit(s: EditSession, next: PathModel, before: PathModel = s.model): EditSession {
   const model = keepOrder(s.model, next);
-  if (toPathData(model, 4) === toPathData(before, 4) && sameOrder(model, before) && paintKey(model) === paintKey(before)) return { ...s, model };
-  return { ...s, model, undo: capped([...s.undo, before]), redo: [], ...noRepicks(s) };
+  if (sameDrawing(model, before)) return { ...s, model };
+  return { ...s, model, undo: capped([...s.undo, before]), redo: [], edits: placeOf(s) + 1, ...noRepicks(s) };
 }
 
 /** A new step drops the selections that could be redone. */
@@ -65,9 +78,9 @@ const samePick = (a: EditSession, b: EditSession): boolean =>
  * selection goes on the undo history as a step of its own.
  */
 export function recordPick(before: EditSession, after: EditSession): EditSession {
-  const steps = (s: EditSession): number => s.undo.length * 1000 + (s.picks ?? []).length;
+  const steps = (s: EditSession): string => `${placeOf(s)}:${s.undo.length}:${(s.picks ?? []).length}`;
   if (after.model !== before.model || steps(after) !== steps(before) || samePick(before, after)) return after;
-  const picks = capped([...(after.picks ?? []), { at: after.undo.length, objects: before.objects, selection: before.selection }]);
+  const picks = capped([...(after.picks ?? []), { at: placeOf(after), objects: before.objects, selection: before.selection }]);
   return { ...after, picks, repicks: [] };
 }
 
@@ -82,7 +95,7 @@ function repicked(s: EditSession, step: PickStep): { session: EditSession; back:
  * always recorded as one undo step.
  */
 export function record(s: EditSession, next: PathModel): EditSession {
-  return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [], ...noRepicks(s) };
+  return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [], edits: placeOf(s) + 1, ...noRepicks(s) };
 }
 
 /** An edit builds its model from the subpaths alone: the layer order the session had stays (2026-11-27). */
@@ -99,6 +112,14 @@ export function paintKey(m: PathModel): string {
   return parts.every((p) => p.length === 0) ? "" : JSON.stringify(parts);
 }
 
+/** The point types (smooth / broken / corner): a change of type alone is an edit too (Alt on a smooth handle, 2026-12-04). */
+const modesOf = (m: PathModel): string => m.subs.map((s) => s.anchors.map((a) => a.mode[0]).join("")).join("|");
+
+/** Nothing a step could change differs: the drawing, the layer order, the paint and groups, the point types. */
+function sameDrawing(a: PathModel, b: PathModel): boolean {
+  return toPathData(a, 4) === toPathData(b, 4) && sameOrder(a, b) && paintKey(a) === paintKey(b) && modesOf(a) === modesOf(b);
+}
+
 function sameOrder(a: PathModel, b: PathModel): boolean {
   const x = a.order ?? [], y = b.order ?? [];
   const n = Math.max(x.length, y.length);
@@ -111,26 +132,28 @@ export function preview(s: EditSession, model: PathModel): EditSession {
   return { ...s, model: keepOrder(s.model, model) };
 }
 
+/** Ctrl+Z: the newest step of the timeline goes back — a selection made after the last edit, else that edit. */
 export function undoSession(s: EditSession): EditSession {
   const pick = s.picks?.at(-1);
-  if (pick !== undefined && pick.at >= s.undo.length) { // the selection changed after the last edit: that goes back first
+  const prev = s.undo[s.undo.length - 1];
+  if (pick !== undefined && (pick.at >= placeOf(s) || prev === undefined)) {
     const { session, back } = repicked(s, pick);
     return { ...session, picks: s.picks?.slice(0, -1), repicks: [...(s.repicks ?? []), back] };
   }
-  const prev = s.undo[s.undo.length - 1];
   if (prev === undefined) return s;
-  return { ...s, model: prev, undo: s.undo.slice(0, -1), redo: capped([...s.redo, s.model]), selection: [], active: null };
+  return { ...s, model: prev, undo: s.undo.slice(0, -1), redo: capped([...s.redo, s.model]), edits: placeOf(s) - 1, selection: [], active: null };
 }
 
+/** Ctrl+Shift+Z / Ctrl+Y: the step undone last comes back — a selection made before the next edit, else that edit. */
 export function redoSession(s: EditSession): EditSession {
   const pick = s.repicks?.at(-1);
-  if (pick !== undefined && (pick.at <= s.undo.length || s.redo.length === 0)) { // a selection made before the next edit to redo
+  if (pick !== undefined && (pick.at <= placeOf(s) || s.redo.length === 0)) {
     const { session, back } = repicked(s, pick);
     return { ...session, repicks: s.repicks?.slice(0, -1), picks: [...(s.picks ?? []), back] };
   }
   const next = s.redo[s.redo.length - 1];
   if (next === undefined) return s;
-  return { ...s, model: next, redo: s.redo.slice(0, -1), undo: capped([...s.undo, s.model]), selection: [], active: null };
+  return { ...s, model: next, redo: s.redo.slice(0, -1), undo: capped([...s.undo, s.model]), edits: placeOf(s) + 1, selection: [], active: null };
 }
 
 /** Switching tools keeps the anchors and the selection. */

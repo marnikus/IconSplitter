@@ -90,8 +90,10 @@ function nudge(st: EditorState, [dx, dy]: [number, number], step: number): Edito
   const s = st.session;
   const now = Date.now();
   const moved = moveAnchors(s.model, s.selection, dx * step, dy * step);
-  const inBurst = st.nudgeAt !== undefined && now - st.nudgeAt < NUDGE_BURST_MS && s.undo.length > 0;
-  return { ...st, nudgeAt: now, session: inBurst ? { ...s, model: keepOrder(s.model, moved), redo: [] } : commit(s, moved) };
+  // a burst joins only the step the last nudge made: an undo, a click or any edit in between starts a new one (2026-12-04)
+  const inBurst = st.nudged === s && st.nudgeAt !== undefined && now - st.nudgeAt < NUDGE_BURST_MS && s.undo.length > 0;
+  const session = inBurst ? { ...s, model: keepOrder(s.model, moved), redo: [] } : commit(s, moved);
+  return { ...st, nudgeAt: now, nudged: session, session };
 }
 
 /** One entry per key (with Ctrl, without): adding a key never deepens a branch chain. */

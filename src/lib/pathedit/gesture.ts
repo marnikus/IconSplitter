@@ -65,6 +65,8 @@ export interface EditorState {
   marquee: { a: Pt; b: Pt } | null;
   /** When the last arrow-key nudge happened: a quick burst is one undo step (keys.ts). */
   nudgeAt?: number;
+  /** The session the last nudge made: only a nudge right after it joins its step (2026-12-04). */
+  nudged?: EditSession;
   /** Alt + Shift over a line: the stretch between its two crossings a click would remove (drawn red). */
   cutHint?: Pt[] | null;
   /** Alt + Shift over a FILLED area: the closed outline a click would cut out (drawn red, 2026-11-20). */
