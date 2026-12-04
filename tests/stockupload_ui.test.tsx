@@ -321,6 +321,34 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(presets!.querySelector("[data-testid='stock-ftp-new-name']")!.closest(".stock-new-preset")).not.toBeNull();
   });
 
+  // 2026-12-04 (user): a Styles checkbox list — Sheets and the single objects' styles, found from the list, combined.
+  it("filters by Styles: Sheets and each single-object style, one or several combined", async () => {
+    const ws = makeWorkspace(false, 3);
+    const restyle = (pack: string, change: (r: { pair: { id: string }; source: { svgPath: string } }) => void) => {
+      const exp = (ws.children.get(pack) as FakeDir).children.get("export") as FakeDir;
+      const rec = JSON.parse((exp.children.get("export.json") as FakeFile).text);
+      change(rec);
+      const json = JSON.stringify(rec);
+      exp.children.set("export.json", new FakeFile("export.json", json.length, 1000, json));
+    };
+    restyle("icons_1", (r) => { r.pair.id = "item-1~colored_wiggle"; });
+    restyle("icons_2", (r) => { r.source.svgPath = "icons_2/export/icon_2.svg"; }); // a sheet: its source is its own export
+    stored.set("__stock_upload__", { source: ws });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-star") !== null, "stock rows loaded");
+    const shown = () => q("stock-count-visible")?.textContent ?? "";
+    expect(shown()).toContain("3");
+    await clickEl(q("stock-filter-style")!);
+    const opts = [...document.querySelectorAll("[data-testid^='stock-filter-style-opt-']")].map((el) => (el as HTMLElement).dataset.testid);
+    expect(opts).toEqual(["stock-filter-style-opt-all", "stock-filter-style-opt-:sheets", "stock-filter-style-opt-base", "stock-filter-style-opt-colored_wiggle"]);
+    await pickOnly(document, "stock-filter-style", ":sheets");
+    expect(shown()).toContain("1");
+    await clickEl(q("stock-filter-style-opt-colored_wiggle")!);
+    expect(shown()).toContain("2");
+    await clickEl(q("stock-clear-filters")!);
+    expect(shown()).toContain("3");
+  });
+
   it("sizes the raster preview frame to the original file aspect ratio", async () => {
     const ws = makeWorkspace(true);
     stored.set("__stock_upload__", { source: ws });

@@ -1,5 +1,5 @@
-// listview.ts — Upload's remembered list view (2026-11-06): format and badge
-// filters (one value or several), the search text and the sort, restored after
+// listview.ts — Upload's remembered list view (2026-11-06): format, badge and
+// style (2026-12-04) filters (one value or several), the search text and the sort, restored after
 // a reload and validated on read (RULE 13).
 
 import { isRecord } from "../lib/isrecord";
@@ -19,6 +19,7 @@ export function parseStockListView(raw: unknown): StockListView {
     filter: {
       format: parseMulti(f.format, FORMATS, "all"),
       badge: parseAnyMulti(f.badge, "all"),
+      style: parseAnyMulti(f.style, "all"),
       search: typeof f.search === "string" ? f.search : "",
     },
     sort: SORTS.includes(v.sort as StockUploadSort) ? (v.sort as StockUploadSort) : "path",

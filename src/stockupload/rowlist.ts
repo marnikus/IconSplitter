@@ -7,6 +7,7 @@ import { metadataRights } from "../lib/upload/rights";
 import { badgesOf, rowMatchesBadges, type RowBadgeState } from "../lib/upload/rowbadge";
 import { anyOf, type Multi } from "../lib/multifilter";
 import { matchesSearch } from "../lib/textsearch";
+import { inStockStyle } from "../lib/stockupload/itemstyle";
 
 export type StockUploadSort = "name" | "path" | "selected";
 
@@ -15,12 +16,15 @@ export interface StockListFilter {
   /** One badge filter or several (lib/multifilter). */
   badge: Multi<string>;
   format: Multi<"all" | UploadFormatKey>;
+  /** Sheets and single objects' styles (2026-12-04, lib/stockupload/itemstyle): one, several combined, or all. */
+  style: Multi<string>;
 }
 
 export const ALL_STOCK_FILTER: StockListFilter = {
   search: "",
   badge: "all",
   format: "all",
+  style: "all",
 };
 
 export interface StockMetaDraft {
@@ -79,7 +83,8 @@ export function filterAndSortItems(args: {
   const filtered = args.items.filter((item) =>
     inSearch(item, args.filter.search)
     && rowMatchesBadges(badgesOf(args.rowBadges, item.id), args.filter.badge)
-    && anyOf(args.filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey)),
+    && anyOf(args.filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
+    && inStockStyle(item, args.filter.style),
   );
   return filtered.sort((a, b) => {
     if (args.sort === "selected") {
