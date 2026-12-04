@@ -165,4 +165,12 @@ describe("Ctrl+T transform mode", () => {
     expect(modalKeyAction(key("t", { ctrlKey: true }))).toBe("transform");
     expect(modalKeyAction(key("e"))).toBe("transform");
   });
+
+  it("Ctrl+E asks for it too (Chrome never passes Ctrl+T to a page); a non-Latin layout's E key works by its physical key", () => {
+    const key = (k: string, mods: Partial<KeyboardEventInit> = {}) => new KeyboardEvent("keydown", { key: k, ...mods });
+    expect(modalKeyAction(key("e", { ctrlKey: true }))).toBe("transform");
+    expect(modalKeyAction(key("у", { code: "KeyE" }))).toBe("transform"); // Russian layout: the E key types "у"
+    expect(modalKeyAction(key("у", { code: "KeyE", ctrlKey: true }))).toBe("transform");
+    expect(modalKeyAction(key("у", { code: "KeyE", ctrlKey: true, shiftKey: true }))).toBe("expand-stroke");
+  });
 });

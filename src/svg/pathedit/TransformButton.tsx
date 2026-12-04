@@ -10,7 +10,7 @@ export default function TransformButton({ testid, st, onToggle }: { testid: stri
   const none = st === null || (st.session.objects.length === 0 && st.session.selection.length === 0);
   return (
     <button type="button" className={`svg-btn tiny${on ? " primary" : ""}`} data-testid={`${testid}-transform`} aria-pressed={on} disabled={none && !on}
-      title="Transform (Ctrl+T or E): drag the ⊕ anchor point anywhere; rotation turns around it, Shift + a handle scales evenly around it · Esc, Enter or again to end"
+      title="Transform (Ctrl+E or E): drag the ⊕ anchor point anywhere; rotation turns around it, Shift + a handle scales evenly around it · Esc, Enter or again to end"
       onClick={onToggle}>⤧</button>
   );
 }

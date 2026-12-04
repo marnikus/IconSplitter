@@ -1,4 +1,4 @@
-# Edit mode: transform mode (Ctrl+T)
+# Edit mode: transform mode (Ctrl+E / E)
 
 [Path editor](svg-path-editor.md) · [objects](svg-edit-objects.md) · [undo](svg-edit-undo.md)
 
@@ -13,26 +13,33 @@ selected objects, around an anchor point the user can move.
 
 ## Turning it on and off
 
-- **On:** **Ctrl+T**, **E** (Illustrator's Free Transform key) or the ⤧ button
-  (`<id>-transform`, pressed while on). Chrome keeps Ctrl+T for a new tab and
-  does not pass it to the page; E and the button always work.
+- **On:** **Ctrl+E**, **E** (Illustrator's Free Transform key) or the ⤧ button
+  (`<id>-transform`, pressed while on). Ctrl+T also asks for it, but Chrome
+  keeps Ctrl+T for a new tab and never passes it to a page; Ctrl+E is taken
+  from the browser (its default is prevented). 2026-12-04 (user: "Ctrl+E or T
+  is overridden by the browser").
+- **Any keyboard layout** (`layoutKey`, hotkeys.ts): on a non-Latin layout a
+  letter key counts by its physical key (Russian "у" = E, "я" with Ctrl = Ctrl+Z),
+  for every edit-mode shortcut; Latin layouts keep their own letters.
 - It takes the selected objects WHOLE: every point of them (and of picked lines
   of no object) is selected, the tool becomes Select, and the box is drawn solid.
   Nothing selected: nothing happens (the button is disabled).
-- **Off:** Ctrl+T / E / ⤧ again, **Esc** or **Enter**. The selection stays;
+- **Off:** Ctrl+E / E / ⤧ again, **Esc** or **Enter**. The selection stays;
   Enter does not leave the edit mode while transform mode is on.
 - Each press says what happened (`<id>-shapes-note`): on with its hints,
   "Transform ended", or "Nothing to transform" with nothing picked.
 - **Undo / redo** clear the picked points; in transform mode the objects are
   taken whole again, so the box and anchor point stay (`retakeTransform`).
 - A mode whose box is gone (nothing picked, another tool) counts as off: the
-  next Ctrl+T / E turns it on at once.
+  next Ctrl+E / E turns it on at once.
 - Known limit: with the anchor point right next to the handle being
   Shift-dragged, a small move scales a lot (the factor is measured from it).
 
 ## The anchor point
 
-- Drawn as a ring with a cross (`[data-transform-pivot]`), at the box centre at first.
+- Drawn as a blue ring with a cross on a white disc (`[data-transform-pivot]`,
+  visible on any artwork), at the box centre at first. The dashed box is the
+  plain selection; transform mode draws it solid with the anchor point.
 - **Drag** it anywhere (cursor: move). It snaps to the box's corners, edge
   middles and centre within 8 screen px. Moving it does not change the
   drawing and is no undo step.

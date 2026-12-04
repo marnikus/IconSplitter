@@ -71,6 +71,30 @@ describe("transform mode in the editor", () => {
     expect(q("[data-testid=e-shapes-note]")?.textContent).toMatch(/ended/);
   });
 
+  it("Ctrl+E turns it on and keeps the browser from taking the key", async () => {
+    await press("a", { ctrlKey: true });
+    const ev = new KeyboardEvent("keydown", { key: "e", ctrlKey: true, bubbles: true, cancelable: true });
+    await act(async () => { window.dispatchEvent(ev); });
+    expect(ev.defaultPrevented).toBe(true);
+    expect(q("[data-testid=e-transform]")?.getAttribute("aria-pressed")).toBe("true");
+    expect(pivot()).not.toBeNull();
+  });
+
+  it("works on a non-Latin keyboard layout: Ctrl+A and E by their physical keys (Russian: ф, у)", async () => {
+    await press("Escape");
+    await press("ф", { code: "KeyA", ctrlKey: true });
+    await press("у", { code: "KeyE" });
+    expect(q("[data-testid=e-transform]")?.getAttribute("aria-pressed")).toBe("true");
+    await press("я", { code: "KeyZ", ctrlKey: true }); // Ctrl+Z: undo the select-all
+    expect(shadow().querySelector("[data-scale-box]")).toBeNull();
+  });
+
+  it("the anchor point stands out on any artwork: a white disc behind the blue ring", async () => {
+    await press("a", { ctrlKey: true });
+    await press("e");
+    expect(ring()?.getAttribute("style") ?? "").toMatch(/fill:\s*#fff/);
+  });
+
   it("the ⤧ button turns it on and off; with nothing selected it is disabled", async () => {
     await press("Escape"); // the file's only shape starts selected: Esc deselects it
     expect((q("[data-testid=e-transform]") as HTMLButtonElement).disabled).toBe(true);

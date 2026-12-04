@@ -57,9 +57,10 @@ const STYLE_CUT_REGION = important("fill:rgba(255,0,0,0.22);stroke:#ff0000;strok
 const STYLE_JOIN_AREA = important("fill:rgba(0,180,90,0.22);stroke:#00a050;stroke-width:2px;stroke-linejoin:round");
 const STYLE_MARQUEE = important(`fill:${wash(8)};stroke:${BLUE};stroke-width:1px;stroke-dasharray:4 3`);
 const STYLE_SCALE_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1px;stroke-dasharray:5 3`);
-/** Transform mode (Ctrl+T, 2026-12-04): a solid box, and the anchor point as a ring with a cross. */
+/** Transform mode (Ctrl+E / E, 2026-12-04): a solid box, and the anchor point as a ring with a cross — on a white disc, so it shows on any artwork. */
 const STYLE_TRANSFORM_BOX = important(`fill:none;stroke:${BLUE};stroke-width:1.2px`);
 const STYLE_PIVOT = important(`fill:none;stroke:${BLUE};stroke-width:1.5px`);
+const STYLE_PIVOT_RING = important(`fill:#fff;fill-opacity:0.9;stroke:${BLUE};stroke-width:2px`);
 const STYLE_PIVOT_DOT = important(`fill:${BLUE};stroke:none`);
 const STYLE_SCALE_SQ = important(`fill:#fff;stroke:${BLUE};stroke-width:1.2px`);
 const STYLE_ROTATE_KNOB = important(`fill:#fff;stroke:${BLUE};stroke-width:1.4px`);
@@ -183,7 +184,7 @@ export interface ScaleBoxPool {
 function pivotMark(doc: Document): Element {
   const g = doc.createElementNS(SVG_NS, "g");
   g.setAttribute("data-transform-pivot", "");
-  g.append(styledEl(doc, "circle", [["data-pivot-ring", ""]], STYLE_PIVOT), styledEl(doc, "line", [["data-pivot-h", ""]], STYLE_PIVOT),
+  g.append(styledEl(doc, "circle", [["data-pivot-ring", ""]], STYLE_PIVOT_RING), styledEl(doc, "line", [["data-pivot-h", ""]], STYLE_PIVOT),
     styledEl(doc, "line", [["data-pivot-v", ""]], STYLE_PIVOT), styledEl(doc, "circle", [["data-pivot-dot", ""]], STYLE_PIVOT_DOT));
   return g;
 }
@@ -193,7 +194,7 @@ function placePivot(group: Element, mark: Element, p: Pt | null, u: number): voi
   if (p === null) { mark.remove(); return; }
   if (mark.parentNode !== group) group.append(mark);
   const [ring, h, v, dot] = Array.from(mark.children);
-  const r = 7 * u, arm = 11 * u;
+  const r = 8 * u, arm = 12 * u;
   for (const [el, attrs] of [[ring, { cx: p.x, cy: p.y, r }], [dot, { cx: p.x, cy: p.y, r: 1.6 * u }],
     [h, { x1: p.x - arm, y1: p.y, x2: p.x + arm, y2: p.y }], [v, { x1: p.x, y1: p.y - arm, x2: p.x, y2: p.y + arm }]] as const) {
     for (const [k, val] of Object.entries(attrs)) el.setAttribute(k, n(val));

@@ -30,7 +30,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Shift+Box handle", icon: "⊡", text: "Scale keeping proportions" },
   { keys: "Drag box edge", icon: "▱", text: "Skew the selected points by angle around the box centre (Shift: 15° steps)" },
   { keys: "Drag ○ / outside a corner", icon: "⟳", text: "Rotate the selected points (Shift: 15° steps)" },
-  { keys: "Ctrl+T / E", icon: "⤧", text: "Transform the selected objects: drag the ⊕ anchor point anywhere; rotation turns around it, Shift+handle scales evenly around it · Esc / Enter / again to end" },
+  { keys: "Ctrl+E / E", icon: "⤧", text: "Transform the selected objects: drag the ⊕ anchor point anywhere; rotation turns around it, Shift+handle scales evenly around it · Esc / Enter / again to end" },
   { keys: "Delete", icon: "⌫", text: "Delete points, keep the line joined" },
   { keys: "Ctrl+Delete", icon: "✂", text: "Break the line at the points" },
   { keys: "Esc", icon: "⎋", text: "End path · deselect · then leave edit mode (asks to save changes)" },
@@ -69,19 +69,30 @@ export type ModalAction = "prev" | "next" | "save-next" | "decline-next" | "togg
   | "layer-forward" | "layer-backward" | "layer-front" | "layer-back" | "tool-fill" | "swap-colors" | "expand-stroke" | "divide" | "group" | "ungroup" | "isolate" | "tool-eyedrop"
   | "transform";
 
-/** E = transform mode too (Illustrator's Free Transform key): Chrome keeps Ctrl+T for a new tab (2026-12-04). */
+/** E = transform mode too (Illustrator's Free Transform key): Chrome keeps Ctrl+T for a new tab, so Ctrl+E is the Ctrl key (2026-12-04). */
 const PLAIN: Record<string, ModalAction> = { arrowleft: "prev", arrowright: "next", i: "tool-eyedrop", v: "tool-select", p: "tool-draw", k: "tool-fill", x: "swap-colors", "0": "isolate", e: "transform" };
 /** Shift alone (2026-11-30): Shift+I is the stroke view now that I is the eyedropper. */
 const SHIFT: Record<string, ModalAction> = { i: "toggle-stroke" };
 const CTRL_SHIFT: Record<string, ModalAction> = { s: "save-next", x: "decline-next", e: "expand-stroke", d: "divide", g: "ungroup" };
 /** The tail cutter: Ctrl+J highlights, Ctrl+L applies (Ctrl+Z, C, V … stay the session's own). */
-const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group", t: "transform" };
+const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group", t: "transform", e: "transform" };
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & { code?: string };
 
+/**
+ * The key's letter for the shortcuts (2026-12-04): on a non-Latin layout (the
+ * E key types "у" on a Russian one) the PHYSICAL key's Latin letter, so E,
+ * Ctrl+Z, Ctrl+A … work whatever layout is on. Latin layouts keep their own key.
+ */
+export function layoutKey(e: { key: string; code?: string; shiftKey?: boolean }): string {
+  const m = /^Key([A-Z])$/.exec(e.code ?? "");
+  if (m === null || e.key.length !== 1 || e.key.charCodeAt(0) < 128) return e.key;
+  return e.shiftKey === true ? m[1] : m[1].toLowerCase();
+}
+
 /** The edit-mode action a key asks for, or null (the session's own keys are not here). */
 export function modalKeyAction(e: KeyLike): ModalAction | null {
-  const key = e.code === "Numpad0" ? "0" : e.key.toLowerCase(); // the numpad's 0 types "Insert" with Num Lock off
+  const key = e.code === "Numpad0" ? "0" : layoutKey(e).toLowerCase(); // the numpad's 0 types "Insert" with Num Lock off
   const ctrl = e.ctrlKey || e.metaKey;
   const shifted = e.shiftKey && !ctrl && !e.altKey ? SHIFT[key] : undefined;
   return layerKey(e) ?? shifted ?? tableFor(ctrl, e)[key] ?? null;
