@@ -21,7 +21,7 @@ const put = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringif
 describe("Generate SVG", () => {
   it("restores filters (several values), search, sort and direction", () => {
     put(LIST_VIEW_KEYS.svg, { filter: { generation: ["generating", "generated"], review: "pending", search: "fog" }, sort: "name", sortDir: "desc" });
-    expect(loadSvgListView()).toEqual({ filter: { generation: ["generating", "generated"], review: "pending", search: "fog", style: "all" }, sort: "name", sortDir: "desc" });
+    expect(loadSvgListView()).toEqual({ filter: { generation: ["generating", "generated"], review: "pending", search: "fog", style: "all", folders: "all" }, sort: "name", sortDir: "desc" });
   });
   it("falls back to the defaults for anything unknown or a damaged entry", () => {
     put(LIST_VIEW_KEYS.svg, { filter: { generation: "bogus", review: ["nope"], search: 4 }, sort: "sideways", sortDir: "up" });
@@ -40,7 +40,11 @@ describe("SVG to upload and Upload", () => {
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });
-    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });
+    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", style: "all" }, sort: "name" });
+    put(LIST_VIEW_KEYS.stock, { filter: { style: [":sheets", "colored_wiggle"] }, sort: "name" }); // the Styles filter (2026-12-04)
+    expect(loadStockListView().filter.style).toEqual([":sheets", "colored_wiggle"]);
+    put(LIST_VIEW_KEYS.stock, { filter: { style: [7] }, sort: "name" });
+    expect(loadStockListView().filter.style).toBe("all");
     expect(loadListView("no-such-key", () => 7)).toBe(7);
   });
 });
