@@ -17,7 +17,9 @@ folder, whose path is shown after the folder button.
 ## The button
 
 `svg-download` — "⬇ Download (N)" in the pinned bar beside Get data; off while
-no row is checked. Pressed, it reads the checked rows once and opens the popup.
+no row is checked, and while a download runs (one at a time: a second would
+share the bar and its Cancel). Pressed, it reads the checked rows once and
+opens the popup.
 
 ## What a row gives
 
@@ -37,7 +39,9 @@ no row is checked. Pressed, it reads the checked rows once and opens the popup.
   elsewhere `svg-download-folder-note` says so). `svg-download-path` shows the
   folder's FULL path, captured like a scan root's (the clipboard copy, a folder
   the app already placed, then the local helper — it appears when found); until
-  then the folder's name and "full path not found yet". Never a guess (I-63).
+  then the folder's name and "full path not found yet: copy the folder's path
+  in Explorer and press Ctrl+V here" — a pasted path that names THIS folder is
+  bound and shown (`captureFromPaste`). Never a guess (I-63).
   The pick never takes the tab's queued root or ＋ Add folder.
 - `svg-download-inside` warns when the folder is the opened folder or inside it:
   the next scan or Register would find the copies.

@@ -88,6 +88,50 @@ describe("Download in the Generate SVG bulk bar", () => {
     expect(byId("svg-download-summary")?.textContent).toMatch(/Tick SVG or AI source image/);
   });
 
+  it("no path captured: the folder's name and how to give the path; a pasted path then shows", async () => {
+    await openWithAll();
+    await pickFolder(new FakeDir("exports"), "");
+    expect(byId("svg-download-path")?.textContent).toMatch(/“exports” — full path not found yet: copy the folder's path in Explorer and press Ctrl\+V here/);
+    const paste = new Event("paste", { bubbles: true });
+    Object.defineProperty(paste, "clipboardData", { value: { getData: () => "D:\\work\\exports" } });
+    await act(async () => { document.body.dispatchEvent(paste); });
+    await settle();
+    expect(byId("svg-download-path")?.textContent).toBe("D:\\work\\exports");
+  });
+
+  it("warns when the folder is inside the opened folder (the next scan would find the copies)", async () => {
+    const root = await makeRoot();
+    await mount(root);
+    await click(q("[data-testid=svg-check-all]") as HTMLElement);
+    await click(q("[data-testid=svg-download]") as HTMLElement);
+    expect(byId("svg-download-inside")).toBeNull();
+    await pickFolder(root.children.get("architecture") as FakeDir, "");
+    expect(byId("svg-download-inside")?.textContent).toMatch(/inside the opened folder/);
+  });
+
+  it("one download at a time: the button waits while one runs", async () => {
+    const root = await makeRoot();
+    const arch = root.children.get("architecture") as FakeDir;
+    let release = () => undefined as void;
+    const gate = new Promise<void>((r) => { release = r; });
+    class Slow extends FakeFile { async getFile(): Promise<File> { await gate; return super.getFile(); } }
+    await mount(root);
+    await click(q("[data-testid=svg-check-all]") as HTMLElement);
+    await click(q("[data-testid=svg-download]") as HTMLElement);
+    const dest = new FakeDir("exports");
+    await pickFolder(dest, "D:\\work\\exports");
+    arch.children.set("fog_AI.svg", new Slow("fog_AI.svg", 6, 3200, "<svg/>")); // slow from here on: the scan already read it
+    await click(byId("svg-download-go") as HTMLElement);
+    await settle();
+    const button = q("[data-testid=svg-download]") as HTMLButtonElement;
+    expect(button.disabled).toBe(true);
+    expect(button.title).toMatch(/A download is running/);
+    await act(async () => { release(); });
+    await settle();
+    expect(button.disabled).toBe(false);
+    expect([...dest.children.keys()].sort()).toEqual(["court_AI.png", "fog_AI.png", "fog_AI.svg"]);
+  });
+
   it("while the popup is open the tab's own keys stay quiet; Esc closes it", async () => {
     await openWithAll();
     const seen: string[] = [];

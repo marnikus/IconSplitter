@@ -10,6 +10,7 @@ import type { DirHandleLike } from "../../lib/fs";
 import { bindingRevision, boundRootPathInfo, subscribeRootBindings } from "../../lib/knownroots";
 import { DOWNLOAD_KINDS, planDownload, type DownloadItem, type DownloadKind, type DownloadPlan } from "../../lib/svgdownload";
 import { pickTargetFolder } from "../../ui/pickroot";
+import { captureFromPaste } from "../../ui/rootcapture";
 import { lastDownloadFolder, lastDownloadKinds, rememberDownloadFolder, rememberDownloadKinds, type DownloadFolder } from "./downloadrows";
 import { insideOpened } from "./rundownload";
 
@@ -39,17 +40,34 @@ function useKeyGuard(onEsc: () => void): void {
 
 interface Target { folder: DownloadFolder | null; path: string; note: string | null; inside: boolean; pick: () => void }
 
-/** The picked folder and its full path — bound later when the local helper finds it. */
-function useTarget(root: DirHandleLike | null): Target {
-  const [folder, setFolder] = useState<DownloadFolder | null>(lastDownloadFolder);
-  const [note, setNote] = useState<string | null>(null);
+/** Is the picked folder the opened one or inside it? */
+function useInside(root: DirHandleLike | null, folder: DownloadFolder | null): boolean {
   const [inside, setInside] = useState(false);
-  useSyncExternalStore(subscribeRootBindings, bindingRevision);
   useEffect(() => {
     let live = true;
     if (folder !== null) void insideOpened(root, folder.handle).then((v) => { if (live) setInside(v); });
     return () => { live = false; };
   }, [root, folder]);
+  return inside;
+}
+
+/** The user's Ctrl+V of the folder's path (copied in Explorer) binds it — only when it names THIS folder (I-52/I-63). */
+function usePastedPath(folder: DownloadFolder | null): void {
+  useEffect(() => {
+    if (folder === null) return undefined;
+    const onPaste = (e: Event) => { void captureFromPaste((e as ClipboardEvent).clipboardData?.getData("text/plain") ?? "", folder.handle); };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [folder]);
+}
+
+/** The picked folder and its full path — bound later by a paste or when the local helper finds it. */
+function useTarget(root: DirHandleLike | null): Target {
+  const [folder, setFolder] = useState<DownloadFolder | null>(lastDownloadFolder);
+  const [note, setNote] = useState<string | null>(null);
+  const inside = useInside(root, folder);
+  usePastedPath(folder);
+  useSyncExternalStore(subscribeRootBindings, bindingRevision);
   const pick = () => {
     if (!fsSupported()) { setNote("Saving to a folder needs Chrome or Edge"); return; }
     void pickTargetFolder().then((picked) => {
@@ -118,7 +136,7 @@ function Kinds({ items, kinds, onToggle }: { items: readonly DownloadItem[]; kin
 
 function FolderPick({ target }: { target: Target }) {
   const shown = target.folder === null ? "No folder chosen"
-    : target.path !== "" ? target.path : `“${target.folder.handle.name}” — full path not found yet (the browser gives only the folder's name)`;
+    : target.path !== "" ? target.path : `“${target.folder.handle.name}” — full path not found yet: copy the folder's path in Explorer and press Ctrl+V here`;
   return (
     <div className="svg-download-folder" style={{ margin: "12px 0 4px" }}>
       <button type="button" className="svg-btn" data-testid="svg-download-folder" onClick={target.pick}
