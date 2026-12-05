@@ -15,6 +15,7 @@ import { OpenFolderButton } from "../ui/FolderBar";
 import { useSvgGen, type SvgGenApi } from "./useSvgGen";
 import { PanelDialogs, panelRowActions, usePanelBulkCallbacks, usePanelControlProps } from "./panelbits";
 import SvgBulkBar from "./SvgBulkBar";
+import { useDownloadButton } from "./download/useDownloadButton";
 import { svgDataRows } from "./getdatarows";
 import RunRecord from "./RunRecord";
 import SvgImgReview from "./SvgImgReview";
@@ -106,6 +107,7 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
   const declinable = useMemo(() => countInSet(g.affected, rowIndex.knownIds), [g.affected, rowIndex]);
   const regenerable = useMemo(() => countInSet(g.checked, rowIndex.generatedIds), [g.checked, rowIndex]);
   const cbs = usePanelBulkCallbacks(g, () => svgDataRows(g.rows, g.checked));
+  const download = useDownloadButton(g.rows, g.checked, rootRef, g.refs);
   const styles = useMemo(
     () => <SvgStyleBar checked={g.checked.length} onRegister={cbs.onRegisterStyle} onStyle={cbs.onStyle} />,
     [g.checked.length, cbs.onRegisterStyle, cbs.onStyle],
@@ -119,7 +121,7 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
           thumb={g.thumb} bg={g.bg} stroke={g.stroke} model={modelLabel(g.config.model)} totals={g.totals}
           progress={g.progress} running={g.running} imageActive={g.busy?.startsWith("Regenerating AI sources") ?? false}
           imageRunning={g.imgRunning.length + (g.imgReview?.cells.length ?? 0)}
-          checkedIds={g.checked} styles={styles} {...cbs} />
+          checkedIds={g.checked} styles={styles} download={download} {...cbs} />
       </div>
       <SvgList g={g} rowIndex={rowIndex} actions={panelRowActions(g, rootRef)} />
       <SvgRuns refs={g.refs} onStop={g.cancelRun} />

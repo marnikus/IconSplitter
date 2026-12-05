@@ -61,6 +61,18 @@ export async function pickRootWithPath(onPicked?: (handle: DirHandleLike) => voi
   return { handle: root, path: capture.path, how: capture.how, clip: capture.clip, ...(base === null ? {} : { added: handle.name, grew: root !== base }) };
 }
 
+/**
+ * A folder to SAVE into (Generate SVG Download, 2026-12-05): the picker and the
+ * same path capture as a scan root — but never the tab's queued root or its
+ * ＋ Add folder, which belong to the next scan pick. Null when cancelled.
+ */
+export async function pickTargetFolder(): Promise<{ handle: DirHandleLike; path: string } | null> {
+  const before = await readClipboardText();
+  const handle = await pickDirectory();
+  if (!handle) return null;
+  return { handle, path: (await pathForPick(handle, before)).path };
+}
+
 /** The folder the NEXT pick is added to (set by the ＋ Add folder button right before it opens the tab's own picker). */
 let addTo: DirHandleLike | null = null;
 export function addNextPickTo(root: DirHandleLike | null): void { addTo = root; }

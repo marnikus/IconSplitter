@@ -78,6 +78,8 @@ export interface SvgBulkBarProps {
   onApproveCuts: () => void;
   /** Image styles (2026-11-16): Register styles + the style switch, inside the bar beside the register buttons. */
   styles?: ReactNode;
+  /** ⬇ Download (2026-12-05): the selected rows' SVG / AI source image into a folder (svg/download). */
+  download?: ReactNode;
 }
 
 function SvgBulkBarView(p: SvgBulkBarProps) {
@@ -115,6 +117,7 @@ function BulkRight({ p }: { p: SvgBulkBarProps }) {
       <PreviewStroke stroke={p.stroke} onStroke={p.onStroke} sheet={SVG_STROKE_SHEET} idPrefix="svg" />
       <EditSettingsButton />
       {p.getData && <GetDataButton testid="svg" count={p.checkedCount} rows={p.getData} />}
+      {p.download}
       <span className="svg-divider" aria-hidden="true" />
       <div className="svg-zoom">
         <label htmlFor="svg-thumb">ZOOM</label>
