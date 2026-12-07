@@ -34,7 +34,8 @@ while another worked.
   still LAST; a failure throws after every file ended); the saved file is
   compared byte-for-byte (word-wise `sameBytes`) instead of verified twice; each
   record hashes the bytes just proven saved instead of re-reading the file.
-  The tmp → verify → overwrite → cleanup protocol is unchanged.
+  The tmp → verify → overwrite → cleanup protocol is unchanged (the temporary
+  file's NAME is short since 2026-12-08: [path limit](upload-export-paths.md)).
 * **Geometry**: `tokenizePath` is remembered per path string (steps are shared,
   read-only); `cubicDistanceWithin` allocates nothing. Prepared SVGs are identical.
 

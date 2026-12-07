@@ -14,19 +14,19 @@ import { useCallback, useRef } from "react";
 import { locateFolder } from "../ui/locate";
 import { log } from "../log/logstore";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
-import { publishedJpegPath } from "../lib/upload/export";
+import { publishedJpegPath, stemOf } from "../lib/upload/export";
 import { validateUploadMetadata, type IconMetadata } from "../lib/upload/meta";
 import { rowSettings } from "../lib/upload/decorations";
 import { PROVIDER_NAME } from "../lib/upload/gemini";
 import { runExport, type ExportRunArgs, type ExportRunResult } from "./runexport";
-import { getUploadName } from "./uploadnamestore";
+import { getUploadName, setUploadName } from "./uploadnamestore";
 import type { SavedMetadata } from "./recorddraft";
 import { poolSize } from "../lib/upload/jpegworker";
 import { rememberJob } from "./jobstore";
 import { loadBridgeConfig } from "./configstore";
 import { CONVERTERS } from "../lib/upload/epsconv/registry";
 import type { ConverterDeps } from "../lib/upload/epsconv/types";
-import { cancelledSpec, exportBatchLine, exportOutcomeNote, exportedSpec, type IconRef } from "./uploadlog";
+import { cancelledSpec, exportBatchLine, exportOutcomeNote, exportedSpec, nameShortenedNote, type IconRef } from "./uploadlog";
 import { noteOfRecord } from "./rowmodel";
 import type { Latest, UploadMetaState, UploadRow } from "./types";
 import type { UploadRunUpdate } from "./statemodel";
@@ -107,7 +107,7 @@ export async function runExportBatch(
   const abort = new AbortController();
   c.refs.abortExport.current = abort;
   c.dispatch({ type: "running", kind: "export", n: ids.length });
-  const tally = { done: 0, total: ids.length, fixed: 0, failed: 0 };
+  const tally = { done: 0, total: ids.length, fixed: 0, failed: 0, shortened: 0 };
   const progress = startUploadProgress(c, "export", ids.length);
   try {
     const epsNote = await exportBatchItems({ latest, root, ids, signal: abort.signal, freshMeta, progress, tally });
@@ -124,7 +124,7 @@ export async function runExportBatch(
 interface ExportBatchWork extends Omit<ExportOneArgs, "id"> {
   ids: string[];
   progress: ProcessReporter;
-  tally: { done: number; total: number; fixed: number; failed: number };
+  tally: { done: number; total: number; fixed: number; failed: number; shortened: number };
 }
 
 /** One item's completion drives both the batch summary and shared visual count. */
@@ -148,6 +148,7 @@ async function exportLane(work: ExportBatchWork, queue: { next: number; stopped:
     if (outcome.cancelled) { queue.stopped = true; return; }
     work.tally.fixed += outcome.fixed;
     work.tally.failed += outcome.failed;
+    work.tally.shortened += outcome.shortened;
     work.tally.done += 1;
     work.progress.advance();
   }
@@ -205,10 +206,10 @@ interface ExportOneArgs {
 }
 
 /** One result: count actual completions, not aborted work; retain EPS-fix summary. */
-async function exportOne(args: ExportOneArgs): Promise<{ fixed: number; failed: number; cancelled: boolean }> {
+async function exportOne(args: ExportOneArgs): Promise<{ fixed: number; failed: number; shortened: number; cancelled: boolean }> {
   const c = args.latest.current;
   const row = rowOf(c, args.id);
-  if (row === null) return { fixed: 0, failed: 1, cancelled: false };
+  if (row === null) return { fixed: 0, failed: 1, shortened: 0, cancelled: false };
   c.dispatch({ type: "run", id: args.id, run: { running: "export", stage: "preflight", error: "", note: "" } });
   const overrides = c.m.overrides[args.id] ?? {};
   const meta = acceptedOf(args.freshMeta.get(args.id) ?? row.meta);
@@ -223,7 +224,10 @@ async function exportOne(args: ExportOneArgs): Promise<{ fixed: number; failed: 
     deps: { converter: browserConverterDeps() },
   });
   applyExportResult(args.latest, args.id, row, result);
-  return { fixed: result.notes.length > 0 ? 1 : 0, failed: result.status === "failed" ? 1 : 0, cancelled: result.status === "cancelled" };
+  return {
+    fixed: result.notes.length > 0 ? 1 : 0, failed: result.status === "failed" ? 1 : 0,
+    shortened: result.shortenedFrom === undefined ? 0 : 1, cancelled: result.status === "cancelled",
+  };
 }
 
 /** The accepted state an export may carry, or null when there is nothing to embed. */
@@ -260,17 +264,31 @@ function metadataInfoOf(c: UploadCtx, meta: (UploadMetaState & { metadata: IconM
 function applyExportResult(latest: Latest, id: string, row: UploadRow, result: ExportRunResult): void {
   const c = latest.current;
   const committed = result.status === "processed" || result.status === "partial";
+  const named = committed ? keepFittedName(id, row, result) : "";
   const run: UploadRunUpdate = {
     running: null, stage: null,
     status: result.status, record: result.record,
     error: result.error?.detail ?? "",
-    note: noteOfRecord(result.record),
+    note: joined(noteOfRecord(result.record), named),
     stale: committed ? false : row.stale,
   };
   c.dispatch({ type: "run", id, run });
   rememberJob(id, result.status);
   const ref: IconRef = { id: row.source.id, base: row.source.base };
-  log(exportedSpec({ ...ref, status: result.status, note: exportOutcomeNote({ status: result.status, error: run.error ?? "", notes: result.notes }) }));
+  log(exportedSpec({ ...ref, status: result.status, note: joined(exportOutcomeNote({ status: result.status, error: run.error ?? "", notes: result.notes }), named) }));
+}
+
+const joined = (...parts: string[]): string => parts.filter((p) => p !== "").join(" · ");
+
+/**
+ * The export folder could not hold the upload file name (exportplan, 2026-12-08): the row now shows the name its
+ * files really carry — the store a rename of an exported package updates too — and its note says so. "" = untouched.
+ */
+function keepFittedName(id: string, row: UploadRow, result: ExportRunResult): string {
+  const stem = result.record?.uploadName;
+  if (result.shortenedFrom === undefined || typeof stem !== "string") return "";
+  setUploadName(id, stem, stemOf(row.source.svgName));
+  return nameShortenedNote(stem);
 }
 
 /** The live row a run is about — read fresh, never a stale snapshot. */

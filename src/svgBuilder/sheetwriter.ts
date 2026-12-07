@@ -5,6 +5,7 @@
 // Every JSON file the builder reads back remembers its fingerprint (2026-11-22,
 // filesigstore.ts), so a later change made outside the app is recognised.
 import { ensureDirPath, listChildNames, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
+import { writeRefusal } from "../lib/upload/stemfit";
 import type { SheetMetadata } from "../lib/svgBuilder/types";
 import { rememberSig } from "./filesigstore";
 import { jsonText } from "./sheetfiles";
@@ -68,14 +69,26 @@ export async function prepareSheetExportDir(root: DirHandleLike, folder: string)
   return { dir, existing: await listChildNames(dir) };
 }
 
+/**
+ * One file of the package. A refused write is explained (lib/upload/stemfit.ts, 2026-12-08): the browser answers a
+ * path past Windows' limit with "A requested file or directory could not be found", which names no reason.
+ */
+async function writePackageFile(dir: DirHandleLike, f: SheetFile, type: string): Promise<void> {
+  try {
+    await writeFileOverwrite(dir, f.name, blob(f.bytes, type));
+  } catch (error) {
+    throw await writeRefusal(dir, error, f.name);
+  }
+}
+
 /** Writes sibling artifacts concurrently into a prepared export dir and commits export.json last (RULE 23). */
 export async function writeSheetExportPrepared(prepared: PreparedExportDir, files: readonly SheetFile[]): Promise<void> {
   const { dir, existing } = prepared;
   const kept = new Set(files.map((f) => f.name));
   const artifacts = files.filter((f) => f.name !== "export.json");
   const commit = files.find((f) => f.name === "export.json");
-  await Promise.all(artifacts.map((f) => writeFileOverwrite(dir, f.name, blob(f.bytes, "application/octet-stream"))));
-  if (commit !== undefined) await writeFileOverwrite(dir, commit.name, blob(commit.bytes, "application/json"));
+  await Promise.all(artifacts.map((f) => writePackageFile(dir, f, "application/octet-stream")));
+  if (commit !== undefined) await writePackageFile(dir, commit, "application/json");
   const stale = existing.filter((n) => !kept.has(n) && /\.(?:svg|png|jpe?g|eps|zip)$/i.test(n));
   await Promise.all(stale.map((n) => dir.removeEntry?.(n).catch(() => undefined)));
 }
@@ -87,10 +100,10 @@ export async function writeSheetExport(root: DirHandleLike, folder: string, file
   const artifacts = files.filter((f) => f.name !== "export.json");
   const commit = files.find((f) => f.name === "export.json");
   const [, existing] = await Promise.all([
-    Promise.all(artifacts.map((f) => writeFileOverwrite(dir, f.name, blob(f.bytes, "application/octet-stream")))),
+    Promise.all(artifacts.map((f) => writePackageFile(dir, f, "application/octet-stream"))),
     listChildNames(dir),
   ]);
-  if (commit !== undefined) await writeFileOverwrite(dir, commit.name, blob(commit.bytes, "application/json"));
+  if (commit !== undefined) await writePackageFile(dir, commit, "application/json");
   const stale = existing.filter((n) => !kept.has(n) && /\.(?:svg|png|jpe?g|eps|zip)$/i.test(n));
   await Promise.all(stale.map((n) => dir.removeEntry?.(n).catch(() => undefined)));
 }

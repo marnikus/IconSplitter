@@ -11,12 +11,19 @@ import { outputFormats } from "../lib/upload/formats";
 // meant to be written instead of being verified a second time (equal bytes
 // verify the same), and each output record hashes the bytes just proven saved
 // instead of reading the file again.
+//
+// Path limit (2026-12-08): the temporary file is `tmpNameOf(name)`, a short name
+// that does not grow with the file's — `<name>.tmp` needed 4 characters more
+// than the file itself, so a name fitted to its folder (stemfit) could not be
+// committed. A refused write is explained (`writeRefusal`), and nothing the
+// refusal created — the temporary file, an EMPTY new output — stays behind.
 
 import { ensureDirPath, type DirHandleLike } from "../lib/fs";
 import { readJpegDimensions, verifyJpeg } from "../lib/upload/jpeg";
 import { verifyEpsDocument } from "../lib/upload/eps";
 import { verifyEpsMetadata } from "../lib/upload/epsmetadata";
 import { sha256Hex } from "../lib/upload/hash";
+import { tmpNameOf, writeRefusal } from "../lib/upload/stemfit";
 import { parseExportRecord, serializeExportRecord, type ExportRecord, type OutputRecord } from "../lib/upload/export";
 import type { IconMetadata } from "../lib/upload/meta";
 import { sweepSuperseded } from "./exportsweep";
@@ -173,29 +180,38 @@ function keepOrNull(out: OutputRecord | null, gone: ReadonlySet<string>, written
 
 /** The tmp → verify → overwrite → cleanup protocol (RULE 23, atomic delivery). */
 async function commitFile(dir: DirHandleLike, name: string, content: Uint8Array, verify: (back: Uint8Array) => boolean): Promise<void> {
-  const tmp = `${name}.tmp`;
-  const fh = await dir.getFileHandle(tmp, { create: true });
-  const w = await fh.createWritable();
-  await w.write(new Blob([content as BlobPart]));
-  await w.close();
-  const back = new Uint8Array(await (await fh.getFile()).arrayBuffer());
-  if (!verify(back)) throw new Error(`tmp verify failed for ${name}`);
-  const tmpIsContent = sameBytes(back, content);
-  const saved = await overwriteAndReadBack(dir, name, content);
-  // Equal bytes verify alike: the saved file is compared with the content, and
-  // only re-verified when the tmp read-back was not already that exact content.
-  if (saved === null || !sameBytes(saved, content) || (!tmpIsContent && !verify(saved))) {
-    await dir.removeEntry?.(name);
-    throw new Error(`saved-file verify failed for ${name}`);
-  }
+  const tmp = await tmpNameOf(name);
+  const refused = async (error: unknown): Promise<never> => { throw await writeRefusal(dir, error, name, tmp.length > name.length ? tmp : name); };
   try {
-    await dir.removeEntry?.(tmp);
-  } catch {
-    // a leftover tmp is harmless — the next commit overwrites it
+    const back = await overwriteAndReadBack(dir, tmp, content).catch(refused);
+    if (back === null || !verify(back)) throw new Error(`tmp verify failed for ${name}`);
+    const saved = await overwriteAndReadBack(dir, name, content).catch(async (error: unknown) => { await dropIfEmpty(dir, name); return refused(error); });
+    // Equal bytes verify alike: the saved file is compared with the content, and
+    // only re-verified when the tmp read-back was not already that exact content.
+    if (saved === null || !sameBytes(saved, content) || (!sameBytes(back, content) && !verify(saved))) {
+      await dir.removeEntry?.(name);
+      throw new Error(`saved-file verify failed for ${name}`);
+    }
+  } finally {
+    // committed or refused, the temporary file goes (a refused write used to leave it behind, empty)
+    try { await dir.removeEntry?.(tmp); } catch { /* none was made — or the next commit overwrites it */ }
   }
 }
 
-/** Overwrites `name` and reads it back through the SAME handle (no second lookup); null when it cannot be read. */
+/**
+ * A refused write leaves the file it had just created EMPTY: that one goes, or the next run would take it for an
+ * output. A file with content is the previous package (the browser replaces a file only when a write ends) and stays.
+ */
+async function dropIfEmpty(dir: DirHandleLike, name: string): Promise<void> {
+  try {
+    const file = await (await dir.getFileHandle(name)).getFile();
+    if (file.size === 0) await dir.removeEntry?.(name);
+  } catch {
+    // not there, or not ours to judge
+  }
+}
+
+/** Writes `name` (new or over the old one) and reads it back through the SAME handle (no second lookup); null when it cannot be read. */
 async function overwriteAndReadBack(dir: DirHandleLike, name: string, content: Uint8Array): Promise<Uint8Array | null> {
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable();

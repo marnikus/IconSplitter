@@ -76,13 +76,19 @@ export function exportOutcomeNote(r: { status: string; error: string; notes: str
 }
 
 /** The batch toast: the count, then how many EPS files were auto-fixed (only when any were). */
-export function exportBatchLine(b: { done: number; total: number; aborted: boolean; fixed: number; failed?: number; epsNote?: string | null }): string {
+export function exportBatchLine(b: { done: number; total: number; aborted: boolean; fixed: number; failed?: number; shortened?: number; epsNote?: string | null }): string {
   const head = b.aborted
     ? `Export stopped after ${b.done} of ${b.total} — finished packages are kept`
     : b.failed ? `Export finished: ${b.done - b.failed} exported · ${b.failed} failed — failed rows keep previous packages`
     : `Exported ${b.done} icon${b.done === 1 ? "" : "s"} — each pair's export folder holds the package`;
   const fixed = b.fixed === 0 ? head : `${head} · ${b.fixed} EPS auto-fixed`;
-  return b.epsNote ? `${fixed} · ${b.epsNote}` : fixed; // the pre-batch probe's verdict stays on the final line too
+  const named = b.shortened ? `${fixed} · ${b.shortened} file name${b.shortened === 1 ? "" : "s"} shortened to fit the folder path` : fixed;
+  return b.epsNote ? `${named} · ${b.epsNote}` : named; // the pre-batch probe's verdict stays on the final line too
+}
+
+/** The row's note when the export folder could not hold the upload file name (lib/upload/stemfit.ts, 2026-12-08). */
+export function nameShortenedNote(stem: string): string {
+  return `File name shortened to fit the folder's path (Windows allows 260 characters): ${stem}`;
 }
 
 /** A cancel: how many unsent jobs it stopped (finished packages were kept). */

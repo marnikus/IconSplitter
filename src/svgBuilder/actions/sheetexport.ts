@@ -29,7 +29,7 @@ import { writeSheetJson } from "./sheetjson";
 import { svgTextsFor } from "./artboardmeta";
 import { beginBuilderExport, type BuilderExportRun } from "../exportprogress";
 import { effectiveExportStem } from "../../lib/upload/uploadname";
-import { fitStemToDir } from "../../upload/renameexport";
+import { fitStemToDir } from "../../lib/upload/stemfit";
 import { getUploadName } from "../../upload/uploadnamestore";
 
 export function sheetExportActions(get: () => BuilderActionContext): Pick<BuilderActions, "exportSelectedArtboards" | "syncSheetJson"> {

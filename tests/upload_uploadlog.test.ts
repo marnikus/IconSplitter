@@ -10,7 +10,7 @@ import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import {
   UPLOAD_FEATURE, UPLOAD_LOG_ACTIONS, cancelledSpec, downloadedSpec, exportedSpec, modelCheckedSpec,
-  exportBatchLine, exportOutcomeNote, nameRefusedSpec, namedSpec, restoredSpec,
+  exportBatchLine, exportOutcomeNote, nameRefusedSpec, namedSpec, nameShortenedNote, restoredSpec,
 } from "../src/upload/uploadlog";
 
 const REF = { id: "pair_abc", base: "fog_AI" };
@@ -108,4 +108,8 @@ describe("the module lock — nobody else writes the tab's log", () => {
 it('does not claim failed/no-output rows were exported in a mixed or entirely failed batch', () => {
   expect(exportBatchLine({done:2,total:2,aborted:false,fixed:0,failed:1})).toBe('Export finished: 1 exported · 1 failed — failed rows keep previous packages');
   expect(exportBatchLine({done:1,total:1,aborted:false,fixed:0,failed:1})).toBe('Export finished: 0 exported · 1 failed — failed rows keep previous packages');
+  // 2026-12-08: a name the export folder could not hold was shortened — said on the line and under the row's status
+  expect(exportBatchLine({done:3,total:3,aborted:false,fixed:0,shortened:1})).toBe("Exported 3 icons — each pair's export folder holds the package · 1 file name shortened to fit the folder path");
+  expect(exportBatchLine({done:3,total:3,aborted:false,fixed:1,shortened:2})).toBe("Exported 3 icons — each pair's export folder holds the package · 1 EPS auto-fixed · 2 file names shortened to fit the folder path");
+  expect(nameShortenedNote("Simple_blue_binoculars")).toBe("File name shortened to fit the folder's path (Windows allows 260 characters): Simple_blue_binoculars");
 });

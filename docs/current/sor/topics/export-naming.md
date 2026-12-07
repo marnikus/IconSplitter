@@ -44,7 +44,9 @@ then, the sweep removes **what this app provably wrote and no longer writes**:
   package claims it) — that is what a failed-then-recommitted EPS looks like, and
   it goes;
 * `*.tmp` leftovers are left to the commit that owns them: the sweep does not
-  guess.
+  guess. (Since 2026-12-08 the commit's temporary file is the short
+  `_<8 hex>.tmp`, removed whether the write commits or is refused —
+  [path limit](../upload-export-paths.md).)
 
 The removals are reported in the run's result (`replaced`) and the record is
 kept honest on both sides: it stops naming a file that was just removed, and it

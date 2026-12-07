@@ -67,7 +67,7 @@ every renderer, and fingerprinting only while enabled.
   only the affected file; a stripped JPEG is re-embedded without rendering. Every output validates before it commits
   (SVG parses + metadata readback; JPEG decodes at the recorded dims + XMP/IPTC
   readback; EPS header and bounding box, plus accepted XMP/IPTC readback) and commits
-  atomically (tmp → verify → overwrite → cleanup, `export.json` LAST as the commit marker).
+  atomically ([short tmp](upload-export-paths.md) → verify → overwrite → cleanup, `export.json` LAST as the commit marker).
   Disabling any format detaches its earlier output from the new record and
   Download all without deleting old bytes. A partial EPS stage likewise
   detaches stale EPS. EPS-only failure preserves the previous package. A crash

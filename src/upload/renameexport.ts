@@ -3,6 +3,7 @@
 // exports). Keeps `workName` + `pair.id` unchanged while renaming exported
 // artifacts (`svg`, `jpeg`, `jpg`, `eps`, `zip`, `png`) to `<uploadName>.<ext>`
 // and updating `export.json` (`workName`, `uploadName`, and `outputs.*.path`).
+// The name is first fitted to what the folder can hold (lib/upload/stemfit.ts).
 
 import { probePath, readBytesAt, readTextAt, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
 import { isRecord } from "../lib/isrecord";
@@ -15,7 +16,8 @@ import {
 } from "../lib/upload/export";
 import { sha256Hex } from "../lib/upload/hash";
 import { stripEpsIdentity } from "../lib/upload/epsclean";
-import { effectiveExportStem, shrinkUploadNameToBudget } from "../lib/upload/uploadname";
+import { fitStemToDir } from "../lib/upload/stemfit";
+import { effectiveExportStem } from "../lib/upload/uploadname";
 
 export interface RenameExportArgs {
   root: DirHandleLike;
@@ -60,61 +62,6 @@ async function atomicCopy(dir: DirHandleLike, src: Uint8Array, ext: string, toNa
   await writeVerifiedBytes(dir, stage, src);
   await writeVerifiedBytes(dir, toName, src);
   try { await dir.removeEntry?.(stage); } catch { /* ignore */ }
-}
-
-/**
- * The probe is as long as what a write really needs (2026-12-01): the browser writes `<name>` through a temporary
- * `<name>.crswap` twin, 7 characters longer. Probing only `<stem>.jpeg` let stems through whose files then could
- * not be written (or, once written, never copied or overwritten) at Windows' 260-character limit.
- */
-async function canCreateStem(dir: DirHandleLike, stem: string): Promise<boolean> {
-  const probe = `${stem}.jpeg.crswap`;
-  try {
-    await dir.getFileHandle(probe, { create: true });
-    try { await dir.removeEntry?.(probe); } catch { /* ignore */ }
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Fits `desired` to the OS/filesystem path limit of `dir` (e.g. Win32 MAX_PATH
- * inside deep `_artboard_sheets/.../export/`), stepping down word-by-word so
- * no partial word is ever kept. Falls back to `workName` if needed.
- */
-export async function fitStemToDir(dir: DirHandleLike, desired: string, workName: string): Promise<string> {
-  if (desired === "" || desired === workName) return fitWorkName(dir, workName);
-  if (await canCreateStem(dir, desired)) return desired;
-  let cur = desired;
-  while (cur.includes("_")) {
-    const shorter = shrinkUploadNameToBudget(cur, cur.length - 1);
-    if (shorter === "" || shorter === cur) break;
-    if (await canCreateStem(dir, shorter)) return shorter;
-    cur = shorter;
-  }
-  return fitWorkName(dir, workName, true);
-}
-
-/** A working name short enough to be trusted without asking the disk (the app's own `<sheet>_v<N>` names in the app's own folders). */
-const SAFE_STEM = 48;
-const LAST_RESORT = "sheet";
-
-/**
- * The working name itself, when the folder can hold it; else shorter at word boundaries; else `sheet`
- * (2026-12-01: a hand-made folder with a long name made even the fallback name too long, and the export failed).
- */
-async function fitWorkName(dir: DirHandleLike, workName: string, probeShort = false): Promise<string> {
-  if (!probeShort && workName.length <= SAFE_STEM) return workName;
-  if (await canCreateStem(dir, workName)) return workName;
-  let cur = workName;
-  while (cur.includes("_")) {
-    const shorter = shrinkUploadNameToBudget(cur, cur.length - 1);
-    if (shorter === "" || shorter === cur) break;
-    if (await canCreateStem(dir, shorter)) return shorter;
-    cur = shorter;
-  }
-  return LAST_RESORT;
 }
 
 async function commitJson(dir: DirHandleLike, record: ExportRecord): Promise<void> {

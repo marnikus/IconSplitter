@@ -16,7 +16,7 @@ import * as epsScene from "../src/lib/upload/epsscene";
 import { buildSheetPackage } from "../src/svgBuilder/sheetpackage";
 import { writeSheetExport } from "../src/svgBuilder/sheetwriter";
 import { recordUse, recordUseBatch } from "../src/svgBuilder/usagestore";
-import { fitStemToDir } from "../src/upload/renameexport";
+import { fitStemToDir } from "../src/lib/upload/stemfit";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 import { BinDir, BinFile } from "./helpers/binfakefs";
 
