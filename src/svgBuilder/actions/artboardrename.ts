@@ -1,7 +1,7 @@
 // actions/artboardrename.ts — per-artboard and bulk upload file renaming for
 // SVG builder Final artboards (before or after export; workName & id stay).
 
-import { probePath, readTextAt, type DirHandleLike } from "../../lib/fs";
+import { probePath, readTextAt, withDirCache, type DirHandleLike } from "../../lib/fs";
 import { isRecord } from "../../lib/isrecord";
 import type { FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
@@ -10,13 +10,9 @@ import { parseExportRecord } from "../../lib/upload/export";
 import { buildUploadName, effectiveExportStem, sanitizeUploadName } from "../../lib/upload/uploadname";
 import { renameExportPackage, type RenameExportResult } from "../../upload/renameexport";
 import { announceItemRename, singleRenameMessage } from "../../upload/renamefeedback";
-import {
-  announceBatchRename,
-  beginRenameRun,
-  yieldRenameProgress,
-  type RenameItemOutcome,
-} from "../../upload/renameprogress";
-import { getUploadName, setUploadName } from "../../upload/uploadnamestore";
+import { runRenameBatch } from "../../upload/renamebatch";
+import { announceBatchRename, type RenameItemOutcome } from "../../upload/renameprogress";
+import { getUploadName, setUploadName, setUploadNamesBatch } from "../../upload/uploadnamestore";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
 import { ROOT_KEYS, storedRoot } from "../../state/tabroot";
@@ -43,9 +39,12 @@ export function resolvedArtboardUploadName(artboard: FinalArtboard, workName: st
   return clean === "" || clean === workName ? null : clean;
 }
 
-function saveUploadField(ctx: BuilderActionContext, id: string, uploadName: string | null): void {
+/** The upload names of the given artboards written into the list — ONE list update and ONE save however many there are. */
+function saveUploadFields(ctx: BuilderActionContext, names: ReadonlyMap<string, string | null>): void {
+  if (names.size === 0) return;
   const artboards = ctx.model.artboards.map((a) => {
-    if (a.id !== id) return a;
+    const uploadName = names.get(a.id);
+    if (uploadName === undefined) return a;
     const copy = { ...a };
     if (uploadName === null) delete copy.uploadName;
     else copy.uploadName = uploadName;
@@ -54,6 +53,9 @@ function saveUploadField(ctx: BuilderActionContext, id: string, uploadName: stri
   ctx.dispatch({ artboards });
   saveArtboards(artboards);
 }
+
+/** A batch collects the names and applies them once at its end (upload/renamebatch.ts); the folder is resolved once. */
+interface ArtboardBatch { root: DirHandleLike | null; names: Map<string, string | null>; work: Array<{ id: string; uploadName: string | null; workName: string }> }
 
 async function resolveRoot(ctx: BuilderActionContext, silent: boolean): Promise<DirHandleLike | null> {
   const cur = sheetsRoot(ctx, silent);
@@ -132,7 +134,7 @@ async function applyOneArtboardRename(
   get: () => BuilderActionContext,
   id: string,
   rawName: string | null,
-  silent = false,
+  batch: ArtboardBatch | null = null,
 ): Promise<RenameItemOutcome> {
   const ctx = get();
   const artboard = ctx.model.artboards.find((a) => a.id === id);
@@ -140,37 +142,46 @@ async function applyOneArtboardRename(
   const workName = artboardWorkName(artboard, ctx.model.artboards, ctx.model.templates);
   const prevEffective = effectiveExportStem(workName, resolvedArtboardUploadName(artboard, workName));
   const desired = desiredArtboardStem(rawName);
-  const res = await renameArtboardOnDisk(await resolveRoot(ctx, silent), artboard.folder, workName, desired);
+  const root = batch === null ? await resolveRoot(ctx, false) : batch.root;
+  const res = await renameArtboardOnDisk(root, artboard.folder, workName, desired);
   if (!res.ok) {
-    if (!silent) announceItemRename(id, `Could not rename exported files — ${res.reason}`, get().say, true);
+    if (batch === null) announceItemRename(id, `Could not rename exported files — ${res.reason}`, get().say, true);
     return { kind: "failed", reason: res.reason };
   }
   const unchanged = !res.diskRenamed && (res.alreadyNamed === true || prevEffective === res.uploadName);
   const finalCustom = desired === null || res.uploadName === workName ? null : res.uploadName;
-  const stored = setUploadName(id, finalCustom, workName);
-  saveUploadField(get(), id, stored);
-  if (!silent) {
-    const msg = singleRenameMessage({ stored, workName, target: res.uploadName, diskRenamed: res.diskRenamed, unchanged });
-    announceItemRename(id, msg, get().say);
-  }
+  if (batch !== null) {
+    batch.names.set(id, finalCustom);
+    batch.work.push({ id, uploadName: finalCustom, workName });
+  } else rememberOne(get, { id, workName, finalCustom }, res, unchanged);
   return classifyOutcome(res.diskRenamed, unchanged);
+}
+
+/** One artboard renamed on its own: its name stored and said at once. */
+function rememberOne(get: () => BuilderActionContext, a: { id: string; workName: string; finalCustom: string | null }, res: Extract<RenameExportResult, { ok: true }>, unchanged: boolean): void {
+  const stored = setUploadName(a.id, a.finalCustom, a.workName);
+  saveUploadFields(get(), new Map([[a.id, stored]]));
+  const msg = singleRenameMessage({ stored, workName: a.workName, target: res.uploadName, diskRenamed: res.diskRenamed, unchanged });
+  announceItemRename(a.id, msg, get().say);
 }
 
 async function renameSelectedArtboards(get: () => BuilderActionContext, ids: readonly string[]): Promise<void> {
   const start = get();
-  const selected = start.model.artboards.filter((a) => ids.includes(a.id));
+  const want = new Set(ids);
+  const selected = start.model.artboards.filter((a) => want.has(a.id));
   if (selected.length === 0) return start.say("Check the artboards to rename first", true);
-  const run = beginRenameRun("svgBuilder", selected.length);
-  for (const a of selected) {
-    if (run.isCancelled()) break;
-    run.startItem(a.name || a.id);
-    await yieldRenameProgress();
-    if (run.isCancelled()) break;
-    const gen = await resolveGeneratedStem(get(), a);
-    if (gen === "") { run.record({ kind: "skipped" }); continue; }
-    run.record(await applyOneArtboardRename(get, a.id, gen, true));
-  }
-  announceBatchRename("svgBuilder", run.finish(), get().say);
+  const picked = await resolveRoot(start, true);
+  const batch: ArtboardBatch = { root: picked === null ? null : withDirCache(picked), names: new Map(), work: [] };
+  const summary = await runRenameBatch({
+    source: "svgBuilder", items: selected, label: (a) => a.name || a.id,
+    rename: async (a) => {
+      const gen = await resolveGeneratedStem(get(), a);
+      return gen === "" ? { kind: "skipped" } : applyOneArtboardRename(get, a.id, gen, batch);
+    },
+    // ONE name-store write and ONE artboard-list save for the whole batch (it was one of each per artboard)
+    flush: () => { setUploadNamesBatch(batch.work); saveUploadFields(get(), batch.names); },
+  });
+  announceBatchRename("svgBuilder", summary, get().say);
 }
 
 export function artboardRenameActions(get: () => BuilderActionContext): RenameSlice {

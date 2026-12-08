@@ -100,6 +100,7 @@ function makeWorkspace(withRaster = false, itemCount = 1, withMeta = false): Fak
       epsEnabled: true,
       now: "2026-10-27T10:00:00.000Z",
     });
+    rec.workName = `${rec.pair.base}_work`; // renamed for upload (2026-12-08): the files carry another name than the working one
     rec.stage = "committed";
     rec.status = "processed";
     if (withMeta) rec.metadata = filledMetadata();
@@ -351,6 +352,32 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(shown()).toContain("0");
     await clickEl(q("stock-clear-filters")!);
     expect(shown()).toContain("3");
+  });
+
+  // 2026-12-08 (user): "not renamed files can not be uploaded: give a warning and reject uploading it on any stock".
+  it("a package still under its working name is marked, left out of the run, and a run of only such rows does not start", async () => {
+    const ws = makeWorkspace(false, 2, true);
+    const exp = (ws.children.get("icons_1") as FakeDir).children.get("export") as FakeDir;
+    const rec = JSON.parse((exp.children.get("export.json") as FakeFile).text);
+    rec.workName = "icon_1"; // its files ARE the working name: never renamed for upload
+    const json = JSON.stringify(rec);
+    exp.children.set("export.json", new FakeFile("export.json", json.length, 1000, json));
+    stored.set("__stock_upload__", { source: ws });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-1") !== null, "rows loaded");
+    expect(q("stock-not-renamed-item-1")?.textContent).toMatch(/Not renamed for upload/);
+    expect(q("stock-not-renamed-item-star")).toBeNull();
+
+    await clickEl(q("stock-check-item-1")!); // only the not-renamed one: the run does not start
+    await clickEl(q("stock-upload-start")!);
+    expect(q("stock-upload-confirm-dialog")).toBeNull();
+    expect(host.textContent).toContain("None of the selected rows is renamed for upload");
+
+    await clickEl(q("stock-check-item-star")!); // with a renamed one beside it: that one goes, this one is named and left out
+    await clickEl(q("stock-upload-start")!);
+    await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "the confirmation opens");
+    expect(q("stock-upload-skipped-not-renamed")?.textContent).toMatch(/1 selected row\(s\) are not renamed for upload/);
+    expect(q("stock-upload-skipped-not-renamed")?.textContent).toContain("icon_1");
   });
 
   it("sizes the raster preview frame to the original file aspect ratio", async () => {

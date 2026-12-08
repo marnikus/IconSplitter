@@ -15,6 +15,7 @@ import UploadRowBadges from "../upload/UploadRowBadges";
 import StockUploadMetaFields from "./StockUploadMetaFields";
 import StockUploadPreview from "./StockUploadPreview";
 import { itemWorkName } from "./renameops";
+import { isRenamedForUpload } from "../lib/stockupload/namegate";
 import type { StockMetaDraft } from "./rowlist";
 import LazyPreview from "../ui/LazyPreview";
 
@@ -119,6 +120,12 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
       <div className="svg-file-sub" data-testid={`stock-work-name-${item.id}`} title={`Working name: ${workName}`}>
         Work name: {workName}
       </div>
+      {!isRenamedForUpload(item) && (
+        <div className="svg-warning" data-testid={`stock-not-renamed-${item.id}`}
+          title="A stock site must get the upload file name, never the working name. Use ✎ Rename for upload (or ✎ File name on this row)">
+          ⚠ Not renamed for upload — it will not be uploaded
+        </div>
+      )}
       <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
       <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>
       <UploadRowBadges pairId={item.id} state={a.rowBadges}

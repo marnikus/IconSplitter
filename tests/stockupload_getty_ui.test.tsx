@@ -67,6 +67,7 @@ function makePairedGettyWorkspace(): FakeDir {
     epsEnabled: true,
     now: "2026-10-29T10:00:00.000Z",
   });
+  rec.workName = `${rec.pair.base}_work`; // renamed for upload (2026-12-08): the files carry another name than the working one
   rec.stage = "committed";
   rec.status = "processed";
   rec.timestamps.committedAt = "2026-10-29T10:02:00.000Z";

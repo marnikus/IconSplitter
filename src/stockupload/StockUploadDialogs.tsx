@@ -179,6 +179,7 @@ function ConfirmPlanBody({ plan }: { plan: StockUploadPlan }) {
         </p>
       )}
       <SkippedNoMetadataNote plan={plan} />
+      <SkippedNotRenamedNote plan={plan} />
       {plan.warnings.map((w) => <p key={w} className="svg-warning">⚠ {w}</p>)}
     </div>
   );
@@ -191,6 +192,19 @@ function SkippedNoMetadataNote({ plan }: { plan: StockUploadPlan }) {
   return (
     <p className="svg-warning" data-testid="stock-upload-skipped-no-metadata">
       ⚠ {count} selected row(s) have no accepted metadata (title, description and keywords) and will not be uploaded.
+    </p>
+  );
+}
+
+/** The checked rows left out because they were not renamed for upload (2026-12-08), said before the run starts. */
+function SkippedNotRenamedNote({ plan }: { plan: StockUploadPlan }) {
+  const skipped = plan.skippedNotRenamed ?? [];
+  if (skipped.length === 0) return null;
+  const shown = skipped.slice(0, 3).map((s) => s.stem).join(", ");
+  return (
+    <p className="svg-warning" data-testid="stock-upload-skipped-not-renamed">
+      ⚠ {skipped.length} selected row(s) are not renamed for upload (their files still carry the working name) and will not be uploaded:
+      {" "}{shown}{skipped.length > 3 ? " …" : ""} — use ✎ Rename for upload first.
     </p>
   );
 }

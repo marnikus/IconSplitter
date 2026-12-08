@@ -5,20 +5,23 @@
 // ProcessProgressBar + per-row feedback.
 
 import { useCallback, useRef } from "react";
-import type { DirHandleLike } from "../lib/fs";
+import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { exportDirOf, stemOf, type ExportRecord } from "../lib/upload/export";
 import { buildUploadName, effectiveExportStem, sanitizeUploadName } from "../lib/upload/uploadname";
 import type { Slice, UploadCtx } from "./actions";
 import { renameExportPackage, type RenameExportResult } from "./renameexport";
 import { announceItemRename, singleRenameMessage } from "./renamefeedback";
-import {
-  announceBatchRename,
-  beginRenameRun,
-  yieldRenameProgress,
-  type RenameItemOutcome,
-} from "./renameprogress";
+import { runRenameBatch } from "./renamebatch";
+import { announceBatchRename, type RenameItemOutcome } from "./renameprogress";
 import type { UploadRow } from "./types";
-import { getUploadName, setUploadName } from "./uploadnamestore";
+import { getUploadName, setUploadName, setUploadNamesBatch } from "./uploadnamestore";
+
+/** A batch collects what the tab must remember and applies it ONCE at its end (renamebatch.ts) — not per item. */
+interface RowBatch {
+  root: DirHandleLike | null;
+  names: Array<{ id: string; uploadName: string | null; workName: string }>;
+  records: Map<string, ExportRecord>;
+}
 
 function patchRowRecord(c: UploadCtx, id: string, record: ExportRecord): void {
   c.refs.scanKey.current = null;
@@ -52,46 +55,59 @@ function finalizeRowRename(
   c: UploadCtx,
   row: UploadRow,
   res: Extract<RenameExportResult, { ok: true }>,
-  opts: { workName: string; prevEffective: string; desired: string | null; silent: boolean },
+  opts: { workName: string; prevEffective: string; desired: string | null; batch: RowBatch | null },
 ): RenameItemOutcome {
   const unchanged = isAlreadySameName(res.diskRenamed, res.alreadyNamed, opts.prevEffective, res.uploadName);
   const finalCustom = opts.desired === null || res.uploadName === opts.workName ? null : res.uploadName;
-  const stored = setUploadName(row.source.id, finalCustom, opts.workName);
-  if (res.diskRenamed && res.record !== null) patchRowRecord(c, row.source.id, res.record);
-  if (!opts.silent) {
+  if (opts.batch !== null) {
+    opts.batch.names.push({ id: row.source.id, uploadName: finalCustom, workName: opts.workName });
+    if (res.diskRenamed && res.record !== null) opts.batch.records.set(row.source.id, res.record);
+  } else {
+    const stored = setUploadName(row.source.id, finalCustom, opts.workName);
+    if (res.diskRenamed && res.record !== null) patchRowRecord(c, row.source.id, res.record);
     const msg = singleRenameMessage({ stored, workName: opts.workName, target: res.uploadName, diskRenamed: res.diskRenamed, unchanged });
     announceItemRename(row.source.id, msg, c.say);
   }
   return classifyRowOutcome(res.diskRenamed, unchanged);
 }
 
-async function applyOneRowRename(c: UploadCtx, row: UploadRow, rawName: string | null, silent = false): Promise<RenameItemOutcome> {
+async function applyOneRowRename(c: UploadCtx, row: UploadRow, rawName: string | null, batch: RowBatch | null = null): Promise<RenameItemOutcome> {
   const workName = stemOf(row.source.svgName);
   const prevEffective = effectiveExportStem(workName, getUploadName(row.source.id) ?? row.record?.uploadName ?? null);
   const desired = desiredRowStem(rawName);
-  const res = await renameRowOnDisk(c.refs.root.current as DirHandleLike | null, row.source.dirPath, workName, desired);
+  const root = batch === null ? c.refs.root.current as DirHandleLike | null : batch.root;
+  const res = await renameRowOnDisk(root, row.source.dirPath, workName, desired);
   if (!res.ok) {
-    if (!silent) announceItemRename(row.source.id, `Could not rename exported files — ${res.reason}`, c.say, true);
+    if (batch === null) announceItemRename(row.source.id, `Could not rename exported files — ${res.reason}`, c.say, true);
     return { kind: "failed", reason: res.reason };
   }
-  return finalizeRowRename(c, row, res, { workName, prevEffective, desired, silent });
+  return finalizeRowRename(c, row, res, { workName, prevEffective, desired, batch });
+}
+
+/** The batch's end: every name stored in ONE write, every changed record put on its row in ONE table update. */
+function flushRowBatch(c: UploadCtx, batch: RowBatch): void {
+  setUploadNamesBatch(batch.names);
+  if (batch.records.size === 0) return;
+  c.refs.scanKey.current = null;
+  c.dispatch({ type: "rows-fn", fn: (rows: UploadRow[]) => rows.map((r) => { const record = batch.records.get(r.source.id); return record === undefined ? r : { ...r, record }; }) });
 }
 
 async function renameBatch(c: UploadCtx, ids: readonly string[]): Promise<void> {
-  const selected = c.rows.filter((r) => ids.includes(r.source.id));
+  const want = new Set(ids);
+  const selected = c.rows.filter((r) => want.has(r.source.id));
   if (selected.length === 0) return c.say("Check the icons to rename first", true);
-  const run = beginRenameRun("upload", selected.length);
-  for (const row of selected) {
-    if (run.isCancelled()) break;
-    run.startItem(row.source.svgName);
-    await yieldRenameProgress();
-    if (run.isCancelled()) break;
-    const m = row.meta.metadata ?? row.record?.metadata ?? null;
-    const gen = m ? buildUploadName({ title: m.title, description: m.description }) : "";
-    if (gen === "") { run.record({ kind: "skipped" }); continue; }
-    run.record(await applyOneRowRename(c, row, gen, true));
-  }
-  announceBatchRename("upload", run.finish(), c.say);
+  const picked = c.refs.root.current as DirHandleLike | null;
+  const batch: RowBatch = { root: picked === null ? null : withDirCache(picked), names: [], records: new Map() }; // folders resolve once per batch
+  const summary = await runRenameBatch({
+    source: "upload", items: selected, label: (row) => row.source.svgName,
+    rename: async (row) => {
+      const m = row.meta.metadata ?? row.record?.metadata ?? null;
+      const gen = m ? buildUploadName({ title: m.title, description: m.description }) : "";
+      return gen === "" ? { kind: "skipped" } : applyOneRowRename(c, row, gen, batch);
+    },
+    flush: () => flushRowBatch(c, batch),
+  });
+  announceBatchRename("upload", summary, c.say);
 }
 
 export function useRenameActions(ctx: UploadCtx): Slice<"setRowUploadName" | "renameSelectedForUpload"> {

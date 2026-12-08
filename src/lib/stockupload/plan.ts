@@ -56,6 +56,8 @@ export interface StockUploadPlan {
   limit?: import("./uploadlimit").PlanLimit;
   /** Checked rows left out because their metadata is empty (metadatagate.ts, 2026-11-12). */
   skippedNoMetadata?: import("./metadatagate").SkippedNoMetadata[];
+  /** Checked rows left out because their files still carry the working name (namegate.ts, 2026-12-08). */
+  skippedNotRenamed?: import("./namegate").SkippedNotRenamed[];
 }
 
 function selectedFormatsOf(flags: StockFormatFlags): UploadFormatKey[] {

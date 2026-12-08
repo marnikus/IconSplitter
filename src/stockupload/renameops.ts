@@ -6,17 +6,17 @@
 
 import { useCallback, useRef } from "react";
 import type { ExportedItem } from "../lib/stockupload/types";
-import { stemOf } from "../lib/upload/export";
+import { itemWorkName } from "../lib/stockupload/namegate";
 import { buildUploadName, sanitizeUploadName } from "../lib/upload/uploadname";
 import { renameExportPackage, type RenameExportResult } from "../upload/renameexport";
 import { announceItemRename, singleRenameMessage } from "../upload/renamefeedback";
-import {
-  announceBatchRename,
-  beginRenameRun,
-  yieldRenameProgress,
-  type RenameItemOutcome,
-} from "../upload/renameprogress";
-import { setUploadName } from "../upload/uploadnamestore";
+import { withDirCache, type DirHandleLike } from "../lib/fs";
+import { runRenameBatch } from "../upload/renamebatch";
+import { announceBatchRename, type RenameItemOutcome } from "../upload/renameprogress";
+import { setUploadName, setUploadNamesBatch } from "../upload/uploadnamestore";
+
+/** A batch collects the names and stores them ONCE at its end (upload/renamebatch.ts). */
+interface StockBatch { root: DirHandleLike; names: Array<{ id: string; uploadName: string | null; workName: string }> }
 import type { StockModelAction, StockRefs, StockUploadModel } from "./model";
 
 export interface StockRenameOps {
@@ -34,12 +34,7 @@ interface RenameDeps {
   runScan: (audible?: boolean) => void;
 }
 
-export function itemWorkName(item: ExportedItem): string {
-  if (item.workName && item.workName !== "") return item.workName;
-  if (item.record.workName && item.record.workName !== "") return item.record.workName;
-  if (item.record.pair.base !== "") return stemOf(item.record.pair.base);
-  return item.stem;
-}
+export { itemWorkName }; // its one home is lib/stockupload/namegate.ts (the upload gate reads it too)
 
 function desiredStem(rawName: string | null): string | null {
   return rawName === null ? null : (sanitizeUploadName(rawName) || null);
@@ -58,12 +53,13 @@ function finalizeStockRename(
   d: RenameDeps,
   item: ExportedItem,
   res: Extract<RenameExportResult, { ok: true }>,
-  opts: { workName: string; desired: string | null; silent: boolean },
+  opts: { workName: string; desired: string | null; batch: StockBatch | null },
 ): RenameItemOutcome {
   const unchanged = isSameStockStem(res.diskRenamed, res.alreadyNamed, item.stem, res.uploadName);
   const finalCustom = opts.desired === null || res.uploadName === opts.workName ? null : res.uploadName;
-  const stored = setUploadName(item.id, finalCustom, opts.workName);
-  if (!opts.silent) {
+  if (opts.batch !== null) opts.batch.names.push({ id: item.id, uploadName: finalCustom, workName: opts.workName });
+  else {
+    const stored = setUploadName(item.id, finalCustom, opts.workName);
     if (res.diskRenamed) { d.r.scan.scanKey.current = null; d.runScan(false); }
     const msg = singleRenameMessage({ stored, workName: opts.workName, target: res.uploadName, diskRenamed: res.diskRenamed, unchanged });
     announceItemRename(item.id, msg, d.say);
@@ -75,9 +71,10 @@ async function renameOneItem(
   d: RenameDeps,
   item: ExportedItem,
   rawName: string | null,
-  silent = false,
+  batch: StockBatch | null = null,
 ): Promise<RenameItemOutcome> {
-  const root = d.r.root.current;
+  const silent = batch !== null;
+  const root = batch?.root ?? d.r.root.current;
   if (!root) {
     if (!silent) announceItemRename(item.id, "Choose a workspace folder first", d.say, true);
     return { kind: "failed", reason: "no workspace folder selected" };
@@ -89,7 +86,7 @@ async function renameOneItem(
     if (!silent) announceItemRename(item.id, `Could not rename ${item.stem} — ${res.reason}`, d.say, true);
     return { kind: "failed", reason: res.reason };
   }
-  return finalizeStockRename(d, item, res, { workName, desired, silent });
+  return finalizeStockRename(d, item, res, { workName, desired, batch });
 }
 
 function generatedNameOf(d: RenameDeps, item: ExportedItem): string {
@@ -99,19 +96,20 @@ function generatedNameOf(d: RenameDeps, item: ExportedItem): string {
 
 async function renameCheckedItems(d: RenameDeps): Promise<void> {
   if (d.model.uploading) return d.say("Wait for the active upload to finish before renaming files", true);
-  const selected = d.items.filter((i) => d.checked.includes(i.id));
+  const want = new Set(d.checked);
+  const selected = d.items.filter((i) => want.has(i.id));
   if (selected.length === 0) return d.say("Select items to rename first", true);
-  const run = beginRenameRun("stockUpload", selected.length);
-  for (const item of selected) {
-    if (run.isCancelled()) break;
-    run.startItem(item.stem);
-    await yieldRenameProgress();
-    if (run.isCancelled()) break;
-    const gen = generatedNameOf(d, item);
-    if (gen === "") { run.record({ kind: "skipped" }); continue; }
-    run.record(await renameOneItem(d, item, gen, true));
-  }
-  const summary = run.finish();
+  const picked = d.r.root.current;
+  if (!picked) return d.say("Choose a workspace folder first", true);
+  const batch: StockBatch = { root: withDirCache(picked), names: [] }; // folders resolve once per batch
+  const summary = await runRenameBatch({
+    source: "stockUpload", items: selected, label: (item) => item.stem,
+    rename: async (item) => {
+      const gen = generatedNameOf(d, item);
+      return gen === "" ? { kind: "skipped" } : renameOneItem(d, item, gen, batch);
+    },
+    flush: () => setUploadNamesBatch(batch.names),
+  });
   if (summary.changed > 0) {
     d.r.scan.scanKey.current = null;
     d.runScan(false);
@@ -126,7 +124,7 @@ export function useStockRenameOps(deps: RenameDeps): StockRenameOps {
     const d = latest.current;
     if (d.model.uploading) return d.say("Wait for the active upload to finish before renaming files", true);
     const item = d.items.find((i) => i.id === id);
-    if (item) void renameOneItem(d, item, nextUploadName, false);
+    if (item) void renameOneItem(d, item, nextUploadName);
   }, []);
   const renameSelected = useCallback(() => {
     void renameCheckedItems(latest.current);
