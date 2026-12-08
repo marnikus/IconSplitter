@@ -1,12 +1,14 @@
 // MultiSelect.tsx — the one filter dropdown of every list tab (2026-11-06): a
 // button that says what is picked ("Generating + Generated") and a menu with
 // one checkbox per option. The FIRST option is the "all" value (no filter).
-// Handles: `<testid>` (button), `<testid>-menu`, `<testid>-opt-<value>`. The
-// rules live in lib/multifilter; this only draws them.
+// Handles: `<testid>` (button), `<testid>-menu`, `<testid>-opt-<value>`,
+// `<testid>-invert` (2026-12-08: next to the "all" option; the picked values
+// turned around — rows that match NONE of them). The rules live in
+// lib/multifilter; this only draws them.
 
 import { useRef, useState } from "react";
 import { useDismiss } from "./usedismiss";
-import { multiText, pickedOf, toggleMulti, type Multi } from "../lib/multifilter";
+import { invertMulti, isInverted, multiText, pickedOf, toggleMulti, type Multi } from "../lib/multifilter";
 
 export interface MultiSelectProps {
   label: string;
@@ -44,17 +46,35 @@ export default function MultiSelect(p: MultiSelectProps) {
 function OptionMenu({ p, hidden, all, values }: { p: MultiSelectProps; hidden: boolean; all: string; values: string[] }) {
   const picked = new Set(pickedOf(p.value, all));
   const pick = (v: string) => p.onChange(v === all ? all : toggleMulti(p.value ?? all, v, all, values));
+  const option = ([v, text]: readonly [string, string]) => (
+    <label key={v} role="option" aria-selected={v === all ? picked.size === 0 : picked.has(v)}
+      className={`multi-select-option${v === all ? " all" : ""}`}>
+      <input type="checkbox" data-testid={`${p.testid}-opt-${v}`}
+        checked={v === all ? picked.size === 0 : picked.has(v)} onChange={() => pick(v)} />
+      <span>{text}</span>
+    </label>
+  );
   return (
     <div className="multi-select-menu" role="listbox" aria-multiselectable="true" aria-label={p.label}
       data-testid={`${p.testid}-menu`} hidden={hidden}>
-      {p.options.map(([v, text]) => (
-        <label key={v} role="option" aria-selected={v === all ? picked.size === 0 : picked.has(v)}
-          className={`multi-select-option${v === all ? " all" : ""}`}>
-          <input type="checkbox" data-testid={`${p.testid}-opt-${v}`}
-            checked={v === all ? picked.size === 0 : picked.has(v)} onChange={() => pick(v)} />
-          <span>{text}</span>
-        </label>
-      ))}
+      <div className="multi-select-head">
+        {option(p.options[0])}
+        <InvertBox p={p} all={all} nothingPicked={picked.size === 0} />
+      </div>
+      {p.options.slice(1).map(option)}
     </div>
+  );
+}
+
+/** Turns the picked values around: the list then shows what matches NONE of them. */
+function InvertBox({ p, all, nothingPicked }: { p: MultiSelectProps; all: string; nothingPicked: boolean }) {
+  const title = nothingPicked ? "Tick one or more options first, then invert them"
+    : "Show everything that is NOT one of the ticked options";
+  return (
+    <label className="multi-select-option invert" title={title} aria-disabled={nothingPicked}>
+      <input type="checkbox" data-testid={`${p.testid}-invert`} aria-label={`Invert ${p.label}`}
+        checked={isInverted(p.value)} disabled={nothingPicked} onChange={() => p.onChange(invertMulti(p.value, all))} />
+      <span>Invert</span>
+    </label>
   );
 }

@@ -3,7 +3,7 @@
 // Generate SVG (`<base id>~colored_wiggle`, lib/svgstyles.ts), listed as its own
 // icon. Which styles may be in sheets is a multi-choice filter (lib/multifilter):
 // "all", one style, or several. Pure.
-import { anyOf, type Multi } from "../multifilter";
+import { anyOf, parseMultiWhere, pickedOf, type Multi } from "../multifilter";
 import { STYLE_ID_SEP } from "../svgstyles";
 import { isEmptySlot } from "./slots";
 import type { BuilderIconAsset } from "./types";
@@ -31,7 +31,7 @@ export function styleLabel(style: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 
-const picked = (want: Multi<string>): string[] => (typeof want === "string" ? (want === ALL_STYLES ? [] : [want]) : [...want]);
+const picked = (want: Multi<string>): readonly string[] => pickedOf(want, ALL_STYLES);
 
 /** The dropdown's options: All styles, the base first, the library's other styles by name — and any picked one it lost (so it can be unchecked). */
 export function styleOptions(assets: readonly Pick<BuilderIconAsset, "id">[], want: Multi<string>): Array<[string, string]> {
@@ -56,7 +56,5 @@ export function offStyleIds(ids: readonly string[], want: Multi<string>): string
 
 /** A stored filter, field by field: style names only; one as itself; nothing (or only "all") = all (RULE 13). */
 export function parseStyleFilter(raw: unknown): Multi<string> {
-  const list = typeof raw === "string" ? [raw] : Array.isArray(raw) ? raw : [];
-  const kept = [...new Set(list.filter((v): v is string => typeof v === "string" && v !== ALL_STYLES && STYLE_NAME.test(v)))];
-  return kept.length === 0 ? ALL_STYLES : kept.length === 1 ? kept[0] : kept;
+  return parseMultiWhere(raw, ALL_STYLES, (v) => STYLE_NAME.test(v));
 }

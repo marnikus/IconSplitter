@@ -3,7 +3,7 @@
 // a reload and validated on read (RULE 13).
 
 import { isRecord } from "../lib/isrecord";
-import { parseAnyMulti, parseMulti, type Multi } from "../lib/multifilter";
+import { parseAnyMulti, parseMulti, pickedOf, type Multi } from "../lib/multifilter";
 import { LEGACY_SHEETS_KEY, STOCK_KINDS } from "../lib/stockupload/itemstyle";
 import { LIST_VIEW_KEYS, loadListView } from "../state/listviewstore";
 import type { StockListFilter, StockUploadSort } from "./rowlist";
@@ -33,7 +33,7 @@ export function parseStockListView(raw: unknown): StockListView {
  */
 function kindAndStyle(rawKind: unknown, style: Multi<string>): Pick<StockListFilter, "kind" | "style"> {
   const kind = parseMulti(rawKind, STOCK_KINDS, "all");
-  const picks = typeof style === "string" ? [style] : [...style];
+  const picks = pickedOf(style, "all"); // a view that old was never inverted
   if (!picks.includes(LEGACY_SHEETS_KEY)) return { kind, style };
   const rest = picks.filter((s) => s !== LEGACY_SHEETS_KEY);
   return { kind: rest.length === 0 ? "sheets" : kind, style: rest.length === 0 ? "all" : rest.length === 1 ? rest[0] : rest };

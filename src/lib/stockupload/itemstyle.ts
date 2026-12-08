@@ -12,7 +12,7 @@
 // (`ExportedItem.sheetStyles`); when that file was not found they are unknown —
 // the sheet then shows under All styles only, never guessed into one. Pure.
 
-import { anyOf, type Multi } from "../multifilter";
+import { anyOf, pickedOf, type Multi } from "../multifilter";
 import { ALL_STYLES, styleLabel, styleOfId, BASE_STYLE } from "../svgBuilder/iconstyles";
 import { SHEETS_DIR } from "../svgBuilder/sheetfolders";
 import type { ExportedItem } from "./types";
@@ -61,7 +61,7 @@ export function inStockStyle(item: Item, want: Multi<string> | undefined): boole
   return anyOf(want ?? ALL_STYLES, ALL_STYLES, (k) => itemStyles(item).includes(k));
 }
 
-const picked = (want: Multi<string>): string[] => (typeof want === "string" ? (want === ALL_STYLES ? [] : [want]) : [...want]);
+const picked = (want: Multi<string>): readonly string[] => pickedOf(want, ALL_STYLES);
 
 /** The checkbox list: All styles, Line stroke, then each style by name — found on single icons and on sheets, plus any picked one the list lost. */
 export function stockStyleOptions(items: readonly Item[], want: Multi<string>): Array<[string, string]> {

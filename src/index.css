@@ -2203,7 +2203,11 @@
 }
 .multi-select-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; color: var(--v2-text); font-size: 13px; cursor: pointer; }
 .multi-select-option:hover { background: #1d1944; }
-.multi-select-option.all { border-bottom: 1px solid var(--v2-line); border-radius: 6px 6px 0 0; margin-bottom: 2px; }
+.multi-select-head { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--v2-line); margin-bottom: 2px; }
+.multi-select-option.all { flex: 1; border-radius: 6px 6px 0 0; }
+.multi-select-option.invert { flex: none; color: var(--v2-muted, #9aa0c0); }
+.multi-select-option.invert[aria-disabled="true"] { opacity: 0.45; cursor: default; }
+.multi-select-option.invert[aria-disabled="true"]:hover { background: none; }
 .multi-select-option input { accent-color: var(--v2-purple); }
 
 /* Full-screen SVG edit mode (svg/pathedit, 2026-11-06): every control outside the artboard. */

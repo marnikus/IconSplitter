@@ -47,10 +47,20 @@ Every **filter** dropdown is a checkbox menu: pick one value, several
 review*) or **All**. A row passes when it matches **any** picked value; the
 button says what is picked. Sort dropdowns stay single-choice.
 
+**Invert** (2026-12-08) is a checkbox next to the All option of every such
+dropdown. It keeps the ticks and shows the rows that match **none** of them:
+tick *Adobe Stock*, tick Invert, and the list is everything that is not Adobe
+Stock (the button says *Not Adobe Stock*). It is a mode, not a ticked
+complement: a row with Adobe and another badge is left out too, rows with no
+badge stay, and a badge made later needs no new tick. Nothing ticked = nothing
+to invert (the box is disabled); unticking the last option or picking All ends
+it. An inverted filter is remembered like any other.
+
 | Part | Where |
 |---|---|
 | Value = the "all" value, ONE value (the old shape — stored filters and history entries stay valid) or a list; `anyOf`, `toggleMulti` (option order kept; none or every option = all), `parseMulti` (unknown values dropped, RULE 13), `dropFromMulti`, `multiText` | `lib/multifilter.ts` |
-| One dropdown: first option = all; handles `<testid>` (button), `<testid>-menu`, `<testid>-opt-<value>`; Escape / outside press closes | `ui/MultiSelect.tsx` |
+| One dropdown: first option = all; handles `<testid>` (button), `<testid>-menu`, `<testid>-opt-<value>`, `<testid>-invert`; Escape / outside press closes | `ui/MultiSelect.tsx` |
+| Inverted value `{ not: [...] }`: `isInverted`, `invertMulti`, `anyOf` (none of the picks), `parseMultiWhere` (the one stored-value parser; keeps `not`). Hand-written tests follow it: Generate SVG style (`inStyle`), added folders (`inFolders`). Tests: `multi_filter_invert.test.tsx` | `lib/multifilter.ts`, `lib/svglist.ts`, `lib/foldermembers.ts` |
 | Batch status + review (`parseBatchFilter`) | `lib/batchfilter.ts`, `batch/BatchFilterGrid.tsx` |
 | Selection V2 status + pairing (`parseFilter`, history labels) | `lib/reviewfilter.ts`, `selectionv2/FilterGrid.tsx` |
 | Generate SVG generation + review | `lib/svglist.ts`, `svg/SvgListFilters.tsx` |

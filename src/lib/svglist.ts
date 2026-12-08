@@ -5,7 +5,7 @@
 
 import { isSelectionSort, isStateSort, sortByFlag, type StateSort } from "./statesort";
 import { matchesSearch } from "./textsearch";
-import { anyOf, type Multi } from "./multifilter";
+import { anyOf, isInverted, pickedOf, type Multi } from "./multifilter";
 import { REVIEW_LABEL, type ReviewStatus } from "./svgmodel";
 
 /** The status as people read it ("Regenerate SVG — overlaps"); "all" has none. */
@@ -81,9 +81,13 @@ export function applySvgFilters(rows: readonly SvgListRow[], f: SvgListFilter): 
 }
 
 function inStyle(row: SvgListRow, want: Multi<StyleFilter> | undefined): boolean {
-  if (want === undefined || want === "all") return true;
-  const list = Array.isArray(want) ? want : [want];
-  if (list.length === 0 || list.includes("all")) return true;
+  const list = pickedOf(want, "all");
+  if (list.length === 0) return true;
+  return inPickedStyle(row, list) !== isInverted(want); // inverted (2026-12-08): the rows the picks leave out
+}
+
+/** The picked style names AND the picked states (any of each kind). */
+function inPickedStyle(row: SvgListRow, list: readonly StyleFilter[]): boolean {
   const styles = list.filter((w) => w === "base" || w.startsWith("style:")).map((w) => (w === "base" ? "base" : w.slice(6)));
   const states = list.filter((w) => w === "ai" || w === "svg" || w === "both" || w === "styled" || w === "none");
   if (styles.length > 0 && !styles.includes(row.styleName ?? "base")) return false;

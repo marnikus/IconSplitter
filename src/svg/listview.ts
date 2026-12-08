@@ -4,7 +4,7 @@
 
 import type { StyleFilter } from "../lib/svglist";
 import { isRecord } from "../lib/isrecord";
-import { parseAnyMulti, parseMulti, type Multi } from "../lib/multifilter";
+import { parseMulti, parseMultiWhere, type Multi } from "../lib/multifilter";
 import { ALL_SVG_FILTER, naturalDir, type GenFilter, type SvgDir, type SvgListFilter, type SvgSort } from "../lib/svglist";
 import { REVIEW_STATUSES } from "../lib/svgmodel";
 import { LIST_VIEW_KEYS, loadListView } from "../state/listviewstore";
@@ -19,18 +19,12 @@ const isStyleFilter = (v: unknown): v is StyleFilter =>
   v === "all" || v === "base" || v === "ai" || v === "svg" || v === "both" || v === "styled" || v === "none" || (typeof v === "string" && v.startsWith("style:") && v.length > 6);
 
 function parseStyleFilter(raw: unknown): SvgListFilter["style"] {
-  if (Array.isArray(raw)) {
-    const kept = raw.filter(isStyleFilter);
-    return kept.length === 0 ? "all" : kept.length === 1 ? kept[0] : kept;
-  }
-  return isStyleFilter(raw) ? raw : "all";
+  return parseMultiWhere<StyleFilter>(raw, "all", isStyleFilter);
 }
 
 /** Remembered folder picks: "folder:N" only (which folders those are is checked when the list applies them). */
 function parseFolders(raw: unknown): Multi<string> {
-  const v = parseAnyMulti(raw, "all");
-  const kept = (typeof v === "string" ? [v] : [...v]).filter((x) => /^folder:\d+$/.test(x));
-  return kept.length === 0 ? "all" : kept.length === 1 ? kept[0] : kept;
+  return parseMultiWhere(raw, "all", (x) => /^folder:\d+$/.test(x));
 }
 
 export function parseSvgListView(raw: unknown): SvgListView {

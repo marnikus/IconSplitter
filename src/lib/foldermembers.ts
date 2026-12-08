@@ -10,7 +10,7 @@
 
 import { foldersOf, membersOf } from "./combinedroot";
 import type { DirHandleLike } from "./fs";
-import { pickedOf, type Multi } from "./multifilter";
+import { isInverted, pickedOf, type Multi } from "./multifilter";
 
 const orNull = <T>(work: Promise<T>): Promise<T | null> => work.catch(() => null);
 const dirOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
@@ -72,6 +72,7 @@ export function inFolders(path: string, want: Multi<string> | undefined, folderO
   if (picked.length === 0 || folderOf === undefined) return true;
   const at = folderOf.get(path);
   if (at === undefined) return true;
+  if (isInverted(want)) return !picked.some((p) => p === at); // 2026-12-08: every folder but the picked ones
   const listed = new Set(folderOf.values());
   return picked.some((p) => p === at) || !picked.some((p) => listed.has(p));
 }
