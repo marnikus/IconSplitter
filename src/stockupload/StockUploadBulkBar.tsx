@@ -37,7 +37,7 @@ function SelectionCluster({ g }: { g: StockUploadApi }) {
         Select all visible
       </button>
       <InvertButton prefix="stock" onClick={g.invertVisible} />
-      <RandomSelectControl prefix="stock" checkedCount={g.checked.length} totalCount={g.items.length} onSelect={g.selectRandom} />
+      <RandomSelectControl prefix="stock" checkedCount={g.checked.length} totalCount={g.visible.length} onSelect={g.selectRandom} />
       <button type="button" className="svg-btn" data-testid="stock-deselect" onClick={g.deselectAll}>
         Deselect all
       </button>

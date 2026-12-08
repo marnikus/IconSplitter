@@ -561,6 +561,21 @@ describe("selection + the bulk bar", () => {
     expect(text("[data-testid=upload-selected-count]")).toBe("2 selected");
   });
 
+  // 2026-12-08 (user): "the filter narrows to 200 items but the selection is still 1000 and I must deselect first".
+  it("the selection is the checked rows that are shown: a narrower filter narrows the count and the bulk buttons", async () => {
+    await mount(makeRoot());
+    await click("[data-testid=upload-select-visible]");
+    expect(text("[data-testid=upload-selected-count]")).toBe("2 selected");
+    await type("[data-testid=upload-search]", "arch_AI");
+    await waitFor(() => q(`[data-testid=upload-row-${FOG}]`) === null, "the list narrowed");
+    expect(text("[data-testid=upload-selected-count]")).toBe("1 selected");
+    expect(text("[data-testid=upload-random-scope]")).toBe("from 1 selected");
+    expect(text("[data-testid=upload-rename-selected]")).toContain("(1)");
+    await type("[data-testid=upload-search]", ""); // the hidden check was kept, and counts again
+    await waitFor(() => q(`[data-testid=upload-row-${FOG}]`) !== null, "the whole list again");
+    expect(text("[data-testid=upload-selected-count]")).toBe("2 selected");
+  });
+
   it("disables the selected Shadow checkbox with no checks; defaults do not enable unselected icons", async () => {
     await mount(makeRoot());
     await click("[data-testid=upload-settings-open]");
@@ -578,13 +593,19 @@ describe("selection + the bulk bar", () => {
     expect(q(`[data-testid=upload-prev-${FOG}]`)?.shadowRoot?.querySelector("radialGradient")).toBeNull();
   });
 
-  it("Shadow popup changes checked icons including hidden rows, never the active unchecked row or provider", async () => {
+  // 2026-12-08: a check on a row the filter hides is not part of the selection (was: hidden rows changed too).
+  it("Shadow popup changes the checked icons that are shown, never a hidden check, the active unchecked row or provider", async () => {
     await mount(makeRoot());
     await activate(ARCH);
     await check(FOG);
     await type("[data-testid=upload-search]", "arch_AI");
     expect(q(`[data-testid=upload-row-${FOG}]`)).toBeNull();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await click("[data-testid=upload-settings-open]");
+    expect((q("[data-testid=upload-set-shadow-selected]") as HTMLInputElement).disabled).toBe(true); // its row is hidden
+    await click("[data-testid=upload-set-close]");
+    await type("[data-testid=upload-search]", "");
+    await waitFor(() => q(`[data-testid=upload-row-${FOG}]`) !== null, "the checked row shown again");
     await click("[data-testid=upload-settings-open]");
     const selected = q("[data-testid=upload-set-shadow-selected]") as HTMLInputElement;
     expect(selected.closest("[data-testid=upload-dialog-backdrop]")).not.toBeNull();
@@ -786,13 +807,19 @@ describe("selection + the bulk bar", () => {
     expect((q("[data-testid=hist-undo]") as HTMLButtonElement).disabled).toBe(true);
   });
 
-  it("toggles badges only for checked icons including hidden checks, not the active unchecked row", async () => {
+  // 2026-12-08: a check on a row the filter hides is not part of the selection (was: hidden checks toggled too).
+  it("toggles badges only for the checked icons that are shown, not a hidden check or the active unchecked row", async () => {
     await mount(makeRoot());
     await activate(ARCH);
     await check(FOG);
     await type("[data-testid=upload-search]", "arch_AI");
     expect(q(`[data-testid=upload-row-${FOG}]`)).toBeNull();
     const fetchSpy = vi.spyOn(globalThis, "fetch");
+    await click("[data-testid=upload-settings-open]");
+    expect(input("[data-testid=upload-set-badge-selected]").disabled).toBe(true); // its row is hidden
+    await click("[data-testid=upload-set-close]");
+    await type("[data-testid=upload-search]", "");
+    await waitFor(() => q(`[data-testid=upload-row-${FOG}]`) !== null, "the checked row shown again");
     await click("[data-testid=upload-settings-open]");
     const selected = input("[data-testid=upload-set-badge-selected]");
     expect(selected.checked).toBe(false);

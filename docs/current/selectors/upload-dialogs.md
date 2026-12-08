@@ -16,8 +16,8 @@ Layout/handles: [compact visual area and existing decoration disclosures](../sor
 - `upload-set-shadow-section`: template-gradient settings. In the global popup,
   `upload-shadow-controls` has the **Checked icons (N)** checkbox
   `upload-set-shadow-selected` (disabled at N=0, native indeterminate when mixed,
-  checked when all on). Toggling on applies Shadow to every checked icon,
-  including hidden checks; toggling an all-on selection off removes it. The
+  checked when all on). Toggling on applies Shadow to every checked icon
+  that is shown; toggling an all-on selection off removes it. The
   `upload-shadow-width` / `upload-shadow-gap` are disabled unless a check has
   Shadow; they commit on blur/Enter to only shadowed checks (one undo entry,
   never enabling off icons). `upload-set-shadow-width` / `-gap` under **Shadow

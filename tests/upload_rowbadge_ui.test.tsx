@@ -266,19 +266,19 @@ describe("upload row badges", () => {
 
 
 describe("row-badge integration with the current branch", () => {
-  it("bulk applies to hidden checked rows without changing their checks", async () => {
+  // 2026-12-08: a check on a row the filter hides is not part of the selection (was: hidden checked rows got the badge).
+  it("bulk applies to the checked rows that are shown, never a hidden one, without changing any check", async () => {
     await mount(); await addBadge("Priority"); await click("upload-rowbadge-close");
     await click(`upload-check-${FOG}`); await click(`upload-check-${COURT}`);
     await typeInto("upload-search", "fog");
     expect(q(`upload-row-${COURT}`)).toBeNull();
     await click("upload-rowbadge-apply"); await click("upload-rowbadge-apply-rb1");
-    expect(getRowBadgeState().assigned[COURT]).toEqual(["rb1"]);
+    expect(getRowBadgeState().assigned[COURT]).toBeUndefined();
     expect(getRowBadgeState().assigned[FOG]).toEqual(["rb1"]);
     await typeInto("upload-search", "");
-    for (const id of [FOG, COURT]) {
-      expect(q(`upload-rowbadge-chip-${id}-rb1`)).not.toBeNull();
-      expect((q(`upload-check-${id}`) as HTMLInputElement).checked).toBe(true);
-    }
+    expect(q(`upload-rowbadge-chip-${FOG}-rb1`)).not.toBeNull();
+    expect(q(`upload-rowbadge-chip-${COURT}-rb1`)).toBeNull();
+    for (const id of [FOG, COURT]) expect((q(`upload-check-${id}`) as HTMLInputElement).checked).toBe(true);
     expect(fetch).not.toHaveBeenCalled();
   });
 

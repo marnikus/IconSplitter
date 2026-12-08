@@ -354,6 +354,33 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(shown()).toContain("3");
   });
 
+  // 2026-12-08 (user): "the filter narrows to 200 items but the selection is still 1000 and I must deselect first".
+  it("the selection is the checked rows that are shown: a narrower filter narrows the count and every bulk button", async () => {
+    stored.set("__stock_upload__", { source: makeWorkspace(false, 3, true) });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-star") !== null, "stock rows loaded");
+    await clickEl(q("stock-select-visible")!);
+    expect(q("stock-selected-count")?.textContent).toBe("3 selected");
+    expect(q("stock-random-scope")?.textContent).toBe("from 3 selected");
+
+    await setInput(q("stock-filter-search") as HTMLInputElement, "star_icon");
+    await waitUntil(() => q("stock-row-item-1") === null, "the list narrowed");
+    expect(q("stock-selected-count")?.textContent).toBe("1 selected");
+    expect(q("stock-upload-start")?.textContent).toContain("Upload (1)");
+    expect(q("stock-rename-selected")?.textContent).toContain("(1)");
+    expect(q("stock-random-scope")?.textContent).toBe("from 1 selected");
+    expect((q("stock-check-all") as HTMLInputElement).checked).toBe(true);
+
+    await clickEl(q("stock-check-item-star")!); // nothing shown is checked: nothing is selected
+    expect(q("stock-selected-count")?.textContent).toBe("0 selected");
+    expect((q("stock-upload-start") as HTMLButtonElement).disabled).toBe(true);
+    expect(q("stock-random-scope")?.textContent).toBe("from all 1");
+
+    await clickEl(q("stock-clear-filters")!); // the checks a filter hid were kept, and count again
+    await waitUntil(() => q("stock-row-item-1") !== null, "the whole list again");
+    expect(q("stock-selected-count")?.textContent).toBe("2 selected");
+  });
+
   // 2026-12-08 (user): "not renamed files can not be uploaded: give a warning and reject uploading it on any stock".
   it("a package still under its working name is marked, left out of the run, and a run of only such rows does not start", async () => {
     const ws = makeWorkspace(false, 2, true);

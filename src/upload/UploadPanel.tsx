@@ -101,7 +101,7 @@ function PinnedBulkBar({ g }: { g: UploadApi }) {
   const bulk = useBulkSummary(g);
   return (
     <div className="svg-bulkbar-pin" data-testid="upload-bulkbar-pin">
-      <UploadBulkBar header={g.header} checkedCount={g.checked.length} visibleCount={g.visible.length} totalCount={g.rows.length}
+      <UploadBulkBar header={g.header} checkedCount={g.checked.length} visibleCount={g.visible.length} totalCount={g.visible.length}
         thumb={g.thumb} bg={g.bg} stroke={g.defaults.strokePx > 0 ? g.defaults.strokePx : null}
         onStroke={(px) => g.setDefaults({ strokePx: px ?? 0 })} progress={g.progress}
         runningMeta={g.runningMeta} runningExport={g.runningExport} downloading={g.processes.download?.status === "running"}

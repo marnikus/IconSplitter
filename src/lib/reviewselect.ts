@@ -101,6 +101,16 @@ export function sameRowSelection(a: RowSelection, b: RowSelection): boolean {
     && a.checked.every((id, i) => id === b.checked[i]);
 }
 
+/**
+ * The selection a bulk action works on: the checked rows that are SHOWN (2026-12-08, the two upload tabs). A check
+ * on a row the filter hides is kept, but it is not counted and no button acts on it. Same list when nothing is hidden.
+ */
+export function shownChecks(checked: readonly string[], visibleIds: Iterable<string>): string[] {
+  const shown = new Set(visibleIds);
+  const kept = checked.filter((id) => shown.has(id));
+  return kept.length === checked.length ? (checked as string[]) : kept;
+}
+
 /** A completed scan removes targets that no longer name a source. */
 export function pruneRowSelection(before: RowSelection, known: ReadonlySet<string>): RowSelection {
   return {

@@ -9,6 +9,7 @@
 
 import { isSelectionSort } from "../lib/statesort";
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { useShownChecks } from "../ui/useShownChecks";
 import { fsSupported } from "../batch/picker";
 import type { DirHandleLike } from "../lib/fs";
 import { SCAN_IDLE } from "../lib/scanseq";
@@ -48,6 +49,8 @@ export type UploadApi = UploadModel & UploadActions & {
   rowBadges: RowBadgeState;
 };
 
+const rowId = (row: UploadRow): string => row.source.id;
+
 export function useUpload(): UploadApi {
   const [boot] = useState(loadBoot);
   const [model, dispatch] = useUploadModel(boot);
@@ -57,26 +60,26 @@ export function useUpload(): UploadApi {
   const say = useSay(dispatch);
   const loadAll = useLoadAll(refs, dispatch, say, model);
   const derived = useDerived(model, upload.checked);
+  const checked = useShownChecks(upload.checked, derived.visible, rowId); // the selection is the checked rows that are SHOWN
   const setRootName = useCallback((name: string) => dispatch({ type: "root", name }), [dispatch]);
   const setDiscovery = useCallback((d: UploadDiscovery | null) => dispatch({ type: "discovery", discovery: d }), [dispatch]);
   const setBusy = useCallback((b: string | null) => dispatch({ type: "busy", busy: b }), [dispatch]);
   // D7: one context identity per input change. Every action slice reads it
   // through a ref, so a fresh object per render only churned the memo below.
   const ctx: UploadCtx = useUploadCtx({
-    model, dispatch, refs, hist, derived, checked: upload.checked, activeId: upload.activeId,
+    model, dispatch, refs, hist, derived, checked, activeId: upload.activeId,
     say, loadAll, setRootName, setDiscovery, setBusy,
   });
   const actions = useUploadActions(ctx);
   useBoot({ refs, dispatch, loadAll, say });
   usePersist(model);
   useUndoBinding(dispatch);
-  const supported = fsSupported();
   return useMemo(() => ({
-    ...model, ...actions, supported,
-    checked: upload.checked, activeId: upload.activeId,
+    ...model, ...actions, supported: fsSupported(),
+    checked, activeId: upload.activeId,
     header: derived.header, visible: derived.visible, counts: derived.counts,
     refs, dispatch, rowBadges: derived.rowBadges,
-  }), [model, actions, supported, upload.checked, upload.activeId, derived, refs, dispatch]);
+  }), [model, actions, checked, upload.activeId, derived, refs, dispatch]);
 }
 
 interface CtxParts {

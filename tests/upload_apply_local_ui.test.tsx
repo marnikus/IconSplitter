@@ -155,12 +155,15 @@ it('freezes two batches differently, replaces old pins and leaves remaining inhe
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('applies to hidden checks, preserves decorations, and undoes/redoes the whole batch exactly', async () => {
+// 2026-12-08: a check on a row the filter hides is not part of the selection (was: hidden checks were pinned too).
+it('applies to the checks that are shown, preserves decorations, and undoes/redoes the whole batch exactly', async () => {
   const originals = {[FOG]:{strokePx:7},[COURT]:{background:'#123456'}};
   const applied = {[FOG]:{shadowEnabled:true,shadowGapPct:17},[COURT]:{badgeEnabled:true}};
   saveUploadSettings({defaults:DEFAULT_UPLOAD_SETTINGS,overrides:originals,applied});
   await mount(); await click(`upload-check-${FOG}`); await click(`upload-check-${COURT}`);
   await typeInto('upload-search','fog'); expect(q(`upload-row-${COURT}`)).toBeNull();
+  await click('upload-settings-open'); expect(q('upload-set-apply-local')!.textContent).toContain('(1)');
+  await click('upload-set-close'); await typeInto('upload-search','');
   await click('upload-settings-open'); expect(q('upload-set-apply-local')!.textContent).toContain('(2)');
   const before = historyCount(); const label = q('hist-label')!.textContent;
   await click('upload-set-apply-local'); expect(historyCount()).toBe(before + 1); const pinned = state().overrides;

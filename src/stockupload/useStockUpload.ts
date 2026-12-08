@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useReducer, useRef, useSyncExternalSto
 import { fsSupported } from "../batch/picker";
 import type { DirHandleLike } from "../lib/fs";
 import { pruneRowSelection, sameRowSelection } from "../lib/reviewselect";
+import { useShownChecks } from "../ui/useShownChecks";
 import { dropFromMulti } from "../lib/multifilter";
 import type { StockDiscovery } from "../lib/stockupload/discovery";
 import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
@@ -133,6 +134,8 @@ function useToast(r: StockRefs, dispatch: (a: StockModelAction) => void) {
   }, [r, dispatch]);
 }
 
+const itemId = (item: ExportedItem): string => item.id;
+
 function useDerivedList(
   model: StockUploadModel,
   checked: readonly string[],
@@ -143,7 +146,8 @@ function useDerivedList(
     items, filter: model.filter, sort: model.sort, rowBadges, checked,
   }), [items, model.filter, model.sort, rowBadges, checked]);
   const header = useMemo(() => stockHeaderState(visible, checked), [visible, checked]);
-  return { items, visible, header };
+  // The selection is the checked rows that are SHOWN (2026-12-08): a narrower filter narrows every count and button.
+  return { items, visible, header, checked: useShownChecks(checked, visible, itemId) };
 }
 
 /** A deleted badge leaves the badge filter; the rest of the picks stay. */
@@ -165,20 +169,20 @@ export function useStockUpload(): StockUploadApi {
   const say = useToast(r, dispatch);
   const runScan = useScanTrigger(r, dispatch, say);
   useBootEffects(r, presetState.presets, dispatch, { runScan, say });
-  const { items, visible, header } = useDerivedList(model, selSlice.checked, rowBadges);
-  const selection = useStockSelectionActions(items, visible, hist, say);
-  const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id));
+  const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges);
+  const selection = useStockSelectionActions({ visible, checked }, hist, say);
+  const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id), checked);
   const ftp = useStockFtpActions({
     presetState, bridgeUrl: model.prefs.bridgeUrl, rootRef: r.root, say,
     setCredSaved: (id, saved) => dispatch({ type: "cred", id, saved }),
     setTestStatus: (testStatus) => dispatch({ type: "patch", patch: { testStatus } }),
   });
-  const ops = useStockPanelOps({ model, items, checked: selSlice.checked, presetState, rowBadges, r, dispatch, say, runScan });
-  const rename = useStockRenameOps({ model, items, checked: selSlice.checked, r, dispatch, say, runScan });
+  const ops = useStockPanelOps({ model, items, checked, presetState, rowBadges, r, dispatch, say, runScan });
+  const rename = useStockRenameOps({ model, items, checked, r, dispatch, say, runScan });
   const removeItems = useRemoveItems({ model, items, r, dispatch, runScan, say, hist });
   return {
     supported: fsSupported(), model, rootRef: r.root, presetState, rowBadges,
-    items, visible, checked: selSlice.checked, activeId: selSlice.activeId, header,
+    items, visible, checked, activeId: selSlice.activeId, header,
     ...selection, ...badges, ...ftp, ...ops, ...rename, removeItems,
   };
 }

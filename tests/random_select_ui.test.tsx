@@ -150,7 +150,8 @@ describe.each([
     expect(q(`${prefix}-random-scope`)?.textContent).toContain("4");
   });
 
-  it("draws from the whole list even when filters hide most rows, and undo/redo is one step", async () => {
+  // 2026-12-08: the pool is the SHOWN rows — a row a filter hides is never drawn (was: the whole list).
+  it("draws only from the rows the filter shows, and undo/redo is one step", async () => {
     await mount(tab);
     await click(`${prefix}-row-${ARCH}`);
     const before = { checked: checkedOf(tab), active: getAppState()[tab].activeId, anchor: getAppState()[tab].anchorId };
@@ -159,10 +160,7 @@ describe.each([
     await setCount(prefix, "3");
     await click(`${prefix}-select-random`);
     const drawn = checkedOf(tab);
-    expect(drawn).toHaveLength(3);
-    expect(new Set(drawn).size).toBe(3);
-    for (const id of drawn) expect(IDS).toContain(id);
-    expect(drawn.some((id) => id !== ARCH)).toBe(true); // hidden rows were eligible
+    expect(drawn).toEqual([ARCH]); // the one row shown: hidden rows are not eligible
     expect(getAppState()[tab].activeId).toBe(before.active);
     expect(getAppState()[tab].anchorId).toBe(before.anchor);
     expect(q("hist-label")?.textContent).toContain("Select random");

@@ -18,15 +18,34 @@ the tab's own selection entry (`batchChecked`, `checked`, `svgChecked`,
 
 Batch inverts only its selectable rows (`selectableIds`), as Select visible does.
 
+<a id="shown-selection"></a>
+
+## The selection follows the filter (the two upload tabs, 2026-12-08)
+
+Bug: 1156 rows were checked, a filter narrowed the list, and the bar still
+said *1156 selected* — Upload, Rename, Remove, Get data and the badge buttons
+would act on rows nobody could see, until *Deselect all*. Cause: the tabs
+handed the stored checks to every count and action.
+
+Now the selection is the checked rows that are **shown**
+(`shownChecks(checked, visibleIds)`, `lib/reviewselect.ts`), computed once
+(`ui/useShownChecks.ts`) in each tab's hook and handed to every
+count, button and action. A check on a hidden row is kept in the store (so a
+mistyped search loses nothing, and Undo stays exact) and counts again when its
+row is shown; *Deselect all* still clears every check. Also true when a row
+leaves the list by itself (it got the badge the filter excludes). Tests:
+`selection_follows_filter.test.ts`, `stockupload_ui`, `upload_ui`,
+`random_select_ui`. The other list tabs still act on hidden checks (RULE 25).
+
 <a id="select-random"></a>
 
 ## Select random (the two upload tabs, 2026-11-08)
 
 SVG to upload and Upload add **🎲 Select random** beside Invert: an integer
 count field (min 2, default 2) and a button that REPLACES the checks with N
-distinct random items. With no checks the pool is the whole listed set,
-including rows hidden by filters; with checks the pool is only those checked
-items. A count above the pool draws the whole pool (the field keeps the typed
+distinct random items. With no checks the pool is every row **shown**; with
+checks the pool is only the shown checked items (2026-12-08: never a row a
+filter hides). A count above the pool draws the whole pool (the field keeps the typed
 request). Active/anchor stay; one draw is one undoable selection entry
 (`uploadChecked` / `stockUploadChecked`). No provider or file work.
 

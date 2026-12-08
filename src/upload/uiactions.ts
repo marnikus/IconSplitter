@@ -54,7 +54,7 @@ function useSelectRandom(latest: { current: UploadCtx }) {
   return useCallback((count: number) => {
     const c = latest.current;
     const before = currentSelection();
-    const pool = randomSelectionPool(c.rows.map((r) => r.source.id), before.checked);
+    const pool = randomSelectionPool(c.visible.map((r) => r.source.id), c.checked); // the shown rows only
     const after = { ...before, checked: drawRandomIds(pool, count) };
     editSelection(c, after, "Select random");
     if (!sameRowSelection(before, after)) c.say(randomSelectionMessage(after.checked.length));

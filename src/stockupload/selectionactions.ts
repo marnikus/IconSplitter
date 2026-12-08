@@ -67,8 +67,9 @@ function commitSelection(hist: HistoryActions, after: RowSelection, label: strin
 }
 
 interface SelectionSource {
-  items: readonly ExportedItem[];
   visible: readonly ExportedItem[];
+  /** The checked rows that are shown (lib/reviewselect.shownChecks). */
+  checked: readonly string[];
   hist: HistoryActions;
   say: (msg: string, err?: boolean) => void;
 }
@@ -76,7 +77,7 @@ interface SelectionSource {
 /** One random draw through the same selection commit path as every other gesture. */
 function commitRandomSelection(ref: { current: SelectionSource }, count: number): void {
   const before = currentSelection();
-  const pool = randomSelectionPool(ref.current.items.map((r) => r.id), before.checked);
+  const pool = randomSelectionPool(ref.current.visible.map((r) => r.id), ref.current.checked); // the shown rows only
   const after = { ...before, checked: drawRandomIds(pool, count) };
   commitSelection(ref.current.hist, after, "Select random");
   if (!sameRowSelection(before, after)) ref.current.say(randomSelectionMessage(after.checked.length));
@@ -125,10 +126,10 @@ function buildActiveRowGestures(
 }
 
 export function useStockSelectionActions(
-  items: readonly ExportedItem[], visible: readonly ExportedItem[], hist: HistoryActions, say: (msg: string, err?: boolean) => void,
+  list: Pick<SelectionSource, "visible" | "checked">, hist: HistoryActions, say: (msg: string, err?: boolean) => void,
 ): StockSelectionApi {
-  const ref = useRef({ items, visible, hist, say });
-  ref.current = { items, visible, hist, say };
+  const ref = useRef({ ...list, hist, say });
+  ref.current = { ...list, hist, say };
   return useMemo(() => buildSelectionApi(ref), []);
 }
 
@@ -152,9 +153,10 @@ export function useStockRowBadgeActions(
   hist: HistoryActions,
   say: (msg: string, err?: boolean) => void,
   onClearRemovedBadgeFilter: (removedId: string) => void,
+  checked: readonly string[],
 ): StockBadgeApi {
-  const ref = useRef({ hist, say, onClearRemovedBadgeFilter });
-  ref.current = { hist, say, onClearRemovedBadgeFilter };
+  const ref = useRef({ hist, say, onClearRemovedBadgeFilter, checked });
+  ref.current = { hist, say, onClearRemovedBadgeFilter, checked };
   return useMemo(() => ({
     addRowBadge: (name, color) => commitBadgeChange(ref.current.hist, ref.current.say, { before: getRowBadgeState(), after: addBadge(getRowBadgeState(), name, color), label: "Add badge" }),
     removeRowBadge: (id) => {
@@ -165,7 +167,7 @@ export function useStockRowBadgeActions(
     recolorRowBadge: (id, color) => commitBadgeChange(ref.current.hist, ref.current.say, { before: getRowBadgeState(), after: recolorBadge(getRowBadgeState(), id, color), label: "Recolour badge", ids: [id], gesture: true }),
     toggleRowBadge: (pairId, badgeId) => commitBadgeChange(ref.current.hist, ref.current.say, { before: getRowBadgeState(), after: toggleBadgeOn(getRowBadgeState(), pairId, badgeId), label: "Toggle badge", ids: [pairId] }),
     removeRowBadgeSelected: (badgeId) => {
-      const ids = currentSelection().checked;
+      const ids = [...ref.current.checked]; // the shown checks: never a row the filter hides
       const before = getRowBadgeState();
       commitBadgeChange(ref.current.hist, ref.current.say, { before, after: removeBadgeFromIds(before, ids, badgeId), label: "Remove badge from selected", ids });
     },
