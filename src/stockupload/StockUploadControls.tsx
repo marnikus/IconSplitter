@@ -11,7 +11,7 @@ import type { StockUploadApi } from "./useStockUpload";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
-import { stockStyleOptions } from "../lib/stockupload/itemstyle";
+import { STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
 
 const FORMAT_OPTS: [string, string][] = [
   ["all", "Any format"], ["raster", "Has JPEG/PNG"], ["svg", "Has SVG"], ["eps", "Has EPS"], ["zip", "ZIP available"],
@@ -82,6 +82,8 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
         onChange={(search) => g.setFilter({ search })} />
       <MultiSelect label="Format present" testid="stock-filter-format" value={f.format}
         options={FORMAT_OPTS} onChange={(format) => g.setFilter({ format: format as StockListFilter["format"] })} />
+      <MultiSelect label="Type" testid="stock-filter-kind" value={f.kind}
+        options={STOCK_KIND_OPTIONS} onChange={(kind) => g.setFilter({ kind: kind as StockListFilter["kind"] })} />
       <MultiSelect label="Styles" testid="stock-filter-style" value={f.style}
         options={stockStyleOptions(g.items, f.style)} onChange={(style) => g.setFilter({ style })} />
     </>

@@ -12,6 +12,7 @@ import { isRecord } from "../isrecord";
 import { compareNames, walkTree, type FileEntry } from "../scan";
 import { parseExportRecord, stemOf, type ExportRecord } from "../upload/export";
 import type { ExportedFileRef, ExportedFiles, ExportedItem } from "./types";
+import { isSheetItem, sheetStylesOf } from "./itemstyle";
 
 export interface StockDiscoveryAudit {
   exportFolders: number;
@@ -246,6 +247,7 @@ async function collectBucket(root: DirHandleLike, bucket: ExportFolderBucket, st
   if (!hasAnyFile(resolved.files)) return;
 
   st.seenIds.add(loaded.record.pair.id);
+  const sheetStyles = await sheetStylesAt(root, bucket, loaded);
   st.items.push({
     id: loaded.record.pair.id,
     stem: stemFromItem(loaded.record, resolved.files),
@@ -256,5 +258,18 @@ async function collectBucket(root: DirHandleLike, bucket: ExportFolderBucket, st
     files: resolved.files,
     missingRecorded: resolved.missing,
     ...(st.pairs === null ? {} : { source: source === null ? null : { id: source.id, metaPath: source.metaPath } }),
+    ...(sheetStyles === null ? {} : { sheetStyles }),
   });
+}
+
+/**
+ * A sheet package's icon styles (2026-12-08, the Styles filter covers sheets too): read from the sheet.json in the
+ * folder above its export folder. Null for a single icon's package — no file is read for those — and for a sheet
+ * whose sheet.json is not there (its styles stay unknown, never guessed).
+ */
+async function sheetStylesAt(root: DirHandleLike, bucket: ExportFolderBucket, loaded: { record: ExportRecord; recordPath: string }): Promise<string[] | null> {
+  if (!isSheetItem(loaded)) return null;
+  const dir = pairDirOf(bucket.exportDir);
+  const text = dir === null ? null : await readTextAt(root, dir === "" ? "sheet.json" : `${dir}/sheet.json`).catch(() => null);
+  return text === null ? null : sheetStylesOf(text);
 }

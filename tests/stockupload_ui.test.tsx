@@ -321,8 +321,8 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(presets!.querySelector("[data-testid='stock-ftp-new-name']")!.closest(".stock-new-preset")).not.toBeNull();
   });
 
-  // 2026-12-04 (user): a Styles checkbox list — Sheets and the single objects' styles, found from the list, combined.
-  it("filters by Styles: Sheets and each single-object style, one or several combined", async () => {
+  // 2026-12-04 (user): a Styles checkbox list; 2026-12-08 (user): Sheets / Single icons is its own Type filter, and a style applies within it.
+  it("filters by Type (sheets / single icons) and by Styles, combined", async () => {
     const ws = makeWorkspace(false, 3);
     const restyle = (pack: string, change: (r: { pair: { id: string }; source: { svgPath: string } }) => void) => {
       const exp = (ws.children.get(pack) as FakeDir).children.get("export") as FakeDir;
@@ -340,11 +340,15 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(shown()).toContain("3");
     await clickEl(q("stock-filter-style")!);
     const opts = [...document.querySelectorAll("[data-testid^='stock-filter-style-opt-']")].map((el) => (el as HTMLElement).dataset.testid);
-    expect(opts).toEqual(["stock-filter-style-opt-all", "stock-filter-style-opt-:sheets", "stock-filter-style-opt-base", "stock-filter-style-opt-colored_wiggle"]);
-    await pickOnly(document, "stock-filter-style", ":sheets");
+    expect(opts).toEqual(["stock-filter-style-opt-all", "stock-filter-style-opt-base", "stock-filter-style-opt-colored_wiggle"]);
+    await pickOnly(document, "stock-filter-kind", "sheets");
     expect(shown()).toContain("1");
-    await clickEl(q("stock-filter-style-opt-colored_wiggle")!);
+    await pickOnly(document, "stock-filter-kind", "single");
     expect(shown()).toContain("2");
+    await pickOnly(document, "stock-filter-style", "colored_wiggle"); // the style WITHIN the type: one single icon
+    expect(shown()).toContain("1");
+    await pickOnly(document, "stock-filter-kind", "sheets"); // no sheet holds that style here
+    expect(shown()).toContain("0");
     await clickEl(q("stock-clear-filters")!);
     expect(shown()).toContain("3");
   });

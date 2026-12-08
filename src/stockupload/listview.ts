@@ -1,9 +1,10 @@
 // listview.ts — Upload's remembered list view (2026-11-06): format, badge and
-// style (2026-12-04) filters (one value or several), the search text and the sort, restored after
+// type (2026-12-08) and style (2026-12-04) filters (one value or several), the search text and the sort, restored after
 // a reload and validated on read (RULE 13).
 
 import { isRecord } from "../lib/isrecord";
-import { parseAnyMulti, parseMulti } from "../lib/multifilter";
+import { parseAnyMulti, parseMulti, type Multi } from "../lib/multifilter";
+import { LEGACY_SHEETS_KEY, STOCK_KINDS } from "../lib/stockupload/itemstyle";
 import { LIST_VIEW_KEYS, loadListView } from "../state/listviewstore";
 import type { StockListFilter, StockUploadSort } from "./rowlist";
 
@@ -19,11 +20,23 @@ export function parseStockListView(raw: unknown): StockListView {
     filter: {
       format: parseMulti(f.format, FORMATS, "all"),
       badge: parseAnyMulti(f.badge, "all"),
-      style: parseAnyMulti(f.style, "all"),
+      ...kindAndStyle(f.kind, parseAnyMulti(f.style, "all")),
       search: typeof f.search === "string" ? f.search : "",
     },
     sort: SORTS.includes(v.sort as StockUploadSort) ? (v.sort as StockUploadSort) : "path",
   };
+}
+
+/**
+ * Type and styles. A view saved while Sheets was an entry of the Styles list (2026-12-04 … 2026-12-08) still opens:
+ * that entry leaves the styles, and when it was the only pick it becomes the type.
+ */
+function kindAndStyle(rawKind: unknown, style: Multi<string>): Pick<StockListFilter, "kind" | "style"> {
+  const kind = parseMulti(rawKind, STOCK_KINDS, "all");
+  const picks = typeof style === "string" ? [style] : [...style];
+  if (!picks.includes(LEGACY_SHEETS_KEY)) return { kind, style };
+  const rest = picks.filter((s) => s !== LEGACY_SHEETS_KEY);
+  return { kind: rest.length === 0 ? "sheets" : kind, style: rest.length === 0 ? "all" : rest.length === 1 ? rest[0] : rest };
 }
 
 export const loadStockListView = (): StockListView => loadListView(LIST_VIEW_KEYS.stock, parseStockListView);

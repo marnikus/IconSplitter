@@ -40,9 +40,9 @@ describe("SVG to upload and Upload", () => {
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });
-    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", style: "all" }, sort: "name" });
-    put(LIST_VIEW_KEYS.stock, { filter: { style: [":sheets", "colored_wiggle"] }, sort: "name" }); // the Styles filter (2026-12-04)
-    expect(loadStockListView().filter.style).toEqual([":sheets", "colored_wiggle"]);
+    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", kind: "all", style: "all" }, sort: "name" });
+    put(LIST_VIEW_KEYS.stock, { filter: { kind: "sheets", style: ["base", "colored_wiggle"] }, sort: "name" }); // Type (2026-12-08) + Styles (2026-12-04)
+    expect(loadStockListView().filter).toMatchObject({ kind: "sheets", style: ["base", "colored_wiggle"] });
     put(LIST_VIEW_KEYS.stock, { filter: { style: [7] }, sort: "name" });
     expect(loadStockListView().filter.style).toBe("all");
     expect(loadListView("no-such-key", () => 7)).toBe(7);

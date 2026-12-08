@@ -75,6 +75,11 @@ export interface ExportedItem {
    * picked on its own. Absent when the scan did not look (2026-11-06).
    */
   source?: { id: string; metaPath: string } | null;
+  /**
+   * A SHEET package only (2026-12-08): the styles of the icons on it, from the sheet.json beside its export folder
+   * (lib/stockupload/itemstyle.ts). Absent = not a sheet, or its sheet.json was not found (styles unknown).
+   */
+  sheetStyles?: string[];
 }
 
 export type StockUploadOutcome = "uploaded" | "partial" | "failed" | "interrupted";
