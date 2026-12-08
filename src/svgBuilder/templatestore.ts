@@ -4,6 +4,7 @@
 import { parseTemplates, type SheetTemplate } from "../lib/svgBuilder/templates";
 import { readKey } from "../state/safestorage";
 import { writeWithRoom } from "../state/storagebudget";
+import { backupList } from "./listbackup";
 import { noteListSave } from "./listsaved";
 
 export const BUILDER_TEMPLATES_KEY = "iconSplitter.svgBuilder.templates.v1";
@@ -17,5 +18,7 @@ export function loadTemplates(): SheetTemplate[] {
 /** True when the list is stored; false = the browser refused it (2026-12-08, listsaved.ts says so). */
 export function saveTemplates(templates: readonly SheetTemplate[]): boolean {
   const list = parseTemplates(templates);
-  return noteListSave("templates", list.length, writeWithRoom(BUILDER_TEMPLATES_KEY, JSON.stringify(list)));
+  const json = JSON.stringify(list);
+  const write = writeWithRoom(BUILDER_TEMPLATES_KEY, json);
+  return noteListSave("templates", list.length, write, backupList("templates", json, write.ok));
 }

@@ -9,6 +9,9 @@ import { keyInfoOf } from "./model";
 import type { BuilderModel } from "./model";
 import { scanBuilderRoot, type BuilderScanRefs } from "./scan";
 import { bootTabRoot } from "../state/tabroot";
+import { restoreNewerLists } from "./listbackup";
+import { loadArtboards } from "./artboardstore";
+import { loadTemplates } from "./templatestore";
 import type { BuilderDiscovery } from "./discovery";
 
 export interface BuilderBoot {
@@ -29,9 +32,10 @@ interface RestoreArgs {
 /** The remembered folder, rescanned at start; `booting` ends either way (2026-11-15: pictures wait for it). */
 function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): void {
   useEffect(() => {
-    if (!supported) { patch({ booting: false }); return; }
     let alive = true;
+    if (!supported) { void restoreLists(patch, () => alive).finally(() => patch({ booting: false })); return () => { alive = false; }; }
     void (async () => {
+      await restoreLists(patch, () => alive);
       try {
         // the start every folder tab shares (state/tabroot): the folder shows at once — also when the
         // browser still wants a click before it can be read (it used to stay empty, 2026-11-28)
@@ -49,6 +53,16 @@ function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): 
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [supported]);
+}
+
+/**
+ * Before anything else at start (2026-12-08): lists the browser's database holds NEWER than localStorage brought
+ * back — a save localStorage refused — replace them, so nothing registered since is lost at a restart.
+ */
+async function restoreLists(patch: (value: Partial<BuilderModel>) => void, alive: () => boolean): Promise<void> {
+  const templates = loadTemplates();
+  const lists = await restoreNewerLists({ templates, artboards: loadArtboards(new Set(templates.map((t) => t.id))) }).catch(() => null);
+  if (lists !== null && alive()) patch(lists);
 }
 
 export function useBuilderBoot(patch: (value: Partial<BuilderModel>) => void, supported: boolean): BuilderBoot {

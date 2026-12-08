@@ -15,8 +15,17 @@ let text: string | null = null;
 
 const WHY = { quota: "the browser's storage for this app is full", unavailable: "the browser blocked its storage" } as const;
 
-/** One save's outcome; true when it was stored. */
-export function noteListSave(list: ListName, count: number, write: RoomedWrite): boolean {
+/**
+ * One save's outcome; true when localStorage stored it. Since the lists also go to the browser's database
+ * (listbackup.ts), a refused localStorage save is a problem only when `kept` — the database's answer — is false too.
+ */
+export function noteListSave(list: ListName, count: number, write: RoomedWrite, kept?: Promise<boolean>): boolean {
+  if (write.ok || kept === undefined) return settle(list, count, write);
+  void kept.then((ok) => settle(list, count, ok ? { ok: true, freed: [], reason: null } : write)); // said only when the database refused it too
+  return false;
+}
+
+function settle(list: ListName, count: number, write: RoomedWrite): boolean {
   const before = text;
   if (write.ok) problems.delete(list);
   else problems.set(list, `The list of ${count} ${list} could not be saved — ${WHY[write.reason ?? "unavailable"]}`);

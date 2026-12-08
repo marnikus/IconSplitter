@@ -3,8 +3,10 @@
 Parent: [SVG builder storage](storage/svg-builder.md) · [Register](svg-builder-register-refresh.md)
 
 Owner: `src/svgBuilder/artboardstore.ts`, `src/svgBuilder/templatestore.ts`,
+`src/svgBuilder/listbackup.ts` (the database copy and the restore at start),
 `src/svgBuilder/listsaved.ts` (was the save refused?), `src/lib/svgBuilder/artboards.ts`
-(`parseArtboards`). Test: `tests/svg_builder_list_storage.test.ts`.
+(`parseArtboards`), `src/svgBuilder/useBuilderBoot.ts` (`restoreLists`). Tests:
+`tests/svg_builder_list_storage.test.ts`, `tests/svg_builder_list_restore_ui.test.tsx`.
 
 ## The problem (2026-12-08, user)
 
@@ -22,6 +24,17 @@ register it again after each restart."
 - A second silent loss of the same kind: a save the browser refused (storage
   full or blocked) was swallowed by `writeKey`.
 
+## Second report (2026-12-08): "registration was not fixed… first restart reset it"
+
+The user's folder has 58 templates and 387 artboards — under 400, so the limit
+was not their cause. A register → save → reload round trip over their real files
+loses nothing (0.6 MB of JSON). The remaining way to lose it is WHERE the list
+lived: localStorage, about 5 MB shared by everything this app stores (51
+writers; `state/storagebudget.ts` exists because a field log of 2026-11-08
+showed every write refused). A refused save leaves the last list that still
+fitted, and a restart brings that back. NOT confirmed on the user's browser —
+its storage could not be read from here; this is the cause the evidence leaves.
+
 ## The rule now
 
 - No count limit on artboards (templates lost theirs 2026-11-23). ＋ Artboard and
@@ -33,4 +46,12 @@ register it again after each restart."
   artboards list (`builder-save-problem`) until a save works again: what was not
   saved, why (full / blocked), and that the sheets' own files are untouched —
   🗂 Register reads them back.
-- Nothing else changes: one read at start, one list, the same key.
+- Every save ALSO goes to the browser's database (IndexedDB store
+  `builderLists`, no 5 MB limit) as `{ stamp, json }`. The same stamp is written
+  to `iconSplitter.svgBuilder.listStamps.v1` only when localStorage really took
+  the list. At start `restoreNewerLists` runs before the folder is restored: a
+  database copy with a NEWER stamp replaces what localStorage brought back
+  (templates first, then their artboards). A later good save has the newer
+  stamp again, so an older database copy never comes back.
+- The warning is shown only when BOTH places refused the save.
+- Still one read at start and one list in memory; the localStorage keys are unchanged.

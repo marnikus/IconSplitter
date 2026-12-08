@@ -6,6 +6,7 @@
 import { parseArtboards, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { readKey } from "../state/safestorage";
 import { writeWithRoom } from "../state/storagebudget";
+import { backupList } from "./listbackup";
 import { noteListSave } from "./listsaved";
 
 export const BUILDER_ARTBOARDS_KEY = "iconSplitter.svgBuilder.artboards.v1";
@@ -19,5 +20,7 @@ export function loadArtboards(templateIds: ReadonlySet<string>): FinalArtboard[]
 /** True when the list is stored; false = the browser refused it (said above the artboards list). */
 export function saveArtboards(artboards: readonly FinalArtboard[]): boolean {
   const list = parseArtboards(artboards);
-  return noteListSave("artboards", list.length, writeWithRoom(BUILDER_ARTBOARDS_KEY, JSON.stringify(list)));
+  const json = JSON.stringify(list);
+  const write = writeWithRoom(BUILDER_ARTBOARDS_KEY, json);
+  return noteListSave("artboards", list.length, write, backupList("artboards", json, write.ok)); // the database copy survives a full localStorage
 }

@@ -52,6 +52,7 @@ No session schema/key, shared root handle or pair-sidecar deletion is performed.
 | `iconSplitter.svgBuilder.prefs.v1` | zoom, card open state, thumb size | display-only, validated |
 | `iconSplitter.svgBuilder.prompt.v1` / `.prompts.v1` | sheet prompt and presets | no key or image bytes |
 | `iconSplitter.svgBuilder.listView.v1` | library query/category/sort | display-only, validated |
+| IndexedDB `builderLists` + `iconSplitter.svgBuilder.listStamps.v1` | the builder's template / artboard lists, stamped (2026-12-08, [list storage](svg-builder-list-storage.md)) | the newer copy wins at start; parsed like the localStorage lists |
 | `iconSplitter.svgBuilder.artboardsView.v1` | Final artboards filters + search (2026-12-08) | display-only, `parseArtboardFilter` |
 | IndexedDB `iconSplitter/handles["__svgBuilder__"]` | builder root | falls back to older roots; permission re-requested |
 | shared Gemini config + key vault | endpoint/model/limits and API key | no second builder key store; masked, redacted, local |

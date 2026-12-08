@@ -15,6 +15,8 @@ const SECRET_STORE = "secrets";
 export const PREVIEW_STORE = "batchPreviews";
 /** Captured full paths, each WITH the folder handle it was captured for (I-63). */
 export const ROOTPATHS_STORE = "rootpaths";
+/** The SVG builder's lists of templates and artboards, stamped (svgBuilder/listbackup.ts, 2026-12-08). */
+export const LISTS_STORE = "builderLists";
 
 export function loadPresets(): Preset[] {
   const text = localStorage.getItem(PRESETS_KEY);
@@ -61,7 +63,7 @@ export async function loadHandles(presetName: string): Promise<StoredHandles | n
  * opening at the same version never runs `onupgradeneeded`, so every write
  * would fail. Bumping the version is what creates the store for them.
  */
-export const DB_VERSION = 4;
+export const DB_VERSION = 5;
 
 /**
  * The page's ONE connection. Opening a fresh connection per read and per write
@@ -115,6 +117,7 @@ function upgrade(req: IDBOpenDBRequest): void {
   if (!db.objectStoreNames.contains(SECRET_STORE)) db.createObjectStore(SECRET_STORE);
   if (!db.objectStoreNames.contains(ROOTPATHS_STORE)) db.createObjectStore(ROOTPATHS_STORE);
   if (!db.objectStoreNames.contains(PREVIEW_STORE)) db.createObjectStore(PREVIEW_STORE);
+  if (!db.objectStoreNames.contains(LISTS_STORE)) db.createObjectStore(LISTS_STORE);
 }
 
 /** Lets go the moment someone else needs the database, then reopens on demand. */
