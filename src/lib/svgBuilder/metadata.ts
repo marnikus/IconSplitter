@@ -104,19 +104,22 @@ export function editSheetMetadata(current: SheetMetadata | null, patch: Partial<
 
 /**
  * ✓ Accept metadata for a selection (2026-12-01): every listed artboard's metadata that is not accepted yet and
- * passes validation becomes accepted; an invalid one is left as it is and counted; none / accepted ones are skipped.
+ * passes validation becomes accepted; none / accepted ones are skipped. One that fails never blocks the others, and
+ * since 2026-12-08 it is MARKED: its text stays as typed, its state becomes "invalid" and it carries the exact rule
+ * violations — so its row, and the Metadata filter, show which ones have a problem and why.
  */
-export function acceptAllValid<T extends { id: string; metadata: SheetMetadata | null }>(artboards: readonly T[], ids: readonly string[]): { artboards: T[]; accepted: number; invalid: number } {
+export function acceptAllValid<T extends { id: string; metadata: SheetMetadata | null }>(artboards: readonly T[], ids: readonly string[]): { artboards: T[]; accepted: number; invalid: number; invalidIds: string[] } {
   const want = new Set(ids);
-  let accepted = 0, invalid = 0;
+  let accepted = 0;
+  const invalidIds: string[] = [];
   const next = artboards.map((a) => {
     if (!want.has(a.id) || a.metadata === null || a.metadata.state === "accepted") return a;
     const done = acceptSheetMetadata(a.metadata);
-    if (done.state !== "accepted") { invalid += 1; return a; }
-    accepted += 1;
-    return { ...a, metadata: done };
+    if (done.state === "accepted") { accepted += 1; return { ...a, metadata: done }; }
+    invalidIds.push(a.id);
+    return { ...a, metadata: { ...a.metadata, state: done.state, validation: done.validation } };
   });
-  return { artboards: next, accepted, invalid };
+  return { artboards: next, accepted, invalid: invalidIds.length, invalidIds };
 }
 
 /** Accept: re-validated; "accepted", or "invalid" with the exact rule violations. */

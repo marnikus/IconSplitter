@@ -11,7 +11,7 @@ import MultiSelect from "../ui/MultiSelect";
 import SearchField from "../ui/SearchField";
 import type { BuilderApi } from "./useSvgBuilder";
 
-export default function SvgBuilderArtboardFilters({ b, shown, listed }: { b: BuilderApi; shown: number; listed: number }) {
+export default function SvgBuilderArtboardFilters({ b, shown, listed, invalid }: { b: BuilderApi; shown: number; listed: number; invalid: number }) {
   const f = b.artboardFilter;
   const set = (patch: Partial<ArtboardFilter>) => b.actions.setArtboardFilter(patch);
   const filtering = isFilteringArtboards(f);
@@ -26,6 +26,9 @@ export default function SvgBuilderArtboardFilters({ b, shown, listed }: { b: Bui
       onChange={(v) => set({ fileName: v as ArtboardFilter["fileName"] })} />
     <SearchField testid="builder-artboard-search" value={f.search} placeholder="Name, title, id, upload name or tag…"
       onChange={(search) => set({ search })} />
+    {invalid > 0 && <button type="button" className="svg-btn bld-artboard-invalid" data-testid="builder-artboard-invalid"
+      title="Metadata that did not pass validation — show only these artboards; each row says what is wrong"
+      onClick={() => set({ metadata: "invalid" })}>⚠ {invalid} invalid</button>}
     <span className="bld-artboard-filter-count" data-testid="builder-artboard-filter-count">
       {filtering ? `${shown} of ${listed} shown` : `${listed} artboard${listed === 1 ? "" : "s"}`}</span>
     <button type="button" className="svg-btn" data-testid="builder-artboard-clear-filters" disabled={!filtering}

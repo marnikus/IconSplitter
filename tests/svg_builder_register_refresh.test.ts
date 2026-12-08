@@ -72,12 +72,15 @@ describe("accept every valid draft at once", () => {
     tags: ["icon", "pictogram", "vector", "stroke", "line", "editable", "web", "noodles", "bowl", "steam", "soup"] };
   const draft = (fields: object, state = "draft") => ({ ...fields, state, validation: null, fingerprint: "" }) as never;
 
-  it("accepts the valid drafts of the given artboards; invalid and already accepted ones are left and counted", () => {
+  it("accepts the valid drafts of the given artboards; an invalid one is MARKED invalid with its reasons (2026-12-08) and never blocks the others", () => {
     const list = [board({ id: "a1", metadata: draft(valid) }), board({ id: "a2", metadata: draft({ title: "x", description: "", tags: [] }) }),
       board({ id: "a3", metadata: draft(valid, "accepted") }), board({ id: "a4", metadata: null }), board({ id: "a5", metadata: draft(valid) })];
     const out = acceptAllValid(list, ["a1", "a2", "a3", "a4"]);
     expect(out.accepted).toBe(1);
     expect(out.invalid).toBe(1);
-    expect(out.artboards.map((a) => a.metadata?.state ?? null)).toEqual(["accepted", "draft", "accepted", null, "draft"]);
+    expect(out.artboards.map((a) => a.metadata?.state ?? null)).toEqual(["accepted", "invalid", "accepted", null, "draft"]);
+    expect(out.invalidIds).toEqual(["a2"]);
+    expect(out.artboards[1].metadata?.validation?.errors.length).toBeGreaterThan(0);
+    expect(out.artboards[1].metadata?.title).toBe("x"); // its text is kept as typed
   });
 });

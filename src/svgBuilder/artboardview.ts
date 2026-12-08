@@ -31,6 +31,11 @@ export function listedArtboardCount(m: View): number {
   return listedGroups(m).reduce((n, g) => n + g.artboards.length, 0);
 }
 
+/** How many artboards of the selected templates carry metadata that failed validation (the bar's ⚠ N invalid). */
+export function invalidArtboardCount(m: View): number {
+  return listedGroups(m).reduce((n, g) => n + g.artboards.filter((a) => a.metadata?.state === "invalid").length, 0);
+}
+
 /**
  * The groups the list draws. With a filter on, only the matching artboards, and a template with no match is not
  * drawn; with none, every shown template keeps its group — also an empty one, where ＋ Add artboard lives.

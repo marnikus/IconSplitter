@@ -41,6 +41,9 @@
 .bld-undo { display: flex; gap: 4px; margin-right: 4px; }
 .bld-meta-state { margin-left: 6px; color: var(--v2-muted); font-size: 9px; text-transform: uppercase; }
 .bld-meta-state[data-state="accepted"] { color: var(--v2-green); }
+.bld-meta-state[data-state="invalid"] { color: var(--v2-red); font-weight: 700; }
+.bld-meta-why { color: var(--v2-red); font-size: 10px; max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bld-artboard-invalid { color: var(--v2-red); border-color: #713249; background: var(--v2-red-bg); }
 
 /* export dropdown ──────────────────────────────────────────────────────── */
 .bld-export { position: relative; }

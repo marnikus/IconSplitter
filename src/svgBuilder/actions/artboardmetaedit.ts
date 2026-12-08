@@ -38,12 +38,12 @@ function acceptSelected(ctx: BuilderActionContext): void {
   const ids = acceptTargets(ctx.model);
   if (ids.length === 0) return ctx.say("Check the artboards (or their templates) whose metadata to accept", true);
   const out = acceptAllValid(ctx.model.artboards, ids);
-  if (out.accepted > 0) {
+  if (out.accepted + out.invalid > 0) { // the invalid ones are marked with their reasons — kept too
     const open = out.artboards.find((a) => a.id === ctx.model.editingArtboardId);
     ctx.dispatch({ artboards: out.artboards, ...(open !== undefined && ids.includes(open.id) ? { metadata: open.metadata } : {}) });
     saveArtboards(out.artboards);
   }
-  const skipped = out.invalid > 0 ? ` · ${out.invalid} invalid left as they are — open them to see why` : "";
+  const skipped = out.invalid > 0 ? ` · ${out.invalid} invalid — each is marked ⚠ with the reason on its row; “⚠ ${out.invalid} invalid” above the list shows only them` : "";
   ctx.say(out.accepted === 0 ? `No draft to accept in ${ids.length} artboard(s)${skipped}` : `Metadata accepted on ${out.accepted} artboard(s)${skipped}`, out.invalid > 0);
 }
 

@@ -126,6 +126,29 @@ describe("SVG builder: the Final artboards filters", () => {
     expect(rows()).toEqual(["art-1", "art-2", "art-3"]);
   });
 
+  // 2026-12-08 (user, on "7 invalid left as they are — open them to see why"): "add the warning to see which one
+  // has problems, and apply to the others — do not block the others of course".
+  it("✓ Accept metadata accepts the valid ones, marks the invalid ones on their rows, and ⚠ N invalid shows only them", async () => {
+    const good: SheetMetadata = { title: "Asian noodle soup bowl icon set", description: "Healthy enjoyment of hot meals. Bowls contain noodles steam and chopsticks",
+      tags: ["icon", "pictogram", "vector", "stroke", "line", "editable", "web", "noodles", "bowl", "steam", "soup"], state: "draft", validation: null, fingerprint: null };
+    const bad: SheetMetadata = { title: "x", description: "", tags: [], state: "draft", validation: null, fingerprint: null };
+    saveArtboards([board("art-1", { metadata: good }), board("art-2", { metadata: bad }), board("art-3", { metadata: good })]);
+    await mount();
+    expect(q("builder-artboard-invalid")).toBeNull(); // nothing is known to be invalid yet
+    await click("builder-artboards-check-all");
+    await click("builder-accept-metadata");
+    expect(text("builder-artboard-meta-art-1")).toMatch(/accepted/);
+    expect(text("builder-artboard-meta-art-3")).toMatch(/accepted/);
+    expect(q("builder-artboard-meta-art-2")?.dataset.state).toBe("invalid");
+    expect(text("builder-artboard-meta-art-2")).toMatch(/⚠/);
+    expect(text("builder-artboard-meta-why-art-2")).not.toBe(""); // the reason is on the row, no need to open it
+    expect(q("builder-artboard-meta-why-art-1")).toBeNull();
+    expect(text("builder-toast")).toMatch(/accepted on 2 artboard\(s\) · 1 invalid/);
+    expect(text("builder-artboard-invalid")).toBe("⚠ 1 invalid");
+    await click("builder-artboard-invalid");
+    expect(rows()).toEqual(["art-2"]);
+  });
+
   it("the picks are remembered across a reload", async () => {
     await mount();
     await pickOnly(host, "builder-artboard-filter-exported", "yes");

@@ -9,7 +9,7 @@ import { artboardConfig, artboardIcons, artboardPreviewSvg, type FinalArtboard }
 import { overrideCount } from "../lib/svgBuilder/lookoverrides";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
-import { artboardGroups, listedArtboardCount, visibleArtboards } from "./artboardview";
+import { artboardGroups, invalidArtboardCount, listedArtboardCount, visibleArtboards } from "./artboardview";
 import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
 import UploadNameField from "../ui/UploadNameField";
 import { artboardWorkName } from "./actions/artboardrename";
@@ -27,7 +27,7 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   const ids = visibleArtboards(b).map((a) => a.id);
   const listed = listedArtboardCount(b);
   return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards">
-    <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} />
+    <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
     <ArtboardsHead b={b} ids={ids} />
     {groups.length === 0
       ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{listed > 0
@@ -142,10 +142,20 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
       <ArtboardName artboard={artboard} onRename={b.actions.renameArtboard} />
       <ArtboardFacts b={b} artboard={artboard} cells={cells} />
     </div>
-    <span className="bld-meta-state" data-state={artboard.metadata?.state ?? "empty"} data-testid={`builder-artboard-meta-${artboard.id}`}>
-      {artboard.metadata === null ? "no metadata" : `metadata ${artboard.metadata.state}`}</span>
+    <MetaState artboard={artboard} />
     <RowActions b={b} artboard={artboard} own={own} onToggleRename={onToggleRename} />
   </div>;
+}
+
+/** The metadata state; an invalid one is a warning with its reasons beside it (2026-12-08) — no need to open the row. */
+function MetaState({ artboard }: { artboard: FinalArtboard }) {
+  const m = artboard.metadata;
+  const why = m?.state === "invalid" ? (m.validation?.errors ?? []).join("; ") : "";
+  return <>
+    <span className="bld-meta-state" data-state={m?.state ?? "empty"} data-testid={`builder-artboard-meta-${artboard.id}`} title={why === "" ? undefined : why}>
+      {m === null ? "no metadata" : `${m.state === "invalid" ? "⚠ " : ""}metadata ${m.state}`}</span>
+    {why !== "" && <small className="bld-meta-why" data-testid={`builder-artboard-meta-why-${artboard.id}`} title={why}>{why}</small>}
+  </>;
 }
 
 /** The row's end: exported chip, ↺ Template (own look changes), ↻ Metadata, ✕. */
