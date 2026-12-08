@@ -12,7 +12,6 @@ import { parseOverrides, withOverrides, type LookOverrides } from "./lookoverrid
 import { sanitizeUploadName } from "../upload/uploadname";
 import type { BuilderIconAsset, SheetConfig, SheetMetadata } from "./types";
 
-export const ARTBOARD_LIMIT = 400;
 
 export interface FinalArtboard {
   id: string;
@@ -167,7 +166,11 @@ function parseArtboard(input: unknown, templateIds: ReadonlySet<string> | null):
   };
 }
 
-/** The saved list: junk drops, duplicate ids keep the first, an artboard of a removed template drops. */
+/**
+ * The saved list: junk drops, duplicate ids keep the first, an artboard of a removed template drops. No count limit
+ * (2026-12-08; was 400): 🗂 Register added the 401st in memory, every save cut it off again, and it was gone after
+ * each restart.
+ */
 export function parseArtboards(raw: unknown, templateIds: ReadonlySet<string> | null = null): FinalArtboard[] {
   if (!Array.isArray(raw)) return [];
   const out: FinalArtboard[] = [];
@@ -177,7 +180,6 @@ export function parseArtboards(raw: unknown, templateIds: ReadonlySet<string> | 
     if (a === null || ids.has(a.id)) continue;
     ids.add(a.id);
     out.push(a);
-    if (out.length >= ARTBOARD_LIMIT) break;
   }
   return out;
 }

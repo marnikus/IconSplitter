@@ -1,5 +1,7 @@
 # Storage — SVG builder
 
+The saved lists (no count limit, verified save, a refused save is shown): [list storage](../svg-builder-list-storage.md).
+
 Back to the [storage map](../STORAGE.md) and [behaviour contract](../svg-builder.md). Every persisted value is validated field-by-field on read (RULE 13). No key, prompt bytes, image bytes or data URL is stored in localStorage.
 
 | Where | What | Rules |

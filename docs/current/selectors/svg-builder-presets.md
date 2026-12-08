@@ -13,6 +13,7 @@ Parent: [SVG builder selectors](svg-builder.md) · behaviour: [templates & prese
 
 | Testid | Element | Notes |
 |---|---|---|
+| `builder-save-problem` | alert above the filter bar (2026-12-08) | shown only while the browser refused to save the template / artboard list ([list storage](../sor/svg-builder-list-storage.md)) |
 | `builder-artboard-filters` | filter bar above the list head (2026-12-08, [filters](../sor/list-selection-filters.md)) | `builder-artboard-filter-metadata`, `-exported`, `-icons`, `-filename` (each `-menu`, `-opt-<value>`), `builder-artboard-search`, `builder-artboard-filter-count`, `builder-artboard-clear-filters`; `builder-artboard-invalid` "⚠ N invalid" (only while some metadata failed validation; shows only those). Rows: `builder-artboard-meta-<id>` (`data-state`; "⚠ metadata invalid") + `builder-artboard-meta-why-<id>` (the rule violations) |
 | `builder-artboards` | list window | `builder-artboards-hint`, `builder-artboards-check-all`, `builder-artboards-checked`, `builder-artboards-metadata`, `builder-artboards-rename` (✎ Rename for upload, [upload-rename.md](../sor/upload-rename.md)), `builder-artboards-reset-look` (↺ Template (N), 2026-11-23), `builder-artboards-remove`, `builder-artboard-close`, `builder-artboard-list` (keys), `builder-artboard-group-<templateId>` + `builder-artboard-add-<templateId>` |
 | `builder-artboard-<id>` | row (`is-active`, `is-open`) | `builder-artboard-check-<id>`, `-preview-<id>`, `-name-<id>`, `-id-<id>`, `-upload-name-<id>`, `-meta-<id>`, `-exported-<id>`, `-remove-<id>` |

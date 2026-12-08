@@ -11,6 +11,7 @@ import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
 import { artboardGroups, invalidArtboardCount, listedArtboardCount, visibleArtboards } from "./artboardview";
 import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
+import { useListSaveProblem } from "./listsaved";
 import UploadNameField from "../ui/UploadNameField";
 import { artboardWorkName } from "./actions/artboardrename";
 import { useUploadNames } from "../upload/uploadnamestore";
@@ -22,11 +23,13 @@ import { addArtboardLabel } from "./SvgBuilderAddCount";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   useUploadNames(); // the File name filter follows a rename at once
+  const unsaved = useListSaveProblem();
   if (b.templates.length === 0) return null;
   const groups = artboardGroups(b);
   const ids = visibleArtboards(b).map((a) => a.id);
   const listed = listedArtboardCount(b);
   return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards">
+    {unsaved !== null && <p className="bld-save-problem" role="alert" data-testid="builder-save-problem">⚠ {unsaved}</p>}
     <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
     <ArtboardsHead b={b} ids={ids} />
     {groups.length === 0

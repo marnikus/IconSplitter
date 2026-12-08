@@ -5,7 +5,7 @@
 import { describe, expect, it } from "vitest";
 import { applyPresetConfig, DEFAULT_CONFIG } from "../src/lib/svgBuilder/config";
 import { DEFAULT_SELECTION_RECIPE } from "../src/lib/svgBuilder/selection";
-import { ARTBOARD_LIMIT, type FinalArtboard } from "../src/lib/svgBuilder/artboards";
+import type { FinalArtboard } from "../src/lib/svgBuilder/artboards";
 import { isEmptySlot } from "../src/lib/svgBuilder/slots";
 import type { SheetConfig } from "../src/lib/svgBuilder/types";
 import { addArtboards } from "../src/svgBuilder/actions/batchartboards";
@@ -73,11 +73,11 @@ describe("＋ N Artboards", () => {
     expect(said.join(" ")).toMatch(/only 4 of 10/i);
   });
 
-  it("the artboard limit clamps the batch and says so", () => {
-    const full = Array.from({ length: ARTBOARD_LIMIT - 1 }, (_, i) => ({ id: `x${i}`, templateId: "t1", name: `x${i}`, placedIds: [], countedIds: [] }) as unknown as FinalArtboard);
+  it("there is no artboard limit (2026-12-08; was 400): a batch beside 399 listed artboards is made whole", () => {
+    const full = Array.from({ length: 399 }, (_, i) => ({ id: `x${i}`, templateId: "t1", name: `x${i}`, placedIds: [], countedIds: [] }) as unknown as FinalArtboard);
     const { ctx, said } = fakeCtx(5, grid2(DEFAULT_CONFIG), full);
-    expect(addArtboards(ctx, "t1")).toHaveLength(1);
-    expect(said.join(" ")).toMatch(/limit|at most/i);
+    expect(addArtboards(ctx, "t1").length).toBeGreaterThan(1);
+    expect(said.join(" ")).not.toMatch(/limit|at most/i);
   });
 });
 

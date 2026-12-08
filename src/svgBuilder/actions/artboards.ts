@@ -6,7 +6,7 @@
 // it on ✓ Save artboard (artboarddraft.ts, 2026-11-14). A new artboard starts with
 // one random icon and the template's sample words (startpick.ts).
 import { applyRowGesture, setChecked as setCheckedIds, toggleChecked, type RowSelection, type SelectIntent } from "../../lib/reviewselect";
-import { ARTBOARD_LIMIT, artboardConfig, artboardsWithout, newArtboard, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { artboardConfig, artboardsWithout, newArtboard, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { addSides, replaceSides } from "../../lib/svgBuilder/removal";
 import { overrideCount } from "../../lib/svgBuilder/lookoverrides";
 import { cleanTemplateName } from "../../lib/svgBuilder/templates";
@@ -84,7 +84,6 @@ export function addArtboard(ctx: BuilderActionContext, templateId: string, guard
   const template = ctx.model.templates.find((t) => t.id === templateId);
   if (template === undefined) { ctx.say("That template is gone", true); return null; }
   if (guard && blockLeave(ctx, { kind: "add-artboard", id: templateId })) return null;
-  if (ctx.model.artboards.length >= ARTBOARD_LIMIT) { ctx.say(`At most ${ARTBOARD_LIMIT} artboards — remove some first`, true); return null; }
   const capacity = template.config.grid.columns * template.config.grid.rows;
   const created = newArtboard(template, ctx.model.artboards, { now: new Date().toISOString(), id: artboardId(), placedIds: template.config.grid.styleSet ? styleSetIcons(ctx, capacity) : startIcons(ctx, capacity) });
   storeArtboards(ctx, [...ctx.model.artboards, created]);

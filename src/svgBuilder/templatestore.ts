@@ -2,7 +2,9 @@
 // localStorage owner. Only the sheet's look is stored: no icon, key, prompt or
 // image bytes; the banner words are sample text only (lib/svgBuilder/templates.ts `lookOf`).
 import { parseTemplates, type SheetTemplate } from "../lib/svgBuilder/templates";
-import { readKey, writeKey } from "../state/safestorage";
+import { readKey } from "../state/safestorage";
+import { writeWithRoom } from "../state/storagebudget";
+import { noteListSave } from "./listsaved";
 
 export const BUILDER_TEMPLATES_KEY = "iconSplitter.svgBuilder.templates.v1";
 
@@ -12,6 +14,8 @@ export function loadTemplates(): SheetTemplate[] {
   try { return parseTemplates(JSON.parse(text) as unknown); } catch { return []; }
 }
 
-export function saveTemplates(templates: readonly SheetTemplate[]): void {
-  writeKey(BUILDER_TEMPLATES_KEY, JSON.stringify(parseTemplates(templates)));
+/** True when the list is stored; false = the browser refused it (2026-12-08, listsaved.ts says so). */
+export function saveTemplates(templates: readonly SheetTemplate[]): boolean {
+  const list = parseTemplates(templates);
+  return noteListSave("templates", list.length, writeWithRoom(BUILDER_TEMPLATES_KEY, JSON.stringify(list)));
 }

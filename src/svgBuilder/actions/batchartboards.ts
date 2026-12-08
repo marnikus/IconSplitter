@@ -4,7 +4,7 @@
 // all icons different, least used first, least similar on a tie
 // (lib/svgBuilder/batchpick.ts) — as ONE undo step, and opens the first. Their
 // folders are then written with a live, cancellable progress bar (RULE 27).
-import { ARTBOARD_LIMIT, newArtboard, pendingUse, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { newArtboard, pendingUse, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import type { SheetTemplate } from "../../lib/svgBuilder/templates";
 import { batchSheets, styleSetSheets, type BatchResult } from "../../lib/svgBuilder/batchpick";
 import { addManySides } from "../../lib/svgBuilder/removal";
@@ -49,15 +49,13 @@ export function addArtboards(ctx: BuilderActionContext, templateId: string, guar
   const template = ctx.model.templates.find((t) => t.id === templateId);
   if (want <= 1 || template === undefined) { const id = addArtboard(ctx, templateId, guard); return id === null ? [] : [id]; }
   if (guard && blockLeave(ctx, { kind: "add-artboard", id: templateId })) return [];
-  const room = ARTBOARD_LIMIT - ctx.model.artboards.length;
-  if (room <= 0) { ctx.say(`At most ${ARTBOARD_LIMIT} artboards — remove some first`, true); return []; }
-  const picked = pickBatch(ctx, template, Math.min(want, room));
+  const picked = pickBatch(ctx, template, want);
   const made = makeArtboards(ctx, template, picked.sheets.filter((s) => s.length > 0));
   if (made.length === 0) { ctx.say(`No full artboard is possible — ${shortWhy(template)}`, true); return []; }
   ctx.dispatch({ templateSel: { ...ctx.model.templateSel, active: templateId } });
   openArtboard(ctx, made[0]);
   ctx.dispatch({ artboardSel: { ...ctx.model.artboardSel, active: made[0].id, anchor: made[0].id } });
-  ctx.say(batchNote({ made: made.length, want, room, why: shortWhy(template) }), made.length < want);
+  ctx.say(batchNote({ made: made.length, want, why: shortWhy(template) }), made.length < want);
   return made.map((a) => a.id);
 }
 
@@ -80,10 +78,9 @@ function shortWhy(template: SheetTemplate): string {
     : `not enough different icons to fill all ${cells} cells of more`;
 }
 
-function batchNote(n: { made: number; want: number; room: number; why: string }): string {
+function batchNote(n: { made: number; want: number; why: string }): string {
   const head = `${n.made} full artboard(s) added — all icons different, least used first`;
-  if (n.made < Math.min(n.want, n.room)) return `⚠ Only ${n.made} of ${n.want} made: ${n.why} · ${head}`;
-  return n.want > n.room ? `${head} · only ${n.room} fit: at most ${ARTBOARD_LIMIT} artboards (the limit)` : head;
+  return n.made < n.want ? `⚠ Only ${n.made} of ${n.want} made: ${n.why} · ${head}` : head;
 }
 
 /** Several folders to write now? Never while an export runs — it is not cancelled for this; they are made on first use (2026-11-30). */

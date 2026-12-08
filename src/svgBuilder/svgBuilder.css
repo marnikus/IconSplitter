@@ -305,6 +305,7 @@
 .bld-template-count { flex: 1 1 auto; color: var(--v2-muted); font-size: 10px; }
 
 /* Final artboards list and its metadata confirmation (2026-11-13). */
+.bld-save-problem { margin: 0; padding: 8px 10px; border: 1px solid #713249; border-radius: 6px; background: var(--v2-red-bg); color: var(--v2-red); font-size: 12px; }
 .bld-artboard-filters { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; padding-bottom: 8px; border-bottom: 1px solid var(--v2-line); }
 .bld-artboard-filter-count { font-size: 11px; color: var(--v2-muted, #8a93a6); align-self: center; margin-left: auto; }
 .bld-artboards { display: grid; gap: 10px; padding: 10px 12px; border: 1px solid var(--v2-line); border-radius: var(--v2-radius); background: var(--v2-surface); }
