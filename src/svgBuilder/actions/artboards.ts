@@ -20,10 +20,12 @@ import { visibleArtboards } from "../artboardview";
 import { commitConfig, prefs } from "./config";
 import { startIcons, styleSetIcons } from "./startpick";
 import { artboardFromStage, openArtboardOf } from "../artboarddraft";
+import { DEFAULT_ARTBOARD_FILTER, type ArtboardFilter } from "../../lib/svgBuilder/artboardfilter";
+import { saveArtboardFilter } from "../artboardfilterstore";
 
 type ArtboardActions = Pick<BuilderActions,
   "templateGesture" | "toggleTemplateCheck" | "setTemplateChecks" | "artboardGesture" | "toggleArtboardCheck"
-  | "setArtboardChecks" | "renameArtboard" | "closeArtboard" | "resetArtboardLook" | "resetArtboardLooks" | "openArtboard" | "saveArtboard" | "resetArtboard" | "showArtboard">;
+  | "setArtboardChecks" | "setArtboardFilter" | "clearArtboardFilter" | "renameArtboard" | "closeArtboard" | "resetArtboardLook" | "resetArtboardLooks" | "openArtboard" | "saveArtboard" | "resetArtboard" | "showArtboard">;
 
 export function artboardActions(get: () => BuilderActionContext): ArtboardActions {
   return {
@@ -33,6 +35,8 @@ export function artboardActions(get: () => BuilderActionContext): ArtboardAction
     artboardGesture: (id, intent) => artboardGesture(get(), id, intent),
     toggleArtboardCheck: (id) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: toggleChecked(c.model.artboardSel.checked, id) } }); },
     setArtboardChecks: (ids, on) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: setCheckedIds(c.model.artboardSel.checked, ids, on) } }); },
+    setArtboardFilter: (patch) => keepArtboardFilter(get(), { ...get().model.artboardFilter, ...patch }),
+    clearArtboardFilter: () => keepArtboardFilter(get(), DEFAULT_ARTBOARD_FILTER),
     renameArtboard: (id, name) => renameArtboard(get(), id, name),
     closeArtboard: () => get().dispatch({ editingArtboardId: null }),
     resetArtboardLook: (id) => resetArtboardLooks(get(), [id]),
@@ -98,6 +102,12 @@ function addedNote(created: FinalArtboard, styleSet: boolean): string {
   if (!styleSet) return `Artboard “${created.name}” added — ${n} icons and sample words to start; change any of them`;
   return n === 0 ? `Artboard “${created.name}” added empty — no icon has the styles checked beside ＋ Artboard`
     : `Artboard “${created.name}” added — one icon in ${n} style(s); the other cells stay empty`;
+}
+
+/** The list's filters: shown at once, remembered across a reload. Checks hidden by them stay (the header checkbox's scope rule). */
+function keepArtboardFilter(ctx: BuilderActionContext, filter: ArtboardFilter): void {
+  ctx.dispatch({ artboardFilter: filter });
+  saveArtboardFilter(filter);
 }
 
 function artboardGesture(ctx: BuilderActionContext, id: string, intent: SelectIntent): void {

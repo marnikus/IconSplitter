@@ -180,6 +180,9 @@ export interface BuilderActions {
   artboardGesture: (id: string, intent: import("../lib/reviewselect").SelectIntent) => void;
   toggleArtboardCheck: (id: string) => void;
   setArtboardChecks: (ids: readonly string[], on: boolean) => void;
+  /** The Final artboards filters (2026-12-08): a patch of the picked values / the search text; clear = everything shown again. Remembered. */
+  setArtboardFilter: (patch: Partial<import("../lib/svgBuilder/artboardfilter").ArtboardFilter>) => void;
+  clearArtboardFilter: () => void;
   renameArtboard: (id: string, name: string) => void;
   removeArtboards: (ids: readonly string[]) => void;
   closeArtboard: () => void;

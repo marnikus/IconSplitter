@@ -9,6 +9,7 @@ export const LIST_VIEW_KEYS = {
   svg: "iconSplitter.svg.listView.v1",
   upload: "iconSplitter.upload.listView.v1",
   builder: "iconSplitter.svgBuilder.listView.v1",
+  builderArtboards: "iconSplitter.svgBuilder.artboardsView.v1",
   stock: "iconSplitter.stockUpload.listView.v1",
 } as const;
 

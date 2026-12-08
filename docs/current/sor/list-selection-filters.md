@@ -55,6 +55,7 @@ button says what is picked. Sort dropdowns stay single-choice.
 | Selection V2 status + pairing (`parseFilter`, history labels) | `lib/reviewfilter.ts`, `selectionv2/FilterGrid.tsx` |
 | Generate SVG generation + review | `lib/svglist.ts`, `svg/SvgListFilters.tsx` |
 | SVG to upload package + metadata + badge | `upload/rowlist.ts`, `upload/UploadControls.tsx`, `upload/UploadRowBadgeFilter.tsx` |
+| SVG builder Final artboards: Metadata (none / draft / edited / invalid / accepted), Exported, Icons (every cell filled / has empty cells / no icons), File name (upload name set / working name), Search (name, banner title, id, template, upload file name, folder, metadata text) — 2026-12-08. The bar sits above the list head; a template with no match is not drawn; the header checkbox, gestures and bulk buttons use the shown rows; `N of M shown` | `lib/svgBuilder/artboardfilter.ts`, `svgBuilder/artboardview.ts` (`artboardGroups`, `listedArtboardCount`), `svgBuilder/SvgBuilderArtboardFilters.tsx` |
 | Upload format + badge; both upload tabs share `rowMatchesBadges` / `badgeFilterOptions`; a deleted badge leaves the picks | `stockupload/rowlist.ts`, `stockupload/StockUploadControls.tsx`, `lib/upload/rowbadge.ts` |
 
 ## Remembered across a reload
@@ -65,7 +66,8 @@ Upload now store their filters (one value or several), the search text, the
 sort and Generate SVG's direction in `state/listviewstore.ts`
 (`iconSplitter.{svg,upload,stockUpload,svgBuilder}.listView.v1`), each read back through
 the tab's own parser (`svg/listview.ts`, `upload/listview.ts`,
-`stockupload/listview.ts`, `svgBuilder/listview.ts`; unknown values → the default, RULE 13). Clear
+`stockupload/listview.ts`, `svgBuilder/listview.ts`; the builder's artboard filters in
+`iconSplitter.svgBuilder.artboardsView.v1`, `svgBuilder/artboardfilterstore.ts`; unknown values → the default, RULE 13). Clear
 filters resets and that is saved too. Tests: `list_view_persist.test.tsx`.
 
 Test helper `tests/helpers/multiselect.ts` `pickOnly` sets one value the way
@@ -73,4 +75,5 @@ the old single-choice select did.
 
 ## Tests
 
-`invert_selection.test.ts`, `multi_filter.test.tsx`.
+`invert_selection.test.ts`, `multi_filter.test.tsx`, `svg_builder_artboard_filter.test.ts`,
+`svg_builder_artboard_filter_ui.test.tsx`.

@@ -15,6 +15,8 @@ import type { PromptPreset } from "../lib/promptpresets";
 import type { BuilderDiscovery } from "./discovery";
 import { loadSheetConfig } from "./configstore";
 import { loadBuilderListView } from "./listview";
+import type { ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
+import { loadArtboardFilter } from "./artboardfilterstore";
 import { loadBuilderPrefs, type BuilderPrefs } from "./prefsstore";
 import { builderPresets, loadBuilderPrompt } from "./promptstore";
 import { loadTemplates } from "./templatestore";
@@ -102,6 +104,8 @@ export interface BuilderModel {
   editingArtboardId: string | null;
   templateSel: RowSelection;
   artboardSel: RowSelection;
+  /** The Final artboards filters (2026-12-08, lib/svgBuilder/artboardfilter.ts): what the list shows of the selected templates. */
+  artboardFilter: ArtboardFilter;
   artboardMeta: ArtboardMetaPlan | null;
   leaveTo: LeaveTarget | null;
   /** The icon open in the artboard icon editor (2026-11-15), or null. */
@@ -123,7 +127,7 @@ export function initialBuilderModel(): BuilderModel {
     modelCheck: { state: "idle", detail: "" }, metadata: null, draft: null, draftTitle: "",
     preview: null, dialog: "none", svgTexts: {}, indexing: null,
     ...savedLists(), editingTemplateId: null, iconMap: null,
-    editingArtboardId: null, templateSel: EMPTY_SEL, artboardSel: EMPTY_SEL, artboardMeta: null, leaveTo: null, editingIconId: null, booting: hasFolderPicker(),
+    editingArtboardId: null, templateSel: EMPTY_SEL, artboardSel: EMPTY_SEL, artboardFilter: loadArtboardFilter(), artboardMeta: null, leaveTo: null, editingIconId: null, booting: hasFolderPicker(),
     ...reopened(savedLists()),
   };
 }

@@ -9,7 +9,8 @@ import { artboardConfig, artboardIcons, artboardPreviewSvg, type FinalArtboard }
 import { overrideCount } from "../lib/svgBuilder/lookoverrides";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
-import { artboardGroups, visibleArtboards } from "./artboardview";
+import { artboardGroups, listedArtboardCount, visibleArtboards } from "./artboardview";
+import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
 import UploadNameField from "../ui/UploadNameField";
 import { artboardWorkName } from "./actions/artboardrename";
 import { useUploadNames } from "../upload/uploadnamestore";
@@ -20,13 +21,18 @@ import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
+  useUploadNames(); // the File name filter follows a rename at once
   if (b.templates.length === 0) return null;
   const groups = artboardGroups(b);
   const ids = visibleArtboards(b).map((a) => a.id);
+  const listed = listedArtboardCount(b);
   return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards">
+    <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} />
     <ArtboardsHead b={b} ids={ids} />
     {groups.length === 0
-      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">Select one or more templates above to see their final artboards.</p>
+      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{listed > 0
+        ? "No artboard matches the filters — × Clear filters shows them all again."
+        : "Select one or more templates above to see their final artboards."}</p>
       : <div className="bld-artboard-list" tabIndex={0} data-testid="builder-artboard-list" onKeyDown={(e) => onListKeys(e, b, ids)}>
         {groups.map((g) => <ArtboardGroupView key={g.template.id} b={b} template={g.template} artboards={g.artboards} />)}
       </div>}

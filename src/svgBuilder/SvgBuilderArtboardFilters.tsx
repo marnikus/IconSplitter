@@ -1,0 +1,34 @@
+// SvgBuilderArtboardFilters.tsx — the filter bar above the Final artboards head
+// (2026-12-08, user: "add filters to the SVG builder, same as SVG to upload…
+// above the head"). The same controls as every list tab (ui/MultiSelect,
+// ui/SearchField); the rule is lib/svgBuilder/artboardfilter.ts, and the list,
+// its header checkbox and its gestures follow it through artboardview.ts.
+import {
+  ARTBOARD_EXPORT_OPTIONS, ARTBOARD_ICONS_OPTIONS, ARTBOARD_META_OPTIONS, ARTBOARD_NAME_OPTIONS,
+  isFilteringArtboards, type ArtboardFilter,
+} from "../lib/svgBuilder/artboardfilter";
+import MultiSelect from "../ui/MultiSelect";
+import SearchField from "../ui/SearchField";
+import type { BuilderApi } from "./useSvgBuilder";
+
+export default function SvgBuilderArtboardFilters({ b, shown, listed }: { b: BuilderApi; shown: number; listed: number }) {
+  const f = b.artboardFilter;
+  const set = (patch: Partial<ArtboardFilter>) => b.actions.setArtboardFilter(patch);
+  const filtering = isFilteringArtboards(f);
+  return <div className="bld-artboard-filters" data-testid="builder-artboard-filters" role="group" aria-label="Filter the final artboards">
+    <MultiSelect label="Metadata" testid="builder-artboard-filter-metadata" value={f.metadata} options={ARTBOARD_META_OPTIONS}
+      onChange={(v) => set({ metadata: v as ArtboardFilter["metadata"] })} />
+    <MultiSelect label="Exported" testid="builder-artboard-filter-exported" value={f.exported} options={ARTBOARD_EXPORT_OPTIONS}
+      onChange={(v) => set({ exported: v as ArtboardFilter["exported"] })} />
+    <MultiSelect label="Icons" testid="builder-artboard-filter-icons" value={f.icons} options={ARTBOARD_ICONS_OPTIONS}
+      onChange={(v) => set({ icons: v as ArtboardFilter["icons"] })} />
+    <MultiSelect label="File name" testid="builder-artboard-filter-filename" value={f.fileName} options={ARTBOARD_NAME_OPTIONS}
+      onChange={(v) => set({ fileName: v as ArtboardFilter["fileName"] })} />
+    <SearchField testid="builder-artboard-search" value={f.search} placeholder="Name, title, id, upload name or tag…"
+      onChange={(search) => set({ search })} />
+    <span className="bld-artboard-filter-count" data-testid="builder-artboard-filter-count">
+      {filtering ? `${shown} of ${listed} shown` : `${listed} artboard${listed === 1 ? "" : "s"}`}</span>
+    <button type="button" className="svg-btn" data-testid="builder-artboard-clear-filters" disabled={!filtering}
+      title="Show every artboard of the selected templates again" onClick={b.actions.clearArtboardFilter}>× Clear filters</button>
+  </div>;
+}

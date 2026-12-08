@@ -1,0 +1,98 @@
+// artboardfilter.ts — the filters of the SVG builder's Final artboards list
+// (2026-12-08, user: "add filters to the SVG builder, same as SVG to upload but
+// with parameters that make sense here"). The same multi-choice shape as every
+// list tab (lib/multifilter: "all", one value or several — a row passes on ANY
+// picked value; the groups combine with AND), over what an artboard really has:
+//   Metadata   none / draft / edited / invalid / accepted
+//   Exported   yes / not yet
+//   Icons      every cell filled / has empty cells / no icons
+//   File name  has an upload file name / still the working name
+//   Search     name, banner title, id, template, upload file name, metadata text
+// Pure (RULE 3/8). The list, its header checkbox and its gestures read the same
+// result through svgBuilder/artboardview.ts.
+
+import { isRecord } from "../isrecord";
+import { anyOf, isAllPicked, parseMulti, type Multi } from "../multifilter";
+import { matchesSearch } from "../textsearch";
+import { artboardIcons, type FinalArtboard } from "./artboards";
+
+export type ArtboardMetaPick = "all" | "none" | "draft" | "edited" | "invalid" | "accepted";
+export type ArtboardExportPick = "all" | "yes" | "no";
+export type ArtboardIconsPick = "all" | "full" | "gaps" | "none";
+export type ArtboardNamePick = "all" | "custom" | "work";
+
+export interface ArtboardFilter {
+  metadata: Multi<ArtboardMetaPick>;
+  exported: Multi<ArtboardExportPick>;
+  icons: Multi<ArtboardIconsPick>;
+  fileName: Multi<ArtboardNamePick>;
+  search: string;
+}
+
+/** What the filter needs beside the artboard itself (its template's grid and name, the name its files will carry). */
+export interface ArtboardFacts {
+  cells: number;
+  uploadName: string | null;
+  templateName: string;
+}
+
+export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", fileName: "all", search: "" };
+
+/** The dropdowns' options, "all" first (ui/MultiSelect). */
+export const ARTBOARD_META_OPTIONS: ReadonlyArray<readonly [ArtboardMetaPick, string]> = [
+  ["all", "All metadata"], ["none", "No metadata"], ["draft", "Draft"], ["edited", "Edited"], ["invalid", "Invalid"], ["accepted", "Accepted"],
+];
+export const ARTBOARD_EXPORT_OPTIONS: ReadonlyArray<readonly [ArtboardExportPick, string]> = [
+  ["all", "All"], ["yes", "Exported"], ["no", "Not exported"],
+];
+export const ARTBOARD_ICONS_OPTIONS: ReadonlyArray<readonly [ArtboardIconsPick, string]> = [
+  ["all", "All"], ["full", "Every cell filled"], ["gaps", "Has empty cells"], ["none", "No icons"],
+];
+export const ARTBOARD_NAME_OPTIONS: ReadonlyArray<readonly [ArtboardNamePick, string]> = [
+  ["all", "All"], ["custom", "Upload name set"], ["work", "Working name"],
+];
+
+const valuesOf = <T extends string>(options: ReadonlyArray<readonly [T, string]>): T[] => options.map(([v]) => v);
+
+/** A stored filter, field by field; anything unknown is the default (RULE 13). */
+export function parseArtboardFilter(raw: unknown): ArtboardFilter {
+  if (!isRecord(raw)) return { ...DEFAULT_ARTBOARD_FILTER };
+  return {
+    metadata: parseMulti(raw.metadata, valuesOf(ARTBOARD_META_OPTIONS), "all"),
+    exported: parseMulti(raw.exported, valuesOf(ARTBOARD_EXPORT_OPTIONS), "all"),
+    icons: parseMulti(raw.icons, valuesOf(ARTBOARD_ICONS_OPTIONS), "all"),
+    fileName: parseMulti(raw.fileName, valuesOf(ARTBOARD_NAME_OPTIONS), "all"),
+    search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
+  };
+}
+
+/** True when anything narrows the list. */
+export function isFilteringArtboards(f: ArtboardFilter): boolean {
+  return f.search.trim() !== "" || !isAllPicked(f.metadata, "all") || !isAllPicked(f.exported, "all")
+    || !isAllPicked(f.icons, "all") || !isAllPicked(f.fileName, "all");
+}
+
+/** No metadata yet and metadata still empty are one state to the user: nothing generated. */
+function metaPickOf(a: FinalArtboard): ArtboardMetaPick {
+  const state = a.metadata?.state ?? "empty";
+  return state === "empty" ? "none" : state;
+}
+
+function iconsPickOf(a: FinalArtboard, cells: number): ArtboardIconsPick {
+  const n = artboardIcons(a).length;
+  if (n === 0) return "none";
+  return n >= cells ? "full" : "gaps";
+}
+
+function inSearch(a: FinalArtboard, query: string, facts: ArtboardFacts): boolean {
+  const m = a.metadata;
+  return matchesSearch(query, [a.name, a.title, a.subtitle, a.id, facts.templateName, facts.uploadName, a.folder, m?.title, m?.description, m?.tags ?? []]);
+}
+
+export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
+  return anyOf(f.metadata, "all", (w) => metaPickOf(a) === w)
+    && anyOf(f.exported, "all", (w) => (a.exportedAt !== null) === (w === "yes"))
+    && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts.cells) === w)
+    && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
+    && inSearch(a, f.search, facts);
+}
