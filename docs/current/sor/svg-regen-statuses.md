@@ -20,7 +20,11 @@ Two more **item statuses**, beside ✓ approved / ✕ declined / ⚠ needs-revie
 | Review filter lists every status from the catalog; search matches the label ("overlaps", "geometry"); the tally counts both | `SvgListFilters.tsx`, `lib/svglist.ts`, `lib/svgfile.ts` |
 | Regenerating still sets `needs-review` — the mark says why it had to be redone | `svg/runbatch.ts` |
 
-No shortcut keys (A/D/W stay as they are). Handles: `svg-regen-overlaps-<id>`,
+One shortcut (2026-12-13): **Ctrl/⌘+Shift+G** marks the active row
+`regen-geometry` (`svg/SvgHotkeys.ts`; needs a drawn SVG; silent behind a
+dialog and in a text field) and the list moves on like any single mark. In the
+SVG edit mode the chord stays Ungroup. A/D/W stay as they are. Test:
+`svg_regen_geometry_hotkey.test.tsx`. Handles: `svg-regen-overlaps-<id>`,
 `svg-regen-geometry-<id>`, `svg-regen-overlaps-selected`,
 `svg-regen-geometry-selected`; badge/row classes `regen-overlaps`,
 `regen-geometry`. Tests: `svg_regen_statuses.test.ts`.

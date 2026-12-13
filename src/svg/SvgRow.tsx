@@ -164,7 +164,7 @@ function RegenStatusButtons({ id, disabled, decide }: { id: string; disabled: bo
       <button type="button" className="svg-btn tiny regen-overlaps" data-testid={`svg-regen-overlaps-${id}`} disabled={disabled}
         title={`Mark: ${REVIEW_LABEL["regen-overlaps"]} (shapes overlap)`} onClick={mark("regen-overlaps")}>⧉</button>
       <button type="button" className="svg-btn tiny regen-geometry" data-testid={`svg-regen-geometry-${id}`} disabled={disabled}
-        title={`Mark: ${REVIEW_LABEL["regen-geometry"]} (wrong shapes or proportions)`} onClick={mark("regen-geometry")}>△</button>
+        title={`Mark: ${REVIEW_LABEL["regen-geometry"]} (wrong shapes or proportions) — Ctrl+Shift+G on the active row`} onClick={mark("regen-geometry")}>△</button>
     </>
   );
 }

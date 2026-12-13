@@ -2,6 +2,9 @@
 // Reuses the Selection rules (RULE 10): arrows walk the active row, Space
 // toggles its checkbox, G/A/D/W/V act on the active row only, and Escape closes
 // an open dialog without sending anything. Text fields keep their keystrokes.
+// One chord (2026-12-13): Ctrl/⌘+Shift+G marks the active row "Regenerate SVG —
+// geometry"; the list then moves to the next pending row like any single mark.
+// (In the SVG edit mode the same chord is Ungroup: the editor owns the keyboard.)
 
 import { useEffect, useRef } from "react";
 import { isTextField } from "../selection/hotkeys";
@@ -39,6 +42,7 @@ export function useSvgHotkeys(actions: SvgHotActions, enabled = true): void {
       // behind it. Otherwise a keystroke could re-plan the confirmation (the
       // "g" shortcut) and silently change what it is about to send.
       if (a.dialogOpen) return;
+      if (isGeometryChord(e)) return markGeometry(e, a);
       if (swallowed(e)) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") return walk(e, a, e.key === "ArrowDown" ? 1 : -1);
       const row = a.visible.find((r) => r.source.id === a.activeId);
@@ -47,6 +51,19 @@ export function useSvgHotkeys(actions: SvgHotActions, enabled = true): void {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [enabled]);
+}
+
+/** Ctrl/⌘+Shift+G, nothing else held, not while typing. */
+function isGeometryChord(e: KeyboardEvent): boolean {
+  return (e.ctrlKey || e.metaKey) && e.shiftKey && !e.altKey && e.key.toLowerCase() === "g" && !isTextField(e.target);
+}
+
+/** The active row's SVG is marked for a geometry redo; a row with no SVG leaves the chord to the browser. */
+function markGeometry(e: KeyboardEvent, a: SvgHotActions): void {
+  const row = a.visible.find((r) => r.source.id === a.activeId);
+  if (row === undefined || shownVersion(row) === null) return;
+  e.preventDefault(); // Chrome's "find previous"
+  a.decide([row.source.id], "regen-geometry");
 }
 
 /** Shortcuts belong to the list, never to a chord or to text being composed. */
