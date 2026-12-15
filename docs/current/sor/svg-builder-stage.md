@@ -44,6 +44,15 @@ Test: `tests/svg_builder_strip_filter.test.tsx`.
 
 Test: `tests/svg_builder_artboard_preview.test.tsx` (history: `stockupload_ui.test.tsx`).
 
+## Supporting title → Apply to all selected (2026-12-15)
+
+Owner: `src/svgBuilder/actions/subtitleall.ts`. The button `builder-subtitle-apply-all` sits in the SUPPORTING TITLE header (Customize → Banner) and shows "(N)" = the checked artboards in view (the list head's "N checked", `subtitleScope`); disabled at 0.
+
+- It writes the field's text (the stage's `banner.subtitle`, ≤ 140 characters) into `subtitle` of each of them — ONE undo step holding only the changed artboards (`replaceSides`). Unchecked or filtered-out artboards are not touched; main titles, icons and metadata stay.
+- Every artboard remembers its words, so one whose sheet has **no banner** takes them too (shown once a banner is) — the toast counts those apart. Nothing to change: the toast says so, no undo step.
+
+Test: `tests/svg_builder_subtitle_all.test.tsx`.
+
 ## Icon folder button (2026-11-30)
 
 An icon's quick toolbar has **📂** (`builder-quick-icon-folder`) beside ✎: it shows that icon's SVG file in its folder in Explorer through the local helper and copies the path (`actions/location.ts` `openIconLocation`, the shared `ui/locate` reveal). Without the helper or the opened folder's full path, the path is copied and the toast says why.

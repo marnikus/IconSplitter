@@ -115,9 +115,9 @@ export function Segmented<T extends string>({ options, value, testid, onChange, 
   </div>;
 }
 
-export function TextBox({ label, value, placeholder, testid, onChange }: {
-  label: string; value: string; placeholder?: string; testid: string; onChange: (v: string) => void;
+export function TextBox({ label, value, placeholder, testid, aside, onChange }: {
+  label: string; value: string; placeholder?: string; testid: string; aside?: ReactNode; onChange: (v: string) => void;
 }) {
-  return <Field label={label}><input type="text" className="svg-input" data-testid={testid} aria-label={label}
+  return <Field label={label} aside={aside}><input type="text" className="svg-input" data-testid={testid} aria-label={label}
     value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} /></Field>;
 }

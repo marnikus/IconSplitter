@@ -129,6 +129,8 @@ export interface BuilderActions {
   resetArtboardLook: (id: string) => void;
   /** ↺ Template (N) (2026-11-23): the checked artboards with own look changes follow their templates again — one undo step. */
   resetArtboardLooks: (ids: readonly string[]) => void;
+  /** "Apply to all selected" beside SUPPORTING TITLE (2026-12-15): the stage's supporting title onto every checked artboard in view — one undo step. */
+  applySubtitleToChecked: () => void;
   /** Metadata confirmation choices (2026-11-23): the whole sheet or only its icons; the title onto the banner or not. */
   setMetaOptions: (patch: { fullSheet?: boolean; titleToBanner?: boolean }) => void;
   /** Double-click on a row (2026-11-14): open that artboard on the stage (a changed template asks first). */

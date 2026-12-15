@@ -8,6 +8,7 @@ import { ColorChip, Field, Section, Segmented, Slider, Swatches, TextBox, Toggle
 import type { BuilderApi } from "./useSvgBuilder";
 import TextPlacement from "./SvgBuilderTextPlacement";
 import ColoredIconStyle from "./SvgBuilderColoredStyle";
+import { subtitleScope } from "./actions/subtitleall";
 
 /** Banner text case (2026-11-15). */
 const CASE_OPTIONS = [{ value: "normal" as const, label: "Aa normal" }, { value: "capitalized" as const, label: "Capitalized" }, { value: "upper" as const, label: "UPPER" }];
@@ -70,7 +71,7 @@ function BannerControls({ b, edit }: { b: BuilderApi; edit: Edit }) {
       testid="builder-banner-size" onChange={(size) => edit("banner", { size }, true)} />
     <BannerColours n={n} edit={edit} />
     <TextBox label="Main title" value={n.title} placeholder="Icon sheet" testid="builder-title" onChange={(title) => edit("banner", { title }, true)} />
-    <TextBox label="Supporting title" value={n.subtitle} placeholder="Editable stroke width" testid="builder-subtitle"
+    <TextBox label="Supporting title" value={n.subtitle} placeholder="Editable stroke width" testid="builder-subtitle" aside={<SubtitleToAll b={b} />}
       onChange={(subtitle) => edit("banner", { subtitle }, true)} />
     <div className="bld-two">
       <Slider label="Title" value={n.titleSize} range={RANGES.titleSize} testid="builder-title-size" onChange={(titleSize) => edit("banner", { titleSize }, true)} />
@@ -84,6 +85,14 @@ function BannerControls({ b, edit }: { b: BuilderApi; edit: Edit }) {
     {n.hero && <HeroStyle n={n} edit={edit} />}
     <Toggle label="Accent rule" checked={n.divider} testid="builder-divider" onChange={(divider) => edit("banner", { divider })} />
   </>;
+}
+
+/** "Apply to all selected (N)" in the SUPPORTING TITLE header (2026-12-15, actions/subtitleall.ts): N = the checked artboards in view. */
+function SubtitleToAll({ b }: { b: BuilderApi }) {
+  const n = subtitleScope(b).length;
+  return <button type="button" className="svg-btn tiny bld-field-action" data-testid="builder-subtitle-apply-all" disabled={n === 0}
+    title={n === 0 ? "Check artboards in the Final artboards list first" : `Write this supporting title into the ${n} checked artboard${n === 1 ? "" : "s"} — one Undo brings the old words back. An artboard with no banner keeps it for when one is shown.`}
+    onClick={b.actions.applySubtitleToChecked}>Apply to all selected ({n})</button>;
 }
 
 /** The Line masthead's separator (2026-11-23): its colour and width. */

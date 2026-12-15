@@ -170,6 +170,8 @@
 .bld-section-body { display: grid; gap: 10px; padding: 0 10px 10px; }
 .bld-field { display: grid; min-width: 0; }
 .bld-field .svg-field-label { margin-bottom: 4px; }
+/* A small action in a field's header (2026-12-15: Supporting title → Apply to all selected). */
+.bld-field-action { margin-left: auto; text-transform: none; letter-spacing: 0; white-space: nowrap; }
 .bld-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .bld-four { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .bld-numbox { position: relative; display: flex; align-items: center; min-width: 0; }
