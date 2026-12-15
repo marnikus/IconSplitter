@@ -19,6 +19,7 @@ import { saveArtboards } from "../artboardstore";
 import { removalScope } from "../artboardview";
 import type { BuilderModel } from "../model";
 import { moveSheetFolders } from "../sheetmove";
+import { beginFileLoad, withFileLoad } from "../../lib/fileload";
 import { saveTemplates } from "../templatestore";
 import { openArtboardRow, showLookOf } from "./artboards";
 import { ensureSheetsParent, sheetsRoot } from "./sheetsroot";
@@ -70,7 +71,9 @@ async function moveFolders(get: Get, moves: readonly FolderMove[]): Promise<bool
   const root = sheetsRoot(get(), true);
   if (root === null) { get().say(`Open the folder that holds ${SHEETS_DIR} first — the folders move with the lists`, true); return false; }
   try {
-    const left = await exclusive(() => moveSheetFolders(root, moves)); // never while the app's own file writer is at work (2026-11-30)
+    // every folder is copied file by file: a counted bar (RULE 28); never while the app's own file writer is at work (2026-11-30)
+    const left = await exclusive(() => withFileLoad(beginFileLoad("builder", "Moving sheet folders", { total: moves.length, delayMs: 250 }),
+      (load) => moveSheetFolders(root, moves, () => load.settle())));
     if (left > 0) get().say(`${left} file(s) could not be kept — their paths are too long for the browser to write (Windows allows 260 characters); everything else moved`, true);
     return true;
   } catch (error) {

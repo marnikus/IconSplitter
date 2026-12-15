@@ -21,7 +21,8 @@ Two kinds of bar, one frame (`src/ui/ProgressFrame.tsx`):
 - Every tab mirrors its own busy text with `useBusyActivity(source, busy, skip?)`:
   Sheets (`sheets`), Batch (`batch`), Selection V2 (`selection`), Generate SVG
   (`svg`, skipping "Regenerating AI sources…" which has a job bar), SVG to upload
-  (`upload`), Upload (`stock`). **New slow work that sets busy gets a bar with no
+  (`upload`), Upload (`stock`), SVG builder (`builder`, 2026-12-15, skipping the
+  artboard export's job). **New slow work that sets busy gets a bar with no
   extra code**; the bar ends when busy clears or the tab unmounts.
 - Slow work that sets no busy text uses `withActivity`: Generate SVG review
   decisions, Selection V2 bulk decisions and Retry, Batch review-outcome writes.
@@ -29,6 +30,42 @@ Two kinds of bar, one frame (`src/ui/ProgressFrame.tsx`):
   mounts), so the wait is visible from every tab.
 
 The in-tab busy pills (`batch-busy`, `v2-busy`, Sheets overlay) are kept.
+
+<a id="file-loads"></a>
+
+## File loads — RULE 28 (2026-12-15)
+
+[RULE 28](../rules/PROGRESS.md#rule-28): more than one file read = visible
+progress. Found on 2026-12-15: the SVG builder never mirrored its busy text
+(only a small toast at the bottom), its scan had no counts, and three reads
+were silent — the icons of the artboard pictures, the Register walk of
+`_artboard_sheets` (also automatic after every scan) and the JSON sync after it.
+
+`src/lib/fileload.ts` is the one reporter, on top of `lib/activity`:
+
+- `beginFileLoad(source, label, { total?, delayMs? })` → `{ expect(n), settle(n),
+  end() }`. The bar reads "label · done of total" (or "label…" before a total
+  is known); `expect` grows the total while folders are discovered. Published
+  at most every 80 ms, always for the last file. `delayMs`: the bar opens only
+  if the read still runs after it — a quick read never flashes.
+- `withFileLoad(load, work)` ends the bar in `finally`.
+- `countedLabel(label, total, publish)` → `tick(n)`: the same words for work
+  that reports through a tab's busy text (one bar, not two).
+
+Wired in the SVG builder (source `builder`, bar detail "SVG builder"):
+
+| Read | How it shows |
+|---|---|
+| any busy text (scan, export preparation, metadata requests) | `useBusyActivity("builder", …)` in `SvgBuilderPanel` (the export job keeps its job bar) |
+| scan (`discovery.ts`) | busy: "Scanning folders for approved SVGs…" → "Reading icon details · N of M" → "Reading icon index and usage · N of M" |
+| icons of the stage / list / strip pictures (`useLoadSvgTexts.ts`) | FileLoad "Loading icons for the previews · N of M" |
+| 🗂 Register and the automatic register (`actions/register.ts`) | FileLoad "Reading template and artboard folders · N of M" |
+| JSON sync (`actions/sheetsync.ts`) | FileLoad "Checking the sheets' JSON files · N of M" |
+| folder moves of remove / undo (`actions/sheetlists.ts`) | FileLoad "Moving sheet folders · N of M" |
+| icon-map refresh, trash clean-up | FileLoad without a count |
+
+Tests: `file_load_progress.test.tsx`; guard `file_load_rule.test.ts` (a builder
+file that reads inside a loop must be listed there with how it is shown).
 
 ## One bar on top (2026-11-09)
 

@@ -20,6 +20,10 @@ import UploadRenameProgress from "../ui/UploadRenameProgress";
 import { useSvgBuilder, type BuilderApi } from "./useSvgBuilder";
 import { useBuilderReviewFollower } from "./declineasset";
 import { useStageHotkeys } from "./useStageHotkeys";
+import { useBusyActivity } from "../ui/useBusyActivity";
+
+/** Busy work that already has its own job bar (the artboard export): not shown twice. */
+export const builderBusySkip = (busy: string): boolean => busy.startsWith("Exporting artboards");
 
 function sameStaticPanels(prev: { b: BuilderApi }, next: { b: BuilderApi }): boolean {
   const a = prev.b, c = next.b;
@@ -48,6 +52,7 @@ export default function SvgBuilderPanel({ active }: { active: boolean }) {
   const b = useSvgBuilder();
   useBuilderReviewFollower(b);
   useStageHotkeys(b, active);
+  useBusyActivity("builder", b.busy, builderBusySkip); // every scan, load and preparation is a bar at the top of the app (RULE 28)
   return <section className="bld-panel" data-testid="builder-panel" data-active={active} aria-label="SVG builder workspace">
     {!b.supported && <div className="bld-note is-warn" data-testid="builder-unsupported" role="note">
       This browser does not expose the File System Access folder picker. A Chromium-based browser is required to open and scan a folder.

@@ -1,6 +1,6 @@
 // useBuilderComputed.ts — the read-only projection from scan + config + checked
 // ids to the library, layout, repository and the composition that gets exported.
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { categoriesOf, filterAssets, profilesOf } from "../lib/svgBuilder/assets";
 import { ALL_STYLES, allowedAssets, isStyledIcon, styleLabel, styleOptions } from "../lib/svgBuilder/iconstyles";
 import { multiText } from "../lib/multifilter";
@@ -14,6 +14,7 @@ import { placedOnly } from "../lib/svgBuilder/slots";
 import type { BuilderModel } from "./model";
 import { previewedArtboards } from "./artboardview";
 import { useTextSubset } from "./textsubset";
+import { useLoadSvgTexts } from "./useLoadSvgTexts";
 
 /** How many library icons the template pictures draw from. */
 const TEMPLATE_SAMPLE = 64;
@@ -107,23 +108,4 @@ function useStageDocument({ model, placedIds, patch, assets, sample, layout, rep
 /** The banner's chosen hero icon is read like a placed icon. */
 function withHero(placedIds: readonly string[], heroId: string | null): readonly string[] {
   return heroId === null || placedIds.includes(heroId) ? placedIds : [...placedIds, heroId];
-}
-
-function useLoadSvgTexts(
-  repository: AssetRepository | null, placedIds: readonly string[],
-  texts: Readonly<Record<string, string>>, patch: (value: Partial<BuilderModel>) => void,
-): void {
-  useEffect(() => {
-    if (repository === null) return;
-    const missing = placedIds.filter((id) => texts[id] === undefined);
-    if (missing.length === 0) return;
-    let alive = true;
-    // one failing read never stalls every picture: it counts as an unreadable icon ("")
-    void Promise.all(missing.map(async (id) => [id, await repository.readSvg(id).catch(() => null) ?? ""] as const))
-      .then((entries) => {
-        if (!alive) return;
-        patch({ svgTexts: { ...texts, ...Object.fromEntries(entries) } });
-      });
-    return () => { alive = false; };
-  }, [repository, placedIds, texts, patch]);
 }

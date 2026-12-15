@@ -33,6 +33,9 @@ instructions. The app builds into one self-contained `dist/index.html`.
   multi-item operation must show a live, cancellable `ProcessProgressBar` with a
   persistent result summary, and every single-item action must respond visibly
   even when the value is unchanged ([RULE 27](docs/current/rules/PROGRESS.md#rule-27)).
+  Never read, list or move more than one file of a user folder without visible
+  progress — busy text, a `lib/fileload` FileLoad or a job bar
+  ([RULE 28](docs/current/rules/PROGRESS.md#rule-28)).
   One global undo timeline; validate persisted data on read. Full rule index:
   [`AGENT_RULES.md`](docs/current/AGENT_RULES.md).
 

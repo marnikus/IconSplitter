@@ -47,6 +47,7 @@ implemented (see its linked text).
 | [RULE 24 — LIVE SYNC: the UI mirrors the stored value at the moment of change](rules/BEHAVIOR.md#rule-24) | behaviour | PIA RULE 24 |
 | [RULE 25 — One list-selection gesture contract](rules/BEHAVIOR.md#rule-25) | behaviour | Batch-authoritative across list tabs |
 | [RULE 26 — Exported files carry zero machine, AI, script or tool evidence](rules/DOCS_AND_SAFETY.md#rule-26) | compliance | User export-hygiene & direct-geometry mandate |
+| [RULE 28 — No silent multi-file read: reading or listing more than one file always shows progress](rules/PROGRESS.md#rule-28) | behaviour | Global: `lib/fileload`, busy text, job bars; guard `file_load_rule.test.ts` |
 | [RULE 27 — Every multi-item operation shows a live `ProcessProgressBar` with a persistent result; every single-item action gives an explicit visible response](rules/PROGRESS.md#rule-27) | behaviour | Global multi-item progress & no-silent-noop mandate |
 
 Related current references: the [root router](README.md) (task read packs) and

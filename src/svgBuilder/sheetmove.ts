@@ -111,8 +111,8 @@ export async function moveSheetFolder(root: DirHandleLike, move: FolderMove, tal
  * Every move in order; the first failure stops — what moved stays moved, and a retry skips it. Answers how many
  * files (or folders) could not be kept at the target because the browser could not write them there.
  */
-export async function moveSheetFolders(root: DirHandleLike, moves: readonly FolderMove[]): Promise<number> {
+export async function moveSheetFolders(root: DirHandleLike, moves: readonly FolderMove[], tick?: () => void): Promise<number> {
   const tally: Tally = { skipped: 0, renamed: false };
-  for (const m of moves) await moveSheetFolder(root, m, tally);
+  for (const m of moves) { await moveSheetFolder(root, m, tally); tick?.(); } // `tick` (RULE 28): one folder with its files is done
   return tally.skipped;
 }

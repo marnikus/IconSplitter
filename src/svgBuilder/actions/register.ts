@@ -7,6 +7,7 @@
 // that still hold an older copy (sheetsync.ts). By the 🗂 button, or after each
 // scan when "Automatic register" is on. What the stage shows follows its updated
 // files unless it holds unsaved edits.
+import { beginFileLoad, withFileLoad, type FileLoad } from "../../lib/fileload";
 import { probePath, TRASH_DIR, type DirHandleLike } from "../../lib/fs";
 import { registerPlan, type FoundArtboard, type FoundTemplate, type RegisterPlan } from "../../lib/svgBuilder/registerplan";
 import { SHEETS_DIR } from "../../lib/svgBuilder/sheetfolders";
@@ -34,24 +35,28 @@ const subdirs = async (dir: DirHandleLike): Promise<Array<[string, DirHandleLike
 
 const textAt = async (root: DirHandleLike, path: string) => (await readSheetFile(root, path).catch(() => null))?.text ?? null;
 
-async function artboardsIn(root: DirHandleLike, folder: string, dir: DirHandleLike): Promise<FoundArtboard[]> {
+/** `load` (RULE 28): each folder under a template is expected when listed and settled when its two files were tried. */
+async function artboardsIn(root: DirHandleLike, at: { folder: string; dir: DirHandleLike }, load?: FileLoad): Promise<FoundArtboard[]> {
   const out: FoundArtboard[] = [];
-  for (const [name] of await subdirs(dir)) {
-    const path = `${folder}/${name}`;
+  const subs = await subdirs(at.dir);
+  load?.expect(subs.length);
+  for (const [name] of subs) {
+    const path = `${at.folder}/${name}`;
     const sheet = await textAt(root, `${path}/sheet.json`);
     const meta = await textAt(root, `${path}/metadata.json`);
     if (sheet !== null || meta !== null) out.push({ folder: path, sheet, meta });
+    load?.settle();
   }
   return out;
 }
 
 /** Every folder holding a template.json, at any depth under _artboard_sheets (month/day/… or not). */
-export async function findSheetFolders(root: DirHandleLike): Promise<FoundTemplate[]> {
+export async function findSheetFolders(root: DirHandleLike, load?: FileLoad): Promise<FoundTemplate[]> {
   const top = await probePath(root, SHEETS_DIR).catch(() => null);
   const out: FoundTemplate[] = [];
   const walk = async (dir: DirHandleLike, path: string, depth: number): Promise<void> => {
     const json = await readSheetFile(root, `${path}/template.json`).catch(() => null);
-    if (json !== null) { out.push({ folder: path, json: json.text, modified: json.modified, artboards: await artboardsIn(root, path, dir) }); return; }
+    if (json !== null) { out.push({ folder: path, json: json.text, modified: json.modified, artboards: await artboardsIn(root, { folder: path, dir }, load) }); return; }
     if (depth < 4) for (const [name, sub] of await subdirs(dir)) await walk(sub, `${path}/${name}`, depth + 1);
   };
   if (top !== null) await walk(top, SHEETS_DIR, 0);
@@ -113,7 +118,8 @@ async function registerNow(get: Get, quiet: boolean): Promise<void> {
     if (!quiet) get().say("Wait until the folder is scanned — icons in sheet.json are found by name in the library", true);
     return;
   }
-  const found = await findSheetFolders(root);
+  // hundreds of artboard folders, two files each: the walk is a counted bar (RULE 28) — also the automatic run after a scan
+  const found = await withFileLoad(beginFileLoad("builder", "Reading template and artboard folders", { delayMs: 250 }), (load) => findSheetFolders(root, load));
   const before = get();
   // the CHECKED templates are read again from their files whatever the app believes it wrote (2026-12-01): the click's refresh
   const checked = new Set(before.model.templateSel.checked);

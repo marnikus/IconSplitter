@@ -7,6 +7,7 @@
 // back (2026-12-01) — no good copy, no write.
 // A folder removed by hand is not made again. All file work runs one job at a
 // time (`exclusive`), Register included.
+import { beginFileLoad, type FileLoad } from "../../lib/fileload";
 import { probePath, type DirHandleLike } from "../../lib/fs";
 import type { FinalArtboard } from "../../lib/svgBuilder/artboards";
 import {
@@ -39,14 +40,15 @@ export function sheetSyncActions(get: Get): Pick<BuilderActions, "syncSheetFiles
 async function purgeTrashNow(get: Get): Promise<void> {
   const root = sheetsRoot(get(), true);
   if (root === null) return;
-  const n = await purgeSheetTrash(root).catch(() => 0);
+  const load = beginFileLoad("builder", "Cleaning the sheets' trash", { delayMs: 250 });
+  const n = await purgeSheetTrash(root).catch(() => 0).finally(() => load.end());
   if (n > 0) get().say(`Trash cleaned — ${n} removed item(s) older than 24 hours deleted from .removed versions`);
 }
 
 /** What one file should say; whether a differing copy from before fingerprints is known to be stale; whether a missing one is written. */
 interface FileSpec { path: string; same: (text: string) => boolean; next: (old: string | null) => string; legacyStale: (file: SheetFileRead) => boolean; writeMissing: boolean }
 
-interface Tally { replaced: number; left: string[] }
+interface Tally { replaced: number; left: string[]; load: FileLoad | null }
 
 function actionFor(spec: FileSpec, file: SheetFileRead | null): SyncAction {
   if (file === null) return spec.writeMissing ? "write" : "keep";
@@ -108,8 +110,14 @@ async function syncArtboard(ctx: BuilderActionContext, root: DirHandleLike, a: F
 
 /** Every template and artboard ("all"), or only the given artboards. */
 async function syncScope(ctx: BuilderActionContext, root: DirHandleLike, scope: "all" | readonly string[], tally: Tally): Promise<void> {
-  if (scope === "all") for (const t of ctx.model.templates) await syncTemplate(ctx, root, t, tally);
-  for (const a of ctx.model.artboards) if (scope === "all" || scope.includes(a.id)) await syncArtboard(ctx, root, a, tally);
+  if (scope === "all") for (const t of ctx.model.templates) { await syncTemplate(ctx, root, t, tally); tally.load?.settle(); }
+  for (const a of ctx.model.artboards) if (scope === "all" || scope.includes(a.id)) { await syncArtboard(ctx, root, a, tally); tally.load?.settle(); }
+}
+
+/** How many templates and artboards the scope checks: more than one is a counted bar (RULE 28). */
+function scopeLoad(ctx: BuilderActionContext, scope: "all" | readonly string[]): FileLoad | null {
+  const total = scope === "all" ? ctx.model.templates.length + ctx.model.artboards.length : ctx.model.artboards.filter((a) => scope.includes(a.id)).length;
+  return total > 1 ? beginFileLoad("builder", "Checking the sheets' JSON files", { total, delayMs: 250 }) : null;
 }
 
 /** Every template and artboard ("all": a folder's first scan, Register) or the given artboards — needs the folder and its scan (icons by name). */
@@ -117,11 +125,13 @@ export async function syncSheetFilesNow(get: Get, scope: "all" | readonly string
   const ctx = get();
   const root = sheetsRoot(ctx, true);
   if (root === null || ctx.model.discovery === null) return;
-  const tally: Tally = { replaced: 0, left: [] };
+  const tally: Tally = { replaced: 0, left: [], load: scopeLoad(ctx, scope) };
   try {
     await syncScope(ctx, root, scope, tally);
   } catch (error) {
     get().say(`Sheet files not brought up to date — ${error instanceof Error ? error.message : "the folder refused"}`, true);
+  } finally {
+    tally.load?.end();
   }
   if (tally.left.length > 0) get().say(`${tally.left.length} JSON file(s) not written over — no copy could be kept in .removed versions: ${tally.left.slice(0, 2).join(", ")}`, true);
   else if (tally.replaced > 0) get().say(`${tally.replaced} JSON file(s) from before this version differed from the app and were replaced — the old copies are in the .removed versions beside them`);

@@ -7,7 +7,8 @@ import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { ROOT_KEYS } from "../state/tabroot";
 import { rememberListTargets } from "../state/listtargets";
 import { ALL_EMPTY_SLOTS } from "../lib/svgBuilder/slots";
-import { builderAuditLine, discoverBuilderAssets, type BuilderDiscovery } from "./discovery";
+import { beginFileLoad, withFileLoad } from "../lib/fileload";
+import { builderAuditLine, discoverBuilderAssets, SCANNING_FOLDERS, type BuilderDiscovery } from "./discovery";
 import { findSheetsParent, isSplitOutput, SHEETS_BESIDE_SPLIT } from "./actions/sheetsroot";
 import { refreshIconMap, type IconMapState } from "./iconmapstore";
 
@@ -32,9 +33,10 @@ export async function scanBuilderRoot(
 ): Promise<void> {
   const ticket = beginScan(refs.seq);
   refs.seq = ticket.seq;
-  setters.setBusy("Scanning approved SVGs in all folders…");
+  setters.setBusy(SCANNING_FOLDERS);
   try {
-    const found = await discoverBuilderAssets(root);
+    // each phase says what it reads and how many files (RULE 28): the busy text is a bar at the top of the app
+    const found = await discoverBuilderAssets(root, (text) => { if (isCurrent(refs.seq, ticket.id)) setters.setBusy(text); });
     if (!isCurrent(refs.seq, ticket.id)) return;
     const key = scanKeyOf(root.name, found);
     if (key === refs.scanKey.current) return;
@@ -42,7 +44,7 @@ export async function scanBuilderRoot(
     setters.setRoot(root);
     setters.setDiscovery(found);
     rememberListTargets("svgBuilder", [...found.assets.map((a) => a.id), ...ALL_EMPTY_SLOTS]);
-    void refreshIconMap(root, found.assets).then((state) => {
+    void withFileLoad(beginFileLoad("builder", "Updating icon-map.json", { delayMs: 250 }), () => refreshIconMap(root, found.assets)).then((state) => {
       if (!isCurrent(refs.seq, ticket.id)) return;
       setters.setIconMap?.(state);
       if (state.error !== null) setters.say(state.error, true);

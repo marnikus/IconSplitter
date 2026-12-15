@@ -20,12 +20,13 @@ function assetMapOf(assets: readonly BuilderIconAsset[]): ReadonlyMap<string, Bu
 }
 
 /** `walk` (2026-12-01): the scan's handles — an icon never used has no file and costs nothing; an unchanged file is not read again. */
-export async function readUsage(root: DirHandleLike, assets: readonly BuilderIconAsset[], walk?: WalkHandles): Promise<Map<string, UsageRecord>> {
+export async function readUsage(root: DirHandleLike, assets: readonly BuilderIconAsset[], walk?: WalkHandles, tick?: (n: number) => void): Promise<Map<string, UsageRecord>> {
   const out = new Map<string, UsageRecord>();
   for (let i = 0; i < assets.length; i += READ_BATCH) {
     const batch = assets.slice(i, i + READ_BATCH);
     const records = await Promise.all(batch.map((a) => (walk === undefined ? readOne(root, a) : readWalked(root, a, walk))));
     records.forEach((r, k) => { if (r !== null) out.set(batch[k].id, r); });
+    tick?.(batch.length);
   }
   return out;
 }

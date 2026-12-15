@@ -40,8 +40,39 @@ contract across all tabs.
    permanently grey-out a confirmation button solely because the sanitized value
    already matches current state.
 
-**Verification:** Automated UI tests click both bulk actions (asserting
+**Verification (RULE 27):** Automated UI tests click both bulk actions (asserting
 `running` → `cancelled` / `completed`, live `done/total/remaining`, persistent
 result breakdown, and `✕` dismiss) and single-item actions on an item that
 already has the target value (asserting enabled controls and fresh inline +
 toast feedback on repeated clicks).
+
+---
+
+<a id="rule-28"></a>
+
+### RULE 28 — No silent multi-file read: reading or listing more than one file always shows progress
+
+User rule, 2026-12-15: *"never read anything from file directories and load
+anything more than one file and not have a progress bar for that"*.
+
+**What it says:** any code path that reads, lists, probes, copies or moves
+**more than one file or folder** of a user folder — a scan, a lazy load after a
+list renders, a background refresh, a dialog's preparation, an automatic pass —
+**MUST** be visible at the top of the app while it runs, saying **what** is
+being read and, as soon as it is known, **how many** ("… · 12 of 611"). One of:
+
+1. the tab's **busy text**, mirrored by `useBusyActivity` (all seven tabs,
+   SVG builder included) — counted with `countedLabel` (`src/lib/fileload.ts`);
+2. a **FileLoad** (`beginFileLoad` / `withFileLoad`, `src/lib/fileload.ts`) for
+   reads that set no busy text — the total may grow while folders are found;
+3. a **job bar** (RULE 27) when the read is part of a job with results.
+
+A read that is over within its `delayMs` (250 ms for loads that follow a click)
+may stay silent; nothing longer may. The bar always ends (`finally`), also on a
+throw or when its owner unmounts. Architecture and the list of wired reads:
+[`sor/activity-bars.md`](../sor/activity-bars.md#file-loads).
+
+**Verification:** `tests/file_load_progress.test.tsx` (the reporter and the
+builder's reads) and the guard `tests/file_load_rule.test.ts`: every SVG builder
+source file that reads inside a loop must be listed there with how the user
+sees it — a new unlisted read fails the suite.
