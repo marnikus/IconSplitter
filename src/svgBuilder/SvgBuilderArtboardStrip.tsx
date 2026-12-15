@@ -4,9 +4,11 @@
 // template / artboard asks Save / Discard first); the open one is marked. The
 // wheel scrolls it; with more than four, ▲ / ▼ step through. Thumbnails reuse
 // the artboard list's pictures (each composed once, for its own icons).
+// Since 2026-12-15 it follows the Final artboards filters while "Filter
+// previews" (beside ◀ ▶) is on: artboardview.ts `stripArtboards`.
 import { useRef } from "react";
 import { ArtboardPreview } from "./SvgBuilderArtboards";
-import { stageTemplateId } from "./artboardview";
+import { stageTemplateId, stripArtboards } from "./artboardview";
 import type { BuilderApi } from "./useSvgBuilder";
 
 export { stageTemplateId };
@@ -17,7 +19,7 @@ export default function SvgBuilderArtboardStrip({ b }: { b: BuilderApi }) {
   const list = useRef<HTMLDivElement | null>(null);
   const templateId = stageTemplateId(b);
   const template = b.templates.find((t) => t.id === templateId);
-  const artboards = b.artboards.filter((a) => a.templateId === templateId);
+  const artboards = stripArtboards(b);
   if (template === undefined || artboards.length === 0) return null;
   const step = (dir: 1 | -1) => list.current?.scrollBy({ top: dir * STEP, behavior: "smooth" });
   return <nav className="bld-strip" data-testid="builder-artboard-strip" aria-label={`Artboards of ${template.name}`}>

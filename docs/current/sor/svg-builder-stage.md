@@ -27,6 +27,16 @@ Owner: `src/lib/svgBuilder/padsides.ts` (`padOf`, `withPadSide`, `foldPad`, `par
 
 Tests: `tests/svg_builder_stage_nav.test.ts` (zoom math), `tests/svg_builder_workspace.test.tsx` (wheel/pan through Workbench), `tests/svg_builder_parity.test.ts` (layout-only preset), `tests/svg_builder_padsides.test.ts` + `tests/svg_builder_quickedit.test.tsx` (padding per side).
 
+## Preview strip follows the filters (2026-12-15)
+
+Owner: `stripArtboardsOf` / `stripArtboards` in `src/svgBuilder/artboardview.ts` (the same `matchesArtboard` rule as the Final artboards list).
+
+- **Filter previews** (`builder-strip-filtered`, beside ◀ ▶; `prefs.stripFiltered`, on by default, remembered): while a Final artboards filter is set, the stage's left strip and the ↑ ↓ keys keep only the artboards of the stage's template that pass it. The **open artboard always stays** (also after an export makes it fail "Not exported"). `builder-strip-filtered-count` says "N of M" while it narrows.
+- Off, or with no filter: every artboard of the template, as before. No match: no strip (the stage takes its room); the checkbox and "0 of M" stay.
+- The pictures' icon texts are still loaded for every artboard of the template (`previewedArtboards`).
+
+Test: `tests/svg_builder_strip_filter.test.tsx`.
+
 ## Icon folder button (2026-11-30)
 
 An icon's quick toolbar has **📂** (`builder-quick-icon-folder`) beside ✎: it shows that icon's SVG file in its folder in Explorer through the local helper and copies the path (`actions/location.ts` `openIconLocation`, the shared `ui/locate` reveal). Without the helper or the opened folder's full path, the path is copied and the toast says why.

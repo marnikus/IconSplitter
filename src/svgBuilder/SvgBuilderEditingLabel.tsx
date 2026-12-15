@@ -1,8 +1,10 @@
 // SvgBuilderEditingLabel.tsx — what the stage edits now (2026-11-14): a final
 // artboard (and the template it comes from) or a template. Shown at the stage's
 // top-left so a selected template and a selected row are never confused.
+import { isFilteringArtboards } from "../lib/svgBuilder/artboardfilter";
 import { styleOptions } from "../lib/svgBuilder/iconstyles";
 import MultiSelect from "../ui/MultiSelect";
+import { stageTemplateId, stripArtboards, templateArtboards } from "./artboardview";
 import { steppedTemplate } from "./stagenav";
 import AddCountField, { addArtboardLabel } from "./SvgBuilderAddCount";
 import type { BuilderApi } from "./useSvgBuilder";
@@ -19,6 +21,7 @@ export default function SvgBuilderEditingLabel({ b }: { b: BuilderApi }) {
       {template !== undefined && <AddArtboard b={b} templateId={template.id} />}
       <Location b={b} />
       <TemplateSteps b={b} />
+      <StripFilter b={b} />
       <button type="button" className="svg-btn bld-editing-add" data-testid="builder-editing-remove-artboard"
         title="Remove this artboard (Undo brings it back)" onClick={() => b.actions.removeArtboards([artboard.id])}>✕ Remove artboard</button>
     </div>;
@@ -31,7 +34,19 @@ export default function SvgBuilderEditingLabel({ b }: { b: BuilderApi }) {
     <AddArtboard b={b} templateId={template.id} />
     <Location b={b} />
     <TemplateSteps b={b} />
+    <StripFilter b={b} />
   </div>;
+}
+
+/** "Filter previews" beside ◀ ▶ (2026-12-15): the left strip and ↑ ↓ follow the Final artboards filters; "N of M" while they narrow it. */
+function StripFilter({ b }: { b: BuilderApi }) {
+  const on = b.prefs.stripFiltered;
+  const narrowing = on && isFilteringArtboards(b.artboardFilter);
+  return <label className="bld-editing-filter" title="The previews at the left (and the ↑ ↓ keys) show only the artboards that pass the Final artboards filters — the open artboard always stays. Unchecked: every artboard of the template.">
+    <input type="checkbox" data-testid="builder-strip-filtered" checked={on} onChange={(e) => b.actions.toggleStripFilter(e.target.checked)} />
+    <span>Filter previews</span>
+    {narrowing && <b data-testid="builder-strip-filtered-count">{stripArtboards(b).length} of {templateArtboards(b, stageTemplateId(b)).length}</b>}
+  </label>;
 }
 
 /** ◀ ▶ beside 📂 Location (2026-11-23): the previous / next template — also ← → on the keyboard; ↑ ↓ walk its artboards. */

@@ -80,6 +80,8 @@ export interface BuilderActions {
   setMergeStroke: (slot: number, width: number) => void;
   /** Show / hide the red layout guides, and their opacity 1–100 (display-only). */
   toggleGuides: (show: boolean) => void;
+  /** "Filter previews" (2026-12-15): the stage strip and ↑ ↓ follow the Final artboards filters (display-only). */
+  toggleStripFilter: (on: boolean) => void;
   setGuideOpacity: (percent: number) => void;
   clearSelection: () => void;
   setSearch: (query: string) => void;

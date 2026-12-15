@@ -3,7 +3,7 @@
 // Since 2026-12-08 narrowed by the list's filters (lib/svgBuilder/artboardfilter.ts):
 // one result for the rows, the header checkbox, the gestures and the bulk scope.
 import { checkedInView } from "../lib/reviewselect";
-import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard } from "../lib/svgBuilder/artboardfilter";
+import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
 import { artboardConfig, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
@@ -44,12 +44,17 @@ export function artboardGroups(m: View): ArtboardGroup[] {
   const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
   const groups = listedGroups(m);
   if (!isFilteringArtboards(filter)) return groups;
+  const passes = passerOf(filter);
+  return groups.map((g) => ({ template: g.template, artboards: g.artboards.filter((a) => passes(g.template, a)) })).filter((g) => g.artboards.length > 0);
+}
+
+/** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
+function passerOf(filter: ArtboardFilter): (template: SheetTemplate, a: FinalArtboard) => boolean {
   const names = getUploadNames();
-  const passes = (template: SheetTemplate, a: FinalArtboard): boolean => {
+  return (template, a) => {
     const grid = artboardConfig(template, a).grid;
     return matchesArtboard(a, filter, { cells: grid.columns * grid.rows, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
   };
-  return groups.map((g) => ({ template: g.template, artboards: g.artboards.filter((a) => passes(g.template, a)) })).filter((g) => g.artboards.length > 0);
 }
 
 /** The visible order the gestures (Shift range, arrows, header checkbox) use. */
@@ -62,6 +67,32 @@ type StageView = Pick<BuilderModel, "editingTemplateId" | "editingArtboardId" | 
 /** The template the stage works on now (the edited one, else the open artboard's), if any. */
 export function stageTemplateId(m: StageView): string | null {
   return m.editingTemplateId ?? m.artboards.find((a) => a.id === m.editingArtboardId)?.templateId ?? null;
+}
+
+export type StripView = StageView & Pick<BuilderModel, "templates"> & Partial<Pick<BuilderModel, "artboardFilter" | "prefs">>;
+
+/** Every artboard of a template, whatever the filters ("2 of 6" beside the strip's checkbox). */
+export function templateArtboards(m: Pick<BuilderModel, "artboards">, templateId: string | null): FinalArtboard[] {
+  return m.artboards.filter((a) => a.templateId === templateId);
+}
+
+/**
+ * The artboards of `templateId` the stage strip draws and ↑ ↓ walk (2026-12-15): with "Filter previews" on
+ * (`prefs.stripFiltered`) and a filter set, only those that pass the Final artboards filters — the open
+ * artboard always stays, so the stage never loses its place. Otherwise every artboard of the template.
+ */
+export function stripArtboardsOf(m: StripView, templateId: string | null): FinalArtboard[] {
+  const mine = templateArtboards(m, templateId);
+  const template = m.templates.find((t) => t.id === templateId);
+  const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
+  if (template === undefined || m.prefs?.stripFiltered !== true || !isFilteringArtboards(filter)) return mine;
+  const passes = passerOf(filter);
+  return mine.filter((a) => a.id === m.editingArtboardId || passes(template, a));
+}
+
+/** The strip of the template the stage works on now. */
+export function stripArtboards(m: StripView): FinalArtboard[] {
+  return stripArtboardsOf(m, stageTemplateId(m));
 }
 
 /**

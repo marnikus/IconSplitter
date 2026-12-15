@@ -479,6 +479,9 @@
 .bld-editing-step { min-height: 36px; min-width: 30px; padding: 0 8px; font-size: 11px; line-height: 1; }
 .bld-editing-step:first-child { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 .bld-editing-step:last-child { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+/* "Filter previews" beside ◀ ▶ (2026-12-15): the strip follows the Final artboards filters. */
+.bld-editing-filter { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 10px; border: 1px solid var(--v2-line-strong, #2a2f45); border-radius: 8px; background: var(--v2-surface-2, #151826); font-size: 11px; font-weight: 700; white-space: nowrap; cursor: pointer; }
+.bld-editing-filter b { color: #3CC2AF; }
 /* Colored icons in the quick toolbar (2026-11-23): a ring = the stroke colour, a dot = the fill colour; many colours = each icon keeps its own. */
 .bld-quick-dot.is-ring { background: transparent; border-width: 4px; }
 .bld-quick-dot.is-own { background: conic-gradient(#e5484d, #f5a623, #46a758, #3e63dd, #8e4ec6, #e5484d); }

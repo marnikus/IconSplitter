@@ -6,7 +6,8 @@ import { LAYOUT_PRESETS, type LayoutPresetId } from "../lib/svgBuilder/config";
 import SvgBuilderArtboard from "./SvgBuilderArtboard";
 import SvgBuilderStageActions from "./SvgBuilderStageActions";
 import SvgBuilderEditingLabel from "./SvgBuilderEditingLabel";
-import SvgBuilderArtboardStrip, { stageTemplateId } from "./SvgBuilderArtboardStrip";
+import SvgBuilderArtboardStrip from "./SvgBuilderArtboardStrip";
+import { stripArtboards } from "./artboardview";
 import { useStageNavigation } from "./useStageNavigation";
 
 /** The screen px the right artboard strip needs beside the artboard. */
@@ -17,7 +18,7 @@ import type { BuilderApi } from "./useSvgBuilder";
 export default function SvgBuilderStage({ b }: { b: BuilderApi }) {
   const box = useRef<HTMLDivElement | null>(null);
   // the artboard strip takes the stage's left side: the fit leaves room for it (2026-11-16)
-  const strip = b.artboards.some((a) => a.templateId === stageTemplateId(b)) ? STRIP_ROOM : 0;
+  const strip = stripArtboards(b).length > 0 ? STRIP_ROOM : 0;
   const fit = useFitScale(box, { w: b.config.artboard.width, h: b.config.artboard.height }, strip);
   const zoom = b.prefs.fit ? fit : b.prefs.zoom;
   useStageNavigation(box, zoom, b.actions.setZoom); // Ctrl + wheel zoom, middle-button pan (2026-11-24)
