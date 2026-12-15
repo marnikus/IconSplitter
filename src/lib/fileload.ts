@@ -87,3 +87,25 @@ export async function withFileLoad<T>(load: FileLoad, work: (load: FileLoad) => 
     load.end();
   }
 }
+
+/**
+ * Many independent one-file reads counted on ONE bar (a list's thumbnails): the bar belongs to the burst —
+ * it opens with the first pending read, its total grows while more are asked for, and it ends when none is
+ * pending; the next burst starts from zero. Returns `track(read)`, which passes the read's outcome through.
+ */
+export function pooledFileLoad(source: string, label: string, delayMs = 0): <T>(read: Promise<T>) => Promise<T> {
+  let load: FileLoad | null = null;
+  let pending = 0;
+  const settled = () => {
+    load?.settle();
+    pending -= 1;
+    if (pending === 0) { load?.end(); load = null; }
+  };
+  return (read) => {
+    if (load === null) load = beginFileLoad(source, label, { delayMs });
+    load.expect(1);
+    pending += 1;
+    void read.then(settled, settled);
+    return read;
+  };
+}

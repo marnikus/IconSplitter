@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { readSvgText } from "./svgfiles";
+import { trackPreviewRead } from "../lib/previewload";
 
 const revisions = new Map<string, number>();
 const listenersByPath = new Map<string, Set<() => void>>();
@@ -88,7 +89,7 @@ function useLoadMissingSvg(
     const exactKey = `${key.token}\0${key.relPath}\0${key.rev}`;
     if (lruGet(getBucket(exactByRoot, r), exactKey) !== undefined) return;
     let cancelled = false;
-    void readSvgText(r, key.relPath).then((next) => {
+    void trackPreviewRead(readSvgText(r, key.relPath)).then((next) => {
       lruSet(getBucket(exactByRoot, r), exactKey, next);
       lruSet(getBucket(latestByRoot, r), `${key.token}\0${key.relPath}`, next);
       if (!cancelled) onLoaded(exactKey, next);

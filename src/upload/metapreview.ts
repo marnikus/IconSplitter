@@ -11,6 +11,7 @@ import {
 } from "../lib/upload/sentpreview";
 import { readSvgText } from "../svg/svgfiles";
 import { renderPreviewDataUrl } from "./runmetadata";
+import { beginFileLoad } from "../lib/fileload";
 
 /** The file identity a preview is about — the row's export source, nothing else. */
 export interface PreviewSources {
@@ -41,7 +42,10 @@ export async function preparePreviews(args: PreviewArgs): Promise<SentPreview[]>
   const limit = args.limit ?? PREVIEW_LIMIT;
   const byId = new Map(args.sources.map((s) => [s.id, s]));
   const out: SentPreview[] = [];
-  for (const id of args.ids.slice(0, limit)) {
+  const wanted = args.ids.slice(0, limit);
+  const load = beginFileLoad("upload", "Preparing the preview images", { total: wanted.length, delayMs: 250 }); // RULE 28
+  for (const id of wanted) {
+    load.settle(); // counted when its turn starts: the last one closes with `end` below
     const source = byId.get(id);
     if (source === undefined) continue;
     const svgText = await readSvgText(args.root, source.svgPath);
@@ -52,5 +56,6 @@ export async function preparePreviews(args: PreviewArgs): Promise<SentPreview[]>
       // one unrenderable icon never costs the others their preview
     }
   }
+  load.end();
   return out;
 }

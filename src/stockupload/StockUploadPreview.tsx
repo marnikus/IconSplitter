@@ -9,6 +9,7 @@ import { buildSvgPreview } from "../lib/svgpreview";
 import { zoomBox, zoomBoxFit } from "../lib/zoom";
 import SvgPreviewBox from "../svg/SvgPreview";
 import { useSvgText } from "../svg/usesvgtext";
+import { trackPreviewRead } from "../lib/previewload";
 
 export interface StockUploadPreviewProps {
   rootRef: { current: DirHandleLike | null };
@@ -33,7 +34,7 @@ function useRasterBlobUrl(
     }
     let alive = true;
     let objectUrl: string | null = null;
-    void readBytesAt(root, relPath).then((bytes) => {
+    void trackPreviewRead(readBytesAt(root, relPath)).then((bytes) => {
       if (!alive || !bytes) return;
       const mime = ext === "png" ? "image/png" : "image/jpeg";
       objectUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: mime }));

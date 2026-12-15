@@ -12,6 +12,7 @@ import { saveSvgEdits, type SvgEditFile } from "../svgedit";
 import { readSvgText } from "../svgfiles";
 import { getCutSettings } from "./cutsettings";
 import { forgetTailReviews, getTailReview, setTailReviews, type TailReview } from "./tailreview";
+import { beginFileLoad, withFileLoad } from "../../lib/fileload";
 
 /** One row as the cutter needs it. */
 export interface CutItem { id: string; svgPath: string; label: string; busy: boolean }
@@ -32,7 +33,9 @@ function targets(c: CutCtx, ids: readonly string[]): CutItem[] {
 async function readAll(c: CutCtx, rows: CutItem[]): Promise<{ row: CutItem; source: string }[]> {
   const root = c.rootRef.current;
   if (root === null) return [];
-  const read = await Promise.all(rows.map(async (row) => ({ row, source: await readSvgText(root, row.svgPath).catch(() => null) })));
+  // one SVG per checked row: a counted bar while they are read (RULE 28)
+  const read = await withFileLoad(beginFileLoad("svg", "Reading SVGs for the tail cutter", { total: rows.length, delayMs: 250 }), (load) =>
+    Promise.all(rows.map(async (row) => ({ row, source: await readSvgText(root, row.svgPath).catch(() => null).finally(() => load.settle()) }))));
   return read.filter((r): r is { row: CutItem; source: string } => r.source !== null);
 }
 

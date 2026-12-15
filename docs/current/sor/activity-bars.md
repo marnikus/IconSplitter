@@ -64,8 +64,27 @@ Wired in the SVG builder (source `builder`, bar detail "SVG builder"):
 | folder moves of remove / undo (`actions/sheetlists.ts`) | FileLoad "Moving sheet folders · N of M" |
 | icon-map refresh, trash clean-up | FileLoad without a count |
 
-Tests: `file_load_progress.test.tsx`; guard `file_load_rule.test.ts` (a builder
-file that reads inside a loop must be listed there with how it is shown).
+Wired in the other tabs (audit of 2026-12-15):
+
+- **List previews** — every tile's own one-file read goes through
+  `trackPreviewRead` (`lib/previewload.ts`, a `pooledFileLoad`): one bar
+  "Loading previews · N of M" (detail "Lists") for the burst a scan, scroll or
+  filter starts. Call sites: `selection/thumbs.ts` (Selection V2 and Generate
+  SVG images), `svg/usesvgtext.ts` (SVG previews of Generate SVG, SVG to upload,
+  Upload), `batch/useBatch.ts`, `stockupload/StockUploadPreview.tsx`,
+  `StockUploadHistoryFiles.tsx`.
+- **Counted FileLoads** — tail cutter (`svg/tailcut/cutactions.ts`), regenerate
+  confirmation codes (`svg/regencodes.ts`), metadata confirmation previews
+  (`upload/metapreview.ts`).
+- **Uncounted FileLoads** — combined-folder membership
+  (`svg/usefoldermembership.ts`), undo / redo that rewrites files
+  (`state/HistoryProvider.tsx`, detail "Undo / redo").
+- Still only their dialog's own text (not a top bar): the image-regeneration
+  reference preparation and the contact-sheet pager of Generate SVG.
+
+Tests: `file_load_progress.test.tsx`, `file_load_pool.test.ts`; guard
+`file_load_rule.test.ts` (a builder file that reads inside a loop must be listed
+there with how it is shown).
 
 ## One bar on top (2026-11-09)
 

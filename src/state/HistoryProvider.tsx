@@ -20,6 +20,7 @@ import { isTextField } from "../selection/hotkeys";
 import { applyEntry } from "./apply";
 import { holdRowScroll } from "../ui/checkedrows";
 import { flushHistory, loadHistory, scheduleSaveHistory } from "./historystore";
+import { beginFileLoad, withFileLoad } from "../lib/fileload";
 
 /** An action as the caller knows it; id/timestamp/version are added here. */
 export type NewEntry = Omit<HistoryEntry, "id" | "at" | "v">;
@@ -169,7 +170,10 @@ function useApply(ref: { current: Timeline }, commit: (next: Timeline) => void, 
     busy.current = true;
     holdRowScroll(); // an undo / redo never moves the page to the row it puts back
     log({ feature: "history", action: dir, ids: targetIds(step.entry.ids), detail: step.entry.label, data: { type: step.entry.type } });
-    const ok = await applyEntry(step.entry, dir === "undo" ? step.entry.before : step.entry.after);
+    // an undo of a bulk decision rewrites one pair file per item: said at the top while it takes long (RULE 28)
+    const entry = step.entry;
+    const ok = await withFileLoad(beginFileLoad("history", `${dir === "undo" ? "Undoing" : "Redoing"}: ${entry.label}`, { delayMs: 250 }),
+      () => applyEntry(entry, dir === "undo" ? entry.before : entry.after));
     busy.current = false;
     if (!ok) {
       // cursor untouched: the timeline stays consistent, and the log says why

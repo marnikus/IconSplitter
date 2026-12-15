@@ -4,15 +4,17 @@
 import { useCallback, useRef } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { resolveFile } from "./handles";
+import { trackPreviewRead } from "../lib/previewload";
 
 /** One resolver for a single explicit side (comparison panes). */
 export function sideUrl(rootRef: { current: DirHandleLike | null }, relPath: string): Promise<string> {
-  return (async () => {
+  // one small read per tile, counted with every other tile's on one bar (RULE 28)
+  return trackPreviewRead((async () => {
     const root = rootRef.current;
     const fh = root ? await resolveFile(root, relPath) : null;
     if (!fh) throw new Error("file gone");
     return URL.createObjectURL(await fh.getFile());
-  })();
+  })());
 }
 
 export type SideThumbFor = (relPath: string) => Promise<string>;

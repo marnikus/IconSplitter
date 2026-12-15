@@ -9,6 +9,7 @@ import { inIdOrder } from "../lib/selectionorder";
 import { previewTargetOf } from "./rowmodel";
 import { readSvgText } from "./svgfiles";
 import type { SvgRow } from "./types";
+import { beginFileLoad } from "../lib/fileload";
 
 export interface RegenCode {
   sourceId: string;
@@ -38,10 +39,13 @@ export async function loadRegenCodes(
   const picked = inIdOrder(rows, ids, (r) => r.source.id);
   const codes = new Map<string, RegenCode>();
   const missing: string[] = [];
+  const load = beginFileLoad("svg", "Reading the SVG codes", { total: picked.length, delayMs: 250 }); // RULE 28
   for (const row of picked) {
     const one = await readRegenCode(root, row);
     if (one === null || one.code === null) missing.push(row.source.id);
     else codes.set(one.sourceId, one);
+    load.settle();
   }
+  load.end();
   return { codes, missing };
 }

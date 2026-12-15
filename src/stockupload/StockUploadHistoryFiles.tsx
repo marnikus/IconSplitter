@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import type { StockUploadBatch, StockUploadHistoryFile } from "../lib/stockupload/batchhistory";
 import HoverPreview, { useHoverPreview } from "../ui/HoverPreview";
+import { trackPreviewRead } from "../lib/previewload";
 import { loadHistoryPreviewUrl } from "./historypreview";
 
 interface PreviewRef { current: DirHandleLike | null }
@@ -31,7 +32,7 @@ function usePreviewUrl(batch: StockUploadBatch, file: StockUploadHistoryFile, ro
   useEffect(() => {
     let live = true;
     let created: string | null = null;
-    void loadHistoryPreviewUrl(rootRef.current, batch, file).then((next) => {
+    void trackPreviewRead(loadHistoryPreviewUrl(rootRef.current, batch, file)).then((next) => {
       created = next;
       if (live) setUrl(next);
       else if (next) URL.revokeObjectURL(next);

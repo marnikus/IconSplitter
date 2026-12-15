@@ -13,6 +13,7 @@ import type { StateKey } from "./statewrite";
 import type { BatchState, Ctx, Row, Setter } from "./useBatchTypes";
 import { scan as scanOp, batchProcess, decideReview } from "./batchOps";
 import type { BatchReviewStatus } from "../lib/statefile";
+import { trackPreviewRead } from "../lib/previewload";
 
 const initial: BatchState = {
   rootName: "", destName: "", rows: [], busy: null, toast: null,
@@ -109,7 +110,8 @@ function useViewActions(ctx: Ctx, setS: Setter) {
   }, [setS]);
   const thumbUrl = useCallback(async (relPath: string) => {
     if (!ctx.root.current) throw new Error("No folder selected");
-    return URL.createObjectURL(await (await resolveFile(ctx.root.current, relPath)).getFile());
+    const root = ctx.root.current;
+    return trackPreviewRead((async () => URL.createObjectURL(await (await resolveFile(root, relPath)).getFile()))());
   }, [ctx]);
   const setRowMerge = useCallback((relPath: string, value: number | null) => { setS((p) => ({ ...p, rowMerges: { ...p.rowMerges, [relPath.toLowerCase()]: value } })); }, [setS]);
   const clearRowMerge = useCallback((relPath: string) => {
