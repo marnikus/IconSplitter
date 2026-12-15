@@ -165,6 +165,8 @@ export interface BuilderActions {
   applySheetLists: (side: import("../lib/svgBuilder/removal").ListsDelta, recent: readonly string[]) => Promise<boolean>;
   /** Height of the template pictures (shared 48–800 px zoom); display-only. */
   setTemplateZoom: (px: number) => void;
+  /** Height of the Final artboards pictures (the same zoom, 2026-12-15); display-only. */
+  setArtboardZoom: (px: number) => void;
   /** Preset JSON (2026-11-13): open the window, the sheet as JSON, apply pasted JSON (true when read), copy, copy for AI, download. */
   openPresetJson: () => void;
   presetJsonText: () => string;

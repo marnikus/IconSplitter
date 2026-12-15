@@ -316,7 +316,7 @@
 .bld-artboard-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--v2-line); border-radius: var(--v2-radius); background: var(--v2-surface-2); cursor: pointer; user-select: none; }
 .bld-artboard-row.is-active { border-color: var(--v2-accent, #7c83ff); box-shadow: 0 0 0 1px var(--v2-accent, #7c83ff) inset; }
 .bld-artboard-row.is-open { background: var(--v2-surface-3); }
-.bld-artboard-pic { height: 56px; width: auto; border-radius: 4px; background: var(--v2-surface-3); }
+.bld-artboard-pic { height: var(--art-h, 56px); flex: 0 0 auto; width: auto; border-radius: 4px; background: var(--v2-surface-3); }
 .bld-artboard-main { display: grid; gap: 2px; flex: 1 1 auto; min-width: 0; }
 .bld-artboard-name { font-size: 11px; font-weight: 700; max-width: 360px; }
 .bld-artboard-facts { color: var(--v2-muted); font-size: 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

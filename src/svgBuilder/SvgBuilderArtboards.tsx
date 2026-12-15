@@ -3,6 +3,8 @@
 // one), grouped by template. RULE 25 gestures, as in every other list: a plain
 // click activates a row — and opens it on the stage — the checkbox / Ctrl / Shift
 // check rows, Up/Down move, E/Q check; the bulk bar acts on the checked rows.
+// Pictures (2026-12-15): PREVIEW slider = the shared 48–800 px zoom; hovering a
+// small one floats the whole artboard beside it (ui/HoverPreview).
 import { Fragment, memo, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { checkState, checkedInView, nextVisibleId, selectIntent } from "../lib/reviewselect";
 import { artboardConfig, artboardIcons, artboardPreviewSvg, type FinalArtboard } from "../lib/svgBuilder/artboards";
@@ -13,6 +15,8 @@ import { artboardGroups, invalidArtboardCount, listedArtboardCount, visibleArtbo
 import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
 import { useListSaveProblem } from "./listsaved";
 import UploadNameField from "../ui/UploadNameField";
+import HoverPreview, { HOVER_LARGE, useHoverPreview } from "../ui/HoverPreview";
+import ZoomSliderBase from "../ui/ZoomSliderBase";
 import { artboardWorkName } from "./actions/artboardrename";
 import { useUploadNames } from "../upload/uploadnamestore";
 import SvgBuilderRowMeta from "./SvgBuilderRowMeta";
@@ -28,7 +32,7 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   const groups = artboardGroups(b);
   const ids = visibleArtboards(b).map((a) => a.id);
   const listed = listedArtboardCount(b);
-  return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards">
+  return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards" style={{ ["--art-h" as string]: `${b.prefs.artboardZoom}px` }}>
     {unsaved !== null && <p className="bld-save-problem" role="alert" data-testid="builder-save-problem">⚠ {unsaved}</p>}
     <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
     <ArtboardsHead b={b} ids={ids} />
@@ -51,6 +55,7 @@ function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {
       onChange={(e) => b.actions.setArtboardChecks(ids, e.target.checked)} />}
     <h3>Final artboards <span className="bld-count">{ids.length}</span></h3>
     <span className="bld-templates-editing" data-testid="builder-artboards-checked">{scope.length} checked</span>
+    <ZoomSliderBase id="builder-artboard-zoom" testid="builder-artboard-zoom" label="PREVIEW" value={b.prefs.artboardZoom} onChange={b.actions.setArtboardZoom} />
     <div className="bld-templates-actions">
       <button type="button" className="svg-btn tiny" data-testid="builder-artboards-metadata" disabled={scope.length === 0}
         onClick={() => b.actions.generateArtboardsMetadata(scope)} title="One sheet-metadata request per checked artboard, after you confirm the exact requests">
@@ -245,7 +250,11 @@ export const ArtboardPreview = memo(function ArtboardPreview({ b, template, artb
   const texts = useTextSubset(artboard.placedIds, b.svgTexts); // recomposed only when its own icons change (2026-11-15)
   const ready = pictureReady({ root: b.root, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, artboard.placedIds, texts);
   const src = useMemo(() => (!ready ? null : artboardPicture({ template, artboard, assets: b.assets, texts })), [ready, template, artboard, b.assets, texts]);
+  const hover = useHoverPreview(src !== null, HOVER_LARGE);
   if (src === null) return <span className="bld-artboard-pic bld-pic-loading" data-testid={`builder-artboard-preview-${artboard.id}`} aria-label="Loading the preview" />;
-  return <img className="bld-artboard-pic" src={src} alt={`Preview of ${artboard.name}`} data-testid={`builder-artboard-preview-${artboard.id}`}
-    style={{ aspectRatio: String(template.config.artboard.width / template.config.artboard.height) }} />;
+  return <>
+    <img className="bld-artboard-pic" src={src} alt={`Preview of ${artboard.name}`} data-testid={`builder-artboard-preview-${artboard.id}`}
+      style={{ aspectRatio: String(template.config.artboard.width / template.config.artboard.height) }} {...hover.on} />
+    {hover.at && <HoverPreview at={hover.at} src={src} alt={`${artboard.name} — full preview`} testid={`builder-artboard-hover-${artboard.id}`} large />}
+  </>;
 });

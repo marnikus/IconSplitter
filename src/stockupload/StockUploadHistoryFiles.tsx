@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import type { StockUploadBatch, StockUploadHistoryFile } from "../lib/stockupload/batchhistory";
+import HoverPreview, { useHoverPreview } from "../ui/HoverPreview";
 import { loadHistoryPreviewUrl } from "./historypreview";
 
 interface PreviewRef { current: DirHandleLike | null }
@@ -57,30 +58,19 @@ function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, in
   );
 }
 
-function hoverPreviewAt(button: HTMLButtonElement): { left: number; top: number } {
-  const rect = button.getBoundingClientRect();
-  return { left: Math.max(8, Math.min(rect.right + 8, window.innerWidth - 240)),
-    top: Math.max(8, Math.min(rect.top, window.innerHeight - 200)) };
-}
-
 function HistoryThumbnail({ batchId, file, index, url, onPreview }: {
   batchId: string; file: StockUploadHistoryFile; index: number; url: string | null;
   onPreview: (file: StockUploadHistoryFile) => void;
 }) {
-  const [hoverAt, setHoverAt] = useState<{ left: number; top: number } | null>(null);
-  const showHover = (button: HTMLButtonElement) => { if (url) setHoverAt(hoverPreviewAt(button)); };
+  const hover = useHoverPreview(url !== null); // the shared quick preview (ui/HoverPreview)
   return (
     <>
       <button type="button" className="stock-history-thumb" aria-label={`Preview ${file.fileName}`}
-        data-testid={`stock-history-thumb-${batchId}-${index}`} onClick={() => onPreview(file)}
-        onMouseEnter={(event) => showHover(event.currentTarget)} onMouseLeave={() => setHoverAt(null)}
-        onFocus={(event) => showHover(event.currentTarget)} onBlur={() => setHoverAt(null)}>
+        data-testid={`stock-history-thumb-${batchId}-${index}`} onClick={() => onPreview(file)} {...hover.on}>
         {url ? <img src={url} alt="" loading="lazy" /> : <span>{file.fileName.split(".").at(-1)?.toUpperCase() ?? "FILE"}</span>}
       </button>
-      {hoverAt && url && <div className="stock-history-hover-preview" role="tooltip"
-        data-testid={`stock-history-hover-preview-${batchId}-${index}`} style={hoverAt}>
-        <img src={url} alt={`${file.fileName} preview`} style={{ width: "auto", height: "auto" }} />
-      </div>}
+      {hover.at && url && <HoverPreview at={hover.at} src={url} alt={`${file.fileName} preview`}
+        testid={`stock-history-hover-preview-${batchId}-${index}`} />}
     </>
   );
 }

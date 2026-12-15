@@ -37,6 +37,13 @@ Owner: `stripArtboardsOf` / `stripArtboards` in `src/svgBuilder/artboardview.ts`
 
 Test: `tests/svg_builder_strip_filter.test.tsx`.
 
+## Artboard pictures: zoom and quick preview (2026-12-15)
+
+- **PREVIEW** slider in the Final artboards head (`builder-artboard-zoom`, `-value`): the shared 48–800 px zoom (`ui/ZoomSliderBase`, `lib/zoom`), `prefs.artboardZoom` (default 56), CSS `--art-h` on `builder-artboards`. The stage strip keeps its own width.
+- **Quick preview**: hovering an artboard thumbnail — in the list or in the stage strip — floats the whole artboard beside it (`builder-artboard-hover-<id>`). One owner, `ui/HoverPreview.tsx` (`useHoverPreview`, `hoverPreviewAt`), shared with the Stock Upload history thumbnails; `HOVER_LARGE` = `.stock-history-hover-preview.is-large` (≤ 760 × 560). It never takes the pointer, stays inside the window, and is skipped for a thumbnail already that tall.
+
+Test: `tests/svg_builder_artboard_preview.test.tsx` (history: `stockupload_ui.test.tsx`).
+
 ## Icon folder button (2026-11-30)
 
 An icon's quick toolbar has **📂** (`builder-quick-icon-folder`) beside ✎: it shows that icon's SVG file in its folder in Explorer through the local helper and copies the path (`actions/location.ts` `openIconLocation`, the shared `ui/locate` reveal). Without the helper or the opened folder's full path, the path is copied and the toast says why.

@@ -16,7 +16,7 @@ import { writeTemplateFolder } from "./templatefolder";
 import { currentJson } from "./presetjson";
 
 type TemplateActions = Pick<BuilderActions,
-  "saveTemplate" | "saveTemplateAsNew" | "editTemplate" | "renameTemplate" | "setTemplateZoom" | "resetTemplate">;
+  "saveTemplate" | "saveTemplateAsNew" | "editTemplate" | "renameTemplate" | "setTemplateZoom" | "setArtboardZoom" | "resetTemplate">;
 
 export function templateActions(get: () => BuilderActionContext): TemplateActions {
   return {
@@ -25,6 +25,7 @@ export function templateActions(get: () => BuilderActionContext): TemplateAction
     editTemplate: (id) => editTemplate(get(), id),
     renameTemplate: (id, name) => renameTemplate(get(), id, name),
     setTemplateZoom: (px) => prefs(get(), { templateZoom: clampZoom(px) }),
+    setArtboardZoom: (px) => prefs(get(), { artboardZoom: clampZoom(px) }),
     resetTemplate: () => resetTemplate(get()),
   };
 }
