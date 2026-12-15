@@ -53,6 +53,10 @@ Owner: `src/svgBuilder/actions/subtitleall.ts`. The button `builder-subtitle-app
 
 Test: `tests/svg_builder_subtitle_all.test.tsx`.
 
+## Final artboards: pinned filters and head (2026-12-15)
+
+The filter bar and the list head (check-all, count, PREVIEW zoom, bulk buttons) sit in one sticky bar, `builder-artboards-top` (`.bld-artboards-top`), which stays at the top while the list scrolls. It stops right under the builder's own pinned header: `pinnedoffset.ts` (`usePinnedHeaderHeight`, mounted by `SvgBuilderHeader`) writes the header's measured height to `--bld-header-h` on `builder-panel` and follows its resizes. Layer 6: over the rows, under the header (20) and the popups. Test: `tests/svg_builder_artboards_pinned.test.tsx`.
+
 ## Icon folder button (2026-11-30)
 
 An icon's quick toolbar has **📂** (`builder-quick-icon-folder`) beside ✎: it shows that icon's SVG file in its folder in Explorer through the local helper and copies the path (`actions/location.ts` `openIconLocation`, the shared `ui/locate` reveal). Without the helper or the opened folder's full path, the path is copied and the toast says why.

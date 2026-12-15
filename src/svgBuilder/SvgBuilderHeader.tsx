@@ -2,7 +2,9 @@
 // sheet title, then Undo / Redo (global timeline), SEED #### (re-roll),
 // Prompt brief, Sheet metadata (AI, ours), a separate Export settings button
 // (the upload flow's own popup, 2026-11-19) and the Export dropdown.
+import { useRef } from "react";
 import { useOptionalHistoryView } from "../state/HistoryProvider";
+import { usePinnedHeaderHeight } from "./pinnedoffset";
 import { sheetCopy } from "../lib/svgBuilder/compose";
 import SvgBuilderExportMenu from "./SvgBuilderExportMenu";
 import { IndexingControl, RegisterControl, StyleFilterControl } from "./SvgBuilderControls";
@@ -12,7 +14,9 @@ import type { BuilderApi } from "./useSvgBuilder";
 
 export default function SvgBuilderHeader({ b }: { b: BuilderApi }) {
   const title = sheetCopy(b.metadata, b.config.banner).title.trim();
-  return <header className="bld-header" data-testid="builder-header">
+  const self = useRef<HTMLElement | null>(null);
+  usePinnedHeaderHeight(self); // the Final artboards bar pins right under this header (2026-12-15)
+  return <header className="bld-header" data-testid="builder-header" ref={self}>
     <div className="bld-title-block">
       <span className="bld-eyebrow">COLLECTION / 01 · <i className="bld-live-dot" /> LIVE</span>
       <h2 data-testid="builder-sheet-title">{title === "" ? "Untitled icon sheet" : title}</h2>

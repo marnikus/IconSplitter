@@ -34,8 +34,10 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   const listed = listedArtboardCount(b);
   return <section className="bld-artboards" data-testid="builder-artboards" aria-label="Final artboards" style={{ ["--art-h" as string]: `${b.prefs.artboardZoom}px` }}>
     {unsaved !== null && <p className="bld-save-problem" role="alert" data-testid="builder-save-problem">⚠ {unsaved}</p>}
-    <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
-    <ArtboardsHead b={b} ids={ids} />
+    <div className="bld-artboards-top" data-testid="builder-artboards-top">{/* pinned under the builder header while the list scrolls (2026-12-15) */}
+      <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
+      <ArtboardsHead b={b} ids={ids} />
+    </div>
     {groups.length === 0
       ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{listed > 0
         ? "No artboard matches the filters — × Clear filters shows them all again."
