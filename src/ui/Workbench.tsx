@@ -112,13 +112,24 @@ function Panels({ tab }: { tab: AppState["tab"] }) {
         </div>
       )}
       <div className="svg-shell px-4 py-3" data-testid="svg-shell" hidden={tab !== "generateSvg"}>
-        <SvgPanel active={tab === "generateSvg"} />
+        <SvgWorkspace active={tab === "generateSvg"} />
       </div>
       <UploadWorkspace active={tab === "upload"} />
       <SvgBuilderWorkspace active={tab === "svgBuilder"} />
       <StockUploadWorkspace active={tab === "stockUpload"} />
     </>
   );
+}
+
+/**
+ * Lazy on first visit (2026-12-16): mounted from the start, Generate SVG scanned its folder on every reload —
+ * beside the scan of the tab the user was really on. Once visited it stays mounted: a run must not stop.
+ */
+function SvgWorkspace({ active }: { active: boolean }) {
+  const [visited, setVisited] = useState(active);
+  useEffect(() => { if (active) setVisited(true); }, [active]);
+  if (!active && !visited) return null;
+  return <SvgPanel active={active} />;
 }
 
 /** Lazy on first visit; after that a hidden panel must not lose an in-flight run. */

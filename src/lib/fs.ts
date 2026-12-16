@@ -49,7 +49,7 @@ export const newWalkHandles = (): WalkHandles => ({ dirs: new Map(), files: new 
  * time (each is a call into the browser; the others are listed with size 0 / time 0). `handles` — filled with
  * every folder (ignored ones too: they are known to exist) and file met.
  */
-export interface WalkOptions { stat?: (name: string) => boolean; handles?: WalkHandles }
+export interface WalkOptions { stat?: (name: string, path: string) => boolean; handles?: WalkHandles }
 
 interface Walk { ignore: string[]; limit: Limiter; opts: WalkOptions }
 
@@ -78,7 +78,7 @@ async function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk
     return { name: handle.name, dir: true, children: await readChildren(handle, path, walk) };
   }
   walk.opts.handles?.files.set(path, handle);
-  if (walk.opts.stat !== undefined && !walk.opts.stat(handle.name)) return { name: handle.name, dir: false, size: 0, mtime: 0, error: null };
+  if (walk.opts.stat !== undefined && !walk.opts.stat(handle.name, path)) return { name: handle.name, dir: false, size: 0, mtime: 0, error: null };
   return walk.limit(() => fileNode(handle));
 }
 

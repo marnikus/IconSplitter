@@ -7,8 +7,9 @@
 // SVG to upload / Upload declines it there). The pair-file reader is injected
 // (`sourcePairs`) — this module stays pure.
 
-import { readDirTree, readTextAt, type DirHandleLike } from "../fs";
-import { isRecord } from "../isrecord";
+import { newWalkHandles, readDirTree, readTextAt, type DirHandleLike, type FileHandleLike, type WalkHandles } from "../fs";
+import { mapLimited } from "../limiter";
+import { extOfFile, safeRecordedFileName } from "./recordfiles";
 import { compareNames, walkTree, type FileEntry } from "../scan";
 import { parseExportRecord, stemOf, type ExportRecord } from "../upload/export";
 import type { ExportedFileRef, ExportedFiles, ExportedItem } from "./types";
@@ -29,7 +30,7 @@ export interface StockDiscoveryAudit {
 export interface SourcePair { id: string; metaPath: string; approved: boolean }
 
 /** Reads the walk's pair files; keyed by `sourcePairKey`. */
-export type SourcePairLookup = (root: DirHandleLike, entries: readonly FileEntry[]) => Promise<Map<string, SourcePair>>;
+export type SourcePairLookup = (root: DirHandleLike, entries: readonly FileEntry[], handles?: ReadonlyMap<string, FileHandleLike>) => Promise<Map<string, SourcePair>>;
 
 export interface StockDiscoveryOptions {
   sourcePairs?: SourcePairLookup;
@@ -78,24 +79,6 @@ function groupExportDirs(entries: readonly FileEntry[], rootName: string): Expor
   return [...map.entries()]
     .sort((a, b) => compareNames(a[0], b[0]))
     .map(([exportDir, mapEntries]) => ({ exportDir, entries: mapEntries }));
-}
-
-function safeRecordedFileName(rawOut: unknown): string | null {
-  if (!isRecord(rawOut) || typeof rawOut.path !== "string") return null;
-  const parts = rawOut.path.replace(/\\/g, "/").split("/").filter(Boolean);
-  if (parts.length === 0 || parts.some((p) => p === "." || p === "..")) return null;
-  const fileName = parts[parts.length - 1];
-  const parent = parts.length >= 2 ? parts[parts.length - 2].toLowerCase() : "export";
-  return parent === "export" ? fileName : null;
-}
-
-function extOfFile(name: string): ExportedFileRef["ext"] | null {
-  const lower = name.toLowerCase();
-  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "jpg";
-  if (lower.endsWith(".png")) return "png";
-  if (lower.endsWith(".svg")) return "svg";
-  if (lower.endsWith(".eps")) return "eps";
-  return lower.endsWith(".zip") ? "zip" : null;
 }
 
 function resolveSlot(
@@ -162,14 +145,20 @@ function isCommittedExport(record: ExportRecord): boolean {
   return record.timestamps.committedAt !== null;
 }
 
-async function readFolderRecord(
-  root: DirHandleLike,
-  bucket: ExportFolderBucket,
-): Promise<{ kind: "ok"; record: ExportRecord; recordPath: string } | { kind: "corrupt" | "unreadable"; path: string } | { kind: "none" }> {
+type FolderRecord = { kind: "ok"; record: ExportRecord; recordPath: string } | { kind: "corrupt" | "unreadable"; path: string } | { kind: "none" };
+
+/** A file's text through the walk's own handle (no path walk); a file the walk never met is not there. */
+async function walkedText(root: DirHandleLike, path: string, walk: WalkHandles): Promise<string | null> {
+  const handle = walk.files.get(path);
+  if (handle === undefined) return null;
+  try { return await (await handle.getFile()).text(); } catch { return readTextAt(root, path).catch(() => null); }
+}
+
+async function readFolderRecord(root: DirHandleLike, bucket: ExportFolderBucket, walk: WalkHandles): Promise<FolderRecord> {
   const jsonEntry = bucket.entries.get("export.json");
   if (!jsonEntry) return { kind: "none" };
   if (jsonEntry.error !== null) return { kind: "unreadable", path: jsonEntry.relPath };
-  const text = await readTextAt(root, jsonEntry.relPath);
+  const text = await walkedText(root, jsonEntry.relPath, walk);
   if (text === null) return { kind: "unreadable", path: jsonEntry.relPath };
   try {
     const parsed = parseExportRecord(JSON.parse(text));
@@ -181,11 +170,37 @@ async function readFolderRecord(
   }
 }
 
+/** How many packages' files are read at once (the walk's own bound). */
+const RECORD_READS = 24;
+
+/**
+ * Only what this scan lists is asked for its size and date (2026-12-16, first-scan speed): the files inside an
+ * `export` folder and the pair files. Every other file — the working images, the SVGs, the index files — is only named.
+ */
+function needsStat(name: string, path: string, rootName: string): boolean {
+  if (name.toLowerCase().endsWith(".svg.json")) return true;
+  const at = path.lastIndexOf("/");
+  return isExportDir(at < 0 ? "" : path.slice(0, at), rootName);
+}
+
+/** One export folder's record and, for a sheet package, its styles — read ahead, many folders at once. */
+interface Prepared { loaded: FolderRecord; sheetStyles: string[] | null }
+
+async function prepareBucket(root: DirHandleLike, bucket: ExportFolderBucket, walk: WalkHandles): Promise<Prepared> {
+  const loaded = await readFolderRecord(root, bucket, walk);
+  return { loaded, sheetStyles: loaded.kind === "ok" ? await sheetStylesAt(root, bucket, loaded, walk) : null };
+}
+
 export async function discoverExportedItems(root: DirHandleLike, opts: StockDiscoveryOptions = {}): Promise<StockDiscovery> {
-  const tree = await readDirTree(root, []);
+  const walk = newWalkHandles();
+  const tree = await readDirTree(root, [], { stat: (name, path) => needsStat(name, path, root.name), handles: walk });
   const entries = walkTree(tree, []);
   const buckets = groupExportDirs(entries, root.name);
-  const pairs = opts.sourcePairs ? await opts.sourcePairs(root, entries) : null;
+  // the pair files and every folder's record are read side by side, a bounded number at once — then listed in path order
+  const [pairs, prepared] = await Promise.all([
+    opts.sourcePairs ? opts.sourcePairs(root, entries, walk.files) : null,
+    mapLimited(buckets, RECORD_READS, (bucket) => prepareBucket(root, bucket, walk)),
+  ]);
   const items: ExportedItem[] = [];
   const corruptRecords: string[] = [];
   const unreadable: string[] = [];
@@ -195,9 +210,8 @@ export async function discoverExportedItems(root: DirHandleLike, opts: StockDisc
     unrecordedFiles: 0, missingRecordedFiles: 0, duplicateIds: 0, declinedSources: 0,
   };
 
-  for (const bucket of buckets) {
-    await collectBucket(root, bucket, { items, corruptRecords, unreadable, seenIds, audit, pairs });
-  }
+  const state: CollectState = { items, corruptRecords, unreadable, seenIds, audit, pairs };
+  buckets.forEach((bucket, k) => collectBucket(bucket, prepared[k], state));
   items.sort((a, b) => compareNames(a.recordPath, b.recordPath) || compareNames(a.id, b.id));
   audit.items = items.length;
   return { items, corruptRecords, unreadable, audit };
@@ -235,8 +249,7 @@ function skipRecord(st: CollectState, record: ExportRecord, source: SourcePair |
   return false;
 }
 
-async function collectBucket(root: DirHandleLike, bucket: ExportFolderBucket, st: CollectState): Promise<void> {
-  const loaded = await readFolderRecord(root, bucket);
+function collectBucket(bucket: ExportFolderBucket, { loaded, sheetStyles }: Prepared, st: CollectState): void {
   if (loaded.kind !== "ok") { noteUnusable(bucket, loaded, st); return; }
   const source = sourceOf(st, bucket, loaded.record);
   if (skipRecord(st, loaded.record, source)) return;
@@ -247,7 +260,6 @@ async function collectBucket(root: DirHandleLike, bucket: ExportFolderBucket, st
   if (!hasAnyFile(resolved.files)) return;
 
   st.seenIds.add(loaded.record.pair.id);
-  const sheetStyles = await sheetStylesAt(root, bucket, loaded);
   st.items.push({
     id: loaded.record.pair.id,
     stem: stemFromItem(loaded.record, resolved.files),
@@ -267,9 +279,9 @@ async function collectBucket(root: DirHandleLike, bucket: ExportFolderBucket, st
  * folder above its export folder. Null for a single icon's package — no file is read for those — and for a sheet
  * whose sheet.json is not there (its styles stay unknown, never guessed).
  */
-async function sheetStylesAt(root: DirHandleLike, bucket: ExportFolderBucket, loaded: { record: ExportRecord; recordPath: string }): Promise<string[] | null> {
+async function sheetStylesAt(root: DirHandleLike, bucket: ExportFolderBucket, loaded: { record: ExportRecord; recordPath: string }, walk: WalkHandles): Promise<string[] | null> {
   if (!isSheetItem(loaded)) return null;
   const dir = pairDirOf(bucket.exportDir);
-  const text = dir === null ? null : await readTextAt(root, dir === "" ? "sheet.json" : `${dir}/sheet.json`).catch(() => null);
+  const text = dir === null ? null : await walkedText(root, dir === "" ? "sheet.json" : `${dir}/sheet.json`, walk);
   return text === null ? null : sheetStylesOf(text);
 }

@@ -42,7 +42,8 @@ function lockedFolder(name: string) {
 /** `asksOnOpen`: Generate SVG rescans whenever its tab is opened again — that click already asks the browser. */
 const TABS: { tab: RootTab; open: string; rescan: string; path: string; asksOnOpen?: boolean }[] = [
   { tab: "selection", open: "tab-selection-v2", rescan: "v2-rescan", path: "v2-folder-path" },
-  { tab: "svg", open: "tab-generate-svg", rescan: "svg-rescan", path: "svg-folder-path", asksOnOpen: true },
+  // 2026-12-16: Generate SVG mounts on its first visit like the others (Workbench SvgWorkspace) — opening it no longer asks the browser
+  { tab: "svg", open: "tab-generate-svg", rescan: "svg-rescan", path: "svg-folder-path" },
   { tab: "upload", open: "tab-upload", rescan: "upload-rescan", path: "upload-folder-path" },
   { tab: "builder", open: "tab-svg-builder", rescan: "builder-rescan", path: "builder-folder-path" },
   { tab: "stock", open: "tab-stock-upload", rescan: "stock-rescan", path: "stock-folder-path" },

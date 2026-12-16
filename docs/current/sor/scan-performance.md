@@ -45,6 +45,27 @@ Measured (`tests/upload_assemble_perf.test.ts`, 60 pairs, slow-drive fake):
 old **7.58 s** → nothing remembered **0.23 s** (−97 %) → after a restart
 **0.22 s** with no SVG read. Row previews stay behind Lazy previews.
 
+## Upload tab: the first scan (2026-12-16)
+
+User, on a reloaded page stuck at "Scanning export/ folders… 0 items": "it
+takes a lot to prepare the first render". `lib/stockupload/discovery.ts` asked
+the size and date of **every** file under the folder (12 of an icon's 16 files
+are never listed there), then read each package's `export.json` **one after
+another**, each found again from the root. Now:
+
+- the walk asks only files inside an `export` folder and pair files
+  (`WalkOptions.stat(name, path)`), and hands over its handles;
+- records (and a sheet package's `sheet.json`) are read through those handles,
+  24 packages at once, beside the pair files; listing stays in path order.
+
+Measured (`tests/stockupload_scan_perf.test.ts`): slow-drive fake, 150
+packages — 4 203 operations / **16.4 s** → under half the operations /
+**1.2 s** (−93 %); 3 000 packages in memory — 2.7 s → **0.7 s**.
+
+**Generate SVG mounts on its first visit** (`ui/Workbench.tsx` `SvgWorkspace`,
+test `workbench_lazy_svg_tab.test.tsx`): it was the one folder tab mounted from
+the start, so every reload scanned its folder beside the visible tab's scan.
+
 ## Batch state sync (2026-11-06)
 
 After the walk, Batch synced every source group one at a time and rewrote its

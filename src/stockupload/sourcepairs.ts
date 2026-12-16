@@ -3,15 +3,16 @@
 // Remove knows which pair file to decline. Reads through the shared parallel,
 // session-cached loader, so an unchanged folder costs no extra reads.
 
-import type { DirHandleLike } from "../lib/fs";
+import type { DirHandleLike, FileHandleLike } from "../lib/fs";
 import type { FileEntry } from "../lib/scan";
 import { sourcePairKey, type SourcePair } from "../lib/stockupload/discovery";
 import { loadPairFiles } from "../selection/pairstore";
 
 /** Every readable pair file of the walk, by its folder/base/suffix (first in path order wins). */
-export async function sourcePairsOf(root: DirHandleLike, entries: readonly FileEntry[]): Promise<Map<string, SourcePair>> {
+/** `handles` (2026-12-16): the walk's file handles — each pair file is read through its own, with no path walk. */
+export async function sourcePairsOf(root: DirHandleLike, entries: readonly FileEntry[], handles?: ReadonlyMap<string, FileHandleLike>): Promise<Map<string, SourcePair>> {
   const out = new Map<string, SourcePair>();
-  for (const [metaPath, read] of await loadPairFiles(root, entries)) {
+  for (const [metaPath, read] of await loadPairFiles(root, entries, handles)) {
     const meta = read.meta;
     if (meta === null || read.corrupt) continue;
     const key = sourcePairKey(meta.dirPath, meta.base, meta.suffix);
