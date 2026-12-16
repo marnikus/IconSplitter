@@ -66,6 +66,27 @@ packages — 4 203 operations / **16.4 s** → under half the operations /
 test `workbench_lazy_svg_tab.test.tsx`): it was the one folder tab mounted from
 the start, so every reload scanned its folder beside the visible tab's scan.
 
+## Upload tab: the list at once after a reload (2026-12-16)
+
+User, after the change above: "load of 1280 is about 15 s — make it close to
+1-2 sec". In the browser each folder / file call costs about a millisecond and
+they queue; 1 280 packages still need thousands of calls, so scanning alone
+cannot be that quick. `src/stockupload/scansnapshot.ts`:
+
+- every finished scan is stored in IndexedDB (`scanSnapshots`, DB version 6),
+  one entry per folder (its name + its combined members' names);
+- at start, the moment the remembered folder is known (`bootTabRoot` `show`),
+  the kept list is shown — before the folder is read, also while the browser
+  still wants "Restore access";
+- the real scan runs as before (busy text and top bar) and has the last word;
+  an unchanged folder changes nothing (same scan key), a changed one replaces
+  the list and the stored copy;
+- validated on read (RULE 13): every record is parsed again, a damaged or
+  foreign entry is ignored. Nothing is written to disk from it.
+
+Until the scan ends, a row may show a package that was removed or changed
+outside the app since the last session. Test: `stockupload_scan_snapshot.test.tsx`.
+
 ## Batch state sync (2026-11-06)
 
 After the walk, Batch synced every source group one at a time and rewrote its

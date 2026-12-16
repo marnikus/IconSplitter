@@ -7,6 +7,7 @@ import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { discoverExportedItems, type StockDiscovery } from "../lib/stockupload/discovery";
 import { sourcePairsOf } from "./sourcepairs";
 import { startCompletionSound } from "../ui/completionSound";
+import { saveScanSnapshot } from "./scansnapshot";
 
 export const STOCK_UPLOAD_HANDLE_KEY = ROOT_KEYS.stock;
 
@@ -22,7 +23,7 @@ export interface StockScanSetters {
   say: (msg: string, err?: boolean) => void;
 }
 
-function scanFingerprint(rootName: string, found: StockDiscovery): string {
+export function scanFingerprint(rootName: string, found: StockDiscovery): string {
   const payload = {
     root: rootName,
     items: found.items.map((it) => [it.id, it.recordPath, it.record.timestamps.committedAt, it.files]),
@@ -61,6 +62,7 @@ export async function scanStockUpload(
     refs.scanKey.current = key;
     setters.setRootName(root.name);
     setters.setDiscovery(found);
+    void saveScanSnapshot(root, found); // shown at the next start before the folder is read (scansnapshot.ts)
     for (const w of scanWarnings(found)) setters.say(w, true);
   } catch {
     if (isCurrent(refs.seq, ticket.id)) setters.say("Rescan failed — the folder may be unreadable", true);

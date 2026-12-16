@@ -125,6 +125,8 @@ describe("Upload (stockUpload) tab UI", () => {
   beforeEach(async () => {
     localStorage.clear();
     stored.clear();
+    // each case is its own first session: no list kept from another case's folder of the same name (scansnapshot.ts, 2026-12-16)
+    await (await import("../src/batch/store")).idbClear("scanSnapshots");
     clearKnownRoots();
     resetAppStore();
     resetRowBadges();

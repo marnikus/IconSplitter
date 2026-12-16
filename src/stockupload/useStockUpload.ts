@@ -25,7 +25,8 @@ import { useStockPanelOps, type StockPanelOps } from "./panelops";
 import { useStockRenameOps, type StockRenameOps } from "./renameops";
 import { getStockPresetState, subscribeStockPresets } from "./presetstore";
 import { filterAndSortItems, stockHeaderState } from "./rowlist";
-import { scanStockUpload } from "./scan";
+import { scanFingerprint, scanStockUpload } from "./scan";
+import { loadScanSnapshot } from "./scansnapshot";
 import { bootTabRoot } from "../state/tabroot";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
 import {
@@ -77,6 +78,18 @@ function syncPresetsBadges(presets: StockPresetState["presets"]): void {
   if (next !== start) setRowBadgeState(next);
 }
 
+/**
+ * The last session's list at once (2026-12-16, scansnapshot.ts): a scan of 1 280 packages takes many seconds in the
+ * browser, so the kept result is shown before the folder is read. A scan that already answered wins; an unchanged
+ * folder's scan then changes nothing (the same scan key).
+ */
+async function showKeptScan(root: DirHandleLike, r: StockRefs, dispatch: (a: StockModelAction) => void, alive: () => boolean): Promise<void> {
+  const kept = await loadScanSnapshot(root);
+  if (kept === null || !alive() || r.root.current !== root || r.scan.scanKey.current !== null) return;
+  r.scan.scanKey.current = scanFingerprint(root.name, kept);
+  applyDiscoveredItems(kept, dispatch);
+}
+
 interface BootIo { runScan: (audible?: boolean) => void; say: (m: string, err?: boolean) => void }
 
 /** The remembered folder at start — the start every folder tab shares (state/tabroot). */
@@ -91,6 +104,7 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
         r.root.current = root;
         r.scan.scanKey.current = null;
         dispatch({ type: "patch", patch: { rootName: root.name } });
+        void showKeptScan(root, r, dispatch, () => alive);
       },
       scan: () => { if (alive) runScan(false); },
       say: (m, err) => { if (alive) say(m, err); },
