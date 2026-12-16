@@ -1,6 +1,6 @@
 // useBuilderComputed.ts — the read-only projection from scan + config + checked
 // ids to the library, layout, repository and the composition that gets exported.
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { categoriesOf, filterAssets, profilesOf } from "../lib/svgBuilder/assets";
 import { ALL_STYLES, allowedAssets, isStyledIcon, styleLabel, styleOptions } from "../lib/svgBuilder/iconstyles";
 import { multiText } from "../lib/multifilter";
@@ -15,6 +15,7 @@ import type { BuilderModel } from "./model";
 import { previewedArtboards } from "./artboardview";
 import { useTextSubset } from "./textsubset";
 import { useLoadSvgTexts } from "./useLoadSvgTexts";
+import { previewDemand } from "./previewdemand";
 
 /** How many library icons the template pictures draw from. */
 const TEMPLATE_SAMPLE = 64;
@@ -91,7 +92,9 @@ interface StageArgs {
 function useStageDocument({ model, placedIds, patch, assets, sample, layout, repository }: StageArgs) {
   const realIds = useMemo(() => placedOnly(placedIds), [placedIds]);
   // the list's AND the stage strip's pictures (2026-11-26): after a folder change only these icons are read again
-  const shownIcons = useMemo(() => previewedArtboards(model).flatMap(artboardIcons), [model.templates, model.templateSel, model.artboards, model.editingTemplateId, model.editingArtboardId]); // eslint-disable-line react-hooks/exhaustive-deps
+  // …and of those only the pictures mounted now (2026-12-16, previewdemand.ts): a list of 750 artboards reads the icons of its first rows, not all 3 000
+  const wanted = useSyncExternalStore(previewDemand.subscribe, previewDemand.wanted, previewDemand.wanted);
+  const shownIcons = useMemo(() => previewedArtboards(model, wanted).flatMap(artboardIcons), [model.templates, model.templateSel, model.artboards, model.artboardFilter, model.editingTemplateId, model.editingArtboardId, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
   // Template pictures draw a STABLE sample of the (style-allowed) library: changing the stage's icons never redraws them all.
   const templateSampleIds = useMemo(() => (model.templates.length === 0 ? [] : sample.slice(0, TEMPLATE_SAMPLE).map((a) => a.id)), [sample, model.templates.length]);
   const stageIds = useMemo(() => withHero(realIds, model.config.banner.heroIconId), [realIds, model.config.banner.heroIconId]);

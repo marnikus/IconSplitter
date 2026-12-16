@@ -8,12 +8,15 @@
 // previews" (beside ◀ ▶) is on: artboardview.ts `stripArtboards`.
 import { useRef } from "react";
 import { ArtboardPreview } from "./SvgBuilderArtboards";
+import LazyPreview, { LazyRow } from "../ui/LazyPreview";
 import { stageTemplateId, stripArtboards } from "./artboardview";
 import type { BuilderApi } from "./useSvgBuilder";
 
 export { stageTemplateId };
 
 const STEP = 132;
+/** A waiting strip thumbnail's box, px. */
+const STRIP_THUMB = 64;
 
 export default function SvgBuilderArtboardStrip({ b }: { b: BuilderApi }) {
   const list = useRef<HTMLDivElement | null>(null);
@@ -25,11 +28,12 @@ export default function SvgBuilderArtboardStrip({ b }: { b: BuilderApi }) {
   return <nav className="bld-strip" data-testid="builder-artboard-strip" aria-label={`Artboards of ${template.name}`}>
     {artboards.length > 4 && <button type="button" className="svg-btn tiny bld-strip-arrow" data-testid="builder-strip-up" aria-label="Previous artboards" onClick={() => step(-1)}>▲</button>}
     <div className="bld-strip-list" ref={list}>
-      {artboards.map((a) => {
+      {artboards.map((a, k) => {
         const on = a.id === b.editingArtboardId;
         return <button type="button" key={a.id} className={`bld-strip-item${on ? " is-on" : ""}`} data-testid={`builder-strip-${a.id}`} aria-current={on}
           title={`Edit ${a.name}`} onClick={() => b.actions.openArtboard(a.id)}>
-          <ArtboardPreview b={b} template={template} artboard={a} />
+          {/* drawn for the first ones and those near the strip's visible part (2026-12-16) */}
+          <LazyRow index={k}><LazyPreview size={STRIP_THUMB} width={STRIP_THUMB}><ArtboardPreview b={b} template={template} artboard={a} /></LazyPreview></LazyRow>
           <span className="bld-strip-name">{a.name.replace(/^.*— /, "")}</span>
         </button>;
       })}

@@ -31,3 +31,24 @@ The budgets in `svg_builder_perf.test.tsx` fail when a change makes an everyday 
 - start: ≤ 35;
 - idle: 0;
 - warm/cold ratio < 0.35.
+
+## Artboard pictures only near the visible area (2026-12-16)
+
+User: "the time of loading of rows increased… 95 % less; tests of 3k+ assets".
+Measured on 3 000 icons / 750 artboards of 4 (`tests/helpers/countfs.ts`): the
+loading bars of 2026-12-15 cost nothing measurable (same times on the commit
+before them); the cost was structural — listing the artboards read **all** their
+icon files and composed **all** pictures, and none showed before the last file.
+
+- A list row's picture and a stage-strip thumbnail sit in `ui/LazyPreview`
+  (`LazyRow` gives the row its position): drawn for the first 20 rows and those
+  within 15 rows of the visible area, kept once drawn. The global "Lazy
+  previews" switch applies; without `IntersectionObserver` everything loads.
+- A mounted `ArtboardPreview` **wants** its artboard (`previewdemand.ts`,
+  one snapshot per burst); `previewedArtboards(model, wanted)` hands the loader
+  only those artboards' icons (`useBuilderComputed.ts`).
+- Result on the fixture: 16 icon files read instead of ~2 900 and 20 pictures
+  composed instead of 750 when the list opens; the rest follow the scroll.
+
+Test: `tests/svg_builder_rows_speed.test.tsx` (every row listed, first pictures
+in under 3 s, at most 5 % of the icon files read, all rows draw once near).

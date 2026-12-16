@@ -29,6 +29,11 @@ export function withRowIndexes(rows: readonly ReactElement[]): ReactElement[] {
   return rows.map((row, index) => <RowIndex.Provider key={row.key ?? index} value={index}>{row}</RowIndex.Provider>);
 }
 
+/** One row's position for a list that is not a flat array of rows (the SVG builder's grouped artboards, 2026-12-16). */
+export function LazyRow({ index, children }: { index: number; children: ReactNode }) {
+  return <RowIndex.Provider value={index}>{children}</RowIndex.Provider>;
+}
+
 interface Watch { root: Element | null; observer: IntersectionObserver; waiting: Map<Element, () => void> }
 
 /** Shared observers: one per (scroll root, look-ahead). */

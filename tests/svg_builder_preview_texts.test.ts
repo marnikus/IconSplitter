@@ -28,6 +28,12 @@ describe("previewedArtboards — the pictures whose icons are loaded", () => {
     expect(previewedArtboards(m).map((a) => a.id)).toEqual(["a1"]);
   });
 
+  it("with the mounted pictures given, only those (2026-12-16: rows far from the visible area read nothing)", () => {
+    const m = { ...base, editingTemplateId: "t1", templateSel: { ...EMPTY, active: "t2" } };
+    expect(previewedArtboards(m, new Set(["a2", "gone"])).map((a) => a.id)).toEqual(["a2"]);
+    expect(previewedArtboards(m, new Set())).toEqual([]);
+  });
+
   it("with nothing on the stage and nothing selected, none", () => {
     expect(previewedArtboards({ ...base, templateSel: EMPTY })).toEqual([]);
   });

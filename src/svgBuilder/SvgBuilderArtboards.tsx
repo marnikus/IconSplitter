@@ -16,6 +16,8 @@ import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
 import { useListSaveProblem } from "./listsaved";
 import UploadNameField from "../ui/UploadNameField";
 import HoverPreview, { HOVER_LARGE, useHoverPreview } from "../ui/HoverPreview";
+import LazyPreview, { LazyRow } from "../ui/LazyPreview";
+import { wantPreview } from "./previewdemand";
 import ZoomSliderBase from "../ui/ZoomSliderBase";
 import { artboardWorkName } from "./actions/artboardrename";
 import { useUploadNames } from "../upload/uploadnamestore";
@@ -43,7 +45,8 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
         ? "No artboard matches the filters — × Clear filters shows them all again."
         : "Select one or more templates above to see their final artboards."}</p>
       : <div className="bld-artboard-list" tabIndex={0} data-testid="builder-artboard-list" onKeyDown={(e) => onListKeys(e, b, ids)}>
-        {groups.map((g) => <ArtboardGroupView key={g.template.id} b={b} template={g.template} artboards={g.artboards} />)}
+        {groups.map((g, k) => <ArtboardGroupView key={g.template.id} b={b} template={g.template} artboards={g.artboards}
+          first={groups.slice(0, k).reduce((n, x) => n + x.artboards.length, 0)} />)}
       </div>}
   </section>;
 }
@@ -104,7 +107,8 @@ function onListKeys(e: KeyboardEvent<HTMLDivElement>, b: BuilderApi, ids: string
   e.preventDefault();
 }
 
-function ArtboardGroupView({ b, template, artboards }: { b: BuilderApi; template: SheetTemplate; artboards: FinalArtboard[] }) {
+/** `first`: the list position of this group's first row — a picture is drawn for the first rows and those near the visible area (ui/LazyPreview). */
+function ArtboardGroupView({ b, template, artboards, first }: { b: BuilderApi; template: SheetTemplate; artboards: FinalArtboard[]; first: number }) {
   const [renamingId, setRenamingId] = useState<string | null>(null);
   return <div className="bld-artboard-group" data-testid={`builder-artboard-group-${template.id}`}>
     <div className="bld-artboard-group-head">
@@ -112,8 +116,8 @@ function ArtboardGroupView({ b, template, artboards }: { b: BuilderApi; template
       <button type="button" className="svg-btn tiny" data-testid={`builder-artboard-add-${template.id}`} onClick={() => b.actions.addArtboard(template.id)}>{addArtboardLabel(b.prefs.addCount, "Add artboard")}</button>
     </div>
     {artboards.length === 0 && <p className="bld-templates-empty">No artboards yet — ＋ Add artboard, then pick its icons.</p>}
-    {artboards.map((a) => <Fragment key={a.id}>
-      <ArtboardRow b={b} template={template} artboard={a} onToggleRename={() => setRenamingId((cur) => (cur === a.id ? null : a.id))} />
+    {artboards.map((a, k) => <Fragment key={a.id}>
+      <LazyRow index={first + k}><ArtboardRow b={b} template={template} artboard={a} onToggleRename={() => setRenamingId((cur) => (cur === a.id ? null : a.id))} /></LazyRow>
       {renamingId === a.id && <ArtboardRenamePanel b={b} artboard={a} />}
       {b.artboardSel.active === a.id && <SvgBuilderRowMeta b={b} artboard={a} />}
     </Fragment>)}
@@ -147,7 +151,9 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
     aria-selected={active} onClick={onClick} onDoubleClick={(e) => { if (isRowGestureClick(e)) b.actions.openArtboard(artboard.id); }}>
     <input type="checkbox" data-testid={`builder-artboard-check-${artboard.id}`} aria-label={`Select ${artboard.name}`}
       checked={checked} onChange={() => b.actions.toggleArtboardCheck(artboard.id)} />
-    <ArtboardPreview b={b} template={template} artboard={artboard} />
+    <LazyPreview size={b.prefs.artboardZoom} width={Math.round(b.prefs.artboardZoom * template.config.artboard.width / template.config.artboard.height)}>
+      <ArtboardPreview b={b} template={template} artboard={artboard} />
+    </LazyPreview>
     <div className="bld-artboard-main">
       <ArtboardName artboard={artboard} onRename={b.actions.renameArtboard} />
       <ArtboardFacts b={b} artboard={artboard} cells={cells} />
@@ -249,13 +255,14 @@ function artboardPicture(p: PictureArgs): string {
 
 /** An artboard's picture (also the stage strip's thumbnails, 2026-11-16). */
 export const ArtboardPreview = memo(function ArtboardPreview({ b, template, artboard }: { b: BuilderApi; template: SheetTemplate; artboard: FinalArtboard }) {
+  useEffect(() => wantPreview(artboard.id), [artboard.id]); // its icons are read only while it is mounted (2026-12-16, previewdemand.ts)
   const texts = useTextSubset(artboard.placedIds, b.svgTexts); // recomposed only when its own icons change (2026-11-15)
   const ready = pictureReady({ root: b.root, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, artboard.placedIds, texts);
   const src = useMemo(() => (!ready ? null : artboardPicture({ template, artboard, assets: b.assets, texts })), [ready, template, artboard, b.assets, texts]);
   const hover = useHoverPreview(src !== null, HOVER_LARGE);
   if (src === null) return <span className="bld-artboard-pic bld-pic-loading" data-testid={`builder-artboard-preview-${artboard.id}`} aria-label="Loading the preview" />;
   return <>
-    <img className="bld-artboard-pic" src={src} alt={`Preview of ${artboard.name}`} data-testid={`builder-artboard-preview-${artboard.id}`}
+    <img className="bld-artboard-pic" src={src} alt={`Preview of ${artboard.name}`} data-testid={`builder-artboard-preview-${artboard.id}`} decoding="async"
       style={{ aspectRatio: String(template.config.artboard.width / template.config.artboard.height) }} {...hover.on} />
     {hover.at && <HoverPreview at={hover.at} src={src} alt={`${artboard.name} — full preview`} testid={`builder-artboard-hover-${artboard.id}`} large />}
   </>;

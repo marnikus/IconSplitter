@@ -100,11 +100,13 @@ export function stripArtboards(m: StripView): FinalArtboard[] {
  * strip's. A folder change empties the loaded icon texts and only these are read
  * again — a strip thumbnail missing here waited for its icons forever.
  */
-export function previewedArtboards(m: View & StageView): FinalArtboard[] {
+export function previewedArtboards(m: View & StageView, wanted?: ReadonlySet<string>): FinalArtboard[] {
   const shown = visibleArtboards(m);
   const stage = stageTemplateId(m);
   const listed = new Set(shown.map((a) => a.id));
-  return [...shown, ...m.artboards.filter((a) => a.templateId === stage && !listed.has(a.id))];
+  const all = [...shown, ...m.artboards.filter((a) => a.templateId === stage && !listed.has(a.id))];
+  // `wanted` (2026-12-16, previewdemand.ts): only the pictures mounted now — the first rows and those near the visible area
+  return wanted === undefined ? all : all.filter((a) => wanted.has(a.id));
 }
 
 /**
