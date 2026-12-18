@@ -57,8 +57,9 @@ export function useBuilderComputed(
   const visibleAssets = useMemo(() => filterAssets(styles.pickable, model.listView.query, model.listView.category),
     [styles.pickable, model.listView.query, model.listView.category]);
   const layout = useMemo(() => computeLayout(model.config), [model.config]);
-  const repository = useMemo(() => model.root === null ? null : createAssetRepository(model.root, assets),
-    [model.root, assets]);
+  // Database mode: the icons are read from the helper's database, whatever folder is open (2026-12-18)
+  const repository = useMemo(() => model.libraryRepo ?? (model.root === null ? null : createAssetRepository(model.root, assets)),
+    [model.libraryRepo, model.root, assets]);
   const { document, templateSampleIds } = useStageDocument({ model, placedIds, patch, assets, sample: styles.pickable, layout, repository });
   const auditLine = useMemo(() => model.discovery === null ? "No approved assets scanned yet"
     : builderAuditLine(model.discovery), [model.discovery]);

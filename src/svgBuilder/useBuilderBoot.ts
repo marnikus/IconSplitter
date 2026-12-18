@@ -8,6 +8,7 @@ import { readGeminiKey } from "../upload/keystore";
 import { keyInfoOf } from "./model";
 import type { BuilderModel } from "./model";
 import { scanBuilderRoot, type BuilderScanRefs } from "./scan";
+import { libraryMode } from "../state/librarymode";
 import { bootTabRoot } from "../state/tabroot";
 import { restoreNewerLists } from "./listbackup";
 import { loadArtboards } from "./artboardstore";
@@ -41,7 +42,8 @@ function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): 
         // browser still wants a click before it can be read (it used to stay empty, 2026-11-28)
         await bootTabRoot("builder", {
           show: (root) => { if (alive) setters.setRoot(root); },
-          scan: async (root) => { if (alive) await scanBuilderRoot(scanRefs.current, root, { ...setters, setIconMap: (iconMap) => patch({ iconMap }) }); },
+          // Database mode (2026-12-18): the folder is shown (exports go there) but not scanned — the icons come from the database
+          scan: async (root) => { if (alive && libraryMode() !== "database") await scanBuilderRoot(scanRefs.current, root, { ...setters, setIconMap: (iconMap) => patch({ iconMap }) }); },
           say: (message, error) => { if (alive) setters.say(message, error); },
         });
       } catch {
@@ -69,7 +71,7 @@ export function useBuilderBoot(patch: (value: Partial<BuilderModel>) => void, su
   const scanRefs = useRef<BuilderScanRefs>({ seq: { ...SCAN_IDLE } as ScanSeq, scanKey: { current: null } });
   const statusSeqRef = useRef(0);
   const setRoot = (root: DirHandleLike | null) => patch({ root, svgTexts: {} });
-  const setDiscovery = (discovery: BuilderDiscovery | null) => patch({ discovery, svgTexts: {} });
+  const setDiscovery = (discovery: BuilderDiscovery | null) => patch({ discovery, svgTexts: {}, libraryRepo: null }); // a folder scan's result is read from the folder
   const setBusy = (busy: string | null) => patch({ busy });
   const say = (status: string, error = false) => { statusSeqRef.current += 1; patch({ status, statusSeq: statusSeqRef.current, error }); };
   useRestoredRoot({ scanRefs, setters: { setRoot, setDiscovery, setBusy, say }, patch, supported });

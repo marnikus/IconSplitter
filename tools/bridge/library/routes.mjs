@@ -9,6 +9,7 @@
 //   POST /library/icons/list      {}                          → { ok, icons: [summary…] }   (no SVG code)
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
 //   POST /library/icons/docs      { id }                      → { ok, docs }
+//   POST /library/icons/indexes   {}                          → { ok, indexes: { id: index document } }
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
@@ -49,6 +50,7 @@ const POSTS = {
   "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
+  "/library/icons/indexes": (lib) => ({ indexes: lib.iconIndexes() }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/templates/list": (lib) => ({ templates: lib.listTemplates() }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),

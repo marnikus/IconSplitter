@@ -18,10 +18,12 @@ export interface LibraryIcon {
   pair: unknown; exportRecord: unknown; index: unknown;
   usage: Array<{ artboardId: string; at: string }>;
   sourceRoot: string; sourcePath: string; approvedAt: string;
+  /** The builder's own row for the icon (schema 2): Database mode shows it exactly as it was imported. */
+  asset?: unknown;
 }
 
 /** A listed icon: everything but the SVG code and the documents. */
-export type LibraryIconSummary = Omit<LibraryIcon, "svg" | "pair" | "exportRecord" | "index" | "usage"> & {
+export type LibraryIconSummary = Omit<LibraryIcon, "svg" | "pair" | "exportRecord" | "index"> & {
   svgBytes: number; updatedAt: string; exported: boolean; usedIn: string[];
 };
 
@@ -58,6 +60,7 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
 
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
 export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", {}, base);
+export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
 export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
 export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);

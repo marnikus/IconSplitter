@@ -31,25 +31,26 @@ the browser's storage.
 6. **Folder method stays** exactly as it is; the database is opt-in
    (`state/librarymode.ts`, default `folder`).
 
-## Tables (`db.mjs`, schema 1)
+## Tables (`db.mjs`, schema 2)
 
 | Table | Keeps |
 |---|---|
-| `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); source root + path; approved / updated time |
-| `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which exported artboard used an icon |
+| `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row, schema 2); source root + path; approved / updated time |
+| `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which exported artboard used an icon. Rewritten for an artboard whenever it is saved: its icons count once it has an export time |
 | `templates` | `id`, name, folder, `json` (the whole template) |
 | `artboards` | `id`, `template_id`, name, folder, `exported_at`, `upload_name`, `json` (the whole artboard, its metadata included) |
 | `meta` | `schema` |
 
 A second save of an id replaces the row (a newer approved version). Icons and
-sheets are written all-or-nothing per request. Planned with stage 3:
+sheets are written all-or-nothing per request. A file of an older schema gains
+the new columns when it is opened (`ADDED_COLUMNS`); its rows are kept. Planned with stage 3:
 `packages` (an exported package: its record, SVG, EPS) and `uploads` (history).
 
 ## Helper API (`routes.mjs`, same origin guard as every route)
 
 `GET /library/status` → `{ available, path, schema, counts }` or `{ available:
 false, reason }` (no SQLite in this Node, file cannot be opened).
-`POST /library/icons/{put,list,svg,docs}`, `/library/templates/{put,list}`,
+`POST /library/icons/{put,list,svg,docs,indexes}`, `/library/templates/{put,list}`,
 `/library/artboards/{put,list}` — `list` never carries SVG code; `put` of sheets
 takes `remove: [ids]`. Bad input is a 400 with the reason; 64 MB per request,
 so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
@@ -75,16 +76,39 @@ so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
 | # | What | Status |
 |---|---|---|
 | 1 | Database, API, client, switch, import from a scanned folder | **done 2026-12-18** |
-| 2 | SVG builder in Database mode: icon list, SVG code, usage, templates and artboards read from the database (no folder); template / artboard saves and exports written to it at once | next |
+| 2 | SVG builder in Database mode: icon list, SVG code, usage, index, templates and artboards read from the database (no folder); every template / artboard change sent to it | **done 2026-12-18** |
 | 3 | An SVG approved in Generate SVG is written to the database; exported packages (`packages`: record, SVG, EPS) and upload history | planned |
 | 4 | Upload tab in Database mode: lists packages from the database; a missing JPG is rendered from the stored SVG for the upload and removed after it | planned |
 
-Until stage 2 lands, **Database mode only stores**: every list still reads the
-opened folders, and the switch's note says so.
+## SVG builder in Database mode (stage 2)
+
+`src/svgBuilder/librarysource.ts` (pure) + `actions/librarysource.ts`:
+
+- `useLibrarySource` (`useSvgBuilder.ts`): once the start is over and the
+  switch is on Database, `loadFromLibrary` asks `icons/list`, `icons/indexes`,
+  `templates/list`, `artboards/list` and patches a `discovery` shaped like a
+  folder scan's plus `model.libraryRepo` — an `AssetRepository` whose `readSvg`
+  sends every id asked in one tick as ONE `icons/svg` request and keeps the
+  answers. No folder is read; the start's folder scan is skipped, Rescan
+  reloads the database, Open folder only sets the export folder.
+- The database's templates / artboards replace the app's — unless it has no
+  template yet: then the app's lists are kept and sent up.
+- Every change of the lists is sent after 400 ms (`pushLibraryLists`,
+  `listDiff`: only new / changed items and removed ids). A refusal is said and
+  retried with the next change. localStorage and the folder's JSON files are
+  still written as before.
+- Back on Folders (`leaveLibrary`): the database's library is let go; Rescan
+  reads the opened folder again. Automatic register is off in Database mode.
+
+Still folder-only in Database mode (stage 3–4): exporting an artboard's files,
+🗂 Register, 📂 Location, the icon map, declining an icon, and every other tab.
 
 ## Tests
 
 `bridge_library_db.test.ts` (real SQLite on a temp file: round trips, replace,
 remove, all-or-nothing, routes), `library_mode.test.tsx` (client answers,
 import shapes, the switch), `svg_builder_library_import.test.tsx` (the import
-through the builder, and the "no database" answer).
+through the builder, and the "no database" answer), `bridge_library_db2.test.ts`
+(asset, usage by artboard, indexes, schema-1 upgrade),
+`svg_builder_library_source.test.ts` (rows → discovery, batched SVG reads,
+`listDiff`), `svg_builder_database_mode.test.tsx` (the builder with no folder).

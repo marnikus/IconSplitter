@@ -131,7 +131,7 @@ function TemplateName({ name, id, onRename }: { name: string; id: string; onRena
 const TemplatePreview = memo(function TemplatePreview({ b, template }: { b: BuilderApi; template: SheetTemplate }) {
   const ids = b.templateSampleIds;
   const texts = useTextSubset(ids, b.svgTexts);
-  const ready = pictureReady({ root: b.root, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, ids, texts);
+  const ready = pictureReady({ root: b.root ?? b.libraryRepo, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, ids, texts);
   const look = template.config;
   const src = useMemo(() => (!ready ? null : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(templatePreviewSvg({
     template: { ...template, config: look }, assets: b.assets, placedIds: ids, svgTexts: texts,

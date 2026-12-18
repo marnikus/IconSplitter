@@ -112,6 +112,8 @@ export interface BuilderModel {
   editingIconId: string | null;
   /** True until the remembered folder is restored (or there is none, 2026-11-15): pictures wait instead of composing twice. */
   booting: boolean;
+  /** Database mode (2026-12-18, librarysource.ts): the icons are read from the helper's database through this — null on Folders. */
+  libraryRepo: import("./repository").AssetRepository | null;
 }
 
 export interface BuilderAction { type: "patch"; patch: Partial<BuilderModel> }
@@ -127,7 +129,7 @@ export function initialBuilderModel(): BuilderModel {
     modelCheck: { state: "idle", detail: "" }, metadata: null, draft: null, draftTitle: "",
     preview: null, dialog: "none", svgTexts: {}, indexing: null,
     ...savedLists(), editingTemplateId: null, iconMap: null,
-    editingArtboardId: null, templateSel: EMPTY_SEL, artboardSel: EMPTY_SEL, artboardFilter: loadArtboardFilter(), artboardMeta: null, leaveTo: null, editingIconId: null, booting: hasFolderPicker(),
+    editingArtboardId: null, templateSel: EMPTY_SEL, artboardSel: EMPTY_SEL, artboardFilter: loadArtboardFilter(), artboardMeta: null, leaveTo: null, editingIconId: null, booting: hasFolderPicker(), libraryRepo: null,
     ...reopened(savedLists()),
   };
 }

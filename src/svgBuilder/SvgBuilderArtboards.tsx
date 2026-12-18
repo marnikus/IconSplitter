@@ -257,7 +257,7 @@ function artboardPicture(p: PictureArgs): string {
 export const ArtboardPreview = memo(function ArtboardPreview({ b, template, artboard }: { b: BuilderApi; template: SheetTemplate; artboard: FinalArtboard }) {
   useEffect(() => wantPreview(artboard.id), [artboard.id]); // its icons are read only while it is mounted (2026-12-16, previewdemand.ts)
   const texts = useTextSubset(artboard.placedIds, b.svgTexts); // recomposed only when its own icons change (2026-11-15)
-  const ready = pictureReady({ root: b.root, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, artboard.placedIds, texts);
+  const ready = pictureReady({ root: b.root ?? b.libraryRepo, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, artboard.placedIds, texts);
   const src = useMemo(() => (!ready ? null : artboardPicture({ template, artboard, assets: b.assets, texts })), [ready, template, artboard, b.assets, texts]);
   const hover = useHoverPreview(src !== null, HOVER_LARGE);
   if (src === null) return <span className="bld-artboard-pic bld-pic-loading" data-testid={`builder-artboard-preview-${artboard.id}`} aria-label="Loading the preview" />;

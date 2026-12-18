@@ -27,6 +27,7 @@ import { batchArtboardActions } from "./batchartboards";
 import { autoSaveActions } from "./autosave";
 import { subtitleAllActions } from "./subtitleall";
 import { libraryImportActions } from "./libraryimport";
+import { librarySourceActions } from "./librarysource";
 
 export function createBuilderActions(get: () => BuilderActionContext): BuilderActions {
   const folder = folderActions(get);
@@ -54,7 +55,7 @@ export function createBuilderActions(get: () => BuilderActionContext): BuilderAc
   const merges = mergeActions(get);
   return {
     ...folder, ...config, ...selection, ...provider, ...exported, ...ui, ...indexing, ...templates, ...presetJson, ...artboards, ...artboardMeta, ...decline, ...leave, ...sheetExport, ...metaEdit, ...artboardRename, ...location, ...register, ...lists, ...files, ...styles, ...walk, ...merges,
-    ...batchArtboardActions(get), ...autoSaveActions(get), ...subtitleAllActions(get), ...libraryImportActions(get),
+    ...batchArtboardActions(get), ...autoSaveActions(get), ...subtitleAllActions(get), ...libraryImportActions(get), ...librarySourceActions(get),
     presets: get().presetActions,
   };
 }

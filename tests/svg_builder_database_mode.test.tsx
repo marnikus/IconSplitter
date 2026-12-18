@@ -1,0 +1,129 @@
+// @vitest-environment happy-dom
+// svg_builder_database_mode.test.tsx — the SVG builder working from the library
+// database (2026-12-18, stage 2 of docs/current/sor/library-db.md; user: "in
+// sheets' icons it starts using only information from the DB… templates saved
+// in the DB immediately after creating or changing"). With the top bar's switch
+// on Database and NO folder opened: the icon list and the SVG code come from
+// the helper, a sheet is composed, a saved template is sent to the database at
+// once, the database's own templates are shown, and turning back to Folders
+// lets the database's library go.
+import { act } from "react";
+import { createRoot, type Root } from "react-dom/client";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import Workbench from "../src/ui/Workbench";
+import { resetAppStore } from "../src/state/appstore";
+import { setLibraryMode } from "../src/state/librarymode";
+import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
+import { newTemplate } from "../src/lib/svgBuilder/templates";
+import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
+import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
+import { settle, waitUntil } from "./helpers/quiet";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+vi.mock("../src/batch/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/batch/store")>();
+  return { ...actual, saveHandles: vi.fn(async () => undefined), loadHandles: vi.fn(async () => null) };
+});
+
+const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg>';
+const IDS = ["apple", "bread", "cake"];
+const rowOf = (id: string) => ({
+  id, name: `${id}_AI`, label: id, style: "base", category: "food", fingerprint: "24:3400", version: 1, title: "", description: "", tags: [],
+  sourceRoot: "my_icons", sourcePath: `food/${id}_AI.svg`, approvedAt: "t", updatedAt: "t", svgBytes: SVG.length, exported: false, usedIn: [], usage: [],
+  asset: { id, base: id, suffix: "", label: id, category: "food", tags: [], svgPath: `food/${id}_AI.svg`, svgName: `${id}_AI.svg`, version: 1, fingerprint: "24:3400", metaPath: `food/${id}_AI.svg.json`, approved: true },
+});
+
+type Call = { path: string; body: Record<string, unknown> };
+let calls: Call[] = [];
+let dbTemplates: unknown[] = [];
+function helper(): void {
+  calls = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const at = new URL(url).pathname;
+    if (!at.startsWith("/library/")) return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    const body = init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown>;
+    calls.push({ path: at, body });
+    const answers: Record<string, unknown> = {
+      "/library/status": { ok: true, available: true, path: "x.sqlite", schema: 2, counts: { icons: 3, templates: dbTemplates.length, artboards: 0, usage: 0 } },
+      "/library/icons/list": { ok: true, icons: IDS.map(rowOf) },
+      "/library/icons/indexes": { ok: true, indexes: {} },
+      "/library/icons/svg": { ok: true, svgs: Object.fromEntries(((body.ids as string[] | undefined) ?? []).map((id) => [id, SVG])) },
+      "/library/templates/list": { ok: true, templates: dbTemplates },
+      "/library/artboards/list": { ok: true, artboards: [] },
+      "/library/templates/put": { ok: true, saved: 1 },
+      "/library/artboards/put": { ok: true, saved: 0 },
+    };
+    return new Response(JSON.stringify(answers[at] ?? { reason: "not found" }), { status: answers[at] === undefined ? 404 : 200 });
+  }));
+}
+
+let host: HTMLDivElement;
+let ui: Root;
+const q = (id: string) => host.querySelector(`[data-testid="${id}"]`) as HTMLElement | null;
+const text = (id: string) => q(id)?.textContent ?? "";
+const click = async (id: string) => {
+  await waitUntil(() => q(id) !== null, `element ${id}`);
+  await act(async () => { q(id)!.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+  await settle(0);
+};
+async function start(): Promise<void> {
+  (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => { throw new Error("no folder is opened in this test"); };
+  host = document.createElement("div");
+  document.body.appendChild(host);
+  ui = createRoot(host);
+  act(() => { ui.render(<Workbench />); });
+  await click("tab-svg-builder");
+}
+
+beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; helper(); });
+afterEach(() => {
+  act(() => ui.unmount());
+  host.remove();
+  delete (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker;
+  vi.unstubAllGlobals();
+});
+
+describe("the SVG builder on Database", () => {
+  it("lists the database's icons and composes a sheet from its SVG code — no folder is opened", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => text("builder-library-count") === "3", "the database's icons are listed");
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    const fetched = calls.filter((c) => c.path === "/library/icons/svg").flatMap((c) => c.body.ids as string[]);
+    expect([...new Set(fetched)].sort()).toEqual(IDS);
+    expect(text("builder-toast")).toMatch(/Database: 3 approved icons loaded/);
+  });
+
+  it("a saved template goes to the database at once", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    await click("builder-template-save");
+    const [tpl] = JSON.parse(localStorage.getItem(BUILDER_TEMPLATES_KEY) ?? "[]") as Array<{ id: string }>;
+    await waitUntil(() => calls.some((c) => c.path === "/library/templates/put"), "the template was sent", 6000);
+    const put = calls.find((c) => c.path === "/library/templates/put")!.body as { items: Array<{ id: string; json: { id: string } }>; remove: string[] };
+    expect(put.items.map((t) => [t.id, t.json.id])).toEqual([[tpl.id, tpl.id]]);
+    expect(put.remove).toEqual([]);
+  });
+
+  it("the database's own templates are the ones shown", async () => {
+    const kept = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "2026-12-01T00:00:00.000Z", "tpl-db");
+    dbTemplates = [{ id: kept.id, name: kept.name, folder: null, json: kept }];
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q(`builder-template-${kept.id}`) !== null, "the database's template is listed");
+    expect(calls.some((c) => c.path === "/library/templates/put")).toBe(false); // what came from the database is not sent back
+  });
+
+  it("on Folders nothing is asked of the database, and turning the switch lets the database's library go", async () => {
+    await start();
+    await settle(0);
+    expect(calls.filter((c) => c.path !== "/library/status")).toEqual([]);
+    expect(text("builder-library-count")).toBe("0");
+    await click("library-mode-database");
+    await waitUntil(() => text("builder-library-count") === "3", "Database: the icons are listed");
+    await click("library-mode-folder");
+    await waitUntil(() => text("builder-library-count") === "0", "Folders: the database's icons are gone");
+  });
+});

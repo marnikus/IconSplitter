@@ -37,7 +37,7 @@ export function libraryIconOf(asset: BuilderIconAsset, parts: IconParts): Librar
     title: asset.title ?? "", description: asset.description ?? "", tags: [...(asset.keywords ?? [])],
     pair: parts.pair, exportRecord: parts.exportRecord, index: parts.index,
     usage: (parts.usage?.history ?? []).map((h) => ({ artboardId: h.artboard, at: h.at })),
-    sourceRoot: parts.root, sourcePath: asset.svgPath, approvedAt: new Date().toISOString(),
+    sourceRoot: parts.root, sourcePath: asset.svgPath, approvedAt: new Date().toISOString(), asset,
   };
 }
 

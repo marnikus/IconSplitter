@@ -24,6 +24,7 @@ const SHOWN: Record<string, string> = {
   "iconmapstore.ts": "FileLoad “Updating icon-map.json” opened by scan.ts",
   "indexer/indexstore.ts": "read inside the scan: its tick feeds the scan's counted busy text",
   "indexer/runIndexing.ts": "the indexing control in the builder header (its own live progress, cancellable)",
+  "librarysource.ts": "no folder is read: SVG code comes from the database, one request per burst — its callers show it (useLoadSvgTexts FileLoad; the load itself: busy text “Loading the library from the database…”)",
   "repository.ts": "one file per call; its callers batch: useLoadSvgTexts (FileLoad), the export job bar, the scan",
   "scancache.ts": "one file per call, inside the scan's counted phases",
   "sheetmove.ts": "FileLoad “Moving sheet folders · N of M” opened by actions/sheetlists.ts",

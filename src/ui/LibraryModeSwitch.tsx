@@ -12,8 +12,8 @@ import { setLibraryMode, useLibraryMode } from "../state/librarymode";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
-  // stage 1 (docs/current/sor/library-db.md): the database stores; the lists still read the opened folders
-  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards`} — stored; lists still read folders`;
+  // stage 2 (docs/current/sor/library-db.md): the SVG builder works from the database; the other tabs still read folders
+  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards`} — SVG builder reads it; other tabs still read folders`;
 };
 
 /** Asks the helper; on "no" the app goes (or stays) on Folders. Answers the line to show. */

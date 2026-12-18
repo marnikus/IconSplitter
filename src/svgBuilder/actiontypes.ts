@@ -204,6 +204,10 @@ export interface BuilderActions {
   registerSheets: (quiet?: boolean) => void;
   /** 🗄 Import approved to database (2026-12-18, actions/libraryimport.ts): the scanned folder's approved icons, the templates and the artboards. */
   importToLibrary: () => void;
+  /** Database mode (2026-12-18, actions/librarysource.ts): load the library from the database; let it go again; send list changes to it. */
+  loadFromLibrary: () => void;
+  leaveLibrary: () => void;
+  pushLibraryLists: () => void;
   /** The app's newer state into its JSON files (2026-11-22): every file ("all") or the given artboards'; never over an outside edit. */
   syncSheetFiles: (scope: "all" | readonly string[]) => void;
   setAutoRegister: (on: boolean) => void;

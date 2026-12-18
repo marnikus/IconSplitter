@@ -15,6 +15,10 @@ import { useArtboardUndo } from "./useArtboardUndo";
 import { useSheetFileMirror } from "./useSheetFileMirror";
 import type { BuilderActions } from "./actiontypes";
 import { AUTO_SAVE_PAUSE_MS } from "./actions/autosave";
+import { useLibraryMode } from "../state/librarymode";
+
+/** A pause after a template / artboard change before it is sent to the database (Database mode). */
+const LIBRARY_PUSH_PAUSE_MS = 400;
 
 export interface BuilderApi extends BuilderModel, BuilderComputed {
   checked: readonly string[];
@@ -42,6 +46,7 @@ export function useSvgBuilder(): BuilderApi {
   useSheetJsonSync(model, slice.checked, actions);
   useSheetFileMirror(model, actions); // before auto-register: a folder's first full file check is queued first
   useAutoRegister(model, actions);
+  useLibrarySource(model, actions);
   useAutoSave(model, slice.checked, actions);
   useLeaveSteps(model.dialog, actions);
   return {
@@ -71,9 +76,30 @@ function useSheetJsonSync(model: BuilderModel, placedIds: readonly string[], act
   }, [actions, folder, model.config, placedIds, model.lockedIds, model.seed, model.recipe, model.metadata]);
 }
 
-/** After each scan, with "Automatic register" on: hand-added folders join the lists (2026-11-16). */
+/**
+ * Database mode (2026-12-18, actions/librarysource.ts): once the start is over, the library is loaded from the
+ * database — also when the top bar's switch turns to Database later; back on Folders it is let go. Every change of
+ * the templates / artboards is sent to the database after a short pause.
+ */
+function useLibrarySource(model: BuilderModel, actions: BuilderActions): void {
+  const mode = useLibraryMode();
+  const ready = !model.booting;
+  useEffect(() => {
+    if (!ready) return;
+    if (mode === "database") actions.loadFromLibrary();
+    else actions.leaveLibrary();
+  }, [mode, ready, actions]);
+  const live = model.libraryRepo !== null;
+  useEffect(() => {
+    if (!live) return undefined;
+    const t = setTimeout(() => actions.pushLibraryLists(), LIBRARY_PUSH_PAUSE_MS);
+    return () => clearTimeout(t);
+  }, [live, actions, model.templates, model.artboards]);
+}
+
+/** After each scan, with "Automatic register" on: hand-added folders join the lists (2026-11-16). Never in Database mode: its lists are the database's. */
 function useAutoRegister(model: BuilderModel, actions: BuilderActions): void {
-  const on = model.autoRegister, scannedAssets = model.discovery?.assets ?? null;
+  const on = model.autoRegister && model.libraryRepo === null, scannedAssets = model.discovery?.assets ?? null;
   useEffect(() => { if (on && scannedAssets !== null) actions.registerSheets(true); }, [on, scannedAssets, actions]);
   useEffect(() => { if (scannedAssets !== null) actions.purgeTrash(); }, [scannedAssets, actions]); // the trash keeps 24 hours (2026-12-01)
 }

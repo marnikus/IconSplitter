@@ -13,7 +13,10 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 
-export const LIBRARY_SCHEMA = 1;
+export const LIBRARY_SCHEMA = 2;
+
+/** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
+const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"]];
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -22,7 +25,7 @@ CREATE TABLE IF NOT EXISTS icons (
   svg TEXT NOT NULL, fingerprint TEXT NOT NULL, version INTEGER NOT NULL,
   title TEXT NOT NULL, description TEXT NOT NULL, tags TEXT NOT NULL,
   pair_json TEXT, export_json TEXT, index_json TEXT,
-  source_root TEXT NOT NULL, source_path TEXT NOT NULL, approved_at TEXT NOT NULL, updated_at TEXT NOT NULL);
+  source_root TEXT NOT NULL, source_path TEXT NOT NULL, approved_at TEXT NOT NULL, updated_at TEXT NOT NULL, asset_json TEXT);
 CREATE TABLE IF NOT EXISTS icon_usage (
   icon_id TEXT NOT NULL, artboard_id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (icon_id, artboard_id));
 CREATE TABLE IF NOT EXISTS templates (
@@ -53,18 +56,18 @@ function checkItem(raw, what) {
 }
 
 const ICON_SQL = `INSERT INTO icons (id, name, label, style, category, svg, fingerprint, version, title, description, tags,
-  pair_json, export_json, index_json, source_root, source_path, approved_at, updated_at)
-  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  pair_json, export_json, index_json, source_root, source_path, approved_at, updated_at, asset_json)
+  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
   ON CONFLICT (id) DO UPDATE SET name = excluded.name, label = excluded.label, style = excluded.style, category = excluded.category,
   svg = excluded.svg, fingerprint = excluded.fingerprint, version = excluded.version, title = excluded.title,
   description = excluded.description, tags = excluded.tags, pair_json = excluded.pair_json, export_json = excluded.export_json,
   index_json = excluded.index_json, source_root = excluded.source_root, source_path = excluded.source_path,
-  approved_at = excluded.approved_at, updated_at = excluded.updated_at`;
+  approved_at = excluded.approved_at, updated_at = excluded.updated_at, asset_json = excluded.asset_json`;
 
 function iconValues(i, now) {
   return [i.id, text(i.name, i.id), text(i.label, i.id), text(i.style), text(i.category), i.svg, text(i.fingerprint),
     Number.isInteger(i.version) ? i.version : 1, text(i.title), text(i.description), JSON.stringify(Array.isArray(i.tags) ? i.tags.filter((t) => typeof t === "string") : []),
-    doc(i.pair), doc(i.exportRecord), doc(i.index), text(i.sourceRoot), text(i.sourcePath), text(i.approvedAt, now), now];
+    doc(i.pair), doc(i.exportRecord), doc(i.index), text(i.sourceRoot), text(i.sourcePath), text(i.approvedAt, now), now, doc(i.asset)];
 }
 
 /** All of `work` or none of it. */
@@ -92,16 +95,36 @@ function putIcons(db, list) {
 
 function listIcons(db) {
   const used = new Map();
-  for (const u of db.prepare("SELECT icon_id, artboard_id FROM icon_usage ORDER BY at, artboard_id").all()) {
-    used.set(u.icon_id, [...(used.get(u.icon_id) ?? []), u.artboard_id]);
+  for (const u of db.prepare("SELECT icon_id, artboard_id, at FROM icon_usage ORDER BY at, artboard_id").all()) {
+    used.set(u.icon_id, [...(used.get(u.icon_id) ?? []), { artboardId: u.artboard_id, at: u.at }]);
   }
   const rows = db.prepare(`SELECT id, name, label, style, category, length(svg) AS svg_bytes, fingerprint, version, title, description, tags,
-    source_root, source_path, approved_at, updated_at, export_json IS NOT NULL AS exported FROM icons ORDER BY source_path, id`).all();
-  return rows.map((r) => ({
+    source_root, source_path, approved_at, updated_at, export_json IS NOT NULL AS exported, asset_json FROM icons ORDER BY source_path, id`).all();
+  return rows.map((r) => iconRow(r, used.get(r.id) ?? []));
+}
+
+/** One listed icon: everything but its SVG code and its three documents. `asset`: the builder's own row for it (schema 2). */
+function iconRow(r, usage) {
+  return ({
     id: r.id, name: r.name, label: r.label, style: r.style, category: r.category, svgBytes: r.svg_bytes, fingerprint: r.fingerprint,
     version: r.version, title: r.title, description: r.description, tags: JSON.parse(r.tags), sourceRoot: r.source_root,
-    sourcePath: r.source_path, approvedAt: r.approved_at, updatedAt: r.updated_at, exported: r.exported === 1, usedIn: used.get(r.id) ?? [],
-  }));
+    sourcePath: r.source_path, approvedAt: r.approved_at, updatedAt: r.updated_at, exported: r.exported === 1,
+    asset: undoc(r.asset_json), usage, usedIn: usage.map((u) => u.artboardId),
+  });
+}
+
+/** Every icon's similarity index document, by icon id (icons without one are left out). */
+function iconIndexes(db) {
+  const out = {};
+  for (const r of db.prepare("SELECT id, index_json FROM icons WHERE index_json IS NOT NULL").all()) out[r.id] = JSON.parse(r.index_json);
+  return out;
+}
+
+/** The real icons an EXPORTED artboard counted (its `countedIds`, else what is placed); none before its first export. */
+function usedIconsOf(a) {
+  if (orNull(a.exportedAt) === null) return [];
+  const ids = Array.isArray(a.json.countedIds) && a.json.countedIds.length > 0 ? a.json.countedIds : a.json.placedIds;
+  return [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && id !== "" && !id.startsWith("~empty:")))];
 }
 
 function iconSvgs(db, ids) {
@@ -136,8 +159,15 @@ function putArtboards(db, { items = [], remove = [] }) {
     ON CONFLICT (id) DO UPDATE SET template_id = excluded.template_id, name = excluded.name, folder = excluded.folder,
     exported_at = excluded.exported_at, upload_name = excluded.upload_name, json = excluded.json, updated_at = excluded.updated_at`);
   const drop = db.prepare("DELETE FROM artboards WHERE id = ?");
+  // usage follows the artboard (schema 2): its icons are used once it is exported — rewritten with every save of it
+  const unuse = db.prepare("DELETE FROM icon_usage WHERE artboard_id = ?");
+  const use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
   return inOneStep(db, () => {
-    for (const a of list) put.run(a.id, text(a.templateId), text(a.name, a.id), orNull(a.folder), orNull(a.exportedAt), orNull(a.uploadName), JSON.stringify(a.json), now);
+    for (const a of list) {
+      put.run(a.id, text(a.templateId), text(a.name, a.id), orNull(a.folder), orNull(a.exportedAt), orNull(a.uploadName), JSON.stringify(a.json), now);
+      unuse.run(a.id);
+      for (const iconId of usedIconsOf(a)) use.run(iconId, a.id, a.exportedAt);
+    }
     for (const id of remove) if (typeof id === "string") drop.run(id);
     return list.length;
   });
@@ -163,10 +193,13 @@ export async function openLibrary(file) {
     const db = new sqlite.DatabaseSync(file);
     db.exec("PRAGMA journal_mode = WAL");
     db.exec(TABLES);
+    for (const [table, column, type] of ADDED_COLUMNS) {
+      if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+    }
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
     return { ok: true, lib: {
       path: file, status: () => status(db, file), close: () => db.close(),
-      putIcons: (list) => putIcons(db, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id),
+      putIcons: (list) => putIcons(db, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
       putTemplates: (body) => putTemplates(db, body), listTemplates: () => listTemplates(db),
       putArtboards: (body) => putArtboards(db, body), listArtboards: () => listArtboards(db),
     } };

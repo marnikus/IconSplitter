@@ -4,11 +4,14 @@ import { retryCapture } from "../../ui/rootcapture";
 import { scanBuilderRoot, type BuilderScanSetters } from "../scan";
 import { rememberTabRoot, rescanTabRoot } from "../../state/tabroot";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
+import { libraryMode } from "../../state/librarymode";
+import { loadFromLibrary } from "./librarysource";
 
 export function folderActions(get: () => BuilderActionContext): Pick<BuilderActions, "openFolder" | "rescan"> {
   return {
     openFolder: () => { void open(get()); },
-    rescan: () => { void rescan(get()); },
+    // Database mode (2026-12-18): "rescan" reads the database again — the folder is not the source
+    rescan: () => { if (libraryMode() === "database") void loadFromLibrary(get); else void rescan(get()); },
   };
 }
 
@@ -17,6 +20,7 @@ async function open(ctx: BuilderActionContext): Promise<void> {
     const picked = await pickFolderFor(async (handle) => {
       await rememberTabRoot("builder", handle);
       ctx.setRoot(handle);
+      if (libraryMode() === "database") return ctx.say("Database mode: this folder is used for exports — the icons still come from the database");
       await scanBuilderRoot(ctx.scanRefs, handle, setters(ctx));
     });
     if (picked?.message) ctx.say(picked.message);
