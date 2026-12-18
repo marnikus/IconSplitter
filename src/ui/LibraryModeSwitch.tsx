@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 import { setLibraryMode, useLibraryMode } from "../state/librarymode";
+import { useLibraryApprovalSync } from "../library/approvalsync";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
@@ -25,6 +26,7 @@ async function checkDatabase(): Promise<{ ok: boolean; note: string; path: strin
 
 export default function LibraryModeSwitch() {
   const mode = useLibraryMode();
+  useLibraryApprovalSync(); // mounted once with the switch: in Database mode an approval (or its Undo) is followed into the database
   const [note, setNote] = useState<{ text: string; err: boolean; path: string } | null>(null);
   const toDatabase = useCallback(async () => {
     const got = await checkDatabase();

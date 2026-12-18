@@ -10,6 +10,9 @@
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
 //   POST /library/icons/docs      { id }                      → { ok, docs }
 //   POST /library/icons/indexes   {}                          → { ok, indexes: { id: index document } }
+//   POST /library/icons/remove    { ids }                     → { ok, removed }
+//   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
+//   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
@@ -51,11 +54,20 @@ const POSTS = {
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/indexes": (lib) => ({ indexes: lib.iconIndexes() }),
+  "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
+  "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
+  "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/templates/list": (lib) => ({ templates: lib.listTemplates() }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/artboards/list": (lib) => ({ artboards: lib.listArtboards() }),
 };
+
+/** A revert that names no kept entry is a refusal with its reason (400). */
+function reverted(out) {
+  if (!out.ok) throw new Error(out.reason);
+  return { kind: out.kind, id: out.id };
+}
 
 async function bodyOf(req, io) {
   const raw = await io.readBody(req, LIBRARY_MAX_BYTES);

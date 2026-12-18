@@ -12,6 +12,7 @@
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
 
 export const LIBRARY_SCHEMA = 2;
 
@@ -76,13 +77,35 @@ function inOneStep(db, work) {
   try { const out = work(); db.exec("COMMIT"); return out; } catch (err) { db.exec("ROLLBACK"); throw err; }
 }
 
-function putIcons(db, list) {
+/** An icon as `putIcons` takes it — what the journal keeps and writes back; null when it is not there. */
+function snapIcon(db, id) {
+  const r = db.prepare("SELECT * FROM icons WHERE id = ?").get(id);
+  if (r === undefined) return null;
+  const usage = db.prepare("SELECT artboard_id, at FROM icon_usage WHERE icon_id = ? ORDER BY at, artboard_id").all(id).map((u) => ({ artboardId: u.artboard_id, at: u.at }));
+  return { id: r.id, name: r.name, label: r.label, style: r.style, category: r.category, svg: r.svg, fingerprint: r.fingerprint, version: r.version,
+    title: r.title, description: r.description, tags: JSON.parse(r.tags), pair: undoc(r.pair_json), exportRecord: undoc(r.export_json), index: undoc(r.index_json),
+    usage, sourceRoot: r.source_root, sourcePath: r.source_path, approvedAt: r.approved_at, asset: undoc(r.asset_json) };
+}
+
+const snapTemplate = (db, id) => {
+  const r = db.prepare("SELECT id, name, folder, json FROM templates WHERE id = ?").get(id);
+  return r === undefined ? null : { id: r.id, name: r.name, folder: r.folder, json: JSON.parse(r.json) };
+};
+
+const snapArtboard = (db, id) => {
+  const r = db.prepare("SELECT id, template_id, name, folder, exported_at, upload_name, json FROM artboards WHERE id = ?").get(id);
+  return r === undefined ? null : { id: r.id, templateId: r.template_id, name: r.name, folder: r.folder, exportedAt: r.exported_at, uploadName: r.upload_name, json: JSON.parse(r.json) };
+};
+
+const strings = (list) => list.filter((id) => typeof id === "string");
+
+function putIcons(db, journal, list) {
   const icons = list.map(checkIcon);
   const now = new Date().toISOString();
   const put = db.prepare(ICON_SQL);
   const clear = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?");
   const use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
-  return inOneStep(db, () => {
+  return inOneStep(db, () => journal.track("icon", icons.map((i) => i.id), (id) => snapIcon(db, id), () => {
     for (const i of icons) {
       put.run(...iconValues(i, now));
       if (!Array.isArray(i.usage)) continue; // usage not given: what is known stays
@@ -90,7 +113,19 @@ function putIcons(db, list) {
       for (const u of i.usage) if (typeof u?.artboardId === "string") use.run(i.id, u.artboardId, text(u.at, now));
     }
     return icons.length;
-  });
+  }));
+}
+
+/** Icons leave with their usage (an approval taken back); answers how many were there. */
+function removeIcons(db, journal, ids) {
+  const list = strings(ids);
+  const drop = db.prepare("DELETE FROM icons WHERE id = ?");
+  const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?");
+  return inOneStep(db, () => journal.track("icon", list, (id) => snapIcon(db, id), () => {
+    let n = 0;
+    for (const id of list) { n += Number(drop.run(id).changes); unuse.run(id); }
+    return n;
+  }));
 }
 
 function listIcons(db) {
@@ -139,20 +174,20 @@ function iconDocs(db, id) {
   return row === undefined ? null : { pair: undoc(row.pair_json), exportRecord: undoc(row.export_json), index: undoc(row.index_json) };
 }
 
-function putTemplates(db, { items = [], remove = [] }) {
+function putTemplates(db, journal, { items = [], remove = [] }) {
   const list = items.map((t) => checkItem(t, "a template"));
   const now = new Date().toISOString();
   const put = db.prepare(`INSERT INTO templates (id, name, folder, json, updated_at) VALUES (?, ?, ?, ?, ?)
     ON CONFLICT (id) DO UPDATE SET name = excluded.name, folder = excluded.folder, json = excluded.json, updated_at = excluded.updated_at`);
   const drop = db.prepare("DELETE FROM templates WHERE id = ?");
-  return inOneStep(db, () => {
+  return inOneStep(db, () => journal.track("template", [...list.map((t) => t.id), ...strings(remove)], (id) => snapTemplate(db, id), () => {
     for (const t of list) put.run(t.id, text(t.name, t.id), orNull(t.folder), JSON.stringify(t.json), now);
-    for (const id of remove) if (typeof id === "string") drop.run(id);
+    for (const id of strings(remove)) drop.run(id);
     return list.length;
-  });
+  }));
 }
 
-function putArtboards(db, { items = [], remove = [] }) {
+function putArtboards(db, journal, { items = [], remove = [] }) {
   const list = items.map((a) => checkItem(a, "an artboard"));
   const now = new Date().toISOString();
   const put = db.prepare(`INSERT INTO artboards (id, template_id, name, folder, exported_at, upload_name, json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -162,15 +197,25 @@ function putArtboards(db, { items = [], remove = [] }) {
   // usage follows the artboard (schema 2): its icons are used once it is exported — rewritten with every save of it
   const unuse = db.prepare("DELETE FROM icon_usage WHERE artboard_id = ?");
   const use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
-  return inOneStep(db, () => {
+  return inOneStep(db, () => journal.track("artboard", [...list.map((a) => a.id), ...strings(remove)], (id) => snapArtboard(db, id), () => {
     for (const a of list) {
       put.run(a.id, text(a.templateId), text(a.name, a.id), orNull(a.folder), orNull(a.exportedAt), orNull(a.uploadName), JSON.stringify(a.json), now);
       unuse.run(a.id);
       for (const iconId of usedIconsOf(a)) use.run(iconId, a.id, a.exportedAt);
     }
-    for (const id of remove) if (typeof id === "string") drop.run(id);
+    for (const id of strings(remove)) drop.run(id);
     return list.length;
-  });
+  }));
+}
+
+/** Puts a journal entry's "before" back through the ordinary writers — so the revert is journaled too (it can be reverted). */
+function revertChange(db, journal, seq) {
+  const e = journal.entry(seq);
+  if (e === null) return { ok: false, reason: "that change is not in the journal (any more)" };
+  if (e.kind === "icon") { if (e.before === null) removeIcons(db, journal, [e.id]); else putIcons(db, journal, [e.before]); }
+  else if (e.kind === "template") putTemplates(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
+  else putArtboards(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
+  return { ok: true, kind: e.kind, id: e.id };
 }
 
 const listTemplates = (db) => db.prepare("SELECT id, name, folder, json FROM templates ORDER BY rowid").all()
@@ -193,15 +238,18 @@ export async function openLibrary(file) {
     const db = new sqlite.DatabaseSync(file);
     db.exec("PRAGMA journal_mode = WAL");
     db.exec(TABLES);
+    db.exec(JOURNAL_TABLE);
     for (const [table, column, type] of ADDED_COLUMNS) {
       if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
+    const journal = createJournal(db);
     return { ok: true, lib: {
+      removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, journal, seq),
       path: file, status: () => status(db, file), close: () => db.close(),
-      putIcons: (list) => putIcons(db, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
-      putTemplates: (body) => putTemplates(db, body), listTemplates: () => listTemplates(db),
-      putArtboards: (body) => putArtboards(db, body), listArtboards: () => listArtboards(db),
+      putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
+      putTemplates: (body) => putTemplates(db, journal, body), listTemplates: () => listTemplates(db),
+      putArtboards: (body) => putArtboards(db, journal, body), listArtboards: () => listArtboards(db),
     } };
   } catch (err) {
     return { ok: false, reason: `the library database could not be opened: ${err instanceof Error ? err.message : "unknown error"}` };

@@ -90,6 +90,12 @@ export async function writeReviewsToFiles(recs: readonly SvgReviewRec[]): Promis
 /** A pair file to write: the folder, the path, and the record to rebuild if it is gone. */
 interface Place { root: DirHandleLike; relPath: string; rebuild: PairMeta | null }
 
+/** Where a decision's pair file is: its folder and path (the library database follows approvals from there, 2026-12-18). */
+export async function reviewPlaceOf(rec: SvgReviewRec): Promise<{ root: DirHandleLike; metaPath: string } | null> {
+  const place = await placeOf(rec);
+  return place === null ? null : { root: place.root, metaPath: place.relPath };
+}
+
 /** The record's own place first; else Generate SVG's folder through the source index. */
 async function placeOf(rec: SvgReviewRec): Promise<Place | null> {
   if (isAt(rec.at)) {

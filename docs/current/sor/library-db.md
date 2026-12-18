@@ -71,13 +71,46 @@ so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
   folder (SVG, words, pair / export / index documents, usage), then templates
   and artboards. Counted bar (RULE 28); one result message.
 
+## History — every write can be undone (2026-12-18)
+
+User: *"history should work smooth with SQLite, able to undo any operation
+that was written."* Two layers, each tested:
+
+1. **The app's one undo timeline stays the authority.** Undo / Redo restore the
+   app's state, and that state is sent to the database like any other change
+   (`pushLibraryLists` for templates / artboards; announced item decisions for
+   icons). Writes are whole-item upserts and removes, so re-sending a restored
+   state always lands. In Database mode with no folder open, a removal and its
+   Undo / Redo change the lists alone (`sheetlists.ts` `listsOnly`): a folder an
+   imported item still names is left on disk.
+2. **The database's own journal** (`journal.mjs`, table `changes`): for every
+   item a write really changed — whoever wrote it — its "before" and "after" in
+   `put` shape. `POST /library/changes/list` (newest first) and
+   `/library/changes/revert { seq }` put a "before" back through the ordinary
+   writers, so the revert is journaled too (revert of a revert = redo) and
+   usage follows by itself. A save that changes nothing leaves no entry; the
+   newest 2 000 entries are kept. It works after a restart and without the app's
+   timeline. No screen lists it yet.
+
+Tests: `bridge_library_journal.test.ts`, `svg_builder_database_undo.test.tsx`.
+
+## Approvals follow by themselves (stage 3, first part)
+
+`src/library/approvalsync.ts`, mounted once in the shell: every announced item
+decision (a click in any tab, an Undo, a Redo) is followed in Database mode —
+**approved**: the item's icon is found by a scan of its own folder only
+(`lib/narrowroot.ts`, the same rules as a full scan) and saved whole;
+**anything else**: `POST /library/icons/remove`. The builder in Database mode
+reloads (`onLibraryChanged`). A refusal is logged with its reason. Test:
+`library_approval_sync.test.ts`.
+
 ## Stages
 
 | # | What | Status |
 |---|---|---|
 | 1 | Database, API, client, switch, import from a scanned folder | **done 2026-12-18** |
 | 2 | SVG builder in Database mode: icon list, SVG code, usage, index, templates and artboards read from the database (no folder); every template / artboard change sent to it | **done 2026-12-18** |
-| 3 | An SVG approved in Generate SVG is written to the database; exported packages (`packages`: record, SVG, EPS) and upload history | planned |
+| 3 | An approved SVG is written to the database by itself, its Undo removes it (**done 2026-12-18**); exported packages (`packages`: record, SVG, EPS) and upload history | packages: next |
 | 4 | Upload tab in Database mode: lists packages from the database; a missing JPG is rendered from the stored SVG for the upload and removed after it | planned |
 
 ## SVG builder in Database mode (stage 2)

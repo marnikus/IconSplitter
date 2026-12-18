@@ -58,7 +58,7 @@ interface Removal { plan: RemovalPlan | null; empty: string; preferred: readonly
 async function removeNow(get: Get, r: Removal): Promise<void> {
   const plan = r.plan;
   if (plan === null) return get().say(r.empty, true);
-  if (plan.away.length > 0 && !(await ensureSheetsParent(get()))) {
+  if (plan.away.length > 0 && !listsOnly(get()) && !(await ensureSheetsParent(get()))) {
     return get().say(`Open the folder that holds ${SHEETS_DIR} first — removing moves the folders too`, true);
   }
   const { before, after } = removalSides(plan);
@@ -66,6 +66,13 @@ async function removeNow(get: Get, r: Removal): Promise<void> {
   get().hist?.push({ type: "builderArtboards", label: removalLabel(plan), origin: "svgBuilder", ids: ["artboards"], before, after });
   get().say(removalSay(plan));
 }
+
+/**
+ * Database mode with no folder open (2026-12-18, docs/current/sor/library-db.md "History"): the database holds the
+ * lists, so a removal, its Undo and its Redo change the lists alone — a folder an imported item still names stays
+ * where it is on disk, untouched.
+ */
+const listsOnly = (ctx: BuilderActionContext): boolean => ctx.model.libraryRepo !== null && sheetsRoot(ctx, true) === null;
 
 async function moveFolders(get: Get, moves: readonly FolderMove[]): Promise<boolean> {
   const root = sheetsRoot(get(), true);
@@ -84,7 +91,7 @@ async function moveFolders(get: Get, moves: readonly FolderMove[]): Promise<bool
 
 /** Remove, undo or redo: the folders, then the lists (written), then the stage. False = nothing changed. */
 export async function applyListsSide(get: Get, side: ListsDelta, preferred: readonly string[] = []): Promise<boolean> {
-  if (side.moves.length > 0 && !(await moveFolders(get, side.moves))) return false;
+  if (side.moves.length > 0 && !listsOnly(get()) && !(await moveFolders(get, side.moves))) return false;
   const ctx = get();
   const patch = listsPatch(ctx.model, applyListsDelta(listsOf(ctx.model), side));
   ctx.dispatch(patch);

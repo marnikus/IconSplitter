@@ -16,6 +16,7 @@ import { useSheetFileMirror } from "./useSheetFileMirror";
 import type { BuilderActions } from "./actiontypes";
 import { AUTO_SAVE_PAUSE_MS } from "./actions/autosave";
 import { useLibraryMode } from "../state/librarymode";
+import { onLibraryChanged } from "../library/approvalsync";
 
 /** A pause after a template / artboard change before it is sent to the database (Database mode). */
 const LIBRARY_PUSH_PAUSE_MS = 400;
@@ -90,6 +91,8 @@ function useLibrarySource(model: BuilderModel, actions: BuilderActions): void {
     else actions.leaveLibrary();
   }, [mode, ready, actions]);
   const live = model.libraryRepo !== null;
+  // an approval followed into the database (library/approvalsync.ts) shows here at once
+  useEffect(() => (live ? onLibraryChanged(() => actions.loadFromLibrary()) : undefined), [live, actions]);
   useEffect(() => {
     if (!live) return undefined;
     const t = setTimeout(() => actions.pushLibraryLists(), LIBRARY_PUSH_PAUSE_MS);

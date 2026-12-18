@@ -60,6 +60,7 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
 
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
 export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", {}, base);
+export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
 export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
