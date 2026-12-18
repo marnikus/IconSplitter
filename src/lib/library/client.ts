@@ -6,7 +6,12 @@
 import { DEFAULT_HELPER_URL, HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
 
-export interface LibraryCounts { icons: number; templates: number; artboards: number; usage: number }
+export interface LibraryCounts { icons: number; templates: number; artboards: number; usage: number; packages?: number }
+
+/** An exported package in the database's list: its record and where it sits — no file content. */
+export interface LibraryPackageRow { id: string; kind: "icon" | "sheet"; exportDir: string; stem: string; record: unknown; svgBytes: number; epsBytes: number; sheet: unknown; updatedAt: string }
+/** A package as it is saved: the record, the SVG code and the EPS (base64). Never an image. */
+export interface LibraryPackage { id: string; kind: "icon" | "sheet"; exportDir: string; stem: string; record: unknown; svg: string; epsBase64: string | null; sheet: unknown }
 export interface LibraryStatus { available: boolean; path?: string; counts?: LibraryCounts; reason?: string }
 
 /** One approved icon as the database keeps it. */
@@ -63,6 +68,9 @@ export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>
 export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
+export const putPackages = (items: readonly LibraryPackage[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/packages/put", { items, remove }, base);
+export const listPackages = (base?: string) => ask<{ packages: LibraryPackageRow[] }>("/library/packages/list", {}, base);
+export const packageFiles = (id: string, base?: string) => ask<{ files: { svg: string; epsBase64: string | null } | null }>("/library/packages/files", { id }, base);
 export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
 export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);
 export const putArtboards = (items: readonly LibraryArtboard[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/artboards/put", { items, remove }, base);

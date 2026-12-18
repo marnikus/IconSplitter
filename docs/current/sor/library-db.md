@@ -110,8 +110,8 @@ reloads (`onLibraryChanged`). A refusal is logged with its reason. Test:
 |---|---|---|
 | 1 | Database, API, client, switch, import from a scanned folder | **done 2026-12-18** |
 | 2 | SVG builder in Database mode: icon list, SVG code, usage, index, templates and artboards read from the database (no folder); every template / artboard change sent to it | **done 2026-12-18** |
-| 3 | An approved SVG is written to the database by itself, its Undo removes it (**done 2026-12-18**); exported packages (`packages`: record, SVG, EPS) and upload history | packages: next |
-| 4 | Upload tab in Database mode: lists packages from the database; a missing JPG is rendered from the stored SVG for the upload and removed after it | planned |
+| 3 | An approved SVG is written to the database by itself, its Undo removes it; exported packages (record, SVG, EPS — [packages](library-db-packages.md)) | **done 2026-12-18** (upload history: not yet) |
+| 4 | Upload tab in Database mode: lists the database's packages; the JPG is rendered from the stored SVG and never written ([packages](library-db-packages.md)) | **done 2026-12-18** |
 
 ## SVG builder in Database mode (stage 2)
 

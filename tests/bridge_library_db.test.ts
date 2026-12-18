@@ -40,7 +40,7 @@ describe("the library database", () => {
   it("makes its folder and file, and says what it holds", async () => {
     const file = tempFile();
     const l = await lib(file);
-    expect(l.status()).toEqual({ path: file, schema: LIBRARY_SCHEMA, counts: { icons: 0, templates: 0, artboards: 0, usage: 0 } });
+    expect(l.status()).toEqual({ path: file, schema: LIBRARY_SCHEMA, counts: { icons: 0, templates: 0, artboards: 0, usage: 0, packages: 0 } });
   });
 
   it("keeps an approved icon whole — its SVG, its metadata, its documents, its usage — and lists it without the heavy parts", async () => {

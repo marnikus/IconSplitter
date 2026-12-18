@@ -13,6 +13,9 @@
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
 //   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
+//   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
+//   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
+//   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
@@ -57,6 +60,9 @@ const POSTS = {
   "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
+  "/library/packages/put": (lib, b) => ({ saved: lib.putPackages({ items: list(b.items), remove: list(b.remove) }) }),
+  "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
+  "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/templates/list": (lib) => ({ templates: lib.listTemplates() }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),

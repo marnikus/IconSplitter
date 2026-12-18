@@ -2,6 +2,7 @@
 // full root path, Rescan, counts, grouped StockFtpPanel, and Find & filter bar.
 
 
+import StockPackagesImport from "./StockPackagesImport";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
 import StockFtpPanel from "./StockFtpPanel";
@@ -50,6 +51,7 @@ function SourceBar({ g }: { g: StockUploadApi }) {
             Exported packages only (`export/` + `export.json`) · {total} items
           </span>
           {disc !== null && <span className="svg-audit" data-testid="stock-audit">{stockAuditLine(disc)}</span>}
+          <StockPackagesImport root={g.rootRef.current} items={g.items} />
         </div>
         <div className="svg-summary">
           <span className="svg-chip" data-testid="stock-count-items"><strong>{total}</strong>exported</span>

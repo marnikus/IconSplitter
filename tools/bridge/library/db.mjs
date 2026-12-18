@@ -14,7 +14,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
 
-export const LIBRARY_SCHEMA = 2;
+export const LIBRARY_SCHEMA = 3;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
 const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"]];
@@ -35,6 +35,9 @@ CREATE TABLE IF NOT EXISTS artboards (
   id TEXT PRIMARY KEY, template_id TEXT NOT NULL, name TEXT NOT NULL, folder TEXT, exported_at TEXT, upload_name TEXT,
   json TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS artboards_by_template ON artboards (template_id);
+CREATE TABLE IF NOT EXISTS packages (
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL, export_dir TEXT NOT NULL, stem TEXT NOT NULL,
+  record_json TEXT NOT NULL, svg TEXT NOT NULL, eps_b64 TEXT, sheet_json TEXT, updated_at TEXT NOT NULL);
 `;
 
 const text = (v, fallback = "") => (typeof v === "string" ? v : fallback);
@@ -208,11 +211,52 @@ function putArtboards(db, journal, { items = [], remove = [] }) {
   }));
 }
 
+/** A package as `putPackages` takes it: its export record, SVG code and EPS (base64) — never an image. */
+function checkPackage(raw) {
+  if (raw === null || typeof raw !== "object" || typeof raw.id !== "string" || raw.id === "") throw new Error("a package needs an id");
+  if (raw.record === null || typeof raw.record !== "object") throw new Error(`package ${raw.id}: its export record is missing`);
+  if (typeof raw.svg !== "string" || !/<svg[\s>]/.test(raw.svg)) throw new Error(`package ${raw.id}: its SVG code is missing`);
+  if (Object.keys(raw).some((k) => /jpe?g|png|raster|image/i.test(k))) throw new Error(`package ${raw.id}: images are not stored — only the SVG and the EPS`);
+  return raw;
+}
+
+const snapPackage = (db, id) => {
+  const r = db.prepare("SELECT * FROM packages WHERE id = ?").get(id);
+  return r === undefined ? null : { id: r.id, kind: r.kind, exportDir: r.export_dir, stem: r.stem, record: JSON.parse(r.record_json), svg: r.svg, epsBase64: r.eps_b64, sheet: undoc(r.sheet_json) };
+};
+
+function putPackages(db, journal, { items = [], remove = [] }) {
+  const list = items.map(checkPackage);
+  const now = new Date().toISOString();
+  const put = db.prepare(`INSERT INTO packages (id, kind, export_dir, stem, record_json, svg, eps_b64, sheet_json, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ON CONFLICT (id) DO UPDATE SET kind = excluded.kind, export_dir = excluded.export_dir, stem = excluded.stem, record_json = excluded.record_json,
+    svg = excluded.svg, eps_b64 = excluded.eps_b64, sheet_json = excluded.sheet_json, updated_at = excluded.updated_at`);
+  const drop = db.prepare("DELETE FROM packages WHERE id = ?");
+  return inOneStep(db, () => journal.track("package", [...list.map((p) => p.id), ...strings(remove)], (id) => snapPackage(db, id), () => {
+    for (const p of list) put.run(p.id, p.kind === "sheet" ? "sheet" : "icon", text(p.exportDir), text(p.stem, p.id), JSON.stringify(p.record), p.svg, orNull(p.epsBase64), doc(p.sheet), now);
+    for (const id of strings(remove)) drop.run(id);
+    return list.length;
+  }));
+}
+
+/** Every package without its files: the record, where it sits, how big its SVG and EPS are. */
+function listPackages(db) {
+  return db.prepare("SELECT id, kind, export_dir, stem, record_json, length(svg) AS svg_bytes, eps_b64, sheet_json, updated_at FROM packages ORDER BY export_dir, id").all()
+    .map((r) => ({ id: r.id, kind: r.kind, exportDir: r.export_dir, stem: r.stem, record: JSON.parse(r.record_json), svgBytes: r.svg_bytes,
+      epsBytes: r.eps_b64 === null ? 0 : Buffer.from(r.eps_b64, "base64").length, sheet: undoc(r.sheet_json), updatedAt: r.updated_at }));
+}
+
+function packageFiles(db, id) {
+  const r = db.prepare("SELECT svg, eps_b64 FROM packages WHERE id = ?").get(typeof id === "string" ? id : "");
+  return r === undefined ? null : { svg: r.svg, epsBase64: r.eps_b64 };
+}
+
 /** Puts a journal entry's "before" back through the ordinary writers — so the revert is journaled too (it can be reverted). */
 function revertChange(db, journal, seq) {
   const e = journal.entry(seq);
   if (e === null) return { ok: false, reason: "that change is not in the journal (any more)" };
   if (e.kind === "icon") { if (e.before === null) removeIcons(db, journal, [e.id]); else putIcons(db, journal, [e.before]); }
+  else if (e.kind === "package") putPackages(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
   else if (e.kind === "template") putTemplates(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
   else putArtboards(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
   return { ok: true, kind: e.kind, id: e.id };
@@ -226,7 +270,7 @@ const listArtboards = (db) => db.prepare("SELECT id, template_id, name, folder, 
 
 function status(db, file) {
   const count = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-  return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage") } };
+  return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages") } };
 }
 
 /** `{ ok: true, lib }`, or `{ ok: false, reason }` when this Node has no SQLite or the file cannot be opened. */
@@ -245,6 +289,7 @@ export async function openLibrary(file) {
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
     const journal = createJournal(db);
     return { ok: true, lib: {
+      putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id),
       removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, journal, seq),
       path: file, status: () => status(db, file), close: () => db.close(),
       putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),

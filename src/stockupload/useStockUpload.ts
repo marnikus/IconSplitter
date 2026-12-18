@@ -27,6 +27,9 @@ import { getStockPresetState, subscribeStockPresets } from "./presetstore";
 import { filterAndSortItems, stockHeaderState } from "./rowlist";
 import { scanFingerprint, scanStockUpload } from "./scan";
 import { loadScanSnapshot } from "./scansnapshot";
+import { libraryMode, useLibraryMode } from "../state/librarymode";
+import { openPackageRoot } from "../library/packagestore";
+import { isPackageRoot } from "../library/packageroot";
 import { bootTabRoot } from "../state/tabroot";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
 import {
@@ -95,8 +98,12 @@ interface BootIo { runScan: (audible?: boolean) => void; say: (m: string, err?: 
 /** The remembered folder at start — the start every folder tab shares (state/tabroot). */
 function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, io: BootIo): void {
   const { runScan, say } = io;
+  const mode = useLibraryMode();
   useEffect(() => {
     let alive = true;
+    // Database mode (2026-12-18, library/packagestore.ts): the packages come from the database — no folder is restored or read
+    if (mode === "database") { runScan(false); return undefined; }
+    if (isPackageRoot(r.root.current)) { r.root.current = null; dispatch({ type: "patch", patch: { rootName: "", discovery: null } }); }
     // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
     void bootTabRoot("stock", {
       show: (root) => {
@@ -110,7 +117,7 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
       say: (m, err) => { if (alive) say(m, err); },
     });
     return () => { alive = false; };
-  }, [r, dispatch, runScan, say]);
+  }, [r, dispatch, runScan, say, mode]);
 }
 
 function useBootEffects(r: StockRefs, presets: StockPresetState["presets"], dispatch: (a: StockModelAction) => void, io: BootIo): void {
@@ -126,9 +133,18 @@ function useBootEffects(r: StockRefs, presets: StockPresetState["presets"], disp
   }, [presets, dispatch]);
 }
 
+/** Database mode: the database's packages as the tab's folder, read fresh for every scan; null (said) when the database does not answer. */
+async function databaseRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, say: (m: string, err?: boolean) => void): Promise<DirHandleLike | null> {
+  const got = await openPackageRoot();
+  if (!got.ok) { say(`Database not available — ${got.reason}. Switch to 📁 Folders to work from a folder.`, true); return null; }
+  r.root.current = got.root;
+  dispatch({ type: "patch", patch: { rootName: got.root.name } });
+  return got.root;
+}
+
 function useScanTrigger(r: StockRefs, dispatch: (a: StockModelAction) => void, say: (m: string, err?: boolean) => void) {
-  return useCallback((audible = false) => {
-    const root = r.root.current;
+  return useCallback(async (audible = false) => {
+    const root = libraryMode() === "database" ? await databaseRoot(r, dispatch, say) : r.root.current;
     if (!root) return;
     dispatch({ type: "patch", patch: { rootToken: Date.now() } });
     void scanStockUpload(r.scan, root, {
