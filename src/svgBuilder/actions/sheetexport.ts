@@ -31,6 +31,7 @@ import { beginBuilderExport, type BuilderExportRun } from "../exportprogress";
 import { effectiveExportStem } from "../../lib/upload/uploadname";
 import { fitStemToDir } from "../../lib/upload/stemfit";
 import { getUploadName } from "../../upload/uploadnamestore";
+import { followExports } from "../../library/exportsync";
 
 export function sheetExportActions(get: () => BuilderActionContext): Pick<BuilderActions, "exportSelectedArtboards" | "syncSheetJson"> {
   return { exportSelectedArtboards: () => { void exportSelected(get); }, syncSheetJson: () => { void writeSheetJson(get); } };
@@ -234,6 +235,9 @@ async function exportSelected(get: () => BuilderActionContext): Promise<void> {
   let problems: string[];
   try {
     ({ done, problems } = await runExportLoop(get, targets, run));
+    // Database mode (2026-12-18, library/exportsync.ts): each exported artboard's package is saved to the library database
+    const ids = new Set(targets.map((t) => t.id));
+    followExports(sheetsRoot(get(), true), get().model.artboards.filter((a) => ids.has(a.id) && a.folder !== null).map((a) => `${a.folder}/export`));
   } finally {
     run.finish();
     get().setBusy(null);

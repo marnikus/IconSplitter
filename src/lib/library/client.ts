@@ -68,6 +68,8 @@ export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>
 export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
+export const putDocuments = (items: ReadonlyArray<{ key: string; text: string }>, base?: string) => ask<{ saved: number }>("/library/documents/put", { items }, base);
+export const getDocuments = (keys: readonly string[], base?: string) => ask<{ documents: Record<string, string> }>("/library/documents/get", { keys }, base);
 export const putPackages = (items: readonly LibraryPackage[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/packages/put", { items, remove }, base);
 export const listPackages = (base?: string) => ask<{ packages: LibraryPackageRow[] }>("/library/packages/list", {}, base);
 export const packageFiles = (id: string, base?: string) => ask<{ files: { svg: string; epsBase64: string | null } | null }>("/library/packages/files", { id }, base);

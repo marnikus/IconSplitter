@@ -10,6 +10,7 @@ import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 import { setLibraryMode, useLibraryMode } from "../state/librarymode";
 import { useLibraryApprovalSync } from "../library/approvalsync";
+import { useLibraryDocSync } from "../library/docsync";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
@@ -26,6 +27,7 @@ async function checkDatabase(): Promise<{ ok: boolean; note: string; path: strin
 
 export default function LibraryModeSwitch() {
   const mode = useLibraryMode();
+  useLibraryDocSync(); // …and the upload history and site statuses are kept in step with it
   useLibraryApprovalSync(); // mounted once with the switch: in Database mode an approval (or its Undo) is followed into the database
   const [note, setNote] = useState<{ text: string; err: boolean; path: string } | null>(null);
   const toDatabase = useCallback(async () => {

@@ -86,6 +86,13 @@ export function markSitesRejected(itemIds: readonly string[], targetId: string, 
   return changed;
 }
 
+/** The whole store from its saved text (the library database's copy, 2026-12-18): parsed like any read, then everyone is told. */
+export function adoptStockHistory(text: string): void {
+  writeKey(STOCK_HISTORY_KEY, text);
+  current = parseHistory(text);
+  for (const fn of listeners) fn();
+}
+
 export function subscribeStockHistory(fn: () => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };

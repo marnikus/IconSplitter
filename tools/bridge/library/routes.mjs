@@ -13,6 +13,8 @@
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
 //   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
+//   POST /library/documents/put   { items: [{ key, text }] }  → { ok, saved }      (one of the app's own stores, whole)
+//   POST /library/documents/get   { keys }                    → { ok, documents: { key: text } }
 //   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
 //   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
@@ -60,6 +62,8 @@ const POSTS = {
   "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
+  "/library/documents/put": (lib, b) => ({ saved: lib.putDocuments(list(b.items)) }),
+  "/library/documents/get": (lib, b) => ({ documents: lib.getDocuments(list(b.keys)) }),
   "/library/packages/put": (lib, b) => ({ saved: lib.putPackages({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),

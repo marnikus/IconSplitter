@@ -54,11 +54,32 @@ packages: each one's record, SVG and EPS (a sheet's `sheet.json` too), 25 per
 request, with a counted bar (RULE 28) and the result beside the button. A
 package with no SVG is left out and counted.
 
+## Exports follow by themselves (2026-12-18)
+
+`src/library/exportsync.ts` `followExports(root, exportDirs)`: in Database mode,
+after **SVG to upload** commits a package (`upload/exportactions.ts`
+`applyExportResult`) and after the **SVG builder** exports artboards
+(`actions/sheetexport.ts` `exportSelected`), the exported item's package is
+saved — found by the Upload tab's own scan rules over ITS export folder only
+(`lib/narrowroot.ts`). The result goes to the app's log.
+
+## Upload history and site statuses (2026-12-18)
+
+`src/library/docsync.ts`, table `documents` (schema 4, journaled): the two
+stores the Upload tab keeps whole — `iconSplitter.stockUpload.batches.v1` and
+`iconSplitter.stockUpload.history.v1` — are mirrored under their own keys.
+A change is sent after 500 ms, only when its text differs from what was last
+sent (fingerprints in `iconSplitter.library.docSync.v1`). At start, and when
+the switch turns to Database, the database's copy is taken **only while this
+browser's copy is unchanged since the last send, or holds nothing**; history
+made here since then is sent up instead — never thrown away. `adopt…` in each
+store parses like any read (RULE 13). `POST /library/documents/{put,get}`
+accepts only the app's own store keys and valid JSON.
+
 ## Not done yet
 
-- An export made while on Database is not written to the database by itself —
-  import again after exporting (on Folders).
-- Upload history and site statuses still live in the browser's own stores.
+- Two browsers that both made history since their last send: the one that
+  syncs later wins that store (no merge of the two lists).
 - Location / full paths have no meaning for a database package.
 - The JPG rendering needs a real browser canvas: the tests inject the canvas
   and check the size, quality and call; the drawn pixels are not tested.
@@ -69,4 +90,6 @@ package with no SVG is left out and counted.
 revert), `library_package_root.test.ts` (the tab's scan over the tree, lazy
 files, JPG rendered once, writes saved, `.tmp`, sheets),
 `stockupload_database_mode.test.tsx` (import from a folder, the tab on
-Database, the JPG target).
+Database, the JPG target), `bridge_library_documents.test.ts`,
+`library_export_doc_sync.test.ts` (an export followed; history sent, taken,
+never overwritten by an empty or newer-local store).

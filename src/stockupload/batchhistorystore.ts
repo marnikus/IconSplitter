@@ -55,6 +55,13 @@ export function replaceStockUploadBatches(batches: readonly StockUploadBatch[]):
   persist(batches.map(parseStockUploadBatch).filter((batch): batch is StockUploadBatch => batch !== null));
 }
 
+/** The whole history from its saved text (the library database's copy, 2026-12-18): parsed like any read, then everyone is told. */
+export function adoptStockUploadBatches(text: string): void {
+  writeKey(STOCK_UPLOAD_BATCH_HISTORY_KEY, text);
+  current = parseBatches(text);
+  notify();
+}
+
 export function subscribeStockUploadBatches(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

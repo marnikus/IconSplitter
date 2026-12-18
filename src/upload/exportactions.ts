@@ -31,6 +31,7 @@ import { noteOfRecord } from "./rowmodel";
 import type { Latest, UploadMetaState, UploadRow } from "./types";
 import type { UploadRunUpdate } from "./statemodel";
 import type { UploadActions, UploadCtx } from "./actions";
+import { followItemExport } from "../library/exportsync";
 
 /** The export hooks' share of the action surface (composition stays typed). */
 type ExportSlice = Pick<UploadActions, "exportRows" | "exportRow" | "cancelExport" | "openLocation">;
@@ -273,6 +274,7 @@ function applyExportResult(latest: Latest, id: string, row: UploadRow, result: E
     stale: committed ? false : row.stale,
   };
   c.dispatch({ type: "run", id, run });
+  if (committed) followItemExport(c.refs.root.current as DirHandleLike | null, row.source.dirPath); // Database mode: the package is saved to the library database
   rememberJob(id, result.status);
   const ref: IconRef = { id: row.source.id, base: row.source.base };
   log(exportedSpec({ ...ref, status: result.status, note: joined(exportOutcomeNote({ status: result.status, error: run.error ?? "", notes: result.notes }), named) }));
