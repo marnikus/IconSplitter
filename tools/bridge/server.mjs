@@ -43,6 +43,7 @@ import {
 } from "./aichat/routes.mjs";
 import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
+import { defaultLibraryFile, handleLibrary } from "./library/routes.mjs";
 import { handleOpenFolder } from "./openfolder.mjs";
 import { handleFindFolder } from "./findfolder.mjs";
 
@@ -120,6 +121,8 @@ const config = {
   buildCmd: typeof args["build-cmd"] === "string" ? args["build-cmd"] : (process.env.BRIDGE_BUILD_CMD ?? "npm run build"),
   buildCwd: typeof args["build-cwd"] === "string" ? path.resolve(args["build-cwd"]) : REPO_ROOT,
   restarts: Math.max(0, Number(process.env.BRIDGE_RESTARTS ?? 0) || 0),
+  // The library database (2026-12-18, library/db.mjs): one SQLite file on this machine, outside the browser.
+  library: path.resolve(typeof args.library === "string" ? args.library : (process.env.ICONSPLITTER_LIBRARY ?? defaultLibraryFile())),
 };
 
 let queue = Promise.resolve(); // one conversion at a time; the batch is sequential anyway
@@ -275,6 +278,7 @@ async function route(req, res, port) {
   if (req.method === "GET" && url === "/aichat/progress") return handleAichatProgress(req, res, json);
   if (req.method === "POST" && url === "/aichat/cancel") return handleAichatCancel(req, res, readBody, json);
   if (req.method === "POST" && url === "/aichat/close") return handleAichatClose(req, res, readBody, json);
+  if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, file: config.library });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);
   if (req.method === "GET") return serveDist(url, res);

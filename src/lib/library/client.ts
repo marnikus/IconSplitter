@@ -1,0 +1,65 @@
+// library/client.ts — the app's side of the library database (2026-12-18,
+// docs/current/sor/library-db.md). The database is one SQLite file owned by the
+// local helper (tools/bridge/library); the app only talks HTTP to it. Nothing
+// here throws: a helper that is down, too old or without a database is an
+// answer with a reason, and the app stays on the folder method.
+import { DEFAULT_HELPER_URL, HELPER_FIX_HINT, helperBase } from "../helperurl";
+import { isRecord } from "../isrecord";
+
+export interface LibraryCounts { icons: number; templates: number; artboards: number; usage: number }
+export interface LibraryStatus { available: boolean; path?: string; counts?: LibraryCounts; reason?: string }
+
+/** One approved icon as the database keeps it. */
+export interface LibraryIcon {
+  id: string; name: string; label: string; style: string; category: string;
+  svg: string; fingerprint: string; version: number;
+  title: string; description: string; tags: string[];
+  /** The whole pair file, export record and similarity index — nothing of the JSON files is lost. */
+  pair: unknown; exportRecord: unknown; index: unknown;
+  usage: Array<{ artboardId: string; at: string }>;
+  sourceRoot: string; sourcePath: string; approvedAt: string;
+}
+
+/** A listed icon: everything but the SVG code and the documents. */
+export type LibraryIconSummary = Omit<LibraryIcon, "svg" | "pair" | "exportRecord" | "index" | "usage"> & {
+  svgBytes: number; updatedAt: string; exported: boolean; usedIn: string[];
+};
+
+export interface LibrarySheet { id: string; name: string; folder: string | null; json: unknown }
+export interface LibraryArtboard extends LibrarySheet { templateId: string; exportedAt: string | null; uploadName: string | null }
+
+export type LibraryAnswer<T> = { ok: true; value: T } | { ok: false; reason: string };
+
+const DOWN = `the helper is not running — ${HELPER_FIX_HINT}`;
+const OLD = "this helper is an older one without the library database — restart it (run_ftp_bridge.bat)";
+
+async function ask<T>(route: string, body: unknown, base?: string): Promise<LibraryAnswer<T>> {
+  let res: Response;
+  try {
+    res = await fetch(`${helperBase(base ?? DEFAULT_HELPER_URL)}${route}`, body === undefined ? undefined
+      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    return { ok: false, reason: DOWN };
+  }
+  const out: unknown = await res.json().catch(() => null);
+  if (res.status === 404) return { ok: false, reason: OLD };
+  if (!res.ok || !isRecord(out)) return { ok: false, reason: isRecord(out) && typeof out.reason === "string" ? out.reason : `the helper answered HTTP ${res.status}` };
+  const { ok: _ok, ...value } = out;
+  return { ok: true, value: value as T };
+}
+
+/** Whether a database can be used now, and what it holds. */
+export async function libraryStatus(base?: string): Promise<LibraryStatus> {
+  const got = await ask<LibraryStatus>("/library/status", undefined, base);
+  if (!got.ok) return { available: false, reason: got.reason };
+  const s = got.value;
+  return s.available === true ? { available: true, path: s.path, counts: s.counts } : { available: false, reason: s.reason ?? "the helper has no library database" };
+}
+
+export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
+export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", {}, base);
+export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
+export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
+export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);
+export const putArtboards = (items: readonly LibraryArtboard[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/artboards/put", { items, remove }, base);
+export const listArtboards = (base?: string) => ask<{ artboards: LibraryArtboard[] }>("/library/artboards/list", {}, base);

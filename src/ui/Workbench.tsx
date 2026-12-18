@@ -21,6 +21,7 @@ import RebuildToast, { useRebuildWatch } from "./rebuildwatch";
 import { armCompletionSound } from "./completionSound";
 import ScrollTopButton from "./ScrollTopButton";
 import ActivityBars from "./ActivityBars";
+import LibraryModeSwitch from "./LibraryModeSwitch";
 import LazyPreviewsToggle from "./LazyPreviewsToggle";
 import { useScrollMemory } from "./scrollmemory";
 
@@ -79,6 +80,7 @@ function Nav({ tab }: { tab: AppState["tab"] }) {
       <div className="flex w-full flex-wrap items-center gap-3">
         <TabBar tab={tab} />
         <div className="ml-auto flex items-center gap-3">
+          <LibraryModeSwitch />
           <LazyPreviewsToggle />
           <HistoryBar />
         </div>

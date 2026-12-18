@@ -16,6 +16,7 @@ const MANY = /for await|Promise\.all\(|for \(const|\.map\(/;
 const SHOWN: Record<string, string> = {
   "actions/artboardmeta.ts": "busy text “Preparing the exact requests…” → the builder's activity bar; the requests themselves: the metadata job bar",
   "actions/artboardrename.ts": "one artboard's metadata per item of the Rename-for-upload job bar (ui/UploadRenameProgress)",
+  "actions/libraryimport.ts": "FileLoad “Importing approved icons into the database · N of M”",
   "actions/register.ts": "FileLoad “Reading template and artboard folders · N of M”",
   "actions/sheetsync.ts": "FileLoad “Checking the sheets' JSON files · N of M”; the trash clean-up: FileLoad",
   "actions/templatefolder.ts": "lists ONE folder's names for a free name — a single listing, not a multi-file read",
