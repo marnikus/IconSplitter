@@ -76,6 +76,21 @@ made here since then is sent up instead — never thrown away. `adopt…` in eac
 store parses like any read (RULE 13). `POST /library/documents/{put,get}`
 accepts only the app's own store keys and valid JSON.
 
+<a id="history-window"></a>
+
+## The history window (2026-12-18)
+
+`src/ui/LibraryHistoryDialog.tsx`, opened by **🕘 History** beside the switch
+(`library-history-open`, Database mode only): the journal's lines, newest
+first (`library-change-row-<seq>`: when, kind, the item's own name, added /
+changed / removed), each with **↩ Revert** (`library-change-revert-<seq>`),
+which puts that one item back to how it was before that change. The revert is a
+new line (it can be reverted), the list reloads, a note says what was put back
+(`library-history-note`), and the open tabs are told (`announceLibraryChanged`:
+the builder and the Upload tab reload; the upload records are taken again). A
+refusal is said. The list's names come from the journal (`json_extract` of the
+item's label / name / stem). Test: `library_history_dialog.test.tsx`.
+
 ## Not done yet
 
 - Two browsers that both made history since their last send: the one that

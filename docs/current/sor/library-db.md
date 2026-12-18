@@ -90,7 +90,7 @@ that was written."* Two layers, each tested:
    writers, so the revert is journaled too (revert of a revert = redo) and
    usage follows by itself. A save that changes nothing leaves no entry; the
    newest 2 000 entries are kept. It works after a restart and without the app's
-   timeline. No screen lists it yet.
+   timeline. Its screen: [history window](library-db-packages.md#history-window).
 
 Tests: `bridge_library_journal.test.ts`, `svg_builder_database_undo.test.tsx`.
 

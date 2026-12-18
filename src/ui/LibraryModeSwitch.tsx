@@ -11,6 +11,7 @@ import { loadBridgeConfig } from "../upload/configstore";
 import { setLibraryMode, useLibraryMode } from "../state/librarymode";
 import { useLibraryApprovalSync } from "../library/approvalsync";
 import { useLibraryDocSync } from "../library/docsync";
+import LibraryHistoryDialog from "./LibraryHistoryDialog";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
@@ -38,6 +39,7 @@ export default function LibraryModeSwitch() {
   // a remembered Database choice is only kept while the database still answers
   useEffect(() => { if (mode === "database") void toDatabase(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toFolders = () => { setLibraryMode("folder"); setNote(null); };
+  const [history, setHistory] = useState(false);
   return (
     <div className="library-mode" role="group" aria-label="Where the library lives" data-testid="library-mode" data-mode={mode}>
       <button type="button" className={`svg-btn tiny${mode === "folder" ? " primary" : ""}`} data-testid="library-mode-folder" aria-pressed={mode === "folder"}
@@ -45,6 +47,9 @@ export default function LibraryModeSwitch() {
       <button type="button" className={`svg-btn tiny${mode === "database" ? " primary" : ""}`} data-testid="library-mode-database" aria-pressed={mode === "database"}
         title="Approved icons, templates and artboards are kept in one database file on this computer, owned by the local helper — no folder has to be re-opened"
         onClick={() => { void toDatabase(); }}>🗄 Database</button>
+      {mode === "database" && <button type="button" className="svg-btn tiny library-history-open" data-testid="library-history-open"
+        title="Every change saved to the database, newest first — with Revert to put one item back to how it was" onClick={() => setHistory(true)}>🕘 History</button>}
+      {history && <LibraryHistoryDialog onClose={() => setHistory(false)} />}
       {note !== null && <span className={`library-mode-note${note.err ? " is-error" : ""}`} data-testid="library-mode-note" role="status" title={note.path}>{note.text}</span>}
     </div>
   );

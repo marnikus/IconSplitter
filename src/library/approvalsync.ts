@@ -34,6 +34,11 @@ export function onLibraryChanged(fn: () => void): () => void {
   return () => { listeners.delete(fn); };
 }
 
+/** The database's content changed some other way (a revert in the history window): the same listeners are told. */
+export function announceLibraryChanged(): void {
+  for (const fn of [...listeners]) fn();
+}
+
 const dirOf = (path: string): string => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
 async function docAt(root: DirHandleLike, path: string): Promise<unknown> {

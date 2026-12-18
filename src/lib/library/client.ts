@@ -68,6 +68,10 @@ export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>
 export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
+/** One line of the database's journal: which item, what happened, when. */
+export interface LibraryChange { seq: number; at: string; kind: string; id: string; name: string; op: "added" | "changed" | "removed" }
+export const listChanges = (limit = 200, base?: string) => ask<{ changes: LibraryChange[] }>("/library/changes/list", { limit }, base);
+export const revertChange = (seq: number, base?: string) => ask<{ kind: string; id: string }>("/library/changes/revert", { seq }, base);
 export const putDocuments = (items: ReadonlyArray<{ key: string; text: string }>, base?: string) => ask<{ saved: number }>("/library/documents/put", { items }, base);
 export const getDocuments = (keys: readonly string[], base?: string) => ask<{ documents: Record<string, string> }>("/library/documents/get", { keys }, base);
 export const putPackages = (items: readonly LibraryPackage[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/packages/put", { items, remove }, base);

@@ -1754,6 +1754,17 @@
 .library-mode .svg-btn:nth-child(2) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .library-mode-note { margin-left: 8px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 11px; }
 .library-mode-note.is-error { color: var(--v2-red); }
+/* The database history window (2026-12-18, ui/LibraryHistoryDialog). */
+.library-history-open { margin-left: 6px; }
+.library-history { width: min(860px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px; }
+.library-history-help { margin: 0; color: var(--v2-muted); font-size: 12px; line-height: 1.5; }
+.library-history-note { margin: 0; max-width: none; white-space: normal; }
+.library-history-list { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 4px; }
+.library-change { display: grid; grid-template-columns: 170px 130px minmax(0, 1fr) 80px auto; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--v2-line); border-radius: 6px; background: var(--v2-surface-2); font-size: 12px; }
+.library-change-when, .library-change-kind { color: var(--v2-muted); }
+.library-change-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.library-change-op.is-added { color: #3CC2AF; }
+.library-change-op.is-removed { color: var(--v2-red); }
 .stock-history-thumb { width: 24px; height: 24px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--v2-line); border-radius: 3px; padding: 0; background: #080c16; color: var(--v2-muted-2); cursor: zoom-in; font-size: 7px; }
 .stock-history-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .stock-history-hover-preview { position: fixed; z-index: 23; max-width: min(240px, 70vw); max-height: 200px; padding: 5px; border: 1px solid var(--v2-line-strong); border-radius: 5px; background: #080c16; box-shadow: 0 8px 28px #000a; pointer-events: none; }

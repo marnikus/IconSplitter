@@ -30,6 +30,7 @@ import { loadScanSnapshot } from "./scansnapshot";
 import { libraryMode, useLibraryMode } from "../state/librarymode";
 import { openPackageRoot } from "../library/packagestore";
 import { isPackageRoot } from "../library/packageroot";
+import { onLibraryChanged } from "../library/approvalsync";
 import { bootTabRoot } from "../state/tabroot";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
 import {
@@ -102,7 +103,8 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
   useEffect(() => {
     let alive = true;
     // Database mode (2026-12-18, library/packagestore.ts): the packages come from the database — no folder is restored or read
-    if (mode === "database") { runScan(false); return undefined; }
+    // …and they are listed again when the database changes elsewhere (a revert in the history window)
+    if (mode === "database") { runScan(false); return onLibraryChanged(() => { runScan(false); }); }
     if (isPackageRoot(r.root.current)) { r.root.current = null; dispatch({ type: "patch", patch: { rootName: "", discovery: null } }); }
     // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
     void bootTabRoot("stock", {

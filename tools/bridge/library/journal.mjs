@@ -48,8 +48,10 @@ export function createJournal(db) {
     },
     list({ limit = 200 } = {}) {
       const n = Math.max(1, Math.min(Number.isInteger(limit) ? limit : 200, JOURNAL_KEEP * 2));
-      return db.prepare("SELECT seq, at, kind, id, before_json IS NULL AS no_before, after_json IS NULL AS no_after FROM changes ORDER BY seq DESC LIMIT ?").all(n)
-        .map((r) => ({ seq: r.seq, at: r.at, kind: r.kind, id: r.id, op: opOf(r.no_before === 1 ? null : 1, r.no_after === 1 ? null : 1) }));
+      // the item's own name for the history window: an icon's label, a template's / artboard's name, a package's file stem
+      const named = "coalesce(json_extract(coalesce(after_json, before_json), '$.label'), json_extract(coalesce(after_json, before_json), '$.name'), json_extract(coalesce(after_json, before_json), '$.stem'), '')";
+      return db.prepare(`SELECT seq, at, kind, id, ${named} AS name, before_json IS NULL AS no_before, after_json IS NULL AS no_after FROM changes ORDER BY seq DESC LIMIT ?`).all(n)
+        .map((r) => ({ seq: r.seq, at: r.at, kind: r.kind, id: r.id, name: typeof r.name === "string" ? r.name : "", op: opOf(r.no_before === 1 ? null : 1, r.no_after === 1 ? null : 1) }));
     },
     /** The entry's kind, id and "before" (parsed), or null when it is not kept (any more). */
     entry(seq) {

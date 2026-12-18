@@ -49,6 +49,7 @@ describe("the journal", () => {
     l.putTemplates({ items: [], remove: ["tpl-1", "never-there"] });
     expect(ops(l)).toEqual(["template:tpl-1:removed", "template:tpl-1:changed", "template:tpl-1:added"]);
     expect(l.listChanges({ limit: 1 })).toHaveLength(1);
+    expect(l.listChanges().map((c: { name: string }) => c.name)).toEqual(["T2", "T2", "T1"]); // each line names its item
   });
 
   it("reverting puts the 'before' back — a removal, a change and an addition — and a revert can itself be reverted", async () => {
