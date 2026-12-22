@@ -6,6 +6,8 @@ import type { UploadFormatKey } from "./types";
 
 const FORMATS: readonly UploadFormatKey[] = ["raster", "svg", "eps", "zip"];
 const SAFE_ID = /^[\w.-]{1,160}$/;
+/** An icon's id is its base name, with `~<style>` for a registered style (svgstyles.ts); it is only a key here, never a path. */
+const ITEM_ID = /^[^\p{Cc}]{1,400}$/u;
 
 export interface StockUploadHistoryFile {
   itemId: string;
@@ -43,7 +45,7 @@ export function fullStockFilePath(rootPath: string, relPath: string | null): str
 type FileHeader = Record<string, unknown> & { itemId: string; fileName: string; format: UploadFormatKey };
 
 function validFileIdentity(raw: unknown): raw is FileHeader {
-  return isRecord(raw) && typeof raw.itemId === "string" && SAFE_ID.test(raw.itemId)
+  return isRecord(raw) && typeof raw.itemId === "string" && ITEM_ID.test(raw.itemId)
     && typeof raw.fileName === "string" && raw.fileName.length > 0 && raw.fileName.length <= 255
     && typeof raw.format === "string" && FORMATS.includes(raw.format as UploadFormatKey);
 }

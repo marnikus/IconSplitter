@@ -55,6 +55,17 @@ describe("per-stock upload batch history", () => {
     }] })).toBeNull();
   });
 
+  it("keeps a run that holds an icon of a registered style, whose id is `<row>~<style>` (2026-12-22)", () => {
+    const file = batch("styled").files[0];
+    const styled = { ...batch("styled"), uploadedCount: 2, files: [file, { ...file, itemId: "moon 1~colored_wiggle" }] };
+    appendStockUploadBatch(styled);
+    expect(batchesForStock("shutterstock").map((b) => b.files.map((f) => f.itemId))).toEqual([["icon-1", "moon 1~colored_wiggle"]]);
+    expect(loadStockUploadBatches()).toHaveLength(1);
+    for (const itemId of ["", "a\nb", "x".repeat(401), 7]) {
+      expect(parseStockUploadBatch({ ...batch("bad-id"), files: [{ ...file, itemId }] })).toBeNull();
+    }
+  });
+
   it("persists an optional note while remaining compatible with older history rows", () => {
     const noted = parseStockUploadBatch({ ...batch("noted"), note: "Autumn catalog refresh" });
     expect(noted).toMatchObject({ id: "noted", note: "Autumn catalog refresh" });
