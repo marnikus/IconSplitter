@@ -46,6 +46,21 @@ not restored; every scan opens the package list fresh (`openPackageRoot`). The
 switch back to Folders lets the tree go and restores the folder as always. A
 database that does not answer is said in the tab's toast.
 
+## A folder opened while on Database (2026-12-22)
+
+User: *"it not let me use folders."* The tab's scan replaced a picked folder by
+the database's list at once. Now a folder the user opens is worked from:
+`performChooseRoot` keeps the pick, then `workFromFolder` (`state/librarymode.ts`)
+turns the switch to Folders and says so beside it (`library-mode-note`). The mode
+change does not restore an earlier remembered folder over the pick, and a
+database answer that arrives late is dropped. A cancelled picker changes nothing.
+The SVG builder does the same **only when the database has no icons**; with
+icons, its folder stays the export target.
+
+In Database mode the folder row is replaced by `ui/DatabaseRow.tsx`
+(`stock-database-row`): the database's own file, and — when it is empty — how to
+go on. ＋ Add folder and FOLDERS ▾ are not offered there.
+
 ## Getting packages in
 
 `src/stockupload/StockPackagesImport.tsx` — **🗄 Import packages to database**

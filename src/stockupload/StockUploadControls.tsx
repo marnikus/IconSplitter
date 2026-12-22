@@ -5,6 +5,8 @@
 import StockPackagesImport from "./StockPackagesImport";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
+import DatabaseRow from "../ui/DatabaseRow";
+import { isPackageRoot } from "../library/packageroot";
 import StockFtpPanel from "./StockFtpPanel";
 import type { StockListFilter, StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
@@ -41,11 +43,12 @@ export default function StockUploadControls({ g }: { g: StockUploadApi }) {
 function SourceBar({ g }: { g: StockUploadApi }) {
   const disc = g.model.discovery;
   const total = g.items.length;
+  const root = g.rootRef.current, database = isPackageRoot(root);
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} root={g.rootRef.current} />
+          <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} root={database ? null : root} />
           {g.model.rootName !== "" && <RescanButton root={g.rootRef.current} busy={g.model.busy} signal={disc} onClick={g.rescan} testid="stock-rescan" />}
           <span className="svg-recursive" data-testid="stock-scope-copy">
             Exported packages only (`export/` + `export.json`) · {total} items
@@ -58,7 +61,7 @@ function SourceBar({ g }: { g: StockUploadApi }) {
           <span className="svg-chip approved" data-testid="stock-count-visible"><strong>{g.visible.length}</strong>shown</span>
         </div>
       </div>
-      <FolderPathRow root={g.rootRef.current} testid="stock-folder-path" />
+      {database ? <DatabaseRow root={root} items={total} testid="stock-database-row" /> : <FolderPathRow root={root} testid="stock-folder-path" />}
     </>
   );
 }

@@ -8,13 +8,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
-import { setLibraryMode, useLibraryMode } from "../state/librarymode";
+import { libraryModeReason, setLibraryMode, useLibraryMode } from "../state/librarymode";
 import { useLibraryApprovalSync } from "../library/approvalsync";
 import { useLibraryDocSync } from "../library/docsync";
 import LibraryHistoryDialog from "./LibraryHistoryDialog";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
+  if (c !== undefined && c.icons + c.templates + c.artboards + (c.packages ?? 0) === 0) return "The database is empty — open a folder to work from it, or import into the database first";
   // stage 4 (docs/current/sor/library-db.md): the SVG builder and the Upload tab work from the database; the other tabs still read folders
   return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — SVG builder and Upload read it; other tabs still read folders`;
 };
@@ -26,11 +27,21 @@ async function checkDatabase(): Promise<{ ok: boolean; note: string; path: strin
   return { ok: true, note: holds(s), path: s.path ?? "" };
 }
 
+interface Note { text: string; err: boolean; path: string }
+
+/** `moved`: the app went to Folders by itself (a folder was opened) — that is said, and what the database held no longer is. */
+function ModeNote({ note, moved }: { note: Note | null; moved: string }) {
+  const shown = moved !== "" ? { text: moved, err: false, path: "" } : note;
+  if (shown === null) return null;
+  return <span className={`library-mode-note${shown.err ? " is-error" : ""}`} data-testid="library-mode-note" role="status"
+    title={shown.path === "" ? shown.text : shown.path}>{shown.text}</span>;
+}
+
 export default function LibraryModeSwitch() {
   const mode = useLibraryMode();
   useLibraryDocSync(); // …and the upload history and site statuses are kept in step with it
   useLibraryApprovalSync(); // mounted once with the switch: in Database mode an approval (or its Undo) is followed into the database
-  const [note, setNote] = useState<{ text: string; err: boolean; path: string } | null>(null);
+  const [note, setNote] = useState<Note | null>(null);
   const toDatabase = useCallback(async () => {
     const got = await checkDatabase();
     if (got.ok) setLibraryMode("database");
@@ -50,7 +61,7 @@ export default function LibraryModeSwitch() {
       {mode === "database" && <button type="button" className="svg-btn tiny library-history-open" data-testid="library-history-open"
         title="Every change saved to the database, newest first — with Revert to put one item back to how it was" onClick={() => setHistory(true)}>🕘 History</button>}
       {history && <LibraryHistoryDialog onClose={() => setHistory(false)} />}
-      {note !== null && <span className={`library-mode-note${note.err ? " is-error" : ""}`} data-testid="library-mode-note" role="status" title={note.path}>{note.text}</span>}
+      <ModeNote note={note} moved={mode === "folder" ? libraryModeReason() : ""} />
     </div>
   );
 }

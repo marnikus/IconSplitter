@@ -12,11 +12,12 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
-import { setLibraryMode } from "../src/state/librarymode";
+import { libraryMode, setLibraryMode } from "../src/state/librarymode";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
+import { FakeDir } from "./helpers/fakefs";
 import { settle, waitUntil } from "./helpers/quiet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -37,6 +38,7 @@ const rowOf = (id: string) => ({
 type Call = { path: string; body: Record<string, unknown> };
 let calls: Call[] = [];
 let dbTemplates: unknown[] = [];
+let dbIds: string[] = IDS;
 function helper(): void {
   calls = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -45,8 +47,8 @@ function helper(): void {
     const body = init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown>;
     calls.push({ path: at, body });
     const answers: Record<string, unknown> = {
-      "/library/status": { ok: true, available: true, path: "x.sqlite", schema: 2, counts: { icons: 3, templates: dbTemplates.length, artboards: 0, usage: 0 } },
-      "/library/icons/list": { ok: true, icons: IDS.map(rowOf) },
+      "/library/status": { ok: true, available: true, path: "x.sqlite", schema: 2, counts: { icons: dbIds.length, templates: dbTemplates.length, artboards: 0, usage: 0 } },
+      "/library/icons/list": { ok: true, icons: dbIds.map(rowOf) },
       "/library/icons/indexes": { ok: true, indexes: {} },
       "/library/icons/svg": { ok: true, svgs: Object.fromEntries(((body.ids as string[] | undefined) ?? []).map((id) => [id, SVG])) },
       "/library/templates/list": { ok: true, templates: dbTemplates },
@@ -76,7 +78,7 @@ async function start(): Promise<void> {
   await click("tab-svg-builder");
 }
 
-beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; helper(); });
+beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; dbIds = IDS; helper(); });
 afterEach(() => {
   act(() => ui.unmount());
   host.remove();
@@ -125,5 +127,27 @@ describe("the SVG builder on Database", () => {
     await waitUntil(() => text("builder-library-count") === "3", "Database: the icons are listed");
     await click("library-mode-folder");
     await waitUntil(() => text("builder-library-count") === "0", "Folders: the database's icons are gone");
+  });
+
+  // 2026-12-22, user: "it not let me use folders"
+  it("Open folder with an EMPTY database works from the folder; with icons in it, the folder is only for exports", async () => {
+    const picks = () => { (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => new FakeDir("my_folder"); };
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => text("builder-library-count") === "3", "the database's icons are listed");
+    picks();
+    await click("builder-open-folder");
+    await settle(300);
+    expect(libraryMode()).toBe("database");
+    expect(text("builder-library-count")).toBe("3");
+    act(() => ui.unmount());
+    host.remove();
+    dbIds = [];
+    await start();
+    await waitUntil(() => /no icons yet/.test(text("builder-toast")), "the empty database is said");
+    picks();
+    await click("builder-open-folder");
+    await waitUntil(() => libraryMode() === "folder", "the app works from the folder");
+    expect(text("library-mode-note")).toMatch(/Folders/);
   });
 });

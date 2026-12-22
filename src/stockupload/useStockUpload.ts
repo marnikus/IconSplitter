@@ -106,6 +106,7 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
     // …and they are listed again when the database changes elsewhere (a revert in the history window)
     if (mode === "database") { runScan(false); return onLibraryChanged(() => { runScan(false); }); }
     if (isPackageRoot(r.root.current)) { r.root.current = null; dispatch({ type: "patch", patch: { rootName: "", discovery: null } }); }
+    if (r.root.current !== null) return undefined; // back on Folders because a folder was just opened: that one stays (2026-12-22)
     // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
     void bootTabRoot("stock", {
       show: (root) => {
@@ -138,6 +139,7 @@ function useBootEffects(r: StockRefs, presets: StockPresetState["presets"], disp
 /** Database mode: the database's packages as the tab's folder, read fresh for every scan; null (said) when the database does not answer. */
 async function databaseRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, say: (m: string, err?: boolean) => void): Promise<DirHandleLike | null> {
   const got = await openPackageRoot();
+  if (libraryMode() !== "database") return null; // a folder was opened meanwhile — a late answer never replaces it (2026-12-22)
   if (!got.ok) { say(`Database not available — ${got.reason}. Switch to 📁 Folders to work from a folder.`, true); return null; }
   r.root.current = got.root;
   dispatch({ type: "patch", patch: { rootName: got.root.name } });

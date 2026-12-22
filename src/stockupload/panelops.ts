@@ -26,6 +26,8 @@ import { ALL_STOCK_FILTER, initialMetaDraft, type StockListFilter, type StockMet
 import { log } from "../log/logstore";
 import { executeStockUploadBatch, type UploadBatchSummary, type UploadProgressStep } from "./runupload";
 import { rememberTabRoot, rescanTabRoot } from "../state/tabroot";
+import { isPackageRoot } from "../library/packageroot";
+import { libraryMode, workFromFolder } from "../state/librarymode";
 import { summarizeUploadRun } from "./uploadsummary";
 
 export interface OpsCtx {
@@ -66,10 +68,12 @@ export interface StockPanelOps {
 
 async function performChooseRoot(c: OpsCtx): Promise<void> {
   const picked = await pickFolderFor((h) => {
+    const fromDatabase = libraryMode() === "database";
     c.r.root.current = h;
     c.r.scan.scanKey.current = null;
-    c.dispatch({ type: "patch", patch: { rootName: h.name } });
+    c.dispatch({ type: "patch", patch: { rootName: h.name, ...(fromDatabase ? { discovery: null } : {}) } }); // the database's list is not this folder's
     void rememberTabRoot("stock", h);
+    workFromFolder(h.name); // after the root is set: the mode change must find the picked folder, not restore an earlier one
   });
   if (!picked) { c.say("Folder picking needs Chrome or Edge — or was cancelled", true); return; }
   c.runScan(true);
@@ -269,6 +273,7 @@ export function useStockPanelOps(ctx: OpsCtx): StockPanelOps {
     chooseRoot: () => { void performChooseRoot(ref.current); },
     rescan: () => {
       const c = ref.current;
+      if (isPackageRoot(c.r.root.current)) { c.r.scan.scanKey.current = null; c.runScan(true); return; } // the database has no folder path to find
       void retryCapture(c.r.root.current).then((cap) => { if (cap) c.say(cap); }).catch(() => undefined);
       // the click is the one moment the browser may be asked to re-open a restored folder
       void rescanTabRoot(c.r.root.current, c.say, () => { c.r.scan.scanKey.current = null; c.runScan(true); });

@@ -78,7 +78,7 @@ export async function loadFromLibrary(get: Get): Promise<void> {
 }
 
 /** Back on Folders: the database's library goes; the opened folder is scanned as always. */
-function leaveLibrary(ctx: BuilderActionContext): void {
+export function leaveLibrary(ctx: BuilderActionContext): void {
   if (ctx.model.libraryRepo === null) return;
   ctx.dispatch({ libraryRepo: null, discovery: null, svgTexts: {} });
   ctx.scanRefs.scanKey.current = null;

@@ -17,7 +17,7 @@ import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
 import { renderPackageJpeg } from "../src/library/packagejpeg";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
-import { setLibraryMode } from "../src/state/librarymode";
+import { libraryMode, setLibraryMode } from "../src/state/librarymode";
 import StockUploadPanel from "../src/stockupload/StockUploadPanel";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -80,6 +80,7 @@ function helper(): void {
     const body = init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown>;
     calls.push({ path: at, body });
     const answers: Record<string, unknown> = {
+      "/library/status": { ok: true, available: true, path: "C:\\Users\\me\\IconSplitter\\library.sqlite", schema: 4, counts: { icons: 0, templates: 0, artboards: 0, usage: 0, packages: dbPackages.length } },
       "/library/packages/list": { ok: true, packages: dbPackages },
       "/library/packages/files": { ok: true, files: { svg: SVG, epsBase64: btoa(EPS) } },
       "/library/packages/put": { ok: true, saved: Array.isArray(body.items) ? body.items.length : 0 },
@@ -146,6 +147,63 @@ describe("Upload tab — on Database", () => {
     setLibraryMode("database");
     act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
     await waitUntil(() => /Database not available/.test(text("stock-toast")), "the reason is said");
+  });
+});
+
+// 2026-12-22, user: "it not let me use folders" — with the switch on Database (an empty one), a folder opened in the
+// tab was replaced by the database's list at once.
+describe("Upload tab — Open folder while on Database", () => {
+  const picks = (dir: FakeDir) => { (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => dir; };
+  const start = () => { act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); }); };
+
+  it("works from the picked folder: the app goes to Folders and lists its packages, not an earlier remembered folder's", async () => {
+    stored.set("__stock_upload__", { source: new FakeDir("old_folder") });
+    setLibraryMode("database");
+    start();
+    await waitUntil(() => q("stock-database-row") !== null, "the empty database is shown");
+    picks(workspace());
+    await click("stock-open-folder");
+    await waitUntil(() => q("stock-row-item-1") !== null, "the picked folder's packages are listed");
+    await settle(300);
+    expect(libraryMode()).toBe("folder");
+    expect(text("stock-count-items")).toContain("2");
+    expect(text("stock-folder-path")).toContain("stock_ws");
+    expect(q("stock-import-library")).not.toBeNull(); // …and can be copied into the database from here
+  });
+
+  it("a cancelled picker changes nothing", async () => {
+    setLibraryMode("database");
+    start();
+    await waitUntil(() => q("stock-database-row") !== null, "the empty database is shown");
+    await click("stock-open-folder");
+    await settle(300);
+    expect(libraryMode()).toBe("database");
+  });
+
+  it("a database that answers late never replaces the folder opened meanwhile", async () => {
+    setLibraryMode("database");
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((r) => { answer = r; });
+    const quick = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (String(url).endsWith("/packages/list")) await late; return quick(url, init); }));
+    start();
+    picks(workspace());
+    await click("stock-pick-root-btn");
+    await waitUntil(() => q("stock-row-item-1") !== null, "the picked folder's packages are listed");
+    await act(async () => { answer(); });
+    await settle(300);
+    expect(q("stock-row-item-1")).not.toBeNull();
+    expect(text("stock-folder-path")).toContain("stock_ws");
+  });
+
+  it("the database is named by its file, an empty one says how to go on, and no folder is added to it", async () => {
+    setLibraryMode("database");
+    start();
+    await waitUntil(() => text("stock-database-row").includes("library.sqlite"), "the database's file is named");
+    expect(text("stock-database-row")).toMatch(/empty/i);
+    expect(text("stock-database-row")).toMatch(/Open folder/);
+    expect(q("stock-folder-path")).toBeNull();
+    expect(q("stock-open-folder-add")).toBeNull();
   });
 });
 
