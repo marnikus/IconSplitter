@@ -53,8 +53,12 @@ async function probeUploadHelpers(c: OpsCtx, targets: readonly StockFtpPreset[])
   return { failure: null, gettyMaxBytes: gettyWebRequestBytes(gettyWeb.maxBytes) };
 }
 
+/** A stock reached over the network: it needs the helper and a sign-in. A local batch stock is answered by the runner itself. */
+export const isNetworkStock = (stock: StockFtpPreset): boolean => stock.protocol !== "esp-batch";
+
 /** The helper's Getty byte cap, or why the run may not start at all. */
-export async function budgetFor(c: OpsCtx, targets: readonly StockFtpPreset[]): Promise<{ failure: string | null; gettyMaxBytes?: number }> {
+export async function budgetFor(c: OpsCtx, stocks: readonly StockFtpPreset[]): Promise<{ failure: string | null; gettyMaxBytes?: number }> {
+  const targets = stocks.filter(isNetworkStock);
   if (targets.length === 0) return { failure: null };
   const probe = await probeUploadHelpers(c, targets);
   return probe.failure !== null ? { failure: probe.failure } : { failure: null, gettyMaxBytes: probe.gettyMaxBytes };
@@ -69,7 +73,7 @@ export async function performConfirmUpload(
   const runId = crypto.randomUUID();
   const history = newUploadRunHistory(boundRootPathInfo(root).path);
   c.dispatch(startProgress(runId, uploadPlan.tasks.length));
-  const budget = await budgetFor(c, uploadPlan.targets.filter((t) => t.protocol !== "esp-batch"));
+  const budget = await budgetFor(c, uploadPlan.targets);
   if (budget.failure !== null) return abortStart(c, budget.failure);
   const controller = new AbortController();
   c.r.abort.current = controller;

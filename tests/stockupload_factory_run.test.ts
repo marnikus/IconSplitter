@@ -4,8 +4,8 @@
 // record — under ONE start, one progress bar and one Cancel. The helper is a stubbed fetch: nothing leaves the test.
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADOBE_STOCK_PRESET, DEFAULT_STOCK_STATE } from "../src/lib/stockupload/presets";
-import type { ExportedItem } from "../src/lib/stockupload/types";
+import { ADOBE_STOCK_PRESET, DEFAULT_STOCK_STATE, GETTY_IMAGES_PRESET } from "../src/lib/stockupload/presets";
+import type { ExportedItem, StockFtpPreset } from "../src/lib/stockupload/types";
 import { getRowBadgeState, resetRowBadges, setRowBadgeState } from "../src/upload/rowbadgestore";
 import { batchesForStock, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { planFactory, stockPool } from "../src/stockupload/factorydraw";
@@ -189,6 +189,24 @@ describe("▶ Run", () => {
     expect(sent).toHaveLength(6);
     expect(p.last()?.label).toMatch(/line 2: nothing was ready/);
     expect(batchesForStock("adobe-stock")).toHaveLength(2);
+  });
+
+  it("follows ⇪ Upload's own rules per protocol: an API key alone is a sign-in, a local batch stock is refused with its own reason", async () => {
+    const p = panel(), getty = GETTY_IMAGES_PRESET, one = { ...DAILY, stockId: getty.id, lines: [line(2, { kind: "single", style: "base" })] };
+    const planFor = (stock: StockFtpPreset) => {
+      const presetState = { ...DEFAULT_STOCK_STATE, presets: DEFAULT_STOCK_STATE.presets.map((x) => (x.id === stock.id ? stock : x)) };
+      return planFactory(one, stockPool(stock, { items: ITEMS, presetState, rowBadges: getRowBadgeState(), combine: false }));
+    };
+    await saveFtpCredentials(getty.id, { username: "", password: "", apiKey: "test-only" });
+    await runFactory(p.c, one, planFor(getty));
+    expect(p.said.at(-1)?.[0]).not.toMatch(/sign-in/);
+    expect(asked[0]).toBe("/health");
+    await resetFtpCredentialsForTests();
+    asked = [];
+    await runFactory(p.c, one, planFor({ ...getty, protocol: "esp-batch" }));
+    expect(asked).toEqual([]);
+    expect(p.said.at(-1)?.[0]).toMatch(/line 1: 0 of 2 \(.*local/i);
+    expect(p.said.at(-1)?.[0]).not.toMatch(/sign-in/);
   });
 
   it("does not start without a sign-in, without the helper, or with nothing ready — says why, and can run afterwards", async () => {

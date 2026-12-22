@@ -14,7 +14,7 @@ import { lineText, type UploadFactory } from "./factorymodel";
 import { newUploadRunHistory, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
 import { readFtpCredentials } from "./keystore";
 import { executeStockUploadBatch } from "./runupload";
-import { abortStart, budgetFor, depsFor, startProgress, type OpsCtx } from "./uploadops";
+import { abortStart, budgetFor, depsFor, isNetworkStock, startProgress, type OpsCtx } from "./uploadops";
 
 interface FactoryRun {
   c: OpsCtx;
@@ -97,7 +97,7 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): void {
 /** Why the stock cannot be reached now; checked once, before the first line. */
 async function startFailure(run: FactoryRun): Promise<string | null> {
   const { stock } = run.plan;
-  if (await readFtpCredentials(stock.id) === null) return `No saved sign-in for ${stock.name} — save it in the stock panel first`;
+  if (isNetworkStock(stock) && await readFtpCredentials(stock.id) === null) return `No saved sign-in for ${stock.name} — save it in the stock panel first`;
   const budget = await budgetFor(run.c, [stock]);
   run.gettyMaxBytes = budget.gettyMaxBytes;
   return budget.failure;
