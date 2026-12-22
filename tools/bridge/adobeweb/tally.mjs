@@ -6,7 +6,6 @@ export function createTally(report = () => undefined) {
   const stuck = new Map();
   const refused = new Set();
   const steps = new Set();
-  let hands = null;
   let inNew = null;
   let unsure = 0;
   let submits = 0;
@@ -16,9 +15,6 @@ export function createTally(report = () => undefined) {
     set,
     /** A step whose proof was read on the page, not one that was merely begun. */
     done: (step) => { steps.add(step); },
-    /** Files whose AI box is off because they were made by hand; an empty list still says "looked for". */
-    hands(files) { hands = new Map([...(hands ?? []), ...files.map((f) => [f.id, { id: f.id, name: f.name }])]); },
-    hasHands: () => hands !== null && hands.size > 0,
     /** Files in tab New at the last fresh load; null = Adobe did not say. */
     inNew: (n) => { inNew = n; },
     phase: (phase) => { if (state.phase !== phase) set({ phase, name: "" }); },
@@ -43,7 +39,6 @@ export function createTally(report = () => undefined) {
     result: () => ({
       submitted: state.submitted, shortened: state.shortened, submits, tried: state.tried, unsure, stuck: [...stuck.values()],
       steps: [...steps], inNew: unsure > 0 ? null : inNew,
-      byHand: hands === null ? null : [...hands.values()],
     }),
   };
 }

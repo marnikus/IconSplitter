@@ -59,11 +59,6 @@ export default function StockAdobeResult({ end, onClose }: { end: AdobeEnd; onCl
             {view.numbers.map((n) => <p key={n.key} data-testid={`stock-adobe-result-${n.key}`}><strong>{n.value}</strong> {n.label}</p>)}
           </div>
           {view.hint !== null && <p data-testid="stock-adobe-result-hint">{view.hint}</p>}
-          {view.byHand !== null && (
-            <div className="stock-adobe-hands" data-testid="stock-adobe-result-byhand">
-              {view.byHand.text}.{view.byHand.names.length > 0 && <details><summary>names</summary>{view.byHand.names.join(", ")}</details>}
-            </div>
-          )}
           <Reasons reasons={view.reasons} title={end.trial ? "Not ready or not tested" : "Why they stayed"} />
           <StepList steps={view.steps} />
         </div>

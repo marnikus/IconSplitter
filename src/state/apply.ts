@@ -23,7 +23,6 @@ import { applyVersionRemove } from "../svg/versionremove";
 import { applyUploadSettingsPatch, toUploadSettingsPatch } from "../upload/uploadundo";
 import { applyRowBadgeState } from "../upload/rowbadgeundo";
 import { applyFactoryEntry } from "../stockupload/factoryactions";
-import { applyHandmadeEntry } from "../stockupload/handmadeactions";
 import { applyBuilderConfig } from "../svgBuilder/undoBinding";
 import { applyBuilderSvgEdit } from "../svgBuilder/iconedit";
 import { applyBuilderArtboards } from "../svgBuilder/artboardsundo";
@@ -35,7 +34,7 @@ export const ENTRY_TYPES = [
   "decisions", "checked", "batchChecked", "svgChecked", "uploadChecked", "stockUploadChecked",
   "view", "prefs", "sheets", "svgReview", "uploadSettings", "uploadRowBadges", "svgEdit",
   "builderChecked", "builderConfig", "builderSvgEdit", "builderArtboards", "svgVersionRemove",
-  "svgPasteOverwrite", "stockFactories", "stockHandmade",
+  "svgPasteOverwrite", "stockFactories",
 ] as const;
 
 /** Apply one side of an entry (`before` for undo, `after` for redo). */
@@ -53,7 +52,6 @@ function applyBuilderEntry(entry: HistoryEntry, value: unknown): boolean | Promi
   if (entry.type === "svgVersionRemove") return applyVersionRemove(value); // Generate SVG 🗑 (2026-11-16)
   if (entry.type === "svgPasteOverwrite") return applyPasteOverwrite(value); // Paste over a preview (2026-11-17)
   if (entry.type === "stockFactories") return applyFactoryEntry(value); // Upload 🏭 Factory: save, remove (2026-12-22)
-  if (entry.type === "stockHandmade") return applyHandmadeEntry(value); // Upload “Created with AI” (2026-12-23)
   return null;
 }
 

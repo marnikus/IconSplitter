@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// "Adobe submit" in the Upload tab: the window (AI answer first, Adobe's own
+// "Adobe submit" in the Upload tab: the window (the AI checkbox, Adobe's own
 // statements shown), the start, the live bar with Cancel, the lasting result with
 // the files that stayed, a page reload in the middle, and an old or missing helper.
 
@@ -8,8 +8,6 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { ADOBE_RUN_KEY, adobeSlot, resetAdobeRun } from "../src/stockupload/adoberun";
-import { resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
-import { patchHandmadeMarks, resetHandmadeMarks } from "../src/stockupload/handmadestore";
 import StockAdobeDialog from "../src/stockupload/StockAdobeDialog";
 import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import type { StockUploadApi } from "../src/stockupload/useStockUpload";
@@ -22,11 +20,12 @@ let root: Root;
 let calls: Array<{ path: string; body: unknown }>;
 let answer: (path: string) => { status?: number; body: unknown };
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+const ai = () => byId("stock-adobe-ai") as HTMLInputElement;
 const press = async (id: string) => { await act(async () => { byId(id)!.click(); }); };
 const tick = async (ms = 1100) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
 const panel = (uploading = false) => ({
-  model: { uploading, prefs: { bridgeUrl: "http://127.0.0.1:47391" } }, items: [], closeDialog: vi.fn(),
+  model: { uploading, prefs: { bridgeUrl: "http://127.0.0.1:47391" } }, closeDialog: vi.fn(),
 }) as unknown as StockUploadApi;
 
 async function show(g = panel()): Promise<void> {
@@ -37,8 +36,6 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   resetAdobeRun();
-  resetHandmadeMarks();
-  resetStockUploadBatches();
   resetLogStore();
   calls = [];
   answer = (path) => (path.startsWith("/adobe-web/start") ? { body: { ok: true, runId: "r1" } }
@@ -62,80 +59,47 @@ afterEach(async () => {
 });
 
 describe("the window", () => {
-  it("needs the AI answer first, and shows what is agreed to in the user's name", async () => {
+  it("shows what is agreed to in the user's name; opening it sends nothing", async () => {
     await show();
-    expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(true);
-    expect(byId("stock-adobe-why")!.textContent).toMatch(/generative AI/);
     expect(byId("stock-adobe-terms")!.textContent).toContain("I reviewed the submission guidelines and confirm in particular that:");
     expect(byId("stock-adobe-terms")!.textContent).toContain("If my content is AI Generated, I have checked the box declaring so.");
     expect((byId("stock-adobe-category") as HTMLSelectElement).value).toBe("10432");
-    await press("stock-adobe-ai-yes");
     expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(false);
-    expect(calls).toEqual([]); // opening and answering send nothing
+    expect(calls).toEqual([]);
   });
 
-  it("starts with exactly the shown answers and remembers them, except the trial", async () => {
+  it("marks files as created with AI only when its checkbox is on: it is off at first", async () => {
+    await show();
+    expect(ai().checked).toBe(false);
+    await press("stock-adobe-start");
+    expect(calls[0]).toEqual({ path: "/adobe-web/start", body: { category: "10432", ai: "keep", stopBeforeSubmit: false } });
+  });
+
+  it("starts with exactly the shown choices and remembers them, except the trial", async () => {
     const g = panel();
     await show(g);
-    await press("stock-adobe-ai-no");
+    await press("stock-adobe-ai");
     await press("stock-adobe-trial");
     await press("stock-adobe-start");
-    expect(calls[0]).toEqual({ path: "/adobe-web/start", body: { category: "10432", ai: "no", stopBeforeSubmit: true } });
+    expect(calls[0]).toEqual({ path: "/adobe-web/start", body: { category: "10432", ai: "yes", stopBeforeSubmit: true } });
     expect(g.closeDialog).toHaveBeenCalledTimes(1); // the bar, with its "sign in" hint, must be seen
     await act(async () => { root.unmount(); });
     root = createRoot(host);
     resetAdobeRun();
     await show();
-    expect((byId("stock-adobe-ai-no") as HTMLInputElement).checked).toBe(true);
+    expect(ai().checked).toBe(true);
     expect((byId("stock-adobe-trial") as HTMLInputElement).checked).toBe(false);
   });
 
-  it("tells where to mark files made by hand, and names the marked ones before the start", async () => {
+  it.each(['{"ai":"maybe","category":7}', '{"v":1,"ai":"yes","category":"10432"}'])("reads a damaged choice, or the old three-way answer, as off: %s", async (kept) => {
+    localStorage.setItem("iconSplitter.stockUpload.adobeSubmit.v1", kept);
     await show();
-    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/Untick “Created with AI”/);
-    await act(async () => { patchHandmadeMarks({ a: "apple", b: "pear" }); });
-    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/2 files.*made by hand/);
-    expect(byId("stock-adobe-byhand-names")!.textContent).toMatch(/apple, pear/);
-    expect(byId("stock-adobe-ai")!.textContent).toMatch(/Yes — tick Adobe’s box, but not for the 2 files made by hand/);
-    answer = (path) => ({ body: path.startsWith("/adobe-web/start") ? { ok: true, runId: "r1", byHand: 2 } : { ok: true, run: null } });
-    await press("stock-adobe-ai-yes");
-    await press("stock-adobe-start");
-    expect(calls[0].body).toEqual({ category: "10432", ai: "yes", stopBeforeSubmit: false, byHand: ["apple", "pear"] });
-    expect(calls).toHaveLength(1);
-  });
-
-  it("sends no names with the other two answers: they hold for every file", async () => {
-    patchHandmadeMarks({ a: "apple" });
-    await show();
-    await press("stock-adobe-ai-keep");
-    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/not used/);
-    await press("stock-adobe-start");
-    expect(calls[0].body).toEqual({ category: "10432", ai: "keep", stopBeforeSubmit: false });
-  });
-
-  it("stops an older helper at once, which would give every file the box", async () => {
-    patchHandmadeMarks({ a: "apple" });
-    const g = panel();
-    await show(g);
-    await press("stock-adobe-ai-yes");
-    await press("stock-adobe-start");
-    expect(calls.map((c) => c.path)).toEqual(["/adobe-web/start", "/adobe-web/cancel"]);
-    expect(calls[1].body).toEqual({ runId: "r1" });
-    expect(byId("stock-adobe-problem")!.textContent).toMatch(/older than this feature/);
-    expect(byId("stock-adobe-progress-header")).toBeNull();
-    expect(g.closeDialog).not.toHaveBeenCalled();
-  });
-
-  it("reads a damaged saved answer as not answered", async () => {
-    localStorage.setItem("iconSplitter.stockUpload.adobeSubmit.v1", '{"ai":"maybe","category":7}');
-    await show();
-    expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(true);
+    expect(ai().checked).toBe(false);
     expect((byId("stock-adobe-category") as HTMLSelectElement).value).toBe("10432");
   });
 
   it("waits while an upload is still sending files", async () => {
     await show(panel(true));
-    await press("stock-adobe-ai-yes");
     expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(true);
     expect(byId("stock-adobe-why")!.textContent).toMatch(/upload/i);
   });
@@ -144,7 +108,6 @@ describe("the window", () => {
     answer = () => ({ status: 404, body: { reason: "not found" } });
     const g = panel();
     await show(g);
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     expect(byId("stock-adobe-problem")!.textContent).toMatch(/restart/i);
     expect(g.closeDialog).not.toHaveBeenCalled();
@@ -158,7 +121,6 @@ describe("the window", () => {
 describe("the bar", () => {
   it("follows the run, asks for the person when needed, and keeps the result", async () => {
     await show();
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     await tick();
     const bar = () => byId("stock-adobe-progress-header")!.textContent!;
@@ -190,7 +152,6 @@ describe("the bar", () => {
 
   it("cancels the run by its name and shows the honest end", async () => {
     await show();
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     await tick();
     await press("stock-adobe-progress-cancel");
@@ -212,7 +173,6 @@ describe("the bar", () => {
   /** A run that ended well, its bar still open; then the page is loaded anew. */
   async function endThenReload(after: () => { status?: number; body: unknown }): Promise<void> {
     await show();
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     answer = () => ({ body: { ok: true, run: { runId: "r1", state: "ended", progress: LIVE, result: DONE } } });
     await tick();
@@ -250,7 +210,6 @@ describe("the bar", () => {
     answer = (path) => (path.startsWith("/adobe-web/start") ? { status: 409, body: { ok: false, code: "busy", reason: "already working", runId: "r9" } }
       : { body: { ok: true, run: { runId: "r9", state: "running", progress: LIVE, result: null } } });
     await show();
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     await tick();
     expect(adobeSlot.value?.runId).toBe("r9");
@@ -258,7 +217,6 @@ describe("the bar", () => {
 
   it("ends with a clear word when the helper is gone or forgot the run", async () => {
     await show();
-    await press("stock-adobe-ai-yes");
     await press("stock-adobe-start");
     answer = () => ({ body: { ok: true, busy: false, run: null } });
     await tick();

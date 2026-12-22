@@ -81,7 +81,7 @@ describe("the whole run", () => {
     expect(await runAdobeSubmit(page, WANT, FAST)).toMatchObject({ ok: true, submitted: 0, submits: 0, stuck: [] });
   });
 
-  it("leaves the AI box as it is when asked to", async () => {
+  it("without the AI mark: a new file goes without it, a file the user ticked on Adobe keeps it", async () => {
     const { page, site } = localSite([fakeFile(1, { ai: true }), fakeFile(2)]);
     expect(await runAdobeSubmit(page, { ...WANT, ai: "keep" }, FAST)).toMatchObject({ ok: true, submitted: 2 });
     expect(site.submits.flat().map((f) => f.ai)).toEqual([true, false]);

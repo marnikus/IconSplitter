@@ -16,7 +16,6 @@ import { listTargetsKnown, rememberListTargets } from "../state/listtargets";
 import { useAppSlice } from "../state/useAppState";
 import { getRowBadgeState, setRowBadgeState, subscribeRowBadges } from "../upload/rowbadgestore";
 import { useStockFtpActions, type StockFtpActions } from "./ftpactions";
-import { markMadeWithAi } from "./handmadeactions";
 import { hasFtpCredentials } from "./keystore";
 import {
   createStockRefs, initialStockModel, reduceStockModel,
@@ -52,8 +51,6 @@ export interface StockUploadApi extends StockSelectionApi, StockBadgeApi, StockF
   header: "none" | "some" | "all";
   /** Remove from this list = decline the source item in Generate SVG (Undo brings it back). */
   removeItems: (ids: string[]) => void;
-  /** “Created with AI” on or off; off = made by hand, Adobe's AI box stays off for it. */
-  setMadeWithAi: (ids: readonly string[], ai: boolean) => void;
 }
 
 /**
@@ -216,11 +213,11 @@ export function useStockUpload(): StockUploadApi {
   });
   const ops = useStockPanelOps({ model, items, checked, presetState, rowBadges, r, dispatch, say, runScan });
   const rename = useStockRenameOps({ model, items, checked, r, dispatch, say, runScan });
-  const rowActions = useRowActions({ model, items, r, dispatch, runScan, say, hist });
+  const removeItems = useRemoveItems({ model, items, r, dispatch, runScan, say, hist });
   return {
     supported: fsSupported(), model, rootRef: r.root, presetState, rowBadges,
     items, visible, checked, activeId: selSlice.activeId, header,
-    ...selection, ...badges, ...ftp, ...ops, ...rename, ...rowActions,
+    ...selection, ...badges, ...ftp, ...ops, ...rename, removeItems,
   };
 }
 
@@ -232,16 +229,6 @@ interface RemoveParts {
   runScan: (audible?: boolean) => void;
   say: (m: string, err?: boolean) => void;
   hist: ReturnType<typeof useHistoryActions>;
-}
-
-/** What a row (or the checked rows) can do to its own file: leave the list, and be marked as made by hand. */
-function useRowActions(p: RemoveParts): Pick<StockUploadApi, "removeItems" | "setMadeWithAi"> {
-  const removeItems = useRemoveItems(p);
-  const setMadeWithAi = (ids: readonly string[], ai: boolean) => {
-    const on = new Set(ids);
-    markMadeWithAi(p.items.filter((item) => on.has(item.id)), ai, p);
-  };
-  return { removeItems, setMadeWithAi };
 }
 
 /** Remove + the list following every written item decision (a click, an undo, a redo). */

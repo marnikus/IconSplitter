@@ -57,7 +57,7 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
 /** The end of a run nobody can tell the result of any more. */
 function lostEnd(reason: string): AdobeEnd {
   const live = adobeSlot.value?.live ?? null;
-  return { ok: false, code: "lost", reason, submitted: live?.submitted ?? 0, shortened: live?.shortened ?? 0, submits: 0, tried: null, unsure: 0, stuck: [], trial: false, steps: null, inNew: null, byHand: null };
+  return { ok: false, code: "lost", reason, submitted: live?.submitted ?? 0, shortened: live?.shortened ?? 0, submits: 0, tried: null, unsure: 0, stuck: [], trial: false, steps: null, inNew: null };
 }
 
 async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promise<number | null> {

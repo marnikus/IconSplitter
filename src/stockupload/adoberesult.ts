@@ -12,8 +12,6 @@ export type StepState = "done" | "skipped" | "failed" | "open";
 export interface ResultStep { step: string; text: string; state: StepState }
 export interface AdobeResultView {
   good: boolean; title: string; numbers: ResultNumber[]; reasons: ResultReason[]; hint: string | null; steps: ResultStep[] | null;
-  /** Files that went, or would go, without Adobe's AI box; null = none were marked. */
-  byHand: { text: string; names: string[] } | null;
 }
 
 /** Ends that are nobody's fault: no step is marked as failed for them. */
@@ -115,15 +113,8 @@ function hintOf(end: AdobeEnd): string | null {
   return parts.length > 0 ? parts.join(" ") : null;
 }
 
-function byHandOf(end: AdobeEnd): AdobeResultView["byHand"] {
-  if (end.byHand === null) return null;
-  const names = end.byHand.map((file) => file.name);
-  if (names.length === 0) return { names, text: "None of the files it looked at is marked as made by hand: Adobe’s AI box is on for all of them" };
-  return { names, text: `${files(names.length)} made by hand: Adobe’s AI box is off for ${names.length === 1 ? "it" : "them"}, on for all others` };
-}
-
 export function resultOf(end: AdobeEnd): AdobeResultView {
   const reasons = reasonsOf(end);
   const good = end.ok && (end.trial ? end.tried !== null : reasons.length === 0 && end.unsure === 0);
-  return { good, title: end.trial ? testTitle(end) : realTitle(end), numbers: numbersOf(end), reasons, hint: hintOf(end), steps: stepsOf(end), byHand: byHandOf(end) };
+  return { good, title: end.trial ? testTitle(end) : realTitle(end), numbers: numbersOf(end), reasons, hint: hintOf(end), steps: stepsOf(end) };
 }

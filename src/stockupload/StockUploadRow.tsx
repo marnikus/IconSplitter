@@ -12,7 +12,6 @@ import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
 import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
-import StockUploadMadeWithAi from "./StockUploadMadeWithAi";
 import StockUploadMetaFields from "./StockUploadMetaFields";
 import StockUploadPreview from "./StockUploadPreview";
 import { itemWorkName } from "./renameops";
@@ -38,7 +37,6 @@ export interface StockRowPresentation {
   renameItem: (id: string, nextUploadName: string | null) => void;
   uploading: boolean;
   removeItems: (ids: string[]) => void;
-  setMadeWithAi: (ids: readonly string[], ai: boolean) => void;
 }
 
 function handleRowKey(e: React.KeyboardEvent, itemId: string, a: StockRowPresentation): void {
@@ -66,7 +64,7 @@ function StockUploadRowView({ item, a, active = false, register }: {
       </LazyPreview>
       <FileIdentityCell item={item} a={a} />
       <FormatsCell item={item} />
-      <MetadataSummaryCell item={item} draft={a.metaDraftOf(item)} onMade={(ai) => a.setMadeWithAi([item.id], ai)} />
+      <MetadataSummaryCell item={item} draft={a.metaDraftOf(item)} />
       <RowActionsCell item={item} a={a} onToggleRename={() => setRenameOpen((v) => !v)} />
       {renameOpen && <ExpandedRowRename item={item} a={a} />}
       {active && <ExpandedRowMeta item={item} a={a} />}
@@ -152,12 +150,11 @@ function FormatsCell({ item }: { item: ExportedItem }) {
   );
 }
 
-function MetadataSummaryCell({ item, draft, onMade }: { item: ExportedItem; draft: StockMetaDraft; onMade: (ai: boolean) => void }) {
+function MetadataSummaryCell({ item, draft }: { item: ExportedItem; draft: StockMetaDraft }) {
   return (
     <div className="svg-cell" data-testid={`stock-meta-cell-${item.id}`}>
       <span className={`svg-badge ${draft.state}`}>{draft.state}</span>
       {draft.metadata.tags.length > 0 && <small>{draft.metadata.tags.length} tags</small>}
-      <StockUploadMadeWithAi id={item.id} name={item.stem} onChange={onMade} />
     </div>
   );
 }

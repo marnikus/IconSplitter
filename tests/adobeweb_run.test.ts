@@ -78,7 +78,7 @@ describe("createAdobeRuns", () => {
 
 describe("what a start may ask for", () => {
   it("never assumes the AI answer or the category", () => {
-    expect(parseStart(JSON.stringify(WANT))).toEqual({ ok: true, want: { ...WANT, byHand: [], stopBeforeSubmit: false } });
+    expect(parseStart(JSON.stringify(WANT))).toEqual({ ok: true, want: { ...WANT, stopBeforeSubmit: false } });
     expect(parseStart(JSON.stringify({ category: "10432" }))).toMatchObject({ ok: false, reason: expect.stringMatching(/generative AI/) });
     expect(parseStart(JSON.stringify({ category: "x", ai: "no" }))).toMatchObject({ ok: false });
     expect(parseStart("[]")).toMatchObject({ ok: false });

@@ -1,10 +1,6 @@
 import type { AdobePage } from "./page.mjs";
 export type AiAnswer = "yes" | "no" | "keep";
-export interface AdobeWant {
-  category: string; ai: AiAnswer; stopBeforeSubmit?: boolean;
-  /** Files made by hand (names without extension and capitals): with ai "yes" they alone go without the box. */
-  byHand?: string[];
-}
+export interface AdobeWant { category: string; ai: AiAnswer; stopBeforeSubmit?: boolean }
 export interface StuckFile { id: string; name: string; reason: string }
 export interface AdobeProgress {
   phase: string; round: number; page: number; total: number | null; onPage: number; submitted: number; ready: number; shortened: number;
@@ -25,8 +21,6 @@ export interface AdobeDone {
   steps: string[];
   /** Files in tab New at the last look; null = not known. */
   inNew: number | null;
-  /** Files declared as made by hand, read again after the save; null = nobody asked for it, or not got that far. */
-  byHand: Array<{ id: string; name: string }> | null;
 }
 export type AdobeResult = ({ ok: true } & AdobeDone) | ({ ok: false; code: string; reason: string } & AdobeDone);
 export interface AdobeOptions { signal?: AbortSignal; onProgress?: (p: AdobeProgress) => void; [timing: string]: unknown }

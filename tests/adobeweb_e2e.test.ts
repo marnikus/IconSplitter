@@ -94,16 +94,6 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     expect(sent.every((f) => f.category === "10432" && f.releases === "no" && f.ai && f.title.length <= 200)).toBe(true);
   }, 60_000);
 
-  it("leaves the AI box off for the files made by hand, also where an earlier run ticked it", async () => {
-    reset(fakeFiles(24, (n) => ({ ai: n < 5, ...(n === 6 ? { title: LONG } : {}) })), { autoCategoryMs: 60 });
-    const names = [2, 6, 7, 20].map((n) => `icon-${n}`);
-    for (const n of [2, 6, 7, 20]) site.files[n - 1].name = `${String(n).padStart(4, "0")}-Icon-${n}.eps`;
-    const { view } = await runToEnd({ byHand: names });
-    expect(view.result).toMatchObject({ ok: true, submitted: 24, shortened: 1 });
-    expect(view.result!.byHand!.map((f) => f.name)).toEqual(["0002-Icon-2.eps", "0006-Icon-6.eps", "0007-Icon-7.eps", "0020-Icon-20.eps"]);
-    expect(site.submits.flat().filter((f) => !f.ai).map((f) => f.name)).toEqual(["0002-Icon-2.eps", "0006-Icon-6.eps", "0007-Icon-7.eps", "0020-Icon-20.eps"]);
-  }, 45_000);
-
   it("stops at Adobe's submission limit and counts what stayed in New", async () => {
     reset(fakeFiles(12), { limit: 5 });
     const { view } = await runToEnd({});

@@ -126,15 +126,6 @@ export function selectOne(kit, index) {
   return true;
 }
 
-/** Ctrl-click: puts each of these files into the selection, or takes it out. */
-export function toggleFiles(kit, indexes) {
-  for (const index of indexes) {
-    const el = kit.tileEls()[index];
-    if (el !== undefined) kit.press(el, { ctrlKey: true });
-  }
-  return true;
-}
-
 export function setCategory(kit, value) {
   const select = kit.q('[data-t="content-tagger-category-wrapper"] select[name="category"]');
   if (select === null || !kit.all("option", select).some((o) => o.value === value)) return false;

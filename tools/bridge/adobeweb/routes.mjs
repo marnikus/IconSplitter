@@ -1,5 +1,5 @@
 // routes.mjs — loopback routes of the Adobe Stock run (2026-12-22):
-//   POST /adobe-web/start     { category, ai: "yes"|"no"|"keep", byHand, stopBeforeSubmit }  → { runId } at once
+//   POST /adobe-web/start     { category, ai: "yes"|"no"|"keep", stopBeforeSubmit }  → { runId } at once
 //   GET  /adobe-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /adobe-web/cancel    { runId }
 //   POST /adobe-web/close     let go of the browser page
@@ -13,9 +13,6 @@ export { adobeWebHealth } from "./browser.mjs";
 
 const AI = new Set(["yes", "no", "keep"]);
 const MAX_BODY = 65536;
-/** The start may name every file made by hand. */
-const MAX_START = 4 * 1024 * 1024;
-const MAX_NAMES = 10_000;
 /** How often the page is read; the end-to-end test asks faster than a person needs. */
 const pollMs = Number(process.env.ADOBE_WEB_POLL_MS);
 const runs = createAdobeRuns({ open: () => openAdobeBrowser(), timing: pollMs > 0 ? { pollMs } : {} });
@@ -32,26 +29,21 @@ function parsed(text) {
   }
 }
 
-const isNames = (value) => Array.isArray(value) && value.length <= MAX_NAMES
-  && value.every((name) => typeof name === "string" && name !== "" && name.length <= 300);
-
 /** What a request may ask for, or why it is refused. The AI answer is never assumed. */
 export function parseStart(text) {
   const raw = typeof text === "string" ? parsed(text) : null;
   if (raw === null) return { ok: false, reason: "the request body is not a JSON object" };
   if (typeof raw.category !== "string" || !/^\d{5}$/.test(raw.category)) return { ok: false, reason: "no Adobe category was chosen" };
   if (!AI.has(raw.ai)) return { ok: false, reason: "answer first whether the files were made with generative AI" };
-  const byHand = raw.byHand ?? [];
-  if (!isNames(byHand)) return { ok: false, reason: "the list of files made by hand cannot be used" };
-  return { ok: true, want: { category: raw.category, ai: raw.ai, byHand, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
+  return { ok: true, want: { category: raw.category, ai: raw.ai, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
 }
 
 export async function handleAdobeStart(req, res, post, json) {
-  const asked = parseStart(await post(req, MAX_START));
+  const asked = parseStart(await post(req, MAX_BODY));
   if (!asked.ok) return json(res, 400, { ok: false, code: "bad-request", reason: asked.reason });
   const run = runs.start(asked.want);
   if (!run.ok) return json(res, 409, { ok: false, code: run.code, reason: run.reason, runId: run.runId });
-  return json(res, 200, { ok: true, runId: run.runId, byHand: asked.want.byHand.length }); // the app checks that its marks arrived
+  return json(res, 200, { ok: true, runId: run.runId });
 }
 
 export function handleAdobeProgress(req, res, json) {

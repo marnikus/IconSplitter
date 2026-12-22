@@ -8,7 +8,7 @@ import { randomUUID } from "node:crypto";
 import { runAdobeSubmit } from "./flow.mjs";
 
 const nothing = (want) => ({
-  submitted: 0, shortened: 0, submits: 0, tried: null, unsure: 0, stuck: [], steps: [], inNew: null, byHand: null, trial: want.stopBeforeSubmit === true,
+  submitted: 0, shortened: 0, submits: 0, tried: null, unsure: 0, stuck: [], steps: [], inNew: null, trial: want.stopBeforeSubmit === true,
 });
 /** How long the helper keeps still after a run, so that the app can fetch the result before a restart. */
 const HOLD_MS = 60_000;
