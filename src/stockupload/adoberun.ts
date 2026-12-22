@@ -3,6 +3,7 @@
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import { cancelAdobeRun, lookAtAdobeRun, startAdobeRun, type AdobeEnd, type AdobeLive, type AdobeWant } from "../lib/stockupload/adobewebclient";
+import { isRecord } from "../lib/isrecord";
 import { createProcessSlot, publishProcess } from "../lib/processslot";
 import { log } from "../log/logstore";
 import { readKey, removeKey, writeKey } from "../state/safestorage";
@@ -26,6 +27,20 @@ export interface AdobeProcess {
 export const adobeSlot = createProcessSlot<AdobeProcess>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
+/** The run whose bar is still open. `ended` is kept, so a reload never takes a finished run for a lost one. */
+interface StoredRun { runId: string; ended: boolean }
+
+function storedRun(): StoredRun | null {
+  try {
+    const raw: unknown = JSON.parse(readKey(ADOBE_RUN_KEY) ?? "null");
+    return isRecord(raw) && typeof raw.runId === "string" && raw.runId !== "" ? { runId: raw.runId, ended: raw.ended === true } : null;
+  } catch {
+    return null;
+  }
+}
+
+const storeRun = (run: StoredRun): void => { writeKey(ADOBE_RUN_KEY, JSON.stringify(run)); };
+
 const publish = (patch: Partial<AdobeProcess>): void => {
   if (adobeSlot.value !== null) publishProcess(adobeSlot, { ...adobeSlot.value, ...patch });
 };
@@ -33,6 +48,7 @@ const publish = (patch: Partial<AdobeProcess>): void => {
 /** The run is over: shown on the bar, and one line in the log. */
 function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   publish({ end, ...(live ? { live } : {}) });
+  if (adobeSlot.value !== null) storeRun({ runId: adobeSlot.value.runId, ended: true });
   log(adobeFinishedSpec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end) }));
 }
 
@@ -65,7 +81,7 @@ async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promi
 function follow(bridgeUrl: string, runId: string): void {
   if (timer !== null) clearTimeout(timer);
   publishProcess(adobeSlot, { runId, live: null, end: null, cancelling: false });
-  writeKey(ADOBE_RUN_KEY, runId);
+  storeRun({ runId, ended: false });
   const step = (missed: number) => {
     timer = setTimeout(() => { void lookOnce(bridgeUrl, runId, missed).then((next) => { if (next !== null) step(next); }); }, LOOK_MS);
   };
@@ -82,10 +98,21 @@ export async function beginAdobeRun(bridgeUrl: string, want: AdobeWant): Promise
   return null;
 }
 
+/** A run that had ended before the reload: its result again, or nothing once the helper forgot it. */
+async function showEnded(bridgeUrl: string, runId: string): Promise<void> {
+  const got = await lookAtAdobeRun(bridgeUrl, runId);
+  if (adobeSlot.value !== null || storedRun()?.runId !== runId) return; // another run is shown by now
+  const run = got.ok ? got.run : null;
+  if (run === null || run.end === null) { removeKey(ADOBE_RUN_KEY); return; }
+  publishProcess(adobeSlot, { runId, live: run.live, end: run.end, cancelling: false });
+}
+
 /** After a page reload: the run of before, if there is one. */
 export function resumeAdobeRun(bridgeUrl: string): void {
-  const runId = readKey(ADOBE_RUN_KEY);
-  if (runId !== null && runId !== "" && adobeSlot.value === null) follow(bridgeUrl, runId);
+  const stored = storedRun();
+  if (stored === null || adobeSlot.value !== null) return;
+  if (stored.ended) void showEnded(bridgeUrl, stored.runId);
+  else follow(bridgeUrl, stored.runId);
 }
 
 export function stopAdobeRun(bridgeUrl: string): void {

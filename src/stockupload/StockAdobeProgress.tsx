@@ -1,6 +1,7 @@
-// StockAdobeProgress.tsx — the bar of the Adobe Stock run, in every tab: what it
-// does now, Cancel, and at the end the result with every file that stayed on
-// Adobe and why. It also finds a run again after a page reload.
+// StockAdobeProgress.tsx — the bar of the Adobe Stock run: what it does now,
+// Cancel, and at the end the result with every file that stayed on Adobe and why.
+// It stays while other tabs are open. After a page reload it finds the run again
+// once the Upload tab is opened (the tab mounts on its first visit).
 import { useEffect } from "react";
 import { createPortal } from "react-dom";
 import { processTotals } from "../lib/processprogress";

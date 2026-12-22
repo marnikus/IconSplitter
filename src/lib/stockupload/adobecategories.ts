@@ -12,6 +12,7 @@ export const GRAPHIC_RESOURCES = "10432";
 
 /** What a run agrees to in the user's name, in Adobe's words (its "Terms and conditions" pop-up). */
 export const ADOBE_STATEMENTS: readonly string[] = [
+  "I reviewed the submission guidelines and confirm in particular that:",
   "I added a model release for each recognizable person.",
   "My content has no logos, trademarks or other Intellectual Property issues.",
   "My content is not titled to imply an actual depiction of newsworthy events.",

@@ -55,10 +55,13 @@ Rounds repeat until New holds no file that can go.
   `dialogsteps` (inside the page). `titles` shortens; `tally` counts; `waits`
   holds the deadlines; `browser` is the window; `routes` the HTTP side.
 - The run lives **in the helper**, so a page reload does not stop it. The app
-  (`adoberun.ts`) asks every second; the run's name is kept, so the bar comes
-  back. The helper does not restart itself while a run works.
+  (`adoberun.ts`) asks every second and keeps the run's name, so after a reload
+  the bar comes back **when the Upload tab is opened**. A run that had ended shows
+  its result again, or nothing once the helper forgot it: never as a failure. The
+  helper does not restart itself while a run works.
 - Bar: `StockAdobeProgress.tsx`, words in `adobewords.ts`, Cancel stops before the
-  next press, the result stays until ✕. The log gets counts only, no file names.
+  next press, the result stays until ✕, other tabs keep it on top. What the user
+  must do (sign in, human check) and why it stopped stand in full in its note. The log gets counts only, no file names.
 
 ## Helper routes
 
@@ -75,7 +78,9 @@ Rounds repeat until New holds no file that can go.
 - Built from the page as the user saved it on 2026-12-22 and from Adobe's own page
   code. **Never run against the live site** (no live calls in development): use
   Trial for the first run, and again when Adobe changes its page.
-- Adobe's terms may not welcome automation; the user decides whether to use it.
+- Adobe's General Terms (6.6, as summarised in research, not read word for word)
+  allow access only through the interface Adobe provides or authorizes. The risk is
+  the contributor account's; the user decides whether to use this.
 
 ## Tests
 

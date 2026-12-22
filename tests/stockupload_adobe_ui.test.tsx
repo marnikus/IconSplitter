@@ -62,6 +62,7 @@ describe("the window", () => {
     await show();
     expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(true);
     expect(byId("stock-adobe-why")!.textContent).toMatch(/generative AI/);
+    expect(byId("stock-adobe-terms")!.textContent).toContain("I reviewed the submission guidelines and confirm in particular that:");
     expect(byId("stock-adobe-terms")!.textContent).toContain("If my content is AI Generated, I have checked the box declaring so.");
     expect((byId("stock-adobe-category") as HTMLSelectElement).value).toBe("10432");
     await press("stock-adobe-ai-yes");
@@ -160,12 +161,49 @@ describe("the bar", () => {
   });
 
   it("finds its run again after the page was reloaded", async () => {
-    localStorage.setItem(ADOBE_RUN_KEY, "r1");
+    localStorage.setItem(ADOBE_RUN_KEY, JSON.stringify({ runId: "r1", ended: false }));
     await show();
     await tick();
     expect(adobeSlot.value?.runId).toBe("r1");
     expect(byId("stock-adobe-progress-header")).not.toBeNull();
     expect(byId("stock-adobe-start")!.hasAttribute("disabled")).toBe(true);
+  });
+
+  /** A run that ended well, its bar still open; then the page is loaded anew. */
+  async function endThenReload(after: () => { status?: number; body: unknown }): Promise<void> {
+    await show();
+    await press("stock-adobe-ai-yes");
+    await press("stock-adobe-start");
+    answer = () => ({ body: { ok: true, run: { runId: "r1", state: "ended", progress: LIVE, result: DONE } } });
+    await tick();
+    await act(async () => { root.unmount(); });
+    resetAdobeRun();
+    answer = after;
+    root = createRoot(host);
+    await show();
+    await tick(30_000);
+  }
+  const ends = () => getLogState().entries.filter((e) => e.action === "adobe-run-finished").length;
+
+  it("shows a finished run again after a reload, without a second log line", async () => {
+    await endThenReload(() => ({ body: { ok: true, run: { runId: "r1", state: "ended", progress: LIVE, result: DONE } } }));
+    expect(byId("stock-adobe-progress-header")!.textContent).toMatch(/229 files submitted/);
+    expect(ends()).toBe(1);
+  });
+
+  it("never turns a finished run into a failure once the helper has forgotten it", async () => {
+    await endThenReload(() => ({ body: { ok: true, busy: false, run: null } }));
+    expect(byId("stock-adobe-progress-header")).toBeNull();
+    expect(ends()).toBe(1);
+    expect(localStorage.getItem(ADOBE_RUN_KEY)).toBeNull();
+  });
+
+  it("ignores a damaged run name", async () => {
+    localStorage.setItem(ADOBE_RUN_KEY, "{oops");
+    await show();
+    await tick();
+    expect(byId("stock-adobe-progress-header")).toBeNull();
+    expect(calls).toEqual([]);
   });
 
   it("follows a run that another tab started", async () => {
