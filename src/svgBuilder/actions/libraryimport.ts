@@ -7,6 +7,7 @@
 // A counted bar runs while it reads and sends (RULE 28); one message says what
 // was saved, what could not be read, and why it stopped when it did.
 import { beginFileLoad, type FileLoad } from "../../lib/fileload";
+import { markRunning } from "../../lib/runbusy";
 import { readTextAt, type DirHandleLike } from "../../lib/fs";
 import { libraryStatus, putArtboards, putIcons, putTemplates, type LibraryIcon } from "../../lib/library/client";
 import { importBatches, libraryArtboardOf, libraryIconOf, libraryTemplateOf } from "../../lib/library/importplan";
@@ -76,7 +77,8 @@ async function importToLibrary(get: Get): Promise<void> {
   if (!status.available) return ctx.say(`Database not available — ${status.reason ?? "unknown reason"}`, true);
   const load = beginFileLoad("builder", "Importing approved icons into the database", { total: ctx.assets.length });
   let tally: Tally;
-  try { tally = await sendIcons(ctx, root, { base, load }); } finally { load.end(); }
+  markRunning("library-import", true); // no reload and no other database meanwhile (library/switchdb.ts)
+  try { tally = await sendIcons(ctx, root, { base, load }); } finally { load.end(); markRunning("library-import", false); }
   if (tally.stopped !== null) return get().say(`Import stopped after ${count(tally.saved, "icon")} — ${tally.stopped}`, true);
   const refused = await sendSheets(get(), base);
   if (refused !== null) return get().say(`${count(tally.saved, "icon")} saved, but the templates and artboards were not — ${refused}`, true);

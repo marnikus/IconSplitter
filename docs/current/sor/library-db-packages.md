@@ -84,7 +84,8 @@ saved — found by the Upload tab's own scan rules over ITS export folder only
 stores the Upload tab keeps whole — `iconSplitter.stockUpload.batches.v1` and
 `iconSplitter.stockUpload.history.v1` — are mirrored under their own keys.
 A change is sent after 500 ms, only when its text differs from what was last
-sent (fingerprints in `iconSplitter.library.docSync.v1`). At start, and when
+sent (fingerprints per database in `iconSplitter.library.docSync.v1`; another
+database's copy is [joined](library-db-manage.md)). At start, and when
 the switch turns to Database, the database's copy is taken **only while this
 browser's copy is unchanged since the last send, or holds nothing**; history
 made here since then is sent up instead — never thrown away. `adopt…` in each

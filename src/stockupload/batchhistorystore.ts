@@ -62,6 +62,12 @@ export function adoptStockUploadBatches(text: string): void {
   notify();
 }
 
+/** Another database's history joined with this one, oldest first (2026-12-22): every run once, this browser's version of it. */
+export function mergeStockUploadBatches(text: string): void {
+  const mine = new Set(current.map((b) => b.id));
+  persist([...parseBatches(text).filter((b) => !mine.has(b.id)), ...current].sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt)));
+}
+
 export function subscribeStockUploadBatches(listener: () => void): () => void {
   listeners.add(listener);
   return () => { listeners.delete(listener); };

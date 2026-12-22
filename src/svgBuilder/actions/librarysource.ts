@@ -27,7 +27,7 @@ export function librarySourceActions(get: Get): Pick<BuilderActions, "loadFromLi
   return {
     loadFromLibrary: () => { void loadFromLibrary(get); },
     leaveLibrary: () => leaveLibrary(get()),
-    pushLibraryLists: () => { void pushLibraryLists(get); },
+    pushLibraryLists: () => pushLibraryLists(get),
   };
 }
 
@@ -52,7 +52,12 @@ const svgFetcher = (base: string) => async (ids: readonly string[]): Promise<Rec
 /** The database's templates and artboards replace the app's — unless the database has none yet (then the app's are kept and sent). */
 async function adoptLists(get: Get, base: string): Promise<void> {
   const [tpls, arts] = await Promise.all([listTemplates(base), listArtboards(base)]);
-  if (!tpls.ok || tpls.value.templates.length === 0) return;
+  if (!tpls.ok) return;
+  if (tpls.value.templates.length === 0) {
+    markSent([], []); // this database was sent nothing yet, whatever another one was (2026-12-22)
+    await pushLibraryLists(get);
+    return;
+  }
   const templates = parseTemplates(tpls.value.templates.map((t) => t.json));
   const artboards = parseArtboards(arts.ok ? arts.value.artboards.map((a) => a.json) : [], new Set(templates.map((t) => t.id)));
   get().dispatch({ templates, artboards });
@@ -85,15 +90,19 @@ export function leaveLibrary(ctx: BuilderActionContext): void {
   ctx.say(ctx.model.root === null ? "Folders: open a folder to see its approved icons" : "Folders: press Rescan to read the opened folder again");
 }
 
-/** Sends the templates and artboards that changed since the last send; a refusal is said once and tried again at the next change. */
-async function pushLibraryLists(get: Get): Promise<void> {
+/** Sends the templates and artboards that changed since the last send; a refusal is said once (false) and tried again at the next change. */
+async function pushLibraryLists(get: Get): Promise<boolean> {
   const m = get().model;
-  if (m.libraryRepo === null) return;
+  if (m.libraryRepo === null) return true;
   const base = loadBridgeConfig().url;
   const t = listDiff(sent.templates, m.templates), a = listDiff(sent.artboards, m.artboards);
-  if (t.changed.length + t.removed.length + a.changed.length + a.removed.length === 0) return;
+  if (t.changed.length + t.removed.length + a.changed.length + a.removed.length === 0) return true;
   const tOut = await putTemplates(t.changed.map(libraryTemplateOf), t.removed, base);
   const aOut = tOut.ok ? await putArtboards(a.changed.map(libraryArtboardOf), a.removed, base) : tOut;
-  if (!aOut.ok) return get().say(`Not saved to the database — ${aOut.reason}. The change is kept here and sent with the next one.`, true);
+  if (!aOut.ok) {
+    get().say(`Not saved to the database — ${aOut.reason}. The change is kept here and sent with the next one.`, true);
+    return false;
+  }
   markSent(m.templates, m.artboards);
+  return true;
 }

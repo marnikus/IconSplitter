@@ -93,6 +93,20 @@ export function adoptStockHistory(text: string): void {
   for (const fn of listeners) fn();
 }
 
+function mergeSites(theirs: Record<string, StockSiteStatus>, mine: Record<string, StockSiteStatus>): Record<string, StockSiteStatus> {
+  const out = { ...theirs };
+  for (const [site, s] of Object.entries(mine)) if (out[site] === undefined || out[site].uploadedAt <= s.uploadedAt) out[site] = s;
+  return out;
+}
+
+/** Another database's statuses joined with these (2026-12-22): per item and site the later upload counts; the newest items are kept. */
+export function mergeStockHistory(text: string): void {
+  const joined = parseHistory(text);
+  for (const [id, sites] of Object.entries(current)) joined[id] = mergeSites(joined[id] ?? {}, sites);
+  const last = (sites: Record<string, StockSiteStatus>) => Object.values(sites).reduce((at, s) => (s.uploadedAt > at ? s.uploadedAt : at), "");
+  persist(Object.fromEntries(Object.entries(joined).sort((a, b) => last(a[1]).localeCompare(last(b[1])))));
+}
+
 export function subscribeStockHistory(fn: () => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };

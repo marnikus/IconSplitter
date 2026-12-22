@@ -18,7 +18,7 @@ the browser's storage.
 
 1. **Where:** one SQLite file on this computer, opened by the helper
    (`tools/bridge/library/`). Default `<home>/IconSplitter/library.sqlite`;
-   `--library <file>` or `ICONSPLITTER_LIBRARY` moves it. Back-up = copy the file.
+   **⚙ Databases** links, makes and backs up others: [manage](library-db-manage.md).
 2. **What goes in:** approved icons only, sheet templates, final artboards —
    all imported from the existing folders, then kept up to date.
 3. **JSON files:** still written and supported. Every table also keeps the

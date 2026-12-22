@@ -327,6 +327,8 @@ export async function openLibrary(file) {
       putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id),
       removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, journal, seq),
       path: file, status: () => status(db, file), close: () => db.close(),
+      // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
+      backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
       putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
       putTemplates: (body) => putTemplates(db, journal, body), listTemplates: () => listTemplates(db),
       putArtboards: (body) => putArtboards(db, journal, body), listArtboards: () => listArtboards(db),

@@ -8,14 +8,15 @@
 import { useCallback, useEffect, useState } from "react";
 import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
-import { libraryModeReason, setLibraryMode, useLibraryMode } from "../state/librarymode";
-import { useLibraryApprovalSync } from "../library/approvalsync";
+import { libraryMode, libraryModeReason, setLibraryMode, useLibraryMode } from "../state/librarymode";
+import { onLibraryChanged, useLibraryApprovalSync } from "../library/approvalsync";
 import { useLibraryDocSync } from "../library/docsync";
 import LibraryHistoryDialog from "./LibraryHistoryDialog";
+import LibraryDatabasesDialog from "./LibraryDatabasesDialog";
 
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
-  if (c !== undefined && c.icons + c.templates + c.artboards + (c.packages ?? 0) === 0) return "The database is empty — open a folder to work from it, or import into the database first";
+  if (c !== undefined && c.icons + c.templates + c.artboards + (c.packages ?? 0) === 0) return "The database is empty — open a folder to work from it, or import into the database first (⚙ Databases says how)";
   // stage 4 (docs/current/sor/library-db.md): the SVG builder and the Upload tab work from the database; the other tabs still read folders
   return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — SVG builder and Upload read it; other tabs still read folders`;
 };
@@ -23,7 +24,7 @@ const holds = (s: LibraryStatus): string => {
 /** Asks the helper; on "no" the app goes (or stays) on Folders. Answers the line to show. */
 async function checkDatabase(): Promise<{ ok: boolean; note: string; path: string }> {
   const s = await libraryStatus(loadBridgeConfig().url);
-  if (!s.available) { setLibraryMode("folder"); return { ok: false, note: `Database not available — ${s.reason ?? "unknown reason"}. Using folders.`, path: "" }; }
+  if (!s.available) { setLibraryMode("folder"); return { ok: false, note: `Database not available — ${s.reason ?? "unknown reason"}. Using folders.`, path: s.path ?? "" }; }
   return { ok: true, note: holds(s), path: s.path ?? "" };
 }
 
@@ -35,6 +36,20 @@ function ModeNote({ note, moved }: { note: Note | null; moved: string }) {
   if (shown === null) return null;
   return <span className={`library-mode-note${shown.err ? " is-error" : ""}`} data-testid="library-mode-note" role="status"
     title={shown.path === "" ? shown.text : shown.path}>{shown.text}</span>;
+}
+
+/** ⚙ Databases (always) and 🕘 History (on Database), each opening its window. */
+function LibraryWindows({ history }: { history: boolean }) {
+  const [open, setOpen] = useState<"databases" | "history" | null>(null);
+  const close = () => setOpen(null);
+  return <>
+    <button type="button" className="svg-btn tiny library-history-open" data-testid="library-databases-open"
+      title="Where the database is, link another one, make a new one, back up" onClick={() => setOpen("databases")}>⚙ Databases</button>
+    {history && <button type="button" className="svg-btn tiny" data-testid="library-history-open"
+      title="Every change saved to the database, newest first — with Revert to put one item back to how it was" onClick={() => setOpen("history")}>🕘 History</button>}
+    {open === "databases" && <LibraryDatabasesDialog onClose={close} />}
+    {open === "history" && <LibraryHistoryDialog onClose={close} />}
+  </>;
 }
 
 export default function LibraryModeSwitch() {
@@ -50,7 +65,10 @@ export default function LibraryModeSwitch() {
   // a remembered Database choice is only kept while the database still answers
   useEffect(() => { if (mode === "database") void toDatabase(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toFolders = () => { setLibraryMode("folder"); setNote(null); };
-  const [history, setHistory] = useState(false);
+  // the counts follow what the database gets — and another database chosen in ⚙ Databases
+  useEffect(() => (mode === "database" ? onLibraryChanged(() => {
+    void libraryStatus(loadBridgeConfig().url).then((s) => { if (s.available && libraryMode() === "database") setNote({ text: holds(s), err: false, path: s.path ?? "" }); });
+  }) : undefined), [mode]);
   return (
     <div className="library-mode" role="group" aria-label="Where the library lives" data-testid="library-mode" data-mode={mode}>
       <button type="button" className={`svg-btn tiny${mode === "folder" ? " primary" : ""}`} data-testid="library-mode-folder" aria-pressed={mode === "folder"}
@@ -58,9 +76,7 @@ export default function LibraryModeSwitch() {
       <button type="button" className={`svg-btn tiny${mode === "database" ? " primary" : ""}`} data-testid="library-mode-database" aria-pressed={mode === "database"}
         title="Approved icons, templates and artboards are kept in one database file on this computer, owned by the local helper — no folder has to be re-opened"
         onClick={() => { void toDatabase(); }}>🗄 Database</button>
-      {mode === "database" && <button type="button" className="svg-btn tiny library-history-open" data-testid="library-history-open"
-        title="Every change saved to the database, newest first — with Revert to put one item back to how it was" onClick={() => setHistory(true)}>🕘 History</button>}
-      {history && <LibraryHistoryDialog onClose={() => setHistory(false)} />}
+      <LibraryWindows history={mode === "database"} />
       <ModeNote note={note} moved={mode === "folder" ? libraryModeReason() : ""} />
     </div>
   );

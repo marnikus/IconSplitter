@@ -15,6 +15,7 @@ import { resetAppStore } from "../src/state/appstore";
 import { libraryMode, setLibraryMode } from "../src/state/librarymode";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
+import { announceLibraryChanged } from "../src/library/approvalsync";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
 import { FakeDir } from "./helpers/fakefs";
@@ -149,5 +150,17 @@ describe("the SVG builder on Database", () => {
     await click("builder-open-folder");
     await waitUntil(() => libraryMode() === "folder", "the app works from the folder");
     expect(text("library-mode-note")).toMatch(/Folders/);
+  });
+
+  // 2026-12-22 (⚙ Databases): what was sent to one database was not sent to the next one
+  it("another database that is empty gets the templates too, although the first one has them already", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    await click("builder-template-save");
+    const puts = () => calls.filter((c) => c.path === "/library/templates/put" && (c.body.items as unknown[]).length > 0).length;
+    await waitUntil(() => puts() === 1, "the first database has the template", 6000);
+    await act(async () => { announceLibraryChanged(); }); // the helper now answers from another, empty database
+    await waitUntil(() => puts() === 2, "the second one gets it as well", 6000);
   });
 });

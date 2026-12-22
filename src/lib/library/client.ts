@@ -40,7 +40,8 @@ export type LibraryAnswer<T> = { ok: true; value: T } | { ok: false; reason: str
 const DOWN = `the helper is not running — ${HELPER_FIX_HINT}`;
 const OLD = "this helper is an older one without the library database — restart it (run_ftp_bridge.bat)";
 
-async function ask<T>(route: string, body: unknown, base?: string): Promise<LibraryAnswer<T>> {
+/** One request to the helper (also library/databases.ts). */
+export async function ask<T>(route: string, body: unknown, base?: string): Promise<LibraryAnswer<T>> {
   let res: Response;
   try {
     res = await fetch(`${helperBase(base ?? DEFAULT_HELPER_URL)}${route}`, body === undefined ? undefined
@@ -60,7 +61,7 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
   const got = await ask<LibraryStatus>("/library/status", undefined, base);
   if (!got.ok) return { available: false, reason: got.reason };
   const s = got.value;
-  return s.available === true ? { available: true, path: s.path, counts: s.counts } : { available: false, reason: s.reason ?? "the helper has no library database" };
+  return s.available === true ? { available: true, path: s.path, counts: s.counts } : { available: false, reason: s.reason ?? "the helper has no library database", ...(s.path === undefined ? {} : { path: s.path }) };
 }
 
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
@@ -72,8 +73,9 @@ export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: R
 export interface LibraryChange { seq: number; at: string; kind: string; id: string; name: string; op: "added" | "changed" | "removed" }
 export const listChanges = (limit = 200, base?: string) => ask<{ changes: LibraryChange[] }>("/library/changes/list", { limit }, base);
 export const revertChange = (seq: number, base?: string) => ask<{ kind: string; id: string }>("/library/changes/revert", { seq }, base);
-export const putDocuments = (items: ReadonlyArray<{ key: string; text: string }>, base?: string) => ask<{ saved: number }>("/library/documents/put", { items }, base);
-export const getDocuments = (keys: readonly string[], base?: string) => ask<{ documents: Record<string, string> }>("/library/documents/get", { keys }, base);
+/** `path`: which database answered (2026-12-22) — the app can move between several. */
+export const putDocuments = (items: ReadonlyArray<{ key: string; text: string }>, base?: string) => ask<{ saved: number; path?: string }>("/library/documents/put", { items }, base);
+export const getDocuments = (keys: readonly string[], base?: string) => ask<{ documents: Record<string, string>; path?: string }>("/library/documents/get", { keys }, base);
 export const putPackages = (items: readonly LibraryPackage[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/packages/put", { items, remove }, base);
 export const listPackages = (base?: string) => ask<{ packages: LibraryPackageRow[] }>("/library/packages/list", {}, base);
 export const packageFiles = (id: string, base?: string) => ask<{ files: { svg: string; epsBase64: string | null } | null }>("/library/packages/files", { id }, base);

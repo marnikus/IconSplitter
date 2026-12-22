@@ -6,6 +6,7 @@
 // the result stays beside the button (RULE 27).
 import { useState } from "react";
 import { beginFileLoad } from "../lib/fileload";
+import { markRunning } from "../lib/runbusy";
 import type { DirHandleLike } from "../lib/fs";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { importPackages } from "../library/packagestore";
@@ -21,6 +22,7 @@ export default function StockPackagesImport({ root, items }: { root: DirHandleLi
     setBusy(true);
     setNote(null);
     const load = beginFileLoad("stock", "Importing packages into the database", { total: items.length });
+    markRunning("library-import", true); // no reload and no other database meanwhile (library/switchdb.ts)
     let done = 0;
     try {
       const out = await importPackages(root, items, (n) => { load.settle(n - done); done = n; });
@@ -29,6 +31,7 @@ export default function StockPackagesImport({ root, items }: { root: DirHandleLi
         : { text: `Import stopped after ${count(out.saved)} — ${out.failed}`, err: true });
     } finally {
       load.end();
+      markRunning("library-import", false);
       setBusy(false);
     }
   };

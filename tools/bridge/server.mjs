@@ -44,6 +44,7 @@ import {
 import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
 import { defaultLibraryFile, handleLibrary } from "./library/routes.mjs";
+import { createDatabases } from "./library/databases.mjs";
 import { handleOpenFolder } from "./openfolder.mjs";
 import { handleFindFolder } from "./findfolder.mjs";
 
@@ -122,8 +123,14 @@ const config = {
   buildCwd: typeof args["build-cwd"] === "string" ? path.resolve(args["build-cwd"]) : REPO_ROOT,
   restarts: Math.max(0, Number(process.env.BRIDGE_RESTARTS ?? 0) || 0),
   // The library database (2026-12-18, library/db.mjs): one SQLite file on this machine, outside the browser.
-  library: path.resolve(typeof args.library === "string" ? args.library : (process.env.ICONSPLITTER_LIBRARY ?? defaultLibraryFile())),
+  // `--library` / ICONSPLITTER_LIBRARY names it for this run; else the choice made in the app (library/databases.mjs), else the default.
+  library: typeof args.library === "string" ? args.library : process.env.ICONSPLITTER_LIBRARY,
+  // Where that choice is kept — beside the default database unless told otherwise (tests).
+  librarySettings: path.resolve(typeof args["library-settings"] === "string" ? args["library-settings"] : path.join(path.dirname(defaultLibraryFile()), "databases.json")),
 };
+const databases = createDatabases({
+  defaultFile: defaultLibraryFile(), settings: config.librarySettings, pinnedFile: config.library ? path.resolve(config.library) : null,
+});
 
 let queue = Promise.resolve(); // one conversion at a time; the batch is sequential anyway
 
@@ -278,7 +285,7 @@ async function route(req, res, port) {
   if (req.method === "GET" && url === "/aichat/progress") return handleAichatProgress(req, res, json);
   if (req.method === "POST" && url === "/aichat/cancel") return handleAichatCancel(req, res, readBody, json);
   if (req.method === "POST" && url === "/aichat/close") return handleAichatClose(req, res, readBody, json);
-  if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, file: config.library });
+  if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, databases });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);
   if (req.method === "GET") return serveDist(url, res);

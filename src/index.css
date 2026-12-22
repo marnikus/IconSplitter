@@ -1765,6 +1765,21 @@
 .library-change-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .library-change-op.is-added { color: #3CC2AF; }
 .library-change-op.is-removed { color: var(--v2-red); }
+/* ⚙ Databases (2026-12-22, ui/LibraryDatabasesDialog). */
+.library-db-body { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; overflow: auto; font-size: 12px; }
+.library-db-current { display: grid; gap: 6px; padding: 10px; border: 1px solid var(--v2-line-strong); border-radius: 6px; background: var(--v2-surface-2); }
+.library-db-current code, .library-db-name code { overflow-wrap: anywhere; font-size: 11px; }
+.library-db-holds { color: var(--v2-muted); }
+.library-db-holds.is-error { color: var(--v2-red); }
+.library-db-actions { display: flex; gap: 6px; }
+.library-db-help { color: var(--v2-muted); line-height: 1.6; }
+.library-db-help summary { cursor: pointer; }
+.library-db-help ol { margin: 6px 0; padding-left: 20px; list-style: decimal; }
+.library-db-form { display: grid; grid-template-columns: 120px minmax(0, 1fr) 80px; align-items: center; gap: 8px; }
+.library-db-title { margin: 4px 0 0; font-size: 12px; }
+.library-db-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.library-db-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border: 1px solid var(--v2-line); border-radius: 6px; background: var(--v2-surface-2); }
+.library-db-name { flex: 1 1 260px; min-width: 0; display: grid; }
 .stock-history-thumb { width: 24px; height: 24px; display: grid; place-items: center; overflow: hidden; border: 1px solid var(--v2-line); border-radius: 3px; padding: 0; background: #080c16; color: var(--v2-muted-2); cursor: zoom-in; font-size: 7px; }
 .stock-history-thumb img { width: 100%; height: 100%; object-fit: contain; }
 .stock-history-hover-preview { position: fixed; z-index: 23; max-width: min(240px, 70vw); max-height: 200px; padding: 5px; border: 1px solid var(--v2-line-strong); border-radius: 5px; background: #080c16; box-shadow: 0 8px 28px #000a; pointer-events: none; }
