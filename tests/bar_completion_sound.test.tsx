@@ -79,7 +79,7 @@ describe("the shared bar owns the completion cue", () => {
 describe("the stock upload bar, which had no cue at all", () => {
   function api(progress: Record<string, unknown>): StockUploadApi {
     return {
-      model: { dialog: null, uploading: false, progress },
+      model: { dialog: null, uploading: false, prefs: { bridgeUrl: "http://127.0.0.1:47391" }, progress },
       confirmUpload: vi.fn(), closeDialog: vi.fn(), cancelUpload: vi.fn(), dismissProgress: vi.fn(),
     } as unknown as StockUploadApi;
   }

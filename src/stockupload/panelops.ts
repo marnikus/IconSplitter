@@ -33,6 +33,8 @@ export interface StockPanelOps {
   /** 🏭 Factory (2026-12-22): the window, and one press on ▶ Run in it — the shown plan is what is sent. */
   openFactories: () => void;
   runFactory: (factory: UploadFactory, plan: FactoryPlan) => void;
+  /** ✔ Adobe submit (2026-12-22): the window that starts the Adobe Stock run. */
+  openAdobeSubmit: () => void;
   closeDialog: () => void;
   metaDraftOf: (item: ExportedItem) => StockMetaDraft;
   editMeta: (item: ExportedItem, patch: Partial<IconMetadata>) => void;
@@ -129,12 +131,13 @@ function buildMetaAndUploadOps(ref: { current: OpsCtx }): Pick<
 
 /** The tab's windows: which one is open, and what 🏭 Factory starts. */
 function buildWindowOps(ref: { current: OpsCtx }): Pick<
-  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "closeDialog" | "runFactory"
+  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "closeDialog" | "runFactory"
 > {
   const show = (dialog: StockDialog) => () => ref.current.dispatch({ type: "patch", patch: { dialog } });
   return {
     openRowBadges: show({ kind: "rowBadges" }), openUploadHistory: show({ kind: "uploadHistory" }),
-    openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }), closeDialog: show(null),
+    openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }),
+    openAdobeSubmit: show({ kind: "adobe" }), closeDialog: show(null),
     runFactory: (factory, plan) => { void runFactory(ref.current, factory, plan); },
   };
 }

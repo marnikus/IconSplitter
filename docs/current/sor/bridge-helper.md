@@ -1,7 +1,7 @@
 # The loopback helper (`tools/bridge/`) — one window, kept current
 
-Behaviour of the sites it drives: [Upload (stock)](stock-upload.md) ·
-[Getty web upload](stock-upload-getty-web.md). Handles: [selectors/stock-upload](../selectors/stock-upload.md).
+Sites it drives: [Upload (stock)](stock-upload.md) ·
+[Getty web upload](stock-upload-getty-web.md) · [Adobe submit](stock-upload-adobe-web.md). [Handles](../selectors/stock-upload.md).
 
 ## 1. What it is
 

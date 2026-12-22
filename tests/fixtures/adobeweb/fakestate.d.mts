@@ -1,0 +1,17 @@
+export interface FakeFile {
+  id: string; name: string; title: string; keywords: number; category: string | null; releases: string | null; ai: boolean; included: boolean;
+  face?: boolean; looksAi?: boolean; refuse?: boolean; failSave?: boolean; broken?: boolean;
+}
+export interface FakeFlags {
+  autoCategoryMs?: number; captcha?: boolean; signedOutLoads?: number; canSubmit?: boolean; signInPressed?: boolean; answeredCaptcha?: boolean;
+}
+export interface FakeState {
+  files: FakeFile[]; flags: FakeFlags; submits: FakeFile[][]; loads: number;
+  load(page: number): { files?: FakeFile[]; signedOut?: boolean };
+  save(edits: FakeFile[]): string[];
+  submit(ids: string[]): { errorIds: string[]; successIds: string[] };
+}
+export const PAGE: number;
+export function fakeFile(n: number, patch?: Partial<FakeFile>): FakeFile;
+export function fakeFiles(count: number, patch?: (n: number) => Partial<FakeFile>): FakeFile[];
+export function createFakeState(files: FakeFile[], flags?: FakeFlags): FakeState;

@@ -164,6 +164,16 @@ function FactoryButton({ g }: { g: StockUploadApi }) {
   );
 }
 
+/** ✔ Adobe submit (2026-12-22): the window that sends everything in Adobe Stock's tab New to review. */
+function AdobeSubmitButton({ g }: { g: StockUploadApi }) {
+  return (
+    <button type="button" className="svg-btn" data-testid="stock-adobe-open" onClick={g.openAdobeSubmit}
+      title="Adobe Stock, tab New: opens a browser, fills in category and answers, shortens too long titles and submits all files, up to 100 at a time">
+      ✔ Adobe submit
+    </button>
+  );
+}
+
 function UploadButtons({ g }: { g: StockUploadApi }) {
   return (
     <>
@@ -185,6 +195,7 @@ function UploadButtons({ g }: { g: StockUploadApi }) {
       </button>
       <RenameSelectedButton g={g} />
       <FactoryButton g={g} />
+      <AdobeSubmitButton g={g} />
       <button type="button" className="svg-btn primary" data-testid="stock-upload-start"
         disabled={g.checked.length === 0 || g.model.uploading} onClick={g.startUploadFlow}>
         ⇪ Upload ({g.checked.length})

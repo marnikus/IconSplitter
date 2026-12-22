@@ -16,7 +16,7 @@ let host: HTMLDivElement;
 let ui: Root;
 
 function api(overrides: Partial<StockUploadApi> = {}): StockUploadApi {
-  return {
+  const g = {
     model: { dialog: null, uploading: true, progress: { done: 14, total: 14, phase: "verifying", label: "Getty Images: 14 of 14 file(s) ready to submit" } },
     confirmUpload: vi.fn(),
     closeDialog: vi.fn(),
@@ -24,6 +24,7 @@ function api(overrides: Partial<StockUploadApi> = {}): StockUploadApi {
     dismissProgress: vi.fn(),
     ...overrides,
   } as unknown as StockUploadApi;
+  return { ...g, model: { ...g.model, prefs: { ...g.model.prefs, bridgeUrl: "http://127.0.0.1:47391" } } };
 }
 
 function render(g: StockUploadApi): Promise<void> {

@@ -1,0 +1,119 @@
+// @vitest-environment node
+// The whole chain as the app uses it: the real helper → a real (hidden) Chrome →
+// the stand-in Adobe site on this machine. Proves every step can be reached and
+// pressed in a browser: sign-in, Select All, answers, titles, Save, Submit, both
+// pop-ups, the next round, Cancel. Skipped only where no Chrome/Edge exists.
+
+import { spawn, type ChildProcess } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import type { Server } from "node:http";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ADOBE_NAMING } from "../tools/bridge/adobeweb/browser.mjs";
+import type { AdobeRunView } from "../tools/bridge/adobeweb/run.mjs";
+import { findBrowser } from "../tools/bridge/webdriver/browser.mjs";
+import { createFakeState, fakeFile, fakeFiles, type FakeState } from "./fixtures/adobeweb/fakestate.mjs";
+import { serveFakeAdobe } from "./fixtures/adobeweb/fakehttp";
+
+const LONG = Array.from({ length: 50 }, (_, i) => `title${i}`).join(" ");
+const profile = mkdtempSync(path.join(tmpdir(), "adobe-e2e-"));
+const site: FakeState = createFakeState([]);
+let web: Server;
+let helper: ChildProcess;
+let base = "";
+
+const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const post = async (what: string, body: unknown) => {
+  const res = await fetch(`${base}/adobe-web/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  return { status: res.status, body: await res.json() as Record<string, any> };
+};
+const look = async (runId: string): Promise<AdobeRunView> => (await (await fetch(`${base}/adobe-web/progress?runId=${runId}`)).json()).run;
+
+async function runToEnd(want: Record<string, unknown>): Promise<{ view: AdobeRunView }> {
+  const { body } = await post("start", { category: "10432", ai: "yes", ...want });
+  for (let i = 0; i < 1200; i += 1) {
+    const view = await look(body.runId);
+    if (view.state === "ended") return { view };
+    await pause(25);
+  }
+  throw new Error(`the run did not end: ${JSON.stringify(await look(body.runId))}`);
+}
+
+function reset(files: FakeState["files"], flags: FakeState["flags"] = {}): void {
+  site.files = files;
+  site.submits.length = 0;
+  for (const key of Object.keys(site.flags)) delete (site.flags as Record<string, unknown>)[key];
+  Object.assign(site.flags, flags);
+}
+
+async function startHelper(origin: string): Promise<string> {
+  helper = spawn(process.execPath, [path.resolve("tools/bridge/server.mjs"), "--port", "0", "--no-update-watch"], {
+    env: { ...process.env, INKSCAPE_PATH: "/nonexistent", ADOBE_WEB_ORIGIN: origin, ADOBE_WEB_PROFILE: profile, ADOBE_WEB_HEADLESS: "1", ADOBE_WEB_POLL_MS: "25" },
+    stdio: ["ignore", "pipe", "ignore"],
+  });
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error("helper timeout")), 15_000);
+    helper.stdout?.on("data", (chunk: Buffer) => {
+      const match = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(chunk.toString());
+      if (match) { clearTimeout(timer); resolve(match[1]); }
+    });
+  });
+}
+
+describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in a real browser", () => {
+  beforeAll(async () => {
+    const served = await serveFakeAdobe(site);
+    web = served.server;
+    base = await startHelper(served.origin);
+  }, 30_000);
+  afterAll(async () => {
+    await post("close", {}).catch(() => null);
+    await pause(1500); // the hidden Chrome leaves and lets go of its profile
+    helper?.kill();
+    web?.close();
+    try { rmSync(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
+  });
+
+  it("does everything but the last Submit, then sends for real in two rounds", async () => {
+    reset(fakeFiles(130, (n) => (n === 7 ? { title: LONG } : n === 9 ? { keywords: 1 } : {})), { autoCategoryMs: 60 });
+    const trial = await runToEnd({ stopBeforeSubmit: true });
+    expect(trial.view.result).toMatchObject({ ok: true, submitted: 0, tried: 99, shortened: 1 });
+    expect(site.submits).toEqual([]);
+
+    const { view } = await runToEnd({});
+    expect(view.result).toMatchObject({ ok: true, submitted: 129, submits: 2, unsure: 0 });
+    expect(view.result!.stuck).toEqual([{ id: "7000000009", name: "0009-icon_01_v1.eps", reason: expect.stringMatching(/1 keyword —/) }]);
+    expect(site.submits.map((s) => s.length)).toEqual([99, 30]);
+    const sent = site.submits.flat();
+    expect(sent.every((f) => f.category === "10432" && f.releases === "no" && f.ai && f.title.length <= 200)).toBe(true);
+  }, 60_000);
+
+  it("waits for the sign-in, refuses a second run meanwhile, and stops on Cancel", async () => {
+    reset([fakeFile(1)], { signedOutLoads: 99 });
+    const { body } = await post("start", { category: "10432", ai: "no" });
+    for (let i = 0; i < 200 && (await look(body.runId)).progress?.phase !== "sign-in"; i += 1) await pause(25);
+    expect((await look(body.runId)).progress?.phase).toBe("sign-in");
+    expect(await post("start", { category: "10432", ai: "no" })).toMatchObject({ status: 409, body: { code: "busy", runId: body.runId } });
+    expect((await post("cancel", { runId: "another" })).body.cancelled).toBe(false);
+    expect((await post("cancel", { runId: body.runId })).body.cancelled).toBe(true);
+    for (let i = 0; i < 100 && (await look(body.runId)).state !== "ended"; i += 1) await pause(25);
+    expect((await look(body.runId)).result).toMatchObject({ ok: false, code: "cancelled", submitted: 0 });
+  }, 30_000);
+
+  it("answers “Leave site?” when Adobe could not save a file, and goes on", async () => {
+    reset([fakeFile(1, { failSave: true }), fakeFile(2)]);
+    const { view } = await runToEnd({});
+    expect(view.result).toMatchObject({ ok: true, submitted: 1 });
+    expect(view.result!.stuck).toEqual([{ id: "7000000001", name: "0001-icon_01_v1.eps", reason: expect.stringMatching(/could not save/) }]);
+  }, 30_000);
+
+  it("starts again cleanly after a Cancel in the middle", async () => {
+    reset(fakeFiles(3), {});
+    const { body } = await post("start", { category: "10432", ai: "yes" });
+    for (let i = 0; i < 400 && (await look(body.runId)).progress?.phase !== "answers"; i += 1) await pause(5);
+    await post("cancel", { runId: body.runId }); // the answers may be on the page, unsaved
+    for (let i = 0; i < 100 && (await look(body.runId)).state !== "ended"; i += 1) await pause(25);
+    expect((await runToEnd({})).view.result).toMatchObject({ ok: true, submitted: 3 });
+  }, 30_000);
+});

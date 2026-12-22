@@ -13,7 +13,7 @@ import { SHUTTERSTOCK_PRESET } from "../src/lib/stockupload/presets";
 import { executeStockUploadBatch } from "../src/stockupload/runupload";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import {
-  STOCKUPLOAD_FEATURE, STOCKUPLOAD_LOG_ACTIONS, batchReadySpec, batchSplitSpec, batchSubmittedSpec,
+  STOCKUPLOAD_FEATURE, STOCKUPLOAD_LOG_ACTIONS, adobeFinishedSpec, adobeStartedSpec, batchReadySpec, batchSplitSpec, batchSubmittedSpec,
   failedSpec, pageReloadedSpec,
   reloadNoteOf, runFinishedSpec, runStartedSpec, uploadedSpec,
 } from "../src/stockupload/stockuploadlog";
@@ -22,9 +22,10 @@ describe("stock upload log vocabulary", () => {
   it("keeps one closed set of actions and never a data field", () => {
     expect([...STOCKUPLOAD_LOG_ACTIONS]).toEqual([
       "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
-      "run-finished",
+      "run-finished", "adobe-run-started", "adobe-run-finished",
     ]);
     for (const spec of [
+      adobeStartedSpec({ trial: true }), adobeFinishedSpec({ ok: true, submitted: 2, left: 1, detail: "2 files submitted" }),
       runStartedSpec({ targets: ["Getty"], files: 4 }), uploadedSpec({ target: "Getty", file: "a.jpg" }),
       failedSpec({ target: "Getty", file: "a.jpg", reason: "no answer" }), pageReloadedSpec({ target: "Getty", reloads: 1 }),
       batchSubmittedSpec("Getty"), batchReadySpec({ target: "Getty", files: 4 }),

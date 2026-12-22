@@ -14,6 +14,7 @@
 //              [--getty-reset]  (end a stuck Getty browser, clear its profile)
 //   ChatGPT web SVG generation: [--aichat-profile <dir>] [--aichat-headless]
 //              [--aichat-cdp <loopback devtools url>]
+//   Adobe Stock submit run (adobeweb/): [--adobe-profile <dir>]
 //   env: INKSCAPE_PATH, BRIDGE_TIMEOUT_MS (60000), BRIDGE_MAX_BYTES (20 MB)
 //
 // 2026-11-01: whitespace-only touch, on purpose — it moves the helper code stamp so
@@ -41,6 +42,7 @@ import { cdpFailureReason } from "./gettyweb/session.mjs";
 import {
   aichatBusy, aichatHealth, handleAichatCancel, handleAichatClose, handleAichatProgress, handleAichatSend,
 } from "./aichat/routes.mjs";
+import { adobeWebBusy, adobeWebHealth, handleAdobeWeb } from "./adobeweb/routes.mjs";
 import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
 import { defaultLibraryFile, handleLibrary } from "./library/routes.mjs";
@@ -84,6 +86,7 @@ function applyAichatFlags(parsed) {
   if (typeof parsed["aichat-profile"] === "string" && parsed["aichat-profile"] !== "") process.env.AICHAT_PROFILE = parsed["aichat-profile"];
   if (["1", "true", true].includes(parsed["aichat-headless"])) process.env.AICHAT_HEADLESS = "1";
   if (typeof parsed["aichat-cdp"] === "string" && parsed["aichat-cdp"] !== "") process.env.AICHAT_CDP = parsed["aichat-cdp"];
+  if (typeof parsed["adobe-profile"] === "string") process.env.ADOBE_WEB_PROFILE = parsed["adobe-profile"];
 }
 
 const args = parseArgs(process.argv.slice(2));
@@ -193,7 +196,7 @@ function health(res, port) {
   const inkscape = findInkscape(config.inkscape);
   return json(res, 200, {
     ok: inkscape.found, inkscape, ftps: { ready: true }, sftp: { ready: true }, esp: { ready: true },
-    gettyWeb: gettyWebHealth(), aichat: aichatHealth(), port,
+    gettyWeb: gettyWebHealth(), aichat: aichatHealth(), adobeWeb: adobeWebHealth(), port,
     // The app can tell a helper that just picked up a new build from one that
     // needs the window closed by hand.
     // `served` is the bundle at `/` right now: the open tab compares its own stamp
@@ -285,6 +288,7 @@ async function route(req, res, port) {
   if (req.method === "GET" && url === "/aichat/progress") return handleAichatProgress(req, res, json);
   if (req.method === "POST" && url === "/aichat/cancel") return handleAichatCancel(req, res, readBody, json);
   if (req.method === "POST" && url === "/aichat/close") return handleAichatClose(req, res, readBody, json);
+  if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
   if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, databases });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);
@@ -306,7 +310,7 @@ let inFlight = 0;
 
 /** True while an upload is moving, seen either as a request or as a live session. */
 function busyWithUpload() {
-  return inFlight > 0 || gettyWebBusy() || aichatBusy();
+  return inFlight > 0 || gettyWebBusy() || aichatBusy() || adobeWebBusy();
 }
 
 /** The update watchers (autoupdate.mjs): committed + quiet code only, self-tested, staged builds. */
@@ -364,6 +368,7 @@ function startListening() {
     }
     const chat = aichatHealth();
     console.log(`ChatGPT web generation: ${chat.headed ? "visible" : "hidden"} browser, sign-in kept in ${chat.profile}`);
+    console.log(`Adobe Stock submit: visible browser, sign-in kept in ${adobeWebHealth().profile}`);
     console.log(`Local helper listening on http://127.0.0.1:${port}  (loopback only)`);
     startUpdateWatchers();
     if (config.updateWatch) {

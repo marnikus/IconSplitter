@@ -12,6 +12,8 @@ import { setAppState } from "../state/appstore";
 import type { StockUploadApi } from "./useStockUpload";
 import StockUploadHistoryDialog from "./StockUploadHistoryDialog";
 import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
+import StockAdobeDialog from "./StockAdobeDialog";
+import StockAdobeProgress from "./StockAdobeProgress";
 import StockFactoryDialog from "./StockFactoryDialog";
 import StockRemovalProgress from "./StockRemovalProgress";
 import UploadRenameProgress from "../ui/UploadRenameProgress";
@@ -26,6 +28,7 @@ function gettyTargetIds(plan: StockUploadPlan): ReadonlySet<string> {
 function OwnWindow({ g, kind }: { g: StockUploadApi; kind: string | undefined }) {
   if (kind === "uploadHistory") return <StockUploadHistoryDialog g={g} />;
   if (kind === "rejectedUploads") return <StockRejectedUploadsDialog g={g} />;
+  if (kind === "adobe") return <StockAdobeDialog g={g} />;
   return kind === "factory" ? <StockFactoryDialog g={g} /> : null;
 }
 
@@ -35,6 +38,7 @@ export default function StockUploadDialogs({ g }: { g: StockUploadApi }) {
     <>
       <StockProgressPortal g={g} />
       <StockRemovalProgress />
+      <StockAdobeProgress g={g} />
       <UploadRenameProgress source="stockUpload" />
       <OwnWindow g={g} kind={d?.kind} />
       {d?.kind === "rowBadges" && (

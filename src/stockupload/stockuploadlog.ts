@@ -13,7 +13,7 @@ export const STOCKUPLOAD_FEATURE = "stockupload";
 /** The CLOSED set of actions the tab may emit, in one place for the lock test. */
 export const STOCKUPLOAD_LOG_ACTIONS = [
   "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
-  "run-finished",
+  "run-finished", "adobe-run-started", "adobe-run-finished",
 ] as const;
 
 export type StockUploadLogAction = (typeof STOCKUPLOAD_LOG_ACTIONS)[number];
@@ -31,6 +31,22 @@ export function runStartedSpec(input: { targets: readonly string[]; files: numbe
     level: "info", feature: STOCKUPLOAD_FEATURE, action: "run-started",
     ids: { files: input.files },
     detail: `upload started: ${input.files} file(s)${where}`,
+  };
+}
+
+/** ✔ Adobe submit started: what is asked for, never a file or anything of the account. */
+export function adobeStartedSpec(input: { trial: boolean }): StockUploadLogSpec {
+  return {
+    level: "info", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-started",
+    detail: input.trial ? "Adobe Stock trial started: every step but the last Submit" : "Adobe Stock submit started for tab New",
+  };
+}
+
+/** ✔ Adobe submit ended: the counts of its bar. */
+export function adobeFinishedSpec(input: { ok: boolean; submitted: number; left: number; detail: string }): StockUploadLogSpec {
+  return {
+    level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-finished",
+    ids: { submitted: input.submitted, left: input.left }, detail: `Adobe Stock: ${input.detail}`,
   };
 }
 
