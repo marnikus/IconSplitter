@@ -9,7 +9,7 @@ import { connectBrowser, findBrowser } from "../webdriver/browser.mjs";
 import { openCdp } from "../webdriver/cdp.mjs";
 import { restoreSessionCookies, saveSessionCookies } from "../webdriver/cookies.mjs";
 import { ADOBE_ORIGIN, cdpAdobePage } from "./page.mjs";
-import { closeOldTabs } from "./tabs.mjs";
+import { closeOldTabs, robotTab } from "./tabs.mjs";
 
 /** Tabs of the last time may come back a moment after the start: look once more then. */
 const LATE_TABS_MS = 1500;
@@ -45,14 +45,13 @@ export function adobeWebHealth(env = process.env) {
   };
 }
 
-async function attachPage(connection) {
-  const target = await connection.send("Target.createTarget", { url: "about:blank" });
-  const attached = await connection.send("Target.attachToTarget", { targetId: target.targetId, flatten: true });
+async function attachPage(connection, targetId) {
+  const attached = await connection.send("Target.attachToTarget", { targetId, flatten: true });
   // Unsaved changes make Adobe ask before leaving; the answer needs this domain on.
   await connection.send("Page.enable", {}, attached.sessionId);
   // A covered window must work like one in front: Chrome slows hidden pages down.
   await connection.send("Emulation.setFocusEmulationEnabled", { enabled: true }, attached.sessionId).catch(() => null);
-  return { sessionId: attached.sessionId, targetId: target.targetId };
+  return attached.sessionId;
 }
 
 /** Only in a window this run opened itself: a window that was already open may hold the user's own work. */
@@ -72,8 +71,9 @@ export async function openAdobeBrowser(env = process.env) {
   try {
     await connection.ready;
     await restoreSessionCookies(connection, profileDir);
-    const { sessionId, targetId } = await attachPage(connection);
     const origin = adobeOrigin(env);
+    const targetId = await robotTab(connection, profileDir, origin);
+    const sessionId = await attachPage(connection, targetId);
     if (browser.launched === true) await tidyTabs(connection, targetId, origin);
     await connection.send("Page.bringToFront", {}, sessionId).catch(() => null);
     const page = cdpAdobePage(connection, sessionId, origin);

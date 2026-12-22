@@ -12,7 +12,20 @@ const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST",
 const flags = await ask("flags", null);
 const page = Number(new URLSearchParams(location.search).get("page") ?? 1);
 await fakeAdobe(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }).open(page);
+if (flags.cookieSignIn && document.querySelector('[data-t="header-signin-button"]')) setTimeout(async () => {
+  await ask("signin", null); // the person signs in: one lasting cookie, one for as long as the browser lives
+  document.cookie = "device=1; max-age=999999"; document.cookie = "session=1"; location.reload();
+}, 300);
 </script>`;
+
+/** Every call of the page; a page without both sign-in cookies gets no files. */
+function answer(site: FakeState, url: string, body: any, cookie: string): unknown {
+  if (url === "/api/flags") return site.flags;
+  if (url === "/api/signin") { site.flags.signIns = (site.flags.signIns ?? 0) + 1; return {}; }
+  const signedIn = /device=1/.test(cookie) && /session=1/.test(cookie);
+  if (url === "/api/load") return site.flags.cookieSignIn && !signedIn ? { signedOut: true } : site.load(body);
+  return url === "/api/save" ? site.save(body) : site.submit(body);
+}
 
 async function bodyOf(req: IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];
@@ -28,8 +41,7 @@ export async function serveFakeAdobe(site: FakeState): Promise<{ origin: string;
     if (url === "/fakeclient.mjs") return send("text/javascript", client);
     if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", HTML);
     void bodyOf(req).then((body) => {
-      const out = url === "/api/flags" ? site.flags : url === "/api/load" ? site.load(body) : url === "/api/save" ? site.save(body) : site.submit(body);
-      send("application/json", JSON.stringify(out));
+      send("application/json", JSON.stringify(answer(site, url, body, req.headers.cookie ?? "")));
     });
   });
   await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", () => resolve()); });

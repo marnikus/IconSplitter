@@ -131,6 +131,40 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     try { rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
   }, 60_000);
 
+  it("goes on in its own tab when the window stayed open, as after a restart of the helper", async () => {
+    const own = mkdtempSync(path.join(tmpdir(), "adobe-again-"));
+    reset([fakeFile(1)], { signedOutLoads: 99 });
+    const env = { ...process.env, ADOBE_WEB_PROFILE: own, ADOBE_WEB_HEADLESS: "1", ADOBE_WEB_ORIGIN: origin };
+    const first = await openAdobeBrowser(env);
+    if (!first.ok) throw new Error(first.reason);
+    await first.page.open(1);
+    const port = readFileSync(path.join(own, "DevToolsActivePort"), "utf8").split("\n")[0];
+    await pause(1800); // the clean-up after a start is over
+    await fetch(`http://127.0.0.1:${port}/json/new?${origin}/fakeclient.mjs?mine`, { method: "PUT" }); // a tab the user opened there
+    const again = await openAdobeBrowser(env); // nobody closed the first one: the old helper just went away
+    if (!again.ok) throw new Error(again.reason);
+    await again.page.open(2);
+    await pause(300);
+    const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json() as Array<{ type: string; url: string }>;
+    expect(list.filter((t) => t.type === "page").map((t) => t.url.replace(origin, "")).sort()).toEqual(["/fakeclient.mjs?mine", "/uk/uploads?limit=100&page=2"]);
+    first.close();
+    await pause(1500);
+    try { rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
+  }, 30_000);
+
+  it("needs no second sign-in after the browser was really closed", async () => {
+    reset(fakeFiles(2), { cookieSignIn: true });
+    await post("close", {});
+    await pause(2000);
+    expect((await runToEnd({})).view.result).toMatchObject({ ok: true, submitted: 2 });
+    expect(site.flags.signIns).toBe(1);
+    await post("close", {}); // a hidden browser ends here, as when the user closes the window
+    await pause(2500);
+    site.files = fakeFiles(3);
+    expect((await runToEnd({})).view.result).toMatchObject({ ok: true, submitted: 3 });
+    expect(site.flags.signIns).toBe(1);
+  }, 60_000);
+
   it("answers “Leave site?” when Adobe could not save a file, and goes on", async () => {
     reset([fakeFile(1, { failSave: true }), fakeFile(2)]);
     const { view } = await runToEnd({});

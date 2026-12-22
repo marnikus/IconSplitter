@@ -66,7 +66,8 @@ files were able to send for review, how many stay in tab New and why".
   and the steps after a test run or a stop before anything went. The bar's
   "Review results" opens it again.
 - **One tab**: tabs that Chrome brings back in the robot's window are closed at the
-  start (`tabs.mjs`), or the user may sign in on one the robot does not look at.
+  start, or the user may sign in on one the robot does not look at. In a window that
+  stayed open the run goes on in its own tab and touches no other (`tabs.mjs`).
 
 ## Who does what
 

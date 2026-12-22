@@ -5,6 +5,8 @@ export interface FakeFile {
 export interface FakeFlags {
   autoCategoryMs?: number; captcha?: boolean; signedOutLoads?: number; canSubmit?: boolean; signInPressed?: boolean; answeredCaptcha?: boolean;
   limit?: number; payout?: boolean; noContext?: boolean; deadSubmit?: boolean;
+  /** Signed in = both cookies are there: one that lasts, one that lives only as long as the browser. */
+  cookieSignIn?: boolean; signIns?: number;
 }
 export interface FakeState {
   files: FakeFile[]; flags: FakeFlags; submits: FakeFile[][]; loads: number;
