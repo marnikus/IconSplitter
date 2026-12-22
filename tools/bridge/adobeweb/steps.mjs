@@ -56,19 +56,25 @@ function readPanel(kit) {
   };
 }
 
-/** How many files tab New holds in all, as the page was served; null when it does not say. */
-function totalOf() {
+/**
+ * What Adobe's server wrote into the page when it was loaded (never updated by a
+ * press): how many files tab New holds, and why this account may not submit now.
+ */
+function servedState() {
   try {
     const raw = window.__react_context__;
-    const total = (typeof raw === "string" ? JSON.parse(decodeURIComponent(raw)) : raw)?.reduxState?.contentMeta?.contentTotal;
-    return Number.isInteger(total) ? total : null;
+    const state = (typeof raw === "string" ? JSON.parse(decodeURIComponent(raw)) : raw)?.reduxState;
+    const total = state?.contentMeta?.contentTotal;
+    const may = state?.user?.canSubmitAssetsToModeration;
+    const why = { SUBMISSION_LIMIT_REACHED: "limit", PAYMENT_PROVIDER_NOT_CONFIGURED: "payout" }[state?.user?.submissionEligibilityDisabledReason];
+    return { total: Number.isInteger(total) ? total : null, blocked: may === true ? null : why ?? null };
   } catch {
-    return null;
+    return { total: null, blocked: null };
   }
 }
 
 /** The helpers `readPage` calls by name; `stepSource` ships them along. */
-export const READ_HELPERS = [readPanel, totalOf];
+export const READ_HELPERS = [readPanel, servedState];
 
 /** Everything the flow needs to know about the page, in one reading. */
 export function readPage(kit) {
@@ -79,7 +85,7 @@ export function readPage(kit) {
     signedIn: kit.byT("sub_menu_new") !== null,
     signIn: kit.byT("header-signin-button") !== null,
     loading: spinner !== null && getComputedStyle(spinner).display !== "none",
-    total: totalOf(),
+    ...servedState(),
     tiles: kit.tileEls().map((el) => ({
       id: kit.idOf(el.querySelector("img")), selected: kit.isPicked(el), state: kit.stateOf(el), saveFailed: el.querySelector(".error-tile") !== null,
     })),

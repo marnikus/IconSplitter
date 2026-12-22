@@ -38,7 +38,7 @@ export function runStartedSpec(input: { targets: readonly string[]; files: numbe
 export function adobeStartedSpec(input: { trial: boolean }): StockUploadLogSpec {
   return {
     level: "info", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-started",
-    detail: input.trial ? "Adobe Stock trial started: every step but the last Submit" : "Adobe Stock submit started for tab New",
+    detail: input.trial ? "Adobe Stock test run started: every step but the last Submit" : "Adobe Stock submit started for tab New",
   };
 }
 

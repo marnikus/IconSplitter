@@ -12,6 +12,11 @@ import { checkCancel, DEFAULTS, sleep, StopRun, until, untilCalm } from "./waits
 
 const NOT_SENT = "Adobe did not take it when it was submitted";
 const FACE = "Adobe sees a person in it and wants a model release";
+/** Adobe's own reasons to take nothing more from this account now. */
+const BLOCKED = {
+  limit: "Adobe’s submission limit is reached: too many of your files wait for review, or this week’s maximum is used up. Try again when Adobe has reviewed some, or next week",
+  payout: "Adobe wants your payout information first — set it up in your Adobe Stock account, then start again",
+};
 
 /** Waits for a signed-in tab New; the user signs in themselves, in the window. */
 async function waitSignedIn(page, o) {
@@ -21,6 +26,7 @@ async function waitSignedIn(page, o) {
   const inside = await until(page.read, async (r) => {
     if (r.signedIn) return true;
     away += 1;
+    if (/^https?:/.test(r.origin)) o.site = new URL(r.origin).host;
     if (away >= 3) o.tally.phase("sign-in");
     if (r.signIn && !pressed) { pressed = true; await page.pressSignIn(); return false; }
     // Signed in, but Adobe landed on another of its pages: go to the tab.
@@ -36,11 +42,15 @@ async function openPage(page, n, o) {
   checkCancel(o);
   await page.open(n);
   await waitSignedIn(page, o);
+  o.tally.done("signed-in");
   o.tally.phase("loading");
   const calm = (r) => r.signedIn && !r.loading;
   const shown = await untilCalm(page.read, (r) => calm(r) && !r.tiles.some((t) => t.state === "busy") && r.panel?.category !== null, o.busyMs, o)
     ?? await until(page.read, calm, o.loadMs, o);
   if (shown === null) throw new StopRun("page", "Adobe’s New tab did not finish loading");
+  o.tally.done("opened");
+  const here = shown.tiles.length;
+  o.tally.inNew(shown.total ?? (here < PAGE_SIZE ? (n - 1) * PAGE_SIZE + here : null));
   return shown;
 }
 
@@ -65,10 +75,26 @@ async function verifySent(page, n, ready, sent, o) {
     const next = await stillThere(page, n + 1, ready, o);
     look = { shown: await openPage(page, n, o), left: [...look.left, ...next.left] };
   }
-  for (const id of look.left) o.tally.refused({ id, name: "", reason: sent.dropped.includes(id) ? FACE : NOT_SENT });
+  noteRefused(look, sent, o);
   o.tally.submitted(ready.length - look.left.length);
-  await learnNames(page, look.shown.tiles, o);
+  if (look.left.length < ready.length) o.tally.done("counted");
+  if (look.shown.blocked === null) await learnNames(page, look.shown.tiles, o);
   return look.shown;
+}
+
+/** Files that came back. Under a limit nothing is wrong with them: the limit itself is the reason. */
+function noteRefused(look, sent, o) {
+  for (const id of look.left) {
+    if (sent.dropped.includes(id)) o.tally.refused({ id, name: "", reason: FACE });
+    else if (look.shown.blocked === null) o.tally.refused({ id, name: "", reason: NOT_SENT });
+  }
+}
+
+/** The end of a test run: what was ready, and the files the last pop-up left out. */
+async function noteTried(page, sent, o) {
+  if (sent.on > 0) o.tally.set({ tried: sent.on });
+  for (const id of sent.dropped) o.tally.stuck({ id, name: "", reason: FACE });
+  if (sent.dropped.length > 0) await learnNames(page, (await page.read())?.tiles ?? [], o);
 }
 
 async function runRounds(page, want, o) {
@@ -76,6 +102,7 @@ async function runRounds(page, want, o) {
   let shown = await openPage(page, n, o);
   for (let round = 1; round <= o.maxRounds; round += 1) {
     if (shown.tiles.length === 0) return;
+    if (shown.blocked !== null) throw new StopRun(shown.blocked, BLOCKED[shown.blocked]);
     o.tally.set({ round, page: n, onPage: shown.tiles.length, ...(round === 1 ? { total: shown.total ?? shown.tiles.length } : {}) });
     const page1 = await preparePage(page, want, o);
     const fresh = page1.ready.filter((id) => !o.tally.isRefused(id));
@@ -85,7 +112,7 @@ async function runRounds(page, want, o) {
       n += 1;
     } else {
       const sent = await submitPage(page, fresh.length, want.stopBeforeSubmit === true, o);
-      if (want.stopBeforeSubmit === true) { o.tally.set({ tried: sent.on }); return; }
+      if (want.stopBeforeSubmit === true) { await noteTried(page, sent, o); return; }
       shown = await verifySent(page, n, page1.ready, sent, o);
       continue;
     }
@@ -93,10 +120,16 @@ async function runRounds(page, want, o) {
   }
 }
 
-function failureOf(err) {
+/** A window closed during the sign-in: the site it showed tells the person (and us) how far it was. */
+function closedReason(steps, site) {
+  if (steps.includes("signed-in")) return "the browser window was closed";
+  return `the browser window was closed before you were signed in${site === undefined ? "" : ` — it last showed ${site}`}`;
+}
+
+function failureOf(err, steps, site) {
   if (err instanceof StopRun) return { code: err.code, reason: err.message };
   const text = String(err?.message ?? "");
-  if (/closed/i.test(text)) return { code: "browser", reason: "the browser window was closed" };
+  if (/closed/i.test(text)) return { code: "browser", reason: closedReason(steps, site) };
   return { code: "page", reason: `the Adobe page could not be driven: ${text.slice(0, 200)}` };
 }
 
@@ -107,10 +140,12 @@ function failureOf(err) {
 export async function runAdobeSubmit(page, want, options = {}) {
   const tally = createTally(options.onProgress);
   const o = { ...DEFAULTS, ...options, tally, dropped: [] };
+  const trial = want.stopBeforeSubmit === true;
   try {
     await runRounds(page, want, o);
-    return { ok: true, ...tally.result() };
+    return { ok: true, trial, ...tally.result() };
   } catch (err) {
-    return { ok: false, ...failureOf(err), ...tally.result() };
+    const done = tally.result();
+    return { ok: false, trial, ...failureOf(err, done.steps, o.site), ...done };
   }
 }

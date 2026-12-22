@@ -5,9 +5,10 @@ Behavior: [Adobe submit](../sor/stock-upload-adobe-web.md) · Main Upload contro
 ## App
 - `stock-adobe-open` — **✔ Adobe submit** in the bulk bar, right after `stock-factory-open`.
 - `stock-adobe-backdrop`, `stock-adobe-dialog`, `stock-adobe-close` — the window; it closes itself once the run has started.
-- `stock-adobe-category` — native select, values are Adobe's own; `stock-adobe-ai` with `stock-adobe-ai-yes`, `-no`, `-keep`; `stock-adobe-trial`.
+- `stock-adobe-category` — native select, values are Adobe's own; `stock-adobe-ai` with `stock-adobe-ai-yes`, `-no`, `-keep`; `stock-adobe-trial` — the test-run checkbox.
 - `stock-adobe-terms` — Adobe's statements; `stock-adobe-why` — why Start is off; `stock-adobe-problem` — why the run did not start; `stock-adobe-start`.
-- `stock-adobe-progress-*` — the shared bar parts (`-header`, `-title`, `-file`, `-cancel`, `-dismiss` …) in `stock-upload-progress-mount`; `stock-adobe-left` — the files left on Adobe, each with its reason.
+- `stock-adobe-progress-*` — the shared bar parts (`-header`, `-title`, `-file`, `-cancel`, `-dismiss` …) in `stock-upload-progress-mount`; `-review` opens the result window.
+- `stock-adobe-result` (`data-good`), `-backdrop`, `-close` — the result window, on `document.body`; `stock-adobe-result-ready` (test run), `-sent`, `-stayed`, `-hint`, `-reasons`, `-steps`; `stock-adobe-step-<step>` with `data-state` `done`, `skipped`, `failed` or `open`.
 
 ## Adobe's page (`tools/bridge/adobeweb/steps.mjs`)
 Handles only, never the words on the page: they change with the account's language.
@@ -24,6 +25,7 @@ Handles only, never the words on the page: they change with the account's langua
 | AI box | `#content-tagger-generative-ai-checkbox` (`indeterminate` = mixed) |
 | Title, keywords | `[data-t="asset-title-content-tagger"]`, `[data-t="content-keywords-ui-textarea"]` |
 | Save, Submit | `[data-t="save-work"]`, `[data-t="submit-moderation-button"]` |
+| Total of New, may this account submit | `window.__react_context__.reduxState`: `contentMeta.contentTotal`, `user.canSubmitAssetsToModeration`, `user.submissionEligibilityDisabledReason` (as served; true only right after a load) |
 | Sent | address `/uploads/review` or `.alert--success[role="alert"]` |
 
 ## Adobe's pop-ups (`dialogsteps.mjs`)

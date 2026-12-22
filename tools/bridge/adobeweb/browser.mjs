@@ -9,6 +9,10 @@ import { connectBrowser, findBrowser } from "../webdriver/browser.mjs";
 import { openCdp } from "../webdriver/cdp.mjs";
 import { restoreSessionCookies, saveSessionCookies } from "../webdriver/cookies.mjs";
 import { ADOBE_ORIGIN, cdpAdobePage } from "./page.mjs";
+import { closeOldTabs } from "./tabs.mjs";
+
+/** Tabs of the last time may come back a moment after the start: look once more then. */
+const LATE_TABS_MS = 1500;
 
 export const ADOBE_NAMING = Object.freeze({
   browserEnv: "ADOBE_WEB_BROWSER", cdpEnv: "ADOBE_WEB_CDP", tempPrefix: "adobe-profile-", retry: "start the Adobe run again",
@@ -48,7 +52,14 @@ async function attachPage(connection) {
   await connection.send("Page.enable", {}, attached.sessionId);
   // A covered window must work like one in front: Chrome slows hidden pages down.
   await connection.send("Emulation.setFocusEmulationEnabled", { enabled: true }, attached.sessionId).catch(() => null);
-  return attached.sessionId;
+  return { sessionId: attached.sessionId, targetId: target.targetId };
+}
+
+/** Only in a window this run opened itself: a window that was already open may hold the user's own work. */
+async function tidyTabs(connection, targetId, origin) {
+  const tidy = () => closeOldTabs(connection, targetId, origin).catch(() => 0);
+  await tidy();
+  setTimeout(() => { void tidy(); }, LATE_TABS_MS).unref();
 }
 
 /** Launches (or attaches to) the browser and opens one page: `{ ok, page, keep, close, closed }`. */
@@ -61,8 +72,11 @@ export async function openAdobeBrowser(env = process.env) {
   try {
     await connection.ready;
     await restoreSessionCookies(connection, profileDir);
-    const sessionId = await attachPage(connection);
-    const page = cdpAdobePage(connection, sessionId, adobeOrigin(env));
+    const { sessionId, targetId } = await attachPage(connection);
+    const origin = adobeOrigin(env);
+    if (browser.launched === true) await tidyTabs(connection, targetId, origin);
+    await connection.send("Page.bringToFront", {}, sessionId).catch(() => null);
+    const page = cdpAdobePage(connection, sessionId, origin);
     /** Keeps the sign-in even when the user closes the window by hand later. */
     const keep = () => saveSessionCookies(connection, profileDir).catch(() => null);
     const close = () => { void keep().finally(() => { connection.close(); browser.stop({ keepOpen: headed, force: !headed }); }); };

@@ -94,16 +94,43 @@ describe("the whole run", () => {
   });
 });
 
-describe("stopping before anything is sent", () => {
-  it("does every step but the last press when asked to", async () => {
-    const { page, site, client } = localSite(fakeFiles(3));
-    const out = await runAdobeSubmit(page, { ...WANT, stopBeforeSubmit: true }, FAST);
-    expect(out).toMatchObject({ ok: true, submitted: 0, tried: 3 });
+const TEST_RUN = { ...WANT, stopBeforeSubmit: true };
+
+describe("the test run", () => {
+  it("proves every step and that the last Submit could be pressed, and sends nothing", async () => {
+    const { page, site, client } = localSite([fakeFile(1), fakeFile(2, { title: LONG }), fakeFile(3)], { captcha: false });
+    const out = await runAdobeSubmit(page, TEST_RUN, FAST);
+    expect(out).toMatchObject({ ok: true, trial: true, submitted: 0, tried: 3, inNew: 3 });
+    expect(out.steps).toEqual(["signed-in", "opened", "answers", "titles", "saved", "submit", "terms", "chosen", "last-ready"]);
     expect(site.submits).toEqual([]);
     expect(client.state.dialog).toBeNull();
     expect(site.files.every((f) => f.category === "10432")).toBe(true); // the answers are saved on Adobe
   });
 
+  it("does not call the test passed when the last Submit is dead", async () => {
+    const { page, site } = localSite(fakeFiles(2), { deadSubmit: true });
+    const out = await runAdobeSubmit(page, TEST_RUN, { ...FAST, dialogMs: 120 });
+    expect(out).toMatchObject({ ok: false, code: "page", trial: true, tried: null, reason: expect.stringMatching(/last Submit/) });
+    expect(out.steps).toContain("chosen");
+    expect(out.steps).not.toContain("last-ready");
+    expect(site.submits).toEqual([]);
+  });
+
+  it("does not claim the pop-ups when no file is ready for them", async () => {
+    const { page } = localSite([fakeFile(1, { keywords: 1 })]);
+    const out = await runAdobeSubmit(page, TEST_RUN, FAST);
+    expect(out).toMatchObject({ ok: true, trial: true, tried: null, inNew: 1 });
+    expect(out.steps).toEqual(["signed-in", "opened", "answers", "titles", "saved"]);
+  });
+
+  it("tests one page of a long list and knows how many there are in all", async () => {
+    const { page, site } = localSite(fakeFiles(230));
+    expect(await runAdobeSubmit(page, TEST_RUN, FAST)).toMatchObject({ ok: true, tried: 100, inNew: 230 });
+    expect(site.submits).toEqual([]);
+  }, 60_000);
+});
+
+describe("stopping before anything is sent", () => {
   it("stops at Adobe's warning about undeclared AI images", async () => {
     const { page, site } = localSite([fakeFile(1, { looksAi: true }), fakeFile(2)]);
     const out = await runAdobeSubmit(page, { ...WANT, ai: "no" }, FAST);
@@ -146,6 +173,51 @@ describe("stopping before anything is sent", () => {
   });
 });
 
+describe("when Adobe lets no more files in", () => {
+  it("sends what the limit allows, then stops: the rest stays in New, for the limit", async () => {
+    const { page, site } = localSite(fakeFiles(230), { limit: 150 });
+    const out = await runAdobeSubmit(page, WANT, FAST);
+    expect(out).toMatchObject({ ok: false, code: "limit", submitted: 150, submits: 2, unsure: 0, inNew: 80 });
+    expect(site.submits.map((s) => s.length)).toEqual([100, 50]); // no third page was prepared or sent
+    expect(site.files.filter((f) => f.category === null)).toHaveLength(30); // … and its files were left untouched
+    expect(out.stuck).toEqual([]); // nothing is wrong with these files: Adobe just takes no more now
+    expect(out.steps.slice(-2)).toEqual(["last-sent", "counted"]);
+  }, 60_000);
+
+  it("says so at the start and changes nothing", async () => {
+    const { page, site } = localSite(fakeFiles(3), { limit: 0 });
+    const out = await runAdobeSubmit(page, WANT, FAST);
+    expect(out).toMatchObject({ ok: false, code: "limit", submitted: 0, inNew: 3, stuck: [] });
+    expect(site.files.every((f) => f.category === null)).toBe(true);
+  });
+
+  it("tells a missing payout information apart from the limit", async () => {
+    const { page } = localSite(fakeFiles(3), { payout: false });
+    expect(await runAdobeSubmit(page, WANT, FAST)).toMatchObject({ ok: false, code: "payout", submitted: 0, inNew: 3 });
+  });
+
+  it("claims no limit when Adobe gives no reason", async () => {
+    const { page } = localSite([fakeFile(1)], { canSubmit: false });
+    const out = await runAdobeSubmit(page, WANT, { ...FAST, loadMs: 50 });
+    expect(out).toMatchObject({ ok: false, code: "not-allowed", inNew: 1 });
+  });
+});
+
+describe("how many stay in New", () => {
+  it("counts files on pages the run never opened", async () => {
+    const { page } = localSite(fakeFiles(130), { captcha: true });
+    expect(await runAdobeSubmit(page, WANT, { ...FAST, humanMs: 40 })).toMatchObject({ ok: false, code: "human", submitted: 0, inNew: 130 });
+  }, 30_000);
+
+  it("reckons it when Adobe tells no total, and admits it when it cannot know", async () => {
+    const short = localSite([fakeFile(1), fakeFile(2, { keywords: 1 })], { noContext: true });
+    expect(await runAdobeSubmit(short.page, WANT, FAST)).toMatchObject({ ok: true, submitted: 1, inNew: 1 });
+    document.body.innerHTML = "";
+    const long = localSite(fakeFiles(130), { noContext: true, captcha: true });
+    expect(await runAdobeSubmit(long.page, WANT, { ...FAST, humanMs: 40 })).toMatchObject({ ok: false, inNew: null });
+  }, 30_000);
+});
+
 describe("what Adobe refuses", () => {
   it("leaves out files that miss a model release and names them", async () => {
     const { page, site } = localSite([fakeFile(1, { face: true }), fakeFile(2)]);
@@ -171,7 +243,7 @@ describe("what Adobe refuses", () => {
       sendFinal: async (n) => { sent = true; return page.sendFinal(n); },
       read: async () => { if (sent) throw new Error("browser debugging socket closed"); return page.read(); },
     }, WANT, FAST);
-    expect(out).toMatchObject({ ok: false, code: "browser", submitted: 0, unsure: 2 });
+    expect(out).toMatchObject({ ok: false, code: "browser", submitted: 0, unsure: 2, inNew: null });
   });
 });
 
@@ -200,5 +272,19 @@ describe("signing in", () => {
     }, WANT, { ...FAST, loginMs: 120 });
     expect(out).toMatchObject({ ok: false, code: "auth" });
     expect(calls).toEqual(["open 1"]);
+  });
+
+  it("says where the sign-in stood when the window is closed before it was done", async () => {
+    const { page } = localSite([fakeFile(1)], { signedOutLoads: 99 });
+    let reads = 0;
+    const out = await runAdobeSubmit({
+      ...page, read: async () => {
+        reads += 1;
+        if (reads > 6) throw new Error("browser debugging socket closed");
+        return { ...(await page.read())!, onAdobe: false, signIn: false, origin: "https://auth.services.adobe.com", path: "/en_US/deeplink.html" };
+      },
+    }, WANT, FAST);
+    expect(out).toMatchObject({ ok: false, code: "browser", steps: [], inNew: null });
+    expect(!out.ok && out.reason).toBe("the browser window was closed before you were signed in — it last showed auth.services.adobe.com");
   });
 });

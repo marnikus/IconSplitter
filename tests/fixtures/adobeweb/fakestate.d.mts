@@ -4,10 +4,12 @@ export interface FakeFile {
 }
 export interface FakeFlags {
   autoCategoryMs?: number; captcha?: boolean; signedOutLoads?: number; canSubmit?: boolean; signInPressed?: boolean; answeredCaptcha?: boolean;
+  limit?: number; payout?: boolean; noContext?: boolean; deadSubmit?: boolean;
 }
 export interface FakeState {
   files: FakeFile[]; flags: FakeFlags; submits: FakeFile[][]; loads: number;
-  load(page: number): { files?: FakeFile[]; signedOut?: boolean };
+  load(page: number): { files?: FakeFile[]; signedOut?: boolean; total?: number; user?: Record<string, unknown> };
+  account(): Record<string, unknown>;
   save(edits: FakeFile[]): string[];
   submit(ids: string[]): { errorIds: string[]; successIds: string[] };
 }

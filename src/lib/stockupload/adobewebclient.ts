@@ -15,6 +15,12 @@ export interface AdobeLive {
 export interface AdobeLeft { id: string; name: string; reason: string }
 export interface AdobeEnd {
   ok: boolean; code: string; reason: string; submitted: number; shortened: number; submits: number; tried: number | null; unsure: number; stuck: AdobeLeft[];
+  /** A test run: everything but the last Submit. */
+  trial: boolean;
+  /** Steps the helper saw proven on the page; null from a helper that does not tell them. */
+  steps: string[] | null;
+  /** Files in tab New at the last look; null = not known. */
+  inNew: number | null;
 }
 export interface AdobeRunView { runId: string; ended: boolean; live: AdobeLive | null; end: AdobeEnd | null }
 
@@ -43,6 +49,7 @@ function endOf(raw: unknown): AdobeEnd | null {
   return {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
+    trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
   };
 }
 

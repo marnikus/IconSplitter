@@ -5,12 +5,16 @@ export interface AdobePanel {
   title: string | null; keywords: number | null; leftOut: boolean;
 }
 export interface AdobeReading {
-  origin: string; path: string; onAdobe: boolean; signedIn: boolean; signIn: boolean; loading: boolean; total: number | null; tiles: AdobeTile[];
+  origin: string; path: string; onAdobe: boolean; signedIn: boolean; signIn: boolean; loading: boolean; total: number | null;
+  /** Adobe's own reason why this account may not submit now. */
+  blocked: "limit" | "payout" | null; tiles: AdobeTile[];
   submit: { can: boolean; count: number }; saving: boolean; canSave: boolean; sent: boolean; panel: AdobePanel | null;
 }
 export interface AdobeDialog {
   step: "none" | "loading" | "terms" | "human" | "review"; open?: number; boxes?: number; can?: boolean; total?: number; on?: number;
   aiWarning?: boolean; faceWarning?: boolean; faceIds?: string[]; faces?: number; busy?: boolean;
+  /** The last Submit can be pressed. */
+  canSend?: boolean;
 }
 type Press<A extends unknown[] = []> = (...args: A) => Promise<unknown>;
 export interface AdobePage {

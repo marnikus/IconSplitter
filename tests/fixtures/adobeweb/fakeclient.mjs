@@ -71,7 +71,7 @@ export function fakeAdobe(win, api) {
       ${on.some((f) => f.looksAi && !f.ai) ? '<div data-t="image-moderation-gentech-warning-label">Caution</div>' : ""}
       ${faces > 0 ? '<div data-t="image-moderation-missing-release-label">Missing model release</div><button data-t="image-moderation-review-deselect-button">Deselect from submission</button>' : ""}
       <label><input type="checkbox" class="fake-all"${on.length === list.length ? " checked" : ""}> Select all</label>${list.map(thumb).join("")}</div>
-      ${d.sending ? '<div class="strong-white-overlay"></div>' : ""}<button data-t="send-moderation-button">Submit</button>`;
+      ${d.sending ? '<div class="strong-white-overlay"></div>' : ""}<button data-t="send-moderation-button"${api.flags.deadSubmit ? " disabled" : ""}>Submit</button>`;
   }
   function draw() {
     if (S.signedOut) { doc.body.innerHTML = '<button data-t="header-signin-button">Sign in</button>'; wire(); return; }
@@ -79,7 +79,7 @@ export function fakeAdobe(win, api) {
     const dirty = S.files.some((f) => f.dirty);
     const all = S.files.length > 0 && S.files.every((f) => f.selected);
     doc.body.innerHTML = `<ul><li data-t="sub_menu_new"><a href="/uk/uploads">New</a></li></ul>
-      <button data-t="submit-moderation-button"${n > 0 && !S.saving && api.flags.canSubmit !== false ? "" : " disabled"}>Submit ${n} files</button>
+      <button data-t="submit-moderation-button"${n > 0 && !S.saving && S.may !== false && api.flags.canSubmit !== false ? "" : " disabled"}>Submit ${n} files</button>
       <div data-t="content-spinner-wrapper" style="display:${S.loading ? "block" : "none"}"></div>${S.alert}
       <div data-t="upload-page"><div data-t="content-upload-page"><div data-t="assets-content-grid-wrapper">
         ${S.files.length > 0 ? `<label><input type="checkbox" class="fake-select-all"${all ? " checked" : ""}>Select All</label>
@@ -169,6 +169,9 @@ export function fakeAdobe(win, api) {
       Object.assign(S, { page, noLocal: false, saving: false, loading: true, dialog: null, alert: "", autoFor: null, saveAlert: false, files: [] });
       const got = await api.load(page);
       S.signedOut = got.signedOut === true;
+      // Adobe's page keeps the server's first state here; it is never updated after a press.
+      win.__react_context__ = { reduxState: { contentMeta: { contentTotal: got.total }, user: got.user ?? {} } };
+      S.may = got.user?.canSubmitAssetsToModeration !== false;
       S.files = (got.files ?? []).map((f, i) => ({ ...f, selected: i === 0, dirty: false }));
       S.loading = false;
       autoCategory();

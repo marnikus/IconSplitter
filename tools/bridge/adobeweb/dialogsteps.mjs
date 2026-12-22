@@ -18,7 +18,7 @@ export function readDialog(kit) {
       step: "review", total: boxes.length, on: boxes.filter((b) => b.checked).length,
       aiWarning: has("image-moderation-gentech-warning-label"), faceWarning: has("image-moderation-missing-release-label"),
       faceIds: faces.map(kit.idOf).filter((id) => id !== null), faces: faces.length,
-      busy: kit.q(".modal--submission .strong-white-overlay") !== null,
+      busy: kit.q(".modal--submission .strong-white-overlay") !== null, canSend: kit.usable(kit.byT("send-moderation-button")),
     };
   }
   return { step: kit.q('.modal--submission[role="dialog"]') === null ? "none" : "loading" };

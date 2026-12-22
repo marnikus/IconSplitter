@@ -22,6 +22,8 @@ export interface AdobeProcess {
   end: AdobeEnd | null;
   /** Cancel was pressed; the helper stops before its next click. */
   cancelling: boolean;
+  /** The result window is open: by itself when the run ends, later from the bar. */
+  open: boolean;
 }
 
 export const adobeSlot = createProcessSlot<AdobeProcess>();
@@ -47,7 +49,7 @@ const publish = (patch: Partial<AdobeProcess>): void => {
 
 /** The run is over: shown on the bar, and one line in the log. */
 function finish(end: AdobeEnd, live?: AdobeLive | null): void {
-  publish({ end, ...(live ? { live } : {}) });
+  publish({ end, open: true, ...(live ? { live } : {}) });
   if (adobeSlot.value !== null) storeRun({ runId: adobeSlot.value.runId, ended: true });
   log(adobeFinishedSpec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end) }));
 }
@@ -55,7 +57,7 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
 /** The end of a run nobody can tell the result of any more. */
 function lostEnd(reason: string): AdobeEnd {
   const live = adobeSlot.value?.live ?? null;
-  return { ok: false, code: "lost", reason, submitted: live?.submitted ?? 0, shortened: live?.shortened ?? 0, submits: 0, tried: null, unsure: 0, stuck: [] };
+  return { ok: false, code: "lost", reason, submitted: live?.submitted ?? 0, shortened: live?.shortened ?? 0, submits: 0, tried: null, unsure: 0, stuck: [], trial: false, steps: null, inNew: null };
 }
 
 async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promise<number | null> {
@@ -80,7 +82,7 @@ async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promi
 
 function follow(bridgeUrl: string, runId: string): void {
   if (timer !== null) clearTimeout(timer);
-  publishProcess(adobeSlot, { runId, live: null, end: null, cancelling: false });
+  publishProcess(adobeSlot, { runId, live: null, end: null, cancelling: false, open: false });
   storeRun({ runId, ended: false });
   const step = (missed: number) => {
     timer = setTimeout(() => { void lookOnce(bridgeUrl, runId, missed).then((next) => { if (next !== null) step(next); }); }, LOOK_MS);
@@ -104,8 +106,10 @@ async function showEnded(bridgeUrl: string, runId: string): Promise<void> {
   if (adobeSlot.value !== null || storedRun()?.runId !== runId) return; // another run is shown by now
   const run = got.ok ? got.run : null;
   if (run === null || run.end === null) { removeKey(ADOBE_RUN_KEY); return; }
-  publishProcess(adobeSlot, { runId, live: run.live, end: run.end, cancelling: false });
+  publishProcess(adobeSlot, { runId, live: run.live, end: run.end, cancelling: false, open: false });
 }
+
+export const showAdobeResult = (open: boolean): void => { publish({ open }); };
 
 /** After a page reload: the run of before, if there is one. */
 export function resumeAdobeRun(bridgeUrl: string): void {

@@ -39,16 +39,18 @@ function runningDetail(live: AdobeLive | null): string {
 }
 
 function endTitle(end: AdobeEnd): string {
-  if (end.code === "cancelled") return "Adobe Stock · cancelled";
-  if (!end.ok) return "Adobe Stock · stopped";
-  if (end.tried !== null) return "Adobe Stock · trial finished, nothing was sent";
+  const what = end.trial ? "Adobe Stock test" : "Adobe Stock";
+  if (end.code === "cancelled") return `${what} · cancelled`;
+  if (end.code === "limit") return `${what} · limit reached`;
+  if (!end.ok) return `${what} · stopped`;
+  if (end.trial) return end.tried === null ? `${what} · not finished` : `${what} · passed`;
   if (end.submitted === 0) return end.stuck.length === 0 ? "Adobe Stock · tab New is empty" : "Adobe Stock · no file could be submitted";
   return "Adobe Stock · submitted";
 }
 
 /** What went. A lost run knows only what it had seen before; it never claims a total. */
 function sentWords(end: AdobeEnd): string {
-  if (end.tried !== null) return `${files(end.tried)} ready: every step worked up to the last Submit`;
+  if (end.trial) return end.tried === null ? "nothing was sent" : `${files(end.tried)} ready, every step works, nothing was sent`;
   if (end.code !== "lost") return `${files(end.submitted)} submitted`;
   return end.submitted > 0 ? `at least ${files(end.submitted)} submitted` : "how many files went is not known";
 }
@@ -59,14 +61,15 @@ export function endDetail(end: AdobeEnd): string {
   parts.push(sentWords(end));
   if (end.unsure > 0) parts.push(`${files(end.unsure)} were just handed over when it stopped — look in Adobe’s tab In review`);
   if (end.shortened > 0) parts.push(`${end.shortened} titles shortened`);
-  if (end.stuck.length > 0) parts.push(`${files(end.stuck.length)} left on Adobe`);
+  const stayed = end.inNew ?? end.stuck.length;
+  if (stayed > 0) parts.push(`${files(stayed)} in tab New`);
   return parts.join(" · ");
 }
 
 export function adobeStatusOf(p: AdobeProcess): ProcessStatus {
   if (p.end === null) return "running";
   if (p.end.code === "cancelled") return "cancelled";
-  const nothing = p.end.submitted === 0 && p.end.tried === null && p.end.stuck.length > 0;
+  const nothing = p.end.submitted === 0 && p.end.tried === null && (p.end.trial || p.end.stuck.length > 0);
   return p.end.ok && !nothing ? "completed" : "failed";
 }
 

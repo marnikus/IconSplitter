@@ -46,7 +46,7 @@ function Steps() {
       <li>Opens a browser window with your Adobe Stock tab <b>New</b>. The first time you sign in there yourself; it is remembered.</li>
       <li>Selects all files, sets the answers below, and shortens titles over 200 characters by dropping words from the end.</li>
       <li>When the files are green: <b>Submit</b>, agrees to the terms, selects all, <b>Submit</b> — at most 100 at a time, until tab New is done.</li>
-      <li>Files that stay red are left on Adobe and listed with the reason. Nothing is deleted.</li>
+      <li>At the end a window tells how many files were sent to review, how many stayed in tab New, and why. Nothing is deleted.</li>
     </ol>
   );
 }
@@ -72,7 +72,7 @@ function Answers({ w }: { w: AdobeWindow }) {
       </fieldset>
       <label className="stock-adobe-trial">
         <input type="checkbox" data-testid="stock-adobe-trial" checked={w.trial} onChange={(e) => w.setTrial(e.target.checked)} />
-        <span>Trial: do every step but the last Submit. The answers are saved on Adobe, nothing is sent. Good for the first time.</span>
+        <span><b>Test run:</b> do not press the last Submit in Adobe’s last pop-up. Everything before it is really done, then a window here tells whether every step worked. Nothing is sent; the answers stay saved on Adobe.</span>
       </label>
     </>
   );
@@ -106,7 +106,7 @@ export default function StockAdobeDialog({ g }: { g: StockUploadApi }) {
         <footer className="svg-modal-foot stock-adobe-foot">
           {w.why !== null && <span className="svg-note" data-testid="stock-adobe-why">{w.why}</span>}
           <button type="button" className="svg-btn primary" data-testid="stock-adobe-start" disabled={w.why !== null || w.asking} onClick={() => { void w.start(); }}>
-            {w.asking ? "Starting…" : w.trial ? "▶ Start the trial" : "▶ Start"}
+            {w.asking ? "Starting…" : w.trial ? "▶ Start the test run" : "▶ Start"}
           </button>
         </footer>
       </section>

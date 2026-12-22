@@ -438,7 +438,7 @@ export async function launchBrowser(options) {
       const socket = await probe(active.port);
       if (socket) {
         socketUrl = socket;
-        return { ok: true, port: active.port, socket, stop };
+        return { ok: true, port: active.port, socket, stop, launched: true };
       }
     }
     if (child.exitCode !== null && active === null && lastPort === null) break;

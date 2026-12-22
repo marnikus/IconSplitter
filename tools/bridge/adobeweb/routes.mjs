@@ -17,8 +17,8 @@ const MAX_BODY = 65536;
 const pollMs = Number(process.env.ADOBE_WEB_POLL_MS);
 const runs = createAdobeRuns({ open: () => openAdobeBrowser(), timing: pollMs > 0 ? { pollMs } : {} });
 
-/** A run in flight: the helper must not restart under it. */
-export const adobeWebBusy = () => runs.busy();
+/** A run in flight, or one that just ended: the helper must not restart before the app has the result. */
+export const adobeWebBusy = () => runs.holds();
 
 function parsed(text) {
   try {

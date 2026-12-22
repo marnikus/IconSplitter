@@ -7,12 +7,17 @@
 import { randomUUID } from "node:crypto";
 import { runAdobeSubmit } from "./flow.mjs";
 
-const NOTHING = { submitted: 0, shortened: 0, submits: 0, tried: null, unsure: 0, stuck: [] };
+const nothing = (want) => ({
+  submitted: 0, shortened: 0, submits: 0, tried: null, unsure: 0, stuck: [], steps: [], inNew: null, trial: want.stopBeforeSubmit === true,
+});
+/** How long the helper keeps still after a run, so that the app can fetch the result before a restart. */
+const HOLD_MS = 60_000;
 
 export function createAdobeRuns(deps) {
   let opened = null;
   let active = null;
   let latest = null;
+  const now = deps.now ?? Date.now;
 
   const drop = () => { opened?.close(); opened = null; };
   const pageOf = async () => {
@@ -24,9 +29,9 @@ export function createAdobeRuns(deps) {
   };
   const drive = async (run, want) => {
     const got = await pageOf().catch((err) => ({ ok: false, code: "browser", reason: String(err?.message ?? "").slice(0, 200) }));
-    if (!got.ok) return { ok: false, code: got.code, reason: got.reason, ...NOTHING };
+    if (!got.ok) return { ok: false, code: got.code, reason: got.reason, ...nothing(want) };
     const result = await runAdobeSubmit(got.page, want, {
-      ...deps.timing, signal: run.stop.signal, onProgress: (progress) => { latest = { ...latest, progress, at: Date.now() }; },
+      ...deps.timing, signal: run.stop.signal, onProgress: (progress) => { latest = { ...latest, progress, at: now() }; },
     });
     // The sign-in is kept after every run: the user may close the window by hand.
     if (opened?.closed?.() === true) opened = null; else await opened?.keep?.();
@@ -34,6 +39,8 @@ export function createAdobeRuns(deps) {
   };
   return {
     busy: () => active !== null,
+    /** Working, or just ended: the helper must not restart now. */
+    holds: () => active !== null || (latest !== null && now() - latest.at < HOLD_MS),
     /** The latest run, or the one named; null when there is none by that name. */
     look: (runId) => (latest !== null && (runId === "" || latest.runId === runId) ? latest : null),
     cancel(runId) {
@@ -46,10 +53,10 @@ export function createAdobeRuns(deps) {
       if (active !== null) return { ok: false, code: "busy", reason: "an Adobe run is already working — wait for it, or cancel it", runId: active.runId };
       const run = { runId: randomUUID(), stop: new AbortController() };
       active = run;
-      latest = { runId: run.runId, state: "running", progress: null, result: null, at: Date.now() };
+      latest = { runId: run.runId, state: "running", progress: null, result: null, at: now() };
       const finished = drive(run, want)
-        .catch((err) => ({ ok: false, code: "page", reason: String(err?.message ?? "").slice(0, 200), ...NOTHING }))
-        .then((result) => { latest = { ...latest, state: "ended", result, at: Date.now() }; active = null; return result; });
+        .catch((err) => ({ ok: false, code: "page", reason: String(err?.message ?? "").slice(0, 200), ...nothing(want) }))
+        .then((result) => { latest = { ...latest, state: "ended", result, at: now() }; active = null; return result; });
       return { ok: true, runId: run.runId, finished };
     },
   };

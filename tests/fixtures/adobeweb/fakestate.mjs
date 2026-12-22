@@ -19,7 +19,15 @@ export function createFakeState(files, flags = {}) {
     load(page) {
       state.loads += 1;
       if (state.flags.signedOutLoads > 0) { state.flags.signedOutLoads -= 1; return { signedOut: true }; }
-      return { files: state.files.slice((page - 1) * PAGE, page * PAGE) };
+      // What Adobe's server writes into every fresh page: the total, and whether this account may submit.
+      const context = state.flags.noContext === true ? {} : { total: state.files.length, user: state.account() };
+      return { files: state.files.slice((page - 1) * PAGE, page * PAGE), ...context };
+    },
+    /** `limit` = how many files this account may still submit; `payout: false` = no payout information. */
+    account() {
+      if (state.flags.payout === false) return { canSubmitAssetsToModeration: false, submissionEligibilityDisabledReason: "PAYMENT_PROVIDER_NOT_CONFIGURED" };
+      if (state.flags.limit !== undefined && state.flags.limit <= 0) return { canSubmitAssetsToModeration: false, submissionEligibilityDisabledReason: "SUBMISSION_LIMIT_REACHED" };
+      return { canSubmitAssetsToModeration: true, submissionEligibilityDisabledReason: null };
     },
     /** Keeps the edits; the ids it could not keep come back. */
     save(edits) {
@@ -32,7 +40,10 @@ export function createFakeState(files, flags = {}) {
       return failed;
     },
     submit(ids) {
-      const errorIds = ids.filter((id) => state.files.find((f) => f.id === id)?.refuse === true);
+      const allowed = state.flags.limit ?? Infinity;
+      const good = ids.filter((id) => state.files.find((f) => f.id === id)?.refuse !== true).slice(0, allowed);
+      const errorIds = ids.filter((id) => !good.includes(id));
+      if (state.flags.limit !== undefined) state.flags.limit -= good.length;
       const successIds = ids.filter((id) => !errorIds.includes(id));
       state.submits.push(successIds.map((id) => ({ ...state.files.find((f) => f.id === id) })));
       state.files = state.files.filter((f) => !successIds.includes(f.id));

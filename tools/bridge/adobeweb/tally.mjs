@@ -5,12 +5,18 @@ export function createTally(report = () => undefined) {
   const state = { phase: "opening", round: 0, page: 1, total: null, onPage: 0, submitted: 0, ready: 0, shortened: 0, name: "", tried: null };
   const stuck = new Map();
   const refused = new Set();
+  const steps = new Set();
+  let inNew = null;
   let unsure = 0;
   let submits = 0;
   const tell = () => report({ ...state, stuck: stuck.size });
   const set = (patch) => { Object.assign(state, patch); tell(); };
   return {
     set,
+    /** A step whose proof was read on the page, not one that was merely begun. */
+    done: (step) => { steps.add(step); },
+    /** Files in tab New at the last fresh load; null = Adobe did not say. */
+    inNew: (n) => { inNew = n; },
     phase: (phase) => { if (state.phase !== phase) set({ phase, name: "" }); },
     now: (name) => set({ name }),
     shortened: (file) => { state.shortened += 1; set({ name: file.name }); },
@@ -32,6 +38,7 @@ export function createTally(report = () => undefined) {
     submitted: (n) => { unsure = 0; set({ submitted: state.submitted + n, name: "" }); },
     result: () => ({
       submitted: state.submitted, shortened: state.shortened, submits, tried: state.tried, unsure, stuck: [...stuck.values()],
+      steps: [...steps], inNew: unsure > 0 ? null : inNew,
     }),
   };
 }

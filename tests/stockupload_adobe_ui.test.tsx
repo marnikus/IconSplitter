@@ -139,7 +139,7 @@ describe("the bar", () => {
     expect(getLogState().entries.map((e) => e.action).slice(-2)).toEqual(["adobe-run-started", "adobe-run-finished"]);
     expect(getLogState().entries.at(-1)!.detail).toMatch(/229 files submitted/);
     expect(JSON.stringify(getLogState().entries)).not.toContain("pear"); // counts only, never a file of the account
-    expect(byId("stock-adobe-left")!.textContent).toMatch(/0007-pear\.eps.*2 keywords/);
+    expect(byId("stock-adobe-result-reasons")!.textContent).toMatch(/2 keywords.*0007-pear\.eps/);
     const before = calls.length;
     await tick(5000);
     expect(calls.length).toBe(before); // an ended run is not asked about again

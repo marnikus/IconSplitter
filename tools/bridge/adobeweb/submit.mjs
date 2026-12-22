@@ -5,7 +5,7 @@
 
 import { checkCancel, StopRun, until } from "./waits.mjs";
 
-const AI_STOP = "Adobe asks “Does this set contain undeclared Generative AI images?” — nothing was sent. Check the “Created using generative AI tools” answer, then start again";
+const AI_STOP = "Adobe asks “Does this set contain undeclared Generative AI images?” — these files were not sent. Check the “Created using generative AI tools” answer, then start again";
 
 /**
  * Waits for a pop-up the robot can act on: another one than `last`, or the same
@@ -15,7 +15,7 @@ async function nextDialog(page, last, o) {
   const since = Date.now();
   const now = await until(page.dialog, (d) => d.step !== "loading" && d.busy !== true
     && (JSON.stringify(d) !== last || Date.now() - since >= o.againMs), o.dialogMs, o);
-  if (now === null) throw new StopRun("page", "Adobe’s Submit window did not answer in time — nothing was sent");
+  if (now === null) throw new StopRun("page", "Adobe’s Submit window did not answer in time — these files were not sent");
   return now;
 }
 
@@ -23,7 +23,7 @@ async function nextDialog(page, last, o) {
 async function waitForHuman(page, o) {
   o.tally.phase("human");
   const now = await until(page.dialog, (d) => d.step !== "human" && d.step !== "loading", o.humanMs, o);
-  if (now === null) throw new StopRun("human", "Adobe asked to verify that you are a human, and nobody answered in the browser window — nothing was sent");
+  if (now === null) throw new StopRun("human", "Adobe asked to verify that you are a human, and nobody answered in the browser window — these files were not sent");
   o.tally.phase("confirming");
 }
 
@@ -47,24 +47,41 @@ async function chooseFiles(page, dialog, o) {
   return dialog.on; // 0 = every file here misses a model release
 }
 
+/** A pop-up that is open proves the presses before it. */
+function noteDialog(step, seen, o) {
+  if (step === "none") return;
+  o.tally.done("submit");
+  if (step !== "terms" && seen.has("terms")) o.tally.done("terms");
+  if (step === "review" && seen.has("human")) o.tally.done("human");
+  seen.add(step);
+}
+
 /** Walks the pop-ups up to the last one with the right files ticked; returns their number. */
 async function walkDialogs(page, o) {
   let last = "";
-  let opened = false;
+  const seen = new Set();
   let deadline = Date.now() + o.dialogMs;
   while (Date.now() < deadline) {
     const dialog = await nextDialog(page, last, o);
     const text = JSON.stringify(dialog);
     if (text !== last && dialog.step !== "none") deadline = Date.now() + o.dialogMs;
     last = text;
-    if (dialog.step === "none" && opened) throw new StopRun("page", "Adobe’s Submit window was closed before the end — nothing was sent");
-    opened = opened || dialog.step !== "none";
+    if (dialog.step === "none" && seen.size > 0) throw new StopRun("page", "Adobe’s Submit window was closed before the end — these files were not sent");
+    noteDialog(dialog.step, seen, o);
     if (dialog.step === "human") { await waitForHuman(page, o); last = ""; deadline = Date.now() + o.dialogMs; }
     if (dialog.step === "terms") await agreeTerms(page, dialog, o);
     const on = dialog.step === "review" ? await chooseFiles(page, dialog, o) : null;
     if (on !== null) return on;
   }
-  throw new StopRun("page", "Adobe’s Submit window did not come to an end — nothing was sent");
+  throw new StopRun("page", "Adobe’s Submit window did not come to an end — these files were not sent");
+}
+
+/** The last Submit is on, with exactly the `on` files ticked: read, not pressed. */
+async function lastReady(page, on, o) {
+  o.tally.done("chosen");
+  const now = await until(page.dialog, (d) => d.step === "review" && d.on === on && d.canSend && d.busy !== true, Math.min(o.dialogMs, 30_000), o);
+  if (now === null) throw new StopRun("page", "the last Submit button in Adobe’s pop-up stayed off — these files were not sent");
+  o.tally.done("last-ready");
 }
 
 /**
@@ -75,14 +92,16 @@ export async function submitPage(page, count, stop, o) {
   o.tally.phase("submitting");
   o.dropped = [];
   const open = await until(page.read, (r) => r.submit.can && r.submit.count > 0, o.loadMs, o);
-  if (open === null) throw new StopRun("not-allowed", `Adobe keeps its Submit button off although ${count} files are ready — open Adobe Stock to see what it asks for`);
+  if (open === null) throw new StopRun("not-allowed", `Adobe keeps its Submit button off although ${count} files are ready, and gives no reason: perhaps a limit, or something in your account. Open Adobe Stock to see`);
   checkCancel(o);
   await page.submit();
   const on = await walkDialogs(page, o);
+  if (on > 0) await lastReady(page, on, o);
   if (stop || on === 0) { await page.closeDialog(); return { on, all: false, dropped: o.dropped }; }
   checkCancel(o);
-  if (await page.sendFinal(on) === false) throw new StopRun("page", "the last Submit could not be pressed safely — nothing was sent");
+  if (await page.sendFinal(on) === false) throw new StopRun("page", "the last Submit could not be pressed safely — these files were not sent");
   o.tally.handed(on);
+  o.tally.done("last-sent");
   o.tally.phase("verifying");
   const end = await until(async () => ({ page: await page.read(), dialog: await page.dialog() }),
     (r) => r.page !== null && (r.page.path.includes("/review") || (r.dialog?.step === "none" && !r.page.loading)), o.sendMs, o);

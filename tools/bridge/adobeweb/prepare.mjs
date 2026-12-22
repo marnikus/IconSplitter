@@ -110,14 +110,16 @@ export async function saveWork(page, o) {
 export async function preparePage(page, want, o) {
   o.tally.phase("answers");
   await answerAll(page, want, o);
+  o.tally.done("answers");
   const seen = await untilCalm(page.read, () => true, o.fieldMs, o);
   const red = (seen?.tiles ?? []).map((t, index) => ({ ...t, index })).filter((t) => t.state === "red" && !o.tally.isStuck(t.id));
   if (red.length > 0) o.tally.phase("titles");
   for (const tile of red) await repairFile(page, tile.index, tile.id, o);
-  if (red.length > 0) await answerAll(page, want, o);
+  if (red.length > 0) { o.tally.done("titles"); await answerAll(page, want, o); }
   await saveWork(page, o);
   await answerAll(page, want, o); // the automatic category may have landed during the save
   await saveWork(page, o);
+  o.tally.done("saved");
   const last = await untilCalm(page.read, () => true, o.fieldMs, o);
   const tiles = last?.tiles ?? [];
   noteLeft(tiles, o);

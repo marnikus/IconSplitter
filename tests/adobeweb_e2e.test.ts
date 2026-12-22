@@ -5,12 +5,12 @@
 // pop-ups, the next round, Cancel. Skipped only where no Chrome/Edge exists.
 
 import { spawn, type ChildProcess } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { ADOBE_NAMING } from "../tools/bridge/adobeweb/browser.mjs";
+import { ADOBE_NAMING, openAdobeBrowser } from "../tools/bridge/adobeweb/browser.mjs";
 import type { AdobeRunView } from "../tools/bridge/adobeweb/run.mjs";
 import { findBrowser } from "../tools/bridge/webdriver/browser.mjs";
 import { createFakeState, fakeFile, fakeFiles, type FakeState } from "./fixtures/adobeweb/fakestate.mjs";
@@ -22,6 +22,7 @@ const site: FakeState = createFakeState([]);
 let web: Server;
 let helper: ChildProcess;
 let base = "";
+let origin = "";
 
 const pause = (ms: number) => new Promise((resolve) => { setTimeout(resolve, ms); });
 const post = async (what: string, body: unknown) => {
@@ -65,6 +66,7 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
   beforeAll(async () => {
     const served = await serveFakeAdobe(site);
     web = served.server;
+    origin = served.origin;
     base = await startHelper(served.origin);
   }, 30_000);
   afterAll(async () => {
@@ -78,16 +80,24 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
   it("does everything but the last Submit, then sends for real in two rounds", async () => {
     reset(fakeFiles(130, (n) => (n === 7 ? { title: LONG } : n === 9 ? { keywords: 1 } : {})), { autoCategoryMs: 60 });
     const trial = await runToEnd({ stopBeforeSubmit: true });
-    expect(trial.view.result).toMatchObject({ ok: true, submitted: 0, tried: 99, shortened: 1 });
+    expect(trial.view.result).toMatchObject({ ok: true, trial: true, submitted: 0, tried: 99, shortened: 1, inNew: 130 });
+    expect(trial.view.result!.steps).toEqual(["signed-in", "opened", "answers", "titles", "saved", "submit", "terms", "chosen", "last-ready"]);
     expect(site.submits).toEqual([]);
 
     const { view } = await runToEnd({});
-    expect(view.result).toMatchObject({ ok: true, submitted: 129, submits: 2, unsure: 0 });
+    expect(view.result).toMatchObject({ ok: true, trial: false, submitted: 129, submits: 2, unsure: 0, inNew: 1 });
     expect(view.result!.stuck).toEqual([{ id: "7000000009", name: "0009-icon_01_v1.eps", reason: expect.stringMatching(/1 keyword —/) }]);
     expect(site.submits.map((s) => s.length)).toEqual([99, 30]);
     const sent = site.submits.flat();
     expect(sent.every((f) => f.category === "10432" && f.releases === "no" && f.ai && f.title.length <= 200)).toBe(true);
   }, 60_000);
+
+  it("stops at Adobe's submission limit and counts what stayed in New", async () => {
+    reset(fakeFiles(12), { limit: 5 });
+    const { view } = await runToEnd({});
+    expect(view.result).toMatchObject({ ok: false, code: "limit", submitted: 5, submits: 1, unsure: 0, inNew: 7 });
+    expect(site.files).toHaveLength(7);
+  }, 30_000);
 
   it("waits for the sign-in, refuses a second run meanwhile, and stops on Cancel", async () => {
     reset([fakeFile(1)], { signedOutLoads: 99 });
@@ -100,6 +110,26 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     for (let i = 0; i < 100 && (await look(body.runId)).state !== "ended"; i += 1) await pause(25);
     expect((await look(body.runId)).result).toMatchObject({ ok: false, code: "cancelled", submitted: 0 });
   }, 30_000);
+
+  it("shows one tab only, also when Chrome brings the old ones back: the person must sign in where the robot looks", async () => {
+    const own = mkdtempSync(path.join(tmpdir(), "adobe-tabs-"));
+    reset([fakeFile(1)], { signedOutLoads: 99 });
+    const env = { ...process.env, ADOBE_WEB_PROFILE: own, ADOBE_WEB_HEADLESS: "1", ADOBE_WEB_ORIGIN: origin };
+    const tabs = async () => {
+      const port = readFileSync(path.join(own, "DevToolsActivePort"), "utf8").split("\n")[0];
+      return (await (await fetch(`http://127.0.0.1:${port}/json`)).json() as Array<{ type: string; url: string }>).filter((t) => t.type === "page").map((t) => t.url);
+    };
+    for (const page of [1, 2, 3]) {
+      const browser = await openAdobeBrowser(env);
+      if (!browser.ok) throw new Error(browser.reason);
+      await browser.page.open(page);
+      await pause(2600);
+      expect(await tabs()).toEqual([expect.stringMatching(page === 1 ? /\/uploads$/ : new RegExp(`page=${page}$`))]);
+      browser.close();
+      await pause(2000);
+    }
+    try { rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
+  }, 60_000);
 
   it("answers “Leave site?” when Adobe could not save a file, and goes on", async () => {
     reset([fakeFile(1, { failSave: true }), fakeFile(2)]);

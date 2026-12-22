@@ -1,6 +1,6 @@
 // adobesettings.ts — the answers of the "Adobe submit" window, kept in this
 // browser. The AI answer has no default: until the user gives one, there is none.
-// The trial ("stop before the last Submit") is never remembered.
+// The test run ("stop before the last Submit") is never remembered.
 
 import { isRecord } from "../lib/isrecord";
 import { ADOBE_CATEGORIES, GRAPHIC_RESOURCES } from "../lib/stockupload/adobecategories";

@@ -15,6 +15,12 @@ export interface AdobeDone {
   /** Files handed to Adobe that nobody could count afterwards. */
   unsure: number;
   stuck: StuckFile[];
+  /** A test run: everything but the last Submit. */
+  trial: boolean;
+  /** Steps whose proof was read on the page, in order (signed-in … last-ready, last-sent, counted). */
+  steps: string[];
+  /** Files in tab New at the last look; null = not known. */
+  inNew: number | null;
 }
 export type AdobeResult = ({ ok: true } & AdobeDone) | ({ ok: false; code: string; reason: string } & AdobeDone);
 export interface AdobeOptions { signal?: AbortSignal; onProgress?: (p: AdobeProgress) => void; [timing: string]: unknown }

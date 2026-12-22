@@ -31,6 +31,21 @@ describe("createAdobeRuns", () => {
     expect(keep).toHaveBeenCalledTimes(1); // the sign-in survives a window closed by hand
   });
 
+  it("counts as busy for a while after the end, so a helper restart cannot take the result away", async () => {
+    let now = 1_000_000;
+    const { page } = localSite([fakeFile(1)]);
+    const runs = createAdobeRuns({ open: async () => ({ ok: true, page, close: vi.fn() }), timing: FAST, now: () => now });
+    expect(runs.holds()).toBe(false);
+    const run = runs.start(WANT);
+    if (!run.ok) throw new Error("not started");
+    expect(runs.holds()).toBe(true);
+    await run.finished;
+    expect(runs.busy()).toBe(false); // the next run may start …
+    expect(runs.holds()).toBe(true); // … but the helper keeps the result
+    now += 61_000;
+    expect(runs.holds()).toBe(false);
+  });
+
   it("cancels only the run it is asked to", async () => {
     const { page } = localSite([fakeFile(1)], { signedOutLoads: 99 });
     const runs = createAdobeRuns({ open: async () => ({ ok: true, page, close: vi.fn() }), timing: { ...FAST, loginMs: 5000 } });
