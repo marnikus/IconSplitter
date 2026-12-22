@@ -32,6 +32,7 @@ export function pageOf(run, open, origin) {
     pressSignIn: () => run(steps.pressSignIn),
     selectAll: () => run(steps.selectAll),
     selectOne: (index) => run(steps.selectOne, index),
+    toggleFiles: (indexes) => run(steps.toggleFiles, indexes),
     setCategory: (value) => run(steps.setCategory, value),
     setNoPeople: () => run(steps.setNoPeople),
     toggleAi: () => run(steps.toggleAi),

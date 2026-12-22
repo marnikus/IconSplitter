@@ -27,9 +27,12 @@ answers and submits them on the website. This run does that part.
 
 Rounds repeat until New holds no file that can go, or Adobe takes no more.
 
-User, later the same day: "do not send the final submit form on last popup but
+User, later that day: "do not send the final submit form on last popup but
 confirm in program that all steps were able to finish … say user in popup how many
 files were able to send for review, how many stay in tab New and why".
+
+User, 2026-12-23: "add checkbox for submitting - created with AI or not. Some
+files are uploaded without the mark created with AI, as it is done by hand".
 
 ## Contract
 
@@ -37,8 +40,17 @@ files were able to send for review, how many stay in tab New and why".
   it lists the steps, the answers and Adobe's own statements, which the run agrees
   to in the user's name. Nothing is opened or sent before ▶ Start.
 - **The AI question has no default.** Adobe asks for a declaration only the user
-  can make. Yes ticks, No unticks, Mixed leaves each file's box as it is. Kept
+  can make. Yes ticks (but not for files made by hand, below), No unticks, Mixed leaves each file's box as it is. Kept
   afterwards; the category too (default Graphic Resources, 10432).
+- **Made by hand, file by file**: every Upload row has "Created with AI", ticked;
+  unticked = made by hand (one for the checked rows too; one Undo step). With the
+  answer Yes the window names these files and sends their names; the robot leaves
+  the box off for them, also where an earlier run ticked it, and on for all others.
+  Adobe knows a file by its upload name only, so names are compared without rank,
+  extension and capitals (`handmade.ts`: list, upload history, name when marked).
+  **In doubt it is AI**: an unknown name, or one that a listed AI file has too.
+- Both groups are selected alone and read again after the save (`aimarks.mjs`):
+  "mixed" for all files proves nothing. What Adobe does not keep stops the run.
 - **Test run** (checkbox) does every step on one page (≤100 files) but the last
   Submit, and reads that this button is on with exactly the right files ticked. The
   answers *are* saved on Adobe. Never remembered, so a later run is no test by
@@ -48,7 +60,8 @@ files were able to send for review, how many stay in tab New and why".
 - **The password is never asked for, stored or typed.** The SFTP sign-in is a
   different one and is not used. While another site is shown (Adobe's sign-in),
   the run only looks; it presses and reloads nothing.
-- **It stops** at Adobe's warning about AI content without the box ticked, and
+- **It stops** at Adobe's warning about AI content without the box ticked (also for
+  a file marked as made by hand: the user must look, the robot never waves it away), and
   when a step does not show its proof in time.
 - **Limit**: every fresh page carries Adobe's own answer whether this account may
   submit (`SUBMISSION_LIMIT_REACHED`, `PAYMENT_PROVIDER_NOT_CONFIGURED`). It is read
@@ -72,7 +85,7 @@ files were able to send for review, how many stay in tab New and why".
 ## Who does what
 
 - `tools/bridge/adobeweb/`: `run` (one run at a time) → `flow` (rounds) →
-  `prepare` (answers, titles, save) / `submit` (pop-ups) → `page` (CDP) → `steps`,
+  `prepare` (titles; `answers`, `aimarks`) / `submit` (pop-ups) → `page` (CDP) → `steps`,
   `dialogsteps` (inside the page). `titles` shortens; `tally` counts; `waits`
   holds the deadlines; `browser` is the window; `routes` the HTTP side.
 - The run lives **in the helper**, so a page reload does not stop it. The app
@@ -82,12 +95,12 @@ files were able to send for review, how many stay in tab New and why".
   helper does not restart itself while a run works, nor for a minute after it.
 - Bar: `StockAdobeProgress.tsx`, words in `adobewords.ts`, Cancel stops before the
   next press, the result stays until ✕, other tabs keep it on top. What the user
-  must do (sign in, human check) and why it stopped stand in full in its note. The log gets counts only, no file names.
+  must do (sign in, human check) and why it stopped stand in full in its note. The log gets counts, no file names.
 
 ## Helper routes
 
-- `POST /adobe-web/start` `{category, ai: yes|no|keep, stopBeforeSubmit}` →
-  `{ok, runId}`; 400 for a missing answer; 409 with the working run's `runId`.
+- `POST /adobe-web/start` `{category, ai: yes|no|keep, byHand?: names, stopBeforeSubmit}` →
+  `{ok, runId, byHand: count}` (another count = an older helper: the app cancels it); 400 for a missing answer; 409 with the working run's `runId`.
 - `GET /adobe-web/progress?runId=` → `{run: {runId, state, progress, result} | null}`.
 - `POST /adobe-web/cancel` `{runId}` · `POST /adobe-web/close`.
 - Profile: `--adobe-profile` (`ADOBE_WEB_PROFILE`), else Getty's `--getty-profile`
@@ -106,17 +119,19 @@ files were able to send for review, how many stay in tab New and why".
 ## Known limits
 
 - Built from the page as the user saved it on 2026-12-22 and from Adobe's own page
-  code; so is the limit. **No run on the live site has finished yet** (two were
-  closed at the sign-in, 2026-12-22): use the test run first, and again when Adobe
-  changes its page.
-- Adobe's General Terms (6.6, as summarised in research, not read word for word)
-  allow access only through the interface Adobe provides or authorizes. The risk is
-  the contributor account's; the user decides whether to use this.
+  code; so is the limit. **Proven live: one test run** (the user's, 2026-12-22
+  23:56, 7 of 7 files ready, nothing sent). Not yet: the last Submit, the limit,
+  and files made by hand among AI files. Test run first, also when Adobe changes.
+- Adobe's General Terms (6.6, from a summary, not read word for word) allow access
+  only through the interface Adobe provides or authorizes. The risk is the
+  contributor account's; the user decides.
 
 ## Tests
 
 `adobeweb_titles` (shortening), `_steps` (each press, on the saved page), `_flow`
-(every step and every stop, on a stand-in of Adobe's page), `_run` (one run, look,
+(every step and every stop, on a stand-in of Adobe's page), `_aimarks` (made by hand
+among AI files), `_run` (one run, look,
 cancel), `_e2e` (real helper and headless browser on a local stand-in);
 `stockupload_adobe_ui` (window, bar, reload, lost helper), `stockupload_adobe_result`
-(counts, reasons, steps, the result window), `stock_login` (the normal sign-in window).
+(counts, reasons, steps, the result window), `stock_login` (the normal sign-in window),
+`stockupload_handmade`, `_handmade_ui` (marks, names, Undo, the checkboxes).

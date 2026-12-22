@@ -26,6 +26,7 @@ function toRowPresentation(g: StockUploadApi): StockRowPresentation {
     renameItem: g.renameItem,
     uploading: g.model.uploading,
     removeItems: g.removeItems,
+    setMadeWithAi: g.setMadeWithAi,
   };
 }
 

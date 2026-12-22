@@ -12,6 +12,7 @@ import RandomSelectControl from "../ui/RandomSelectControl";
 import GetDataButton from "../ui/GetDataButton";
 import { stockDataRows } from "./getdatarows";
 import { getStockHistory } from "./historystore";
+import { MadeWithAiChecked } from "./StockUploadMadeWithAi";
 
 export default function StockUploadBulkBar({ g }: { g: StockUploadApi }) {
   return (
@@ -53,6 +54,7 @@ function ActionCluster({ g }: { g: StockUploadApi }) {
       <ZoomControl thumb={g.model.prefs.thumb} onThumb={(thumb) => g.setPrefs({ thumb: clampZoom(thumb) })} />
       <span className="svg-divider" aria-hidden="true" />
       <UploadRowBadgeApply state={g.rowBadges} ids={g.checked} onApply={g.applyRowBadgeSelected} />
+      <MadeWithAiChecked ids={g.checked} onChange={(ai) => g.setMadeWithAi(g.checked, ai)} />
       <GetDataButton testid="stock" count={g.checked.length} rows={() => selectedData(g)} />
       <span className="svg-divider" aria-hidden="true" />
       <RandomBatchesOption g={g} />

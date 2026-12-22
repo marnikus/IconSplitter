@@ -49,7 +49,7 @@ export function fakeAdobe(win, api) {
         <input type="radio" name="hasReleases" value="no" data-t="has-release-no"${no ? " checked" : ""}></div>
       <textarea data-t="asset-title-content-tagger" maxlength="200">${esc(merged("title") ?? "")}</textarea>
       <textarea data-t="content-keywords-ui-textarea">${single ? Array.from({ length: sel[0].keywords }, (_, i) => `word${i}`).join(", ") : ""}</textarea>
-      <div data-t="asset-sidebar-footer-file-ids">File ID(s): ${sel.map((f) => f.id).join(", ")}<span> - </span>Original name(s): ${sel.map((f) => esc(f.name)).join(", ")}</div></div>`;
+      <div data-t="asset-sidebar-footer-file-ids">File ID(s): ${sel.map((f) => f.id).join(", ")}<span> - </span>Original name(s): ${(api.flags.shortNames ? sel.slice(0, 1) : sel).map((f) => esc(f.name)).join(", ")}</div></div>`;
   }
   function dialogBody() {
     const d = S.dialog;
@@ -108,7 +108,7 @@ export function fakeAdobe(win, api) {
   async function save() {
     S.saving = true; S.saveAlert = false; draw();
     const failed = new Set(await api.save(S.files.filter((f) => f.dirty).map((f) => ({ ...f, selected: undefined, dirty: undefined }))));
-    for (const f of S.files) { if (!f.dirty) continue; f.saveError = failed.has(f.id); f.dirty = f.saveError; }
+    for (const f of S.files) { if (!f.dirty) continue; f.saveError = failed.has(f.id); f.dirty = f.saveError; if (api.flags.forgetsAi) f.ai = true; }
     S.saving = false; S.saveAlert = failed.size > 0; draw();
   }
   async function openDialog() {

@@ -8,6 +8,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { ADOBE_RUN_KEY, adobeSlot, resetAdobeRun } from "../src/stockupload/adoberun";
+import { resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
+import { patchHandmadeMarks, resetHandmadeMarks } from "../src/stockupload/handmadestore";
 import StockAdobeDialog from "../src/stockupload/StockAdobeDialog";
 import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import type { StockUploadApi } from "../src/stockupload/useStockUpload";
@@ -24,7 +26,7 @@ const press = async (id: string) => { await act(async () => { byId(id)!.click();
 const tick = async (ms = 1100) => { await act(async () => { await vi.advanceTimersByTimeAsync(ms); }); };
 
 const panel = (uploading = false) => ({
-  model: { uploading, prefs: { bridgeUrl: "http://127.0.0.1:47391" } }, closeDialog: vi.fn(),
+  model: { uploading, prefs: { bridgeUrl: "http://127.0.0.1:47391" } }, items: [], closeDialog: vi.fn(),
 }) as unknown as StockUploadApi;
 
 async function show(g = panel()): Promise<void> {
@@ -35,6 +37,8 @@ beforeEach(() => {
   vi.useFakeTimers();
   localStorage.clear();
   resetAdobeRun();
+  resetHandmadeMarks();
+  resetStockUploadBatches();
   resetLogStore();
   calls = [];
   answer = (path) => (path.startsWith("/adobe-web/start") ? { body: { ok: true, runId: "r1" } }
@@ -84,6 +88,42 @@ describe("the window", () => {
     await show();
     expect((byId("stock-adobe-ai-no") as HTMLInputElement).checked).toBe(true);
     expect((byId("stock-adobe-trial") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("tells where to mark files made by hand, and names the marked ones before the start", async () => {
+    await show();
+    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/Untick “Created with AI”/);
+    await act(async () => { patchHandmadeMarks({ a: "apple", b: "pear" }); });
+    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/2 files.*made by hand/);
+    expect(byId("stock-adobe-byhand-names")!.textContent).toMatch(/apple, pear/);
+    expect(byId("stock-adobe-ai")!.textContent).toMatch(/Yes — tick Adobe’s box, but not for the 2 files made by hand/);
+    answer = (path) => ({ body: path.startsWith("/adobe-web/start") ? { ok: true, runId: "r1", byHand: 2 } : { ok: true, run: null } });
+    await press("stock-adobe-ai-yes");
+    await press("stock-adobe-start");
+    expect(calls[0].body).toEqual({ category: "10432", ai: "yes", stopBeforeSubmit: false, byHand: ["apple", "pear"] });
+    expect(calls).toHaveLength(1);
+  });
+
+  it("sends no names with the other two answers: they hold for every file", async () => {
+    patchHandmadeMarks({ a: "apple" });
+    await show();
+    await press("stock-adobe-ai-keep");
+    expect(byId("stock-adobe-byhand")!.textContent).toMatch(/not used/);
+    await press("stock-adobe-start");
+    expect(calls[0].body).toEqual({ category: "10432", ai: "keep", stopBeforeSubmit: false });
+  });
+
+  it("stops an older helper at once, which would give every file the box", async () => {
+    patchHandmadeMarks({ a: "apple" });
+    const g = panel();
+    await show(g);
+    await press("stock-adobe-ai-yes");
+    await press("stock-adobe-start");
+    expect(calls.map((c) => c.path)).toEqual(["/adobe-web/start", "/adobe-web/cancel"]);
+    expect(calls[1].body).toEqual({ runId: "r1" });
+    expect(byId("stock-adobe-problem")!.textContent).toMatch(/older than this feature/);
+    expect(byId("stock-adobe-progress-header")).toBeNull();
+    expect(g.closeDialog).not.toHaveBeenCalled();
   });
 
   it("reads a damaged saved answer as not answered", async () => {

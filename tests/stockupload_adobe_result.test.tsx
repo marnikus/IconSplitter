@@ -12,7 +12,7 @@ import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import type { StockUploadApi } from "../src/stockupload/useStockUpload";
 
 const ALL = ["signed-in", "opened", "answers", "titles", "saved", "submit", "terms", "chosen", "last-ready", "last-sent", "counted"];
-const END: AdobeEnd = { ok: true, code: "", reason: "", submitted: 129, shortened: 2, submits: 2, tried: null, unsure: 0, stuck: [], trial: false, steps: ALL, inNew: 0 };
+const END: AdobeEnd = { ok: true, code: "", reason: "", submitted: 129, shortened: 2, submits: 2, tried: null, unsure: 0, stuck: [], trial: false, steps: ALL, inNew: 0, byHand: null };
 const LEFT = [
   { id: "7", name: "0007-pear.eps", reason: "it has 2 keywords — Adobe wants at least 5" }, { id: "8", name: "0008-plum.eps", reason: "it has 2 keywords — Adobe wants at least 5" },
   { id: "9", name: "", reason: "it has no title" },
@@ -58,6 +58,15 @@ describe("how many went, how many stayed", () => {
 
   it("says that an empty tab was empty", () => {
     expect(resultOf({ ...END, submitted: 0, submits: 0 })).toMatchObject({ good: true, title: "Tab New is empty: there was nothing to send" });
+  });
+});
+
+describe("files made by hand", () => {
+  it("are counted and named; without a mark there is no word about them", () => {
+    expect(resultOf(END).byHand).toBeNull();
+    const byHand = [{ id: "1", name: "0001-apple.eps" }, { id: "2", name: "0002-pear.eps" }];
+    expect(resultOf({ ...END, byHand }).byHand).toEqual({ text: "2 files made by hand: Adobe’s AI box is off for them, on for all others", names: ["0001-apple.eps", "0002-pear.eps"] });
+    expect(resultOf({ ...TEST, byHand: [] }).byHand).toEqual({ text: "None of the files it looked at is marked as made by hand: Adobe’s AI box is on for all of them", names: [] });
   });
 });
 
@@ -113,7 +122,7 @@ describe("the window", () => {
     vi.useFakeTimers();
     localStorage.clear();
     resetAdobeRun();
-    run = { runId: "r1", state: "ended", progress: null, result: { ...END, stuck: LEFT, inNew: 3 } };
+    run = { runId: "r1", state: "ended", progress: null, result: { ...END, stuck: LEFT, inNew: 3, byHand: [{ id: "4", name: "0004-fig.eps" }] } };
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(JSON.stringify(String(url).includes("/start") ? { ok: true, runId: "r1" } : { ok: true, run }))));
     host = document.createElement("div");
     host.hidden = true; // the Upload tab while another tab is open
@@ -130,6 +139,7 @@ describe("the window", () => {
     expect(byId("stock-adobe-result-sent")!.textContent).toMatch(/129/);
     expect(byId("stock-adobe-result-stayed")!.textContent).toMatch(/3/);
     expect(byId("stock-adobe-result-reasons")!.textContent).toMatch(/0007-pear\.eps/);
+    expect(byId("stock-adobe-result-byhand")!.textContent).toMatch(/1 file made by hand.*0004-fig\.eps/);
     await press("stock-adobe-result-close");
     expect(byId("stock-adobe-result")).toBeNull();
     expect(byId("stock-adobe-progress-header")).not.toBeNull(); // the bar stays until its ✕

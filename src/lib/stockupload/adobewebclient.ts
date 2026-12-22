@@ -1,13 +1,17 @@
 // adobewebclient.ts — the loopback helper's /adobe-web routes (2026-12-22): start
-// the Adobe Stock run, look at it, cancel it. Only the three answers travel; no
-// sign-in ever passes through the app. Every answer is checked before it is used.
+// the Adobe Stock run, look at it, cancel it. Only the answers and the names of
+// the files made by hand travel; no sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
 
 export const ADOBE_AI_ANSWERS = ["yes", "no", "keep"] as const;
 export type AdobeAi = (typeof ADOBE_AI_ANSWERS)[number];
-export interface AdobeWant { category: string; ai: AdobeAi; stopBeforeSubmit: boolean }
+export interface AdobeWant {
+  category: string; ai: AdobeAi; stopBeforeSubmit: boolean;
+  /** Files made by hand (handmade.ts): with "yes" they alone go without Adobe's AI box. */
+  byHand?: string[];
+}
 
 export interface AdobeLive {
   phase: string; round: number; total: number | null; onPage: number; submitted: number; shortened: number; stuck: number; name: string;
@@ -21,6 +25,8 @@ export interface AdobeEnd {
   steps: string[] | null;
   /** Files in tab New at the last look; null = not known. */
   inNew: number | null;
+  /** Files whose AI box is off because they were made by hand; null = none were named, or an older helper. */
+  byHand: Array<{ id: string; name: string }> | null;
 }
 export interface AdobeRunView { runId: string; ended: boolean; live: AdobeLive | null; end: AdobeEnd | null }
 
@@ -50,6 +56,7 @@ function endOf(raw: unknown): AdobeEnd | null {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
+    byHand: Array.isArray(raw.byHand) ? raw.byHand.filter(isRecord).map((f) => ({ id: text(f.id), name: text(f.name) })) : null,
   };
 }
 
@@ -70,7 +77,11 @@ export async function startAdobeRun(bridgeUrl: string, want: AdobeWant): Promise
   if (got === null) return { ok: false, reason: DOWN, runId: null };
   if (got.status === 404) return { ok: false, reason: OLD, runId: null };
   const runId = text(got.body.runId);
-  if (got.status === 200 && runId !== "") return { ok: true, runId };
+  if (got.status === 200 && runId !== "") {
+    if (num(got.body.byHand) === (want.byHand?.length ?? 0)) return { ok: true, runId };
+    await cancelAdobeRun(bridgeUrl, runId); // an older helper would give every file the AI box
+    return { ok: false, reason: OLD, runId: null };
+  }
   return { ok: false, reason: text(got.body.reason) || `the local helper answered HTTP ${got.status}`, runId: runId || null };
 }
 

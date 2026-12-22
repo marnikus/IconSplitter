@@ -135,7 +135,7 @@ function failureOf(err, steps, site) {
 
 /**
  * Runs the whole job. `want` = { category, ai: "yes" | "no" | "keep",
- * stopBeforeSubmit }. Always answers with what was done, also when it stopped.
+ * byHand, stopBeforeSubmit }. Always answers with what was done, also when it stopped.
  */
 export async function runAdobeSubmit(page, want, options = {}) {
   const tally = createTally(options.onProgress);

@@ -7,6 +7,8 @@ import { checkCancel, StopRun, until } from "./waits.mjs";
 
 const AI_STOP = "Adobe asks “Does this set contain undeclared Generative AI images?” — these files were not sent. Check the “Created using generative AI tools” answer, then start again";
 
+const HAND_STOP = "Adobe takes a file that you marked as made by hand for AI art (“Does this set contain undeclared Generative AI images?”) — these files were not sent. Check its mark in the Upload list, or submit these files on Adobe yourself";
+
 /**
  * Waits for a pop-up the robot can act on: another one than `last`, or the same
  * one again when a press had no effect for a while (every press here may be repeated).
@@ -39,7 +41,7 @@ async function chooseFiles(page, dialog, o) {
   o.tally.phase("confirming");
   if (dialog.aiWarning) {
     await page.closeDialog();
-    throw new StopRun("ai-warning", AI_STOP);
+    throw new StopRun("ai-warning", o.tally.hasHands() ? HAND_STOP : AI_STOP);
   }
   o.dropped = dialog.faceIds;
   if (dialog.faceWarning) { await page.dropFaces(); return null; }

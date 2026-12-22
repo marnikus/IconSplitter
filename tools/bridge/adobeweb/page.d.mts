@@ -19,7 +19,7 @@ export interface AdobeDialog {
 type Press<A extends unknown[] = []> = (...args: A) => Promise<unknown>;
 export interface AdobePage {
   open(n: number): Promise<void>; read(): Promise<AdobeReading | null>; dialog(): Promise<AdobeDialog | null>;
-  pressSignIn: Press; selectAll: Press; selectOne: Press<[number]>; setCategory: Press<[string]>; setNoPeople: Press; toggleAi: Press;
+  pressSignIn: Press; selectAll: Press; selectOne: Press<[number]>; toggleFiles: Press<[number[]]>; setCategory: Press<[string]>; setNoPeople: Press; toggleAi: Press;
   setTitle: Press<[string, string]>; save: Press; submit: Press; tickTerm: Press; continueTerms: Press; tickAllFinal: Press; dropFaces: Press;
   sendFinal: Press<[number]>; closeDialog: Press;
 }

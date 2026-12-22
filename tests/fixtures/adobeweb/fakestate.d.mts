@@ -5,6 +5,10 @@ export interface FakeFile {
 export interface FakeFlags {
   autoCategoryMs?: number; captcha?: boolean; signedOutLoads?: number; canSubmit?: boolean; signInPressed?: boolean; answeredCaptcha?: boolean;
   limit?: number; payout?: boolean; noContext?: boolean; deadSubmit?: boolean;
+  /** Several files selected: the footer names only the first. */
+  shortNames?: boolean;
+  /** Saving puts the AI box back on every file. */
+  forgetsAi?: boolean;
   /** Signed in = both cookies are there: one that lasts, one that lives only as long as the browser. */
   cookieSignIn?: boolean; signIns?: number;
 }
