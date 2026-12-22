@@ -94,9 +94,12 @@ files were able to send for review, how many stay in tab New and why".
   while `--getty-headed` is on, so **one Chrome remembers every stock's sign-in**
   (user, 2026-12-22), else `~/.iconsplitter/adobe-stock-profile`. Both may run at
   once: each drives its own tab and closes none that is driven.
-- Sign in beforehand, in the same Chrome: `chrome.exe --user-data-dir=<profile>
-  --remote-debugging-port=0 --restore-last-session <pages>`. Without the port the
-  helper cannot attach to that window and closes it to free the profile.
+- **`stock_login.bat`** (`tools/bridge/stocklogin.mjs`): a site may refuse a sign-in
+  in a window that a program can drive, so the user signs in to every stock in a
+  normal Chrome on the same profile, closes it, then starts the app's run. It first
+  switches that profile to "Continue where you left off" (no website is reachable
+  meanwhile): without it, closing with X drops browser-lifetime logins (measured).
+  A window opened by hand is never killed; the run says to close it.
 - `ADOBE_WEB_BROWSER`, `ADOBE_WEB_CDP`, `ADOBE_WEB_HEADLESS=1`.
   `ADOBE_WEB_ORIGIN` takes a loopback address only (tests).
 
@@ -116,4 +119,4 @@ files were able to send for review, how many stay in tab New and why".
 (every step and every stop, on a stand-in of Adobe's page), `_run` (one run, look,
 cancel), `_e2e` (real helper and headless browser on a local stand-in);
 `stockupload_adobe_ui` (window, bar, reload, lost helper), `stockupload_adobe_result`
-(counts, reasons, steps, the result window).
+(counts, reasons, steps, the result window), `stock_login` (the normal sign-in window).

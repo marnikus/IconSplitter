@@ -43,7 +43,7 @@ type AdobeWindow = ReturnType<typeof useAdobeWindow>;
 function Steps() {
   return (
     <ol className="stock-adobe-steps">
-      <li>Opens a browser window with your Adobe Stock tab <b>New</b>. The first time you sign in there yourself; it is remembered.</li>
+      <li>Opens a browser window with your Adobe Stock tab <b>New</b>. Sign in there once; it is remembered. If Adobe refuses that window, sign in with <b>stock_login.bat</b> first.</li>
       <li>Selects all files, sets the answers below, and shortens titles over 200 characters by dropping words from the end.</li>
       <li>When the files are green: <b>Submit</b>, agrees to the terms, selects all, <b>Submit</b> — at most 100 at a time, until tab New is done.</li>
       <li>At the end a window tells how many files were sent to review, how many stayed in tab New, and why. Nothing is deleted.</li>

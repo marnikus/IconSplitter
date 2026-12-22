@@ -187,12 +187,25 @@ function usesProfile(commandLine, dir) {
  * included: only the helper's own window may be reset.
  */
 export function profileProcessIds(listing, dir) {
+  return [...new Set(profileProcesses(listing, dir).map((entry) => entry.pid))];
+}
+
+/**
+ * A window the user opened by hand on this profile (to sign in, 2026-12-22): its
+ * main process has no DevTools port, which every browser of the helper has. It is
+ * never killed; the user may be in the middle of a sign-in.
+ */
+export function openedByHand(listing, dir) {
+  return profileProcesses(listing, dir).some(({ commandLine }) => !/\s--type=/.test(commandLine) && !commandLine.includes("--remote-debugging-"));
+}
+
+function profileProcesses(listing, dir) {
   const text = typeof listing === "string" ? listing.trim() : "";
   if (text === "" || typeof dir !== "string" || dir.trim() === "") return [];
-  const ids = [];
+  const found = [];
   const push = (pid, commandLine) => {
     const number = Number(pid);
-    if (Number.isInteger(number) && number > 0 && usesProfile(commandLine, dir)) ids.push(number);
+    if (Number.isInteger(number) && number > 0 && usesProfile(commandLine, dir)) found.push({ pid: number, commandLine: String(commandLine) });
   };
   try {
     const parsed = JSON.parse(text);
@@ -204,7 +217,7 @@ export function profileProcessIds(listing, dir) {
       if (match) push(match[1], match[2]);
     }
   }
-  return [...new Set(ids)];
+  return found;
 }
 
 /** The command line of every Chrome/Edge process on this machine. */
@@ -361,6 +374,19 @@ function profileBusyFix(dir, naming) {
   return `the Chrome/Edge profile folder ${dir} is held by a browser window that does not expose a DevTools port — the helper tried to end it; close that window yourself or delete the folder and retry, or set ${naming.cdpEnv}`;
 }
 
+/** Frees a profile that is held without a DevTools port; null = free now, else why the launch cannot go on. */
+async function freeProfile(dir, options) {
+  const refuse = (reason) => ({ ok: false, code: "browser", reason });
+  if (options.resetProfile === false) return refuse(profileBusyFix(dir, options.naming));
+  let listing = null;
+  const listProcesses = () => { listing ??= (options.listProcesses ?? listBrowserProcesses)(); return listing; };
+  if (openedByHand(await listProcesses().catch(() => ""), dir)) {
+    return refuse(`a browser window that you opened yourself still uses the profile folder ${dir} — close it, then ${options.naming.retry}`);
+  }
+  const reset = await resetProfile(dir, { ...options, listProcesses });
+  return reset.reset === true ? null : refuse(`${profileBusyFix(dir, options.naming)} (${reset.reason ?? "the browser could not be reset"})`);
+}
+
 /**
  * Launches a browser profile and returns its loopback DevTools WebSocket.
  * `stop()` closes the browser unless keepOpen is requested; temporary profiles
@@ -384,13 +410,8 @@ export async function launchBrowser(options) {
     }
     const locked = profileLocks(reusable).length > 0;
     if (decideProfileUse({ locked, answers: false }) === "busy") {
-      if (options.resetProfile === false) {
-        return { ok: false, code: "browser", reason: profileBusyFix(reusable, naming) };
-      }
-      const reset = await resetProfile(reusable, options);
-      if (reset.reset !== true) {
-        return { ok: false, code: "browser", reason: `${profileBusyFix(reusable, naming)} (${reset.reason ?? "the browser could not be reset"})` };
-      }
+      const held = await freeProfile(reusable, options);
+      if (held !== null) return held;
       const afterReset = await existingBrowser(reusable, probe);
       if (afterReset) return { ok: true, ...afterReset, stop: () => {} };
     }

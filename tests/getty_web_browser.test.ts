@@ -198,7 +198,7 @@ describe("Getty web browser launch", () => {
           return fakeChild();
         },
         probeSocket: async (port: number) => (port === 65555 ? "ws://127.0.0.1:65555/devtools/browser/fresh" : null),
-        listProcesses: async () => JSON.stringify([{ ProcessId: 4242, CommandLine: `chrome --user-data-dir=${dir}` }]),
+        listProcesses: async () => JSON.stringify([{ ProcessId: 4242, CommandLine: `chrome --remote-debugging-port=0 --user-data-dir=${dir}` }]),
         killPids: (pids: number[]) => { killed.push(pids); },
         timeoutMs: 2000,
       });
