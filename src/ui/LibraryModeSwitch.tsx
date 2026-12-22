@@ -21,9 +21,10 @@ const holds = (s: LibraryStatus): string => {
   return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — SVG builder and Upload read it; other tabs still read folders`;
 };
 
-/** Asks the helper; on "no" the app goes (or stays) on Folders. Answers the line to show. */
-async function checkDatabase(): Promise<{ ok: boolean; note: string; path: string }> {
+/** Asks the helper; on "no" the app goes (or stays) on Folders. Answers the line to show; null = the choice was changed while a kept one was checked. */
+async function checkDatabase(kept: boolean): Promise<{ ok: boolean; note: string; path: string } | null> {
   const s = await libraryStatus(loadBridgeConfig().url);
+  if (kept && libraryMode() !== "database") return null;
   if (!s.available) { setLibraryMode("folder"); return { ok: false, note: `Database not available — ${s.reason ?? "unknown reason"}. Using folders.`, path: s.path ?? "" }; }
   return { ok: true, note: holds(s), path: s.path ?? "" };
 }
@@ -57,13 +58,14 @@ export default function LibraryModeSwitch() {
   useLibraryDocSync(); // …and the upload history and site statuses are kept in step with it
   useLibraryApprovalSync(); // mounted once with the switch: in Database mode an approval (or its Undo) is followed into the database
   const [note, setNote] = useState<Note | null>(null);
-  const toDatabase = useCallback(async () => {
-    const got = await checkDatabase();
+  const toDatabase = useCallback(async (kept = false) => {
+    const got = await checkDatabase(kept);
+    if (got === null) return;
     if (got.ok) setLibraryMode("database");
     setNote({ text: got.note, err: !got.ok, path: got.path });
   }, []);
   // a remembered Database choice is only kept while the database still answers
-  useEffect(() => { if (mode === "database") void toDatabase(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (mode === "database") void toDatabase(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toFolders = () => { setLibraryMode("folder"); setNote(null); };
   // the counts follow what the database gets — and another database chosen in ⚙ Databases
   useEffect(() => (mode === "database" ? onLibraryChanged(() => {

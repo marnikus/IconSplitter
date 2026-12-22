@@ -54,6 +54,11 @@ picker does not give a page a full path, so linking is a pasted path.
 4. The open tabs load again. A database with no template yet gets the app's
    templates and artboards; one with templates replaces the app's lists.
 
+This holds on Database. On Folders nothing is sent, so import before turning to a
+database that already has templates: its lists replace the app's (the folder's own
+JSON files stay). An answer that arrives after the app went back to Folders is
+dropped (builder, Upload tab and the check at start).
+
 ## Back-up
 
 Recent changes sit in `<file>-wal` beside the database while the helper runs, so
@@ -64,7 +69,7 @@ file out of synced folders (Google Drive, OneDrive); back-ups may go there.
 
 ## Not done
 
-- A second open browser tab learns of a switch only when it loads again.
+- A second open browser tab learns of a switch only when it loads again — reload it after a switch.
 - Copying items from one database into another.
 
 ## Tests

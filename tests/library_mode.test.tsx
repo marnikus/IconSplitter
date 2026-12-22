@@ -9,7 +9,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iconSvgs, libraryStatus, listIcons, putIcons } from "../src/lib/library/client";
 import { libraryIconOf, importBatches, IMPORT_BATCH } from "../src/lib/library/importplan";
-import { LIBRARY_MODE_KEY, libraryMode, setLibraryMode } from "../src/state/librarymode";
+import { LIBRARY_MODE_KEY, libraryMode, setLibraryMode, workFromFolder } from "../src/state/librarymode";
 import LibraryModeSwitch from "../src/ui/LibraryModeSwitch";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 
@@ -114,5 +114,17 @@ describe("the Folders / Database switch", () => {
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(libraryMode()).toBe("folder");
     expect(q("library-mode-note")!.textContent).toMatch(/could not be opened/);
+  });
+
+  it("the check at start never turns Database on again after a folder was opened meanwhile", async () => {
+    setLibraryMode("database");
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((r) => { answer = r; });
+    vi.stubGlobal("fetch", vi.fn(async () => { await late; return new Response(JSON.stringify(STATUS), { status: 200 }); }));
+    await act(async () => { ui.render(<LibraryModeSwitch />); });
+    await act(async () => { workFromFolder("my_icons"); });
+    await act(async () => { answer(); await new Promise((r) => setTimeout(r, 0)); });
+    expect(libraryMode()).toBe("folder");
+    expect(q("library-mode-note")!.textContent).toMatch(/you opened “my_icons”/);
   });
 });

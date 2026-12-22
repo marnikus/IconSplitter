@@ -163,4 +163,22 @@ describe("the SVG builder on Database", () => {
     await act(async () => { announceLibraryChanged(); }); // the helper now answers from another, empty database
     await waitUntil(() => puts() === 2, "the second one gets it as well", 6000);
   });
+
+  it.each(["/icons/list", "/templates/list"])("a late database answer (%s) changes nothing once the app is back on Folders", async (route) => {
+    const kept = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "2026-12-01T00:00:00.000Z", "tpl-db");
+    dbTemplates = [{ id: kept.id, name: kept.name, folder: null, json: kept }];
+    let answer: () => void = () => undefined;
+    const late = new Promise<void>((r) => { answer = r; });
+    const quick = globalThis.fetch;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (String(url).endsWith(route)) await late; return quick(url, init); }));
+    setLibraryMode("database");
+    await start();
+    await settle(300);
+    await click("library-mode-folder");
+    await act(async () => { answer(); });
+    await settle(300);
+    expect(text("builder-library-count")).toBe("0");
+    expect(q("builder-template-tpl-db")).toBeNull();
+    expect(localStorage.getItem(BUILDER_TEMPLATES_KEY) ?? "").not.toContain("tpl-db");
+  });
 });

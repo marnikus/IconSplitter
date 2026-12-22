@@ -15,6 +15,7 @@ import { iconIndexes, iconSvgs, listArtboards, listIcons, listTemplates, putArtb
 import { libraryArtboardOf, libraryTemplateOf } from "../../lib/library/importplan";
 import { parseArtboards, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { parseTemplates, type SheetTemplate } from "../../lib/svgBuilder/templates";
+import { libraryMode } from "../../state/librarymode";
 import { loadBridgeConfig } from "../../upload/configstore";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
@@ -49,10 +50,13 @@ const svgFetcher = (base: string) => async (ids: readonly string[]): Promise<Rec
   return got.ok ? got.value.svgs : {};
 };
 
+/** The app went to Folders while the database was asked: a late answer never replaces the folder's library (2026-12-22). */
+const leftDatabase = (): boolean => libraryMode() !== "database";
+
 /** The database's templates and artboards replace the app's — unless the database has none yet (then the app's are kept and sent). */
 async function adoptLists(get: Get, base: string): Promise<void> {
   const [tpls, arts] = await Promise.all([listTemplates(base), listArtboards(base)]);
-  if (!tpls.ok) return;
+  if (!tpls.ok || leftDatabase()) return;
   if (tpls.value.templates.length === 0) {
     markSent([], []); // this database was sent nothing yet, whatever another one was (2026-12-22)
     await pushLibraryLists(get);
@@ -71,10 +75,12 @@ export async function loadFromLibrary(get: Get): Promise<void> {
   get().setBusy("Loading the library from the database…");
   try {
     const [icons, indexes] = await Promise.all([listIcons(base), iconIndexes(base)]);
+    if (leftDatabase()) return;
     if (!icons.ok) return get().say(`Database not available — ${icons.reason}. Switch to 📁 Folders to work from a folder.`, true);
     const discovery = discoveryFromLibrary(icons.value.icons, indexes.ok ? indexes.value.indexes : {});
     get().dispatch({ discovery, libraryRepo: createLibraryRepository(discovery.assets, svgFetcher(base)), svgTexts: {} });
     await adoptLists(get, base);
+    if (leftDatabase()) return;
     const n = discovery.assets.length;
     get().say(n === 0 ? "The database has no icons yet — open a folder on 📁 Folders and use 🗄 Import approved to database" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
   } finally {
