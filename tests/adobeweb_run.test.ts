@@ -2,6 +2,7 @@
 // The helper's one Adobe run: one at a time, readable while it works and after
 // it ended, cancellable by name, and on a fresh page when the window was closed.
 
+import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ADOBE_NAMING, adobeHeaded, adobeOrigin, adobeProfileDir } from "../tools/bridge/adobeweb/browser.mjs";
 import { parseStart } from "../tools/bridge/adobeweb/routes.mjs";
@@ -90,9 +91,20 @@ describe("the browser of the run", () => {
     expect(browserFix(ADOBE_NAMING)).toContain("ADOBE_WEB_BROWSER");
     expect(browserFix(ADOBE_NAMING)).not.toMatch(/GETTY|AICHAT/);
     expect(adobeHeaded({})).toBe(true);
-    expect(adobeProfileDir({})).toMatch(/adobe-stock-profile$/);
     expect(adobeOrigin({})).toBe("https://contributor.stock.adobe.com");
     expect(adobeOrigin({ ADOBE_WEB_ORIGIN: "https://evil.example" })).toBe("https://contributor.stock.adobe.com");
     expect(adobeOrigin({ ADOBE_WEB_ORIGIN: "http://127.0.0.1:5000/x" })).toBe("http://127.0.0.1:5000");
+  });
+
+  it("shares the Getty profile, so one Chrome remembers the sign-in of every stock", () => {
+    const getty = { GETTY_WEB_PROFILE: "some/getty-profile", GETTY_WEB_HEADED: "1" };
+    expect(adobeProfileDir(getty)).toBe(path.resolve("some/getty-profile"));
+    expect(adobeProfileDir({ ...getty, ADOBE_WEB_PROFILE: "mine" })).toBe(path.resolve("mine")); // named on purpose
+    expect(adobeProfileDir({})).toMatch(/adobe-stock-profile$/); // Getty keeps none
+  });
+
+  it("does not share it while only one of the two is visible: nobody could sign in to a hidden window", () => {
+    expect(adobeProfileDir({ GETTY_WEB_PROFILE: "getty" })).toMatch(/adobe-stock-profile$/);
+    expect(adobeProfileDir({ GETTY_WEB_PROFILE: "getty", GETTY_WEB_HEADED: "1", ADOBE_WEB_HEADLESS: "1" })).toMatch(/adobe-stock-profile$/);
   });
 });

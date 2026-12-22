@@ -11,7 +11,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   SESSION_COOKIE_FILE, restoreSessionCookies, saveSessionCookies, sessionCookiePath,
 } from "../tools/bridge/gettyweb/sessioncookies.mjs";
-import { acceptedOf, notReadyOf, progressOf, repairTargets } from "../tools/bridge/gettyweb/session.mjs";
+import { acceptedOf, notReadyOf, openPage, progressOf, repairTargets } from "../tools/bridge/gettyweb/session.mjs";
 
 const COOKIE = {
   name: "esp_session", value: "s3cr3t-token", domain: ".gettyimages.com", path: "/",
@@ -70,6 +70,25 @@ describe("Getty web remembered cookies", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  it("keeps the sign-in of every stock when one profile holds them all", async () => {
+    const dir = tempProfile();
+    try {
+      const connection = new FakeConnection();
+      connection.cookies = Array.from({ length: 900 }, (_, i) => ({ ...COOKIE, name: `c${i}`, domain: i < 899 ? ".gettyimages.com" : ".adobe.com" }));
+      expect((await saveSessionCookies(connection, dir)).saved).toBe(900);
+      expect(readFileSync(path.join(dir, SESSION_COOKIE_FILE), "utf8")).toContain(".adobe.com");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("works at full speed while another stock's tab is in front of its own", async () => {
+    // Chrome slows a tab behind another one about 20 times (measured 2026-12-22: 5 instead of 97 ticks).
+    const connection = new FakeConnection();
+    await openPage(connection);
+    expect(connection.calls).toContainEqual({ method: "Emulation.setFocusEmulationEnabled", params: { enabled: true } });
   });
 
   it("puts the snapshot back before the page is visited", async () => {

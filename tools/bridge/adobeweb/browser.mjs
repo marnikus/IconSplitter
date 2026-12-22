@@ -1,11 +1,12 @@
 // browser.mjs — the Adobe Stock run's browser: the shared launcher
 // (../webdriver/browser.mjs) bound to this feature's own names and profile. The
 // window is visible: the user signs in there once and can watch every step. The
-// sign-in lives in a dedicated profile folder, never in the user's own browser.
+// sign-in lives in the Getty run's profile folder when there is one (one Chrome
+// for every stock), else in its own; never in the user's own browser.
 
 import { homedir } from "node:os";
 import path from "node:path";
-import { connectBrowser, findBrowser } from "../webdriver/browser.mjs";
+import { connectBrowser, findBrowser, resolveProfileDir } from "../webdriver/browser.mjs";
 import { openCdp } from "../webdriver/cdp.mjs";
 import { restoreSessionCookies, saveSessionCookies } from "../webdriver/cookies.mjs";
 import { ADOBE_ORIGIN, cdpAdobePage } from "./page.mjs";
@@ -18,10 +19,18 @@ export const ADOBE_NAMING = Object.freeze({
   browserEnv: "ADOBE_WEB_BROWSER", cdpEnv: "ADOBE_WEB_CDP", tempPrefix: "adobe-profile-", retry: "start the Adobe run again",
 });
 
-/** The profile folder that keeps the Adobe sign-in between runs. */
+/** Getty's named profile, shared only while both windows are visible: a hidden one shows no sign-in page. */
+function gettyProfileDir(env) {
+  return env.GETTY_WEB_HEADED === "1" && adobeHeaded(env) ? resolveProfileDir(env.GETTY_WEB_PROFILE) : null;
+}
+
+/**
+ * The profile folder that keeps the Adobe sign-in between runs: the one named for
+ * Adobe, else the one Getty already uses (user, 2026-12-22: "it should remember
+ * all log-ins in one place"), else a folder of its own.
+ */
 export function adobeProfileDir(env = process.env) {
-  const raw = typeof env.ADOBE_WEB_PROFILE === "string" ? env.ADOBE_WEB_PROFILE.trim() : "";
-  return raw !== "" ? path.resolve(raw) : path.join(homedir(), ".iconsplitter", "adobe-stock-profile");
+  return resolveProfileDir(env.ADOBE_WEB_PROFILE) ?? gettyProfileDir(env) ?? path.join(homedir(), ".iconsplitter", "adobe-stock-profile");
 }
 
 export function adobeHeaded(env = process.env) {

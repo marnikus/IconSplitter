@@ -84,9 +84,9 @@ browser.
 - Default `chrome --headless=new`, throwaway profile; `--getty-headed`
   (`GETTY_WEB_HEADED=1`) shows the window; a visible window is never killed.
 - `--getty-profile <folder>` (`GETTY_WEB_PROFILE`) keeps the browser between runs
-  so the sign-in survives (ten idle minutes close it), `--restore-last-session`
-  revives a session-only login, and cookies live in `iconsplitter-session.json`
-  (0600, never logged), so a killed window starts signed in.
+  (ten idle minutes close it); `--restore-last-session` and the cookies in
+  `iconsplitter-session.json` (0600, never logged) keep the sign-in. With
+  `--getty-headed` the Adobe submit run shares it (`stock-upload-adobe-web.md`).
 - `--getty-check` shows `browser:`, `launch:`, `socket:`; `--getty-reset
   --getty-profile <folder>` ends that browser; `--getty-cdp` (`GETTY_WEB_CDP`)
   attaches to `--remote-debugging-port=9222`. `GETTY_WEB_BROWSER` overrides it; `GETTY_WEB_UPLOAD_TIMEOUT_MS` (180 s),

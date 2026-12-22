@@ -40,10 +40,14 @@ export async function robotTab(connection, profileDir, origin) {
   return targetId;
 }
 
-/** Closes the tabs that came back. A pop-up of the sign-in (it has an opener) is never one of them. */
+/**
+ * Closes the tabs that came back. Never one of them: a pop-up of the sign-in (it
+ * has an opener), and a tab another run drives (a Getty upload in the same Chrome).
+ */
 export async function closeOldTabs(connection, ownTargetId, origin) {
   const { targetInfos = [] } = await connection.send("Target.getTargets").catch(() => ({}));
-  const old = targetInfos.filter((t) => t.type === "page" && t.targetId !== ownTargetId && t.openerId === undefined && isLeftover(t.url, origin));
+  const free = (t) => t.type === "page" && t.targetId !== ownTargetId && t.openerId === undefined && t.attached !== true;
+  const old = targetInfos.filter((t) => free(t) && isLeftover(t.url, origin));
   for (const tab of old) await connection.send("Target.closeTarget", { targetId: tab.targetId }).catch(() => null);
   return old.length;
 }

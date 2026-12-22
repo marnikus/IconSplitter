@@ -13,8 +13,9 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
 export const SESSION_COOKIE_FILE = "iconsplitter-session.json";
-// A signed-in session needs a handful of cookies; anything huge is not ours.
-const MAX_COOKIES = 400;
+// One profile may hold the sign-in of every stock site, each with its trackers;
+// Chrome itself keeps about 3,300 cookies, so anything above is not ours.
+const MAX_COOKIES = 3500;
 
 /** Absolute path of the cookie snapshot for a profile folder, or null. */
 export function sessionCookiePath(profileDir) {

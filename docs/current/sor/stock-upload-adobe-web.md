@@ -14,7 +14,7 @@ answers and submits them on the website. This run does that part.
 
 | Step | What is done | Proof before the next step |
 |---|---|---|
-| browser | own visible Chrome/Edge window, own profile | page is on Adobe's own address |
+| browser | visible Chrome/Edge window, Getty's profile when it has one | page is on Adobe's own address |
 | sign-in | **the user signs in by hand**; the profile remembers it | tab New is shown |
 | answers | Select All · category · people/property **No** · AI box | read back from the page |
 | titles | each red file alone: a title over 200 loses whole words from its end | file turned green |
@@ -90,8 +90,14 @@ files were able to send for review, how many stay in tab New and why".
   `{ok, runId}`; 400 for a missing answer; 409 with the working run's `runId`.
 - `GET /adobe-web/progress?runId=` → `{run: {runId, state, progress, result} | null}`.
 - `POST /adobe-web/cancel` `{runId}` · `POST /adobe-web/close`.
-- Profile `~/.iconsplitter/adobe-stock-profile` (`--adobe-profile`,
-  `ADOBE_WEB_PROFILE`); `ADOBE_WEB_BROWSER`, `ADOBE_WEB_CDP`, `ADOBE_WEB_HEADLESS=1`.
+- Profile: `--adobe-profile` (`ADOBE_WEB_PROFILE`), else Getty's `--getty-profile`
+  while `--getty-headed` is on, so **one Chrome remembers every stock's sign-in**
+  (user, 2026-12-22), else `~/.iconsplitter/adobe-stock-profile`. Both may run at
+  once: each drives its own tab and closes none that is driven.
+- Sign in beforehand, in the same Chrome: `chrome.exe --user-data-dir=<profile>
+  --remote-debugging-port=0 --restore-last-session <pages>`. Without the port the
+  helper cannot attach to that window and closes it to free the profile.
+- `ADOBE_WEB_BROWSER`, `ADOBE_WEB_CDP`, `ADOBE_WEB_HEADLESS=1`.
   `ADOBE_WEB_ORIGIN` takes a loopback address only (tests).
 
 ## Known limits

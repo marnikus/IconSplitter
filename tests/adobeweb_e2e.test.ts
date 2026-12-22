@@ -12,7 +12,9 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ADOBE_NAMING, openAdobeBrowser } from "../tools/bridge/adobeweb/browser.mjs";
 import type { AdobeRunView } from "../tools/bridge/adobeweb/run.mjs";
+import { openPage } from "../tools/bridge/gettyweb/session.mjs";
 import { findBrowser } from "../tools/bridge/webdriver/browser.mjs";
+import { openCdp } from "../tools/bridge/webdriver/cdp.mjs";
 import { createFakeState, fakeFile, fakeFiles, type FakeState } from "./fixtures/adobeweb/fakestate.mjs";
 import { serveFakeAdobe } from "./fixtures/adobeweb/fakehttp";
 
@@ -148,6 +150,26 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json() as Array<{ type: string; url: string }>;
     expect(list.filter((t) => t.type === "page").map((t) => t.url.replace(origin, "")).sort()).toEqual(["/fakeclient.mjs?mine", "/uk/uploads?limit=100&page=2"]);
     first.close();
+    await pause(1500);
+    try { rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
+  }, 30_000);
+
+  it("leaves a tab alone that another run drives in the same browser", async () => {
+    const own = mkdtempSync(path.join(tmpdir(), "adobe-shared-"));
+    reset([fakeFile(1)], { signedOutLoads: 99 });
+    const env = { ...process.env, ADOBE_WEB_PROFILE: own, ADOBE_WEB_HEADLESS: "1", ADOBE_WEB_ORIGIN: origin };
+    const adobe = await openAdobeBrowser(env);
+    if (!adobe.ok) throw new Error(adobe.reason);
+    const [port, address] = readFileSync(path.join(own, "DevToolsActivePort"), "utf8").trim().split("\n");
+    const getty = openCdp(`ws://127.0.0.1:${port}${address.trim()}`);
+    await getty.ready;
+    const { targetId } = await openPage(getty); // still about:blank, as in the first moment of a Getty upload
+    await adobe.page.open(1);
+    await pause(2200);
+    const list = await (await fetch(`http://127.0.0.1:${port}/json`)).json() as Array<{ id: string }>;
+    expect(list.map((t) => t.id)).toContain(targetId);
+    getty.close();
+    adobe.close();
     await pause(1500);
     try { rmSync(own, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); } catch { /* the system clears its temp folder */ }
   }, 30_000);

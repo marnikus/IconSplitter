@@ -21,9 +21,11 @@ const UPLOAD_TIMEOUT_MS = 180000;
 // The whole run is attached at once, so a long run needs more than one pair's time.
 const PER_EXTRA_FILE_MS = 30000;
 
-async function openPage(connection) {
+/** The run's own new tab. Another stock's tab may be in front of it: Chrome would slow it down 20 times. */
+export async function openPage(connection) {
   const target = await connection.send("Target.createTarget", { url: "about:blank" });
   const attached = await connection.send("Target.attachToTarget", { targetId: target.targetId, flatten: true });
+  await connection.send("Emulation.setFocusEmulationEnabled", { enabled: true }, attached.sessionId).catch(() => null);
   return { targetId: target.targetId, sessionId: attached.sessionId };
 }
 
