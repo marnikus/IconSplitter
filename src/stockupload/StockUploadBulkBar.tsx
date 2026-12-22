@@ -154,6 +154,16 @@ function RenameSelectedButton({ g }: { g: StockUploadApi }) {
   );
 }
 
+/** 🏭 Factory (2026-12-22): the window with the saved upload chains of each stock. */
+function FactoryButton({ g }: { g: StockUploadApi }) {
+  return (
+    <button type="button" className="svg-btn" data-testid="stock-factory-open" onClick={g.openFactories}
+      title="Upload factories: save your chain of uploads for a stock — which icons, which style, how many at random — and repeat it with one button">
+      🏭 Factory
+    </button>
+  );
+}
+
 function UploadButtons({ g }: { g: StockUploadApi }) {
   return (
     <>
@@ -174,6 +184,7 @@ function UploadButtons({ g }: { g: StockUploadApi }) {
         🗑 Remove selected
       </button>
       <RenameSelectedButton g={g} />
+      <FactoryButton g={g} />
       <button type="button" className="svg-btn primary" data-testid="stock-upload-start"
         disabled={g.checked.length === 0 || g.model.uploading} onClick={g.startUploadFlow}>
         ⇪ Upload ({g.checked.length})

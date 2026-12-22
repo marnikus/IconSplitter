@@ -1,6 +1,6 @@
 # Selectors — Stock Upload History
 
-Behavior: [Stock Upload History](../sor/stock-upload-history.md) · Main Upload controls: [Stock Upload selectors](stock-upload.md).
+Behavior: [Stock Upload History](../sor/stock-upload-history.md) · Main Upload controls: [Stock Upload selectors](stock-upload.md) · [factory](stock-upload-factory.md).
 
 ## Upload history
 - `stock-upload-history-open` — the **Upload history** button in the bulk bar (`stock-bulk-right`), right before `stock-remove-selected` and `stock-upload-start` (moved from the folder row 2026-11-08).

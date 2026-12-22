@@ -30,6 +30,10 @@ export const ALL_STOCK_FILTER: StockListFilter = {
   style: "all",
 };
 
+export const STOCK_FORMAT_OPTIONS: ReadonlyArray<readonly [string, string]> = [
+  ["all", "Any format"], ["raster", "Has JPEG/PNG"], ["svg", "Has SVG"], ["eps", "Has EPS"], ["zip", "ZIP available"],
+];
+
 export interface StockMetaDraft {
   metadata: IconMetadata;
   edited: boolean;
@@ -75,6 +79,15 @@ function inSearch(item: ExportedItem, query: string): boolean {
   return matchesSearch(query, [item.stem, item.workName, item.exportDir, meta?.title, meta?.tags, meta?.state, item.record.source?.approval]);
 }
 
+/** One package against the whole Find & filter bar — the list, and a line of an upload factory (factorydraw.ts). */
+export function matchesStockFilter(item: ExportedItem, filter: StockListFilter, rowBadges: RowBadgeState): boolean {
+  return inSearch(item, filter.search)
+    && rowMatchesBadges(badgesOf(rowBadges, item.id), filter.badge)
+    && anyOf(filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
+    && inStockKind(item, filter.kind)
+    && inStockStyle(item, filter.style);
+}
+
 export function filterAndSortItems(args: {
   items: readonly ExportedItem[];
   filter: StockListFilter;
@@ -83,13 +96,7 @@ export function filterAndSortItems(args: {
   checked: readonly string[];
 }): ExportedItem[] {
   const checkedSet = new Set(args.checked);
-  const filtered = args.items.filter((item) =>
-    inSearch(item, args.filter.search)
-    && rowMatchesBadges(badgesOf(args.rowBadges, item.id), args.filter.badge)
-    && anyOf(args.filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
-    && inStockKind(item, args.filter.kind)
-    && inStockStyle(item, args.filter.style),
-  );
+  const filtered = args.items.filter((item) => matchesStockFilter(item, args.filter, args.rowBadges));
   return filtered.sort((a, b) => {
     if (args.sort === "selected") {
       const diff = Number(checkedSet.has(b.id)) - Number(checkedSet.has(a.id));

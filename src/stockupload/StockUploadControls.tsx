@@ -8,17 +8,13 @@ import RescanButton from "../ui/RescanButton";
 import DatabaseRow from "../ui/DatabaseRow";
 import { isPackageRoot } from "../library/packageroot";
 import StockFtpPanel from "./StockFtpPanel";
-import type { StockListFilter, StockUploadSort } from "./rowlist";
+import { STOCK_FORMAT_OPTIONS, type StockListFilter, type StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
 import type { StockUploadApi } from "./useStockUpload";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
 import { STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
-
-const FORMAT_OPTS: [string, string][] = [
-  ["all", "Any format"], ["raster", "Has JPEG/PNG"], ["svg", "Has SVG"], ["eps", "Has EPS"], ["zip", "ZIP available"],
-];
 
 export default function StockUploadControls({ g }: { g: StockUploadApi }) {
   return (
@@ -86,7 +82,7 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
       <SearchField testid="stock-filter-search" value={f.search} placeholder="Name, folder, title, tag or status…"
         onChange={(search) => g.setFilter({ search })} />
       <MultiSelect label="Format present" testid="stock-filter-format" value={f.format}
-        options={FORMAT_OPTS} onChange={(format) => g.setFilter({ format: format as StockListFilter["format"] })} />
+        options={STOCK_FORMAT_OPTIONS} onChange={(format) => g.setFilter({ format: format as StockListFilter["format"] })} />
       <MultiSelect label="Type" testid="stock-filter-kind" value={f.kind}
         options={STOCK_KIND_OPTIONS} onChange={(kind) => g.setFilter({ kind: kind as StockListFilter["kind"] })} />
       <MultiSelect label="Styles" testid="stock-filter-style" value={f.style}

@@ -12,7 +12,7 @@ browser.
 ## 2. Flow
 
 1. The user saves the contributor **numeric ID** (or e-mail) and password in the
-   vault, then presses **Test connection** or **Upload**; `panelops.ts` probes
+   vault, then presses **Test connection** or **Upload**; `uploadops.ts` probes
    `/health` (`ready`, `browser`, `maxBytes`): a missing browser or old helper
    fails.
 2. `runupload.ts` groups tasks **per icon** — a JPEG/EPS pair is **one**

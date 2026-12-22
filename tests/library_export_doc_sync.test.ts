@@ -15,6 +15,7 @@ import { newExportRecord, serializeExportRecord } from "../src/lib/upload/export
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
 import { setLibraryMode } from "../src/state/librarymode";
 import { appendStockUploadBatch, getStockUploadBatches, resetStockUploadBatches, STOCK_UPLOAD_BATCH_HISTORY_KEY } from "../src/stockupload/batchhistorystore";
+import { STOCK_FACTORIES_KEY } from "../src/stockupload/factorystore";
 import { getStockHistory, recordSiteUploadStatus, resetStockHistory, STOCK_HISTORY_KEY } from "../src/stockupload/historystore";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 
@@ -103,8 +104,9 @@ describe("the upload history and site statuses", () => {
   const batch = (id: string) => ({ id, stockId: "adobe", stockName: "Adobe Stock", uploadedAt: "2026-12-18T10:00:00.000Z", uploadedCount: 1, failedCount: 0, cancelled: false, rootPath: "F:\\x",
     files: [{ itemId: "item-1", fileName: "a.eps", format: "eps" as const, relPath: "p/export/a.eps", fullPath: "F:\\x\\p\\export\\a.eps" }] });
 
-  it("names the two stores it keeps in step", () => {
-    expect(SYNCED_STORES.map((s) => s.key).sort()).toEqual([STOCK_UPLOAD_BATCH_HISTORY_KEY, STOCK_HISTORY_KEY].sort());
+  it("names the stores it keeps in step — the upload factories on Folders too (2026-12-22)", () => {
+    expect(SYNCED_STORES.map((s) => s.key).sort()).toEqual([STOCK_UPLOAD_BATCH_HISTORY_KEY, STOCK_HISTORY_KEY, STOCK_FACTORIES_KEY].sort());
+    expect(SYNCED_STORES.filter((s) => s.always === true).map((s) => s.key)).toEqual([STOCK_FACTORIES_KEY]);
   });
 
   it("a change is sent whole under the store's key (Database mode only)", async () => {

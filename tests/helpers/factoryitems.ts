@@ -1,0 +1,31 @@
+// factoryitems.ts — exported packages as the Upload tab's scan lists them, for the upload-factory tests:
+// single icons and sheets of a style, renamed for upload and with accepted metadata unless a test says otherwise.
+import type { ExportedItem } from "../../src/lib/stockupload/types";
+import { ensureHardcodedBadges, EMPTY_ROW_BADGES, type RowBadgeState } from "../../src/lib/upload/rowbadge";
+
+export interface ItemOver { style?: string; sheet?: boolean; renamed?: boolean; metadata?: boolean; jpg?: boolean; eps?: boolean }
+
+export function packageOf(id: string, over: ItemOver = {}): ExportedItem {
+  const { style = "base", sheet = false, renamed = true, metadata = true, jpg = true, eps = true } = over;
+  const dir = sheet ? `_artboard_sheets/${id}` : `icons/${id}`;
+  const stem = renamed ? `Nice_${id}` : `${id}_work`;
+  const itemId = style === "base" || sheet ? id : `${id}~${style}`; // as the app names an icon of a registered style
+  const file = (ext: "jpg" | "eps") => ({ relPath: `${dir}/export/${stem}.${ext}`, fileName: `${stem}.${ext}`, bytes: 100, mtime: 1, ext });
+  return {
+    id: itemId, stem, workName: `${id}_work`, exportDir: `${dir}/export`, recordPath: `${dir}/export/export.json`, missingRecorded: [],
+    files: { raster: jpg ? file("jpg") : null, svg: null, eps: eps ? file("eps") : null, zip: null },
+    record: {
+      workName: `${id}_work`, pair: { id: itemId, base: id, suffix: "", dir },
+      source: { svgPath: `${dir}/${id}.svg`, approval: "approved" },
+      metadata: metadata ? { title: `Title ${id}`, description: "A picture.", tags: ["a", "b", "c", "d", "e"], state: "accepted" } : null,
+    },
+    ...(sheet ? { sheetStyles: [style] } : {}),
+  } as unknown as ExportedItem;
+}
+
+/** `n` packages named `<name>-0`, `<name>-1`, … */
+export const packages = (name: string, n: number, over: ItemOver = {}): ExportedItem[] =>
+  Array.from({ length: n }, (_none, k) => packageOf(`${name}-${k}`, over));
+
+/** The stock badges, on the given items. */
+export const badgesOn = (assigned: Record<string, string[]>): RowBadgeState => ({ ...ensureHardcodedBadges(EMPTY_ROW_BADGES), assigned });

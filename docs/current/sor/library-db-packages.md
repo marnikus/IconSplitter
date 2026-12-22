@@ -88,7 +88,10 @@ sent (fingerprints per database in `iconSplitter.library.docSync.v1`; another
 database's copy is [joined](library-db-manage.md)). At start, and when
 the switch turns to Database, the database's copy is taken **only while this
 browser's copy is unchanged since the last send, or holds nothing**; history
-made here since then is sent up instead — never thrown away. `adopt…` in each
+made here since then is sent up instead — never thrown away. A third store, the
+[upload factories](stock-upload-factory.md)
+(`iconSplitter.stockUpload.factories.v1`), is kept in step on Folders too and
+joined per factory (2026-12-22). `adopt…` in each
 store parses like any read (RULE 13). `POST /library/documents/{put,get}`
 accepts only the app's own store keys and valid JSON.
 

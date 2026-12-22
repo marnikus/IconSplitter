@@ -1,6 +1,6 @@
 # Upload — "Limit" (2026-11-05)
 
-[Upload owner](stock-upload.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · [router](../README.md) · saved chains of draws: [🏭 Factory](stock-upload-factory.md) (Limit does not apply there)
 
 A number box `Limit` (`stock-upload-limit`) beside `Random batches` on the
 Upload tab's bulk bar. Above 0, a run uploads **only that many icons**, drawn
@@ -27,7 +27,7 @@ Counted in icons (a JPEG and its matching EPS are one icon).
   into 100s.
 - Stored as `uploadLimit` in `iconSplitter.stockUpload.prefs.v1`, validated on
   read (`parseUploadLimit`: whole number > 0, else 0).
-- Wired in `src/stockupload/panelops.ts` (plan + randomize flag),
+- Wired in `src/stockupload/uploadops.ts` (plan + randomize flag),
   `StockUploadBulkBar.tsx` (`LimitOption`), `StockUploadDialogs.tsx` (`LimitNote`).
 
 ## Tests

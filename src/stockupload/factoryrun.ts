@@ -1,0 +1,122 @@
+// factoryrun.ts — ▶ Run of an upload factory (2026-12-22,
+// docs/current/sor/stock-upload-factory.md). It sends exactly the plan the
+// window shows (factorydraw.ts): that preview beside the button is the
+// confirmation (RULE 20). The lines go one after another, as the chain the user
+// did by hand: each is its own upload run with its own record in Upload history,
+// so Cancel leaves finished lines finished. For the user it is ONE run — one
+// start, one bar over all lines, one Cancel. A line of which nothing arrived
+// stops the rest: a refused sign-in is not tried again for every line.
+
+import type { DirHandleLike } from "../lib/fs";
+import { boundRootPathInfo } from "../lib/knownroots";
+import type { FactoryPlan, LinePlan } from "./factorydraw";
+import { lineText, type UploadFactory } from "./factorymodel";
+import { newUploadRunHistory, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
+import { readFtpCredentials } from "./keystore";
+import { executeStockUploadBatch } from "./runupload";
+import { abortStart, budgetFor, depsFor, startProgress, type OpsCtx } from "./uploadops";
+
+interface FactoryRun {
+  c: OpsCtx;
+  factory: UploadFactory;
+  plan: FactoryPlan;
+  root: DirHandleLike;
+  runId: string;
+  controller: AbortController;
+  gettyMaxBytes?: number;
+}
+
+/** What became of one line; `broken` = it ended by an error of the app, not of a file. */
+interface LineResult { icons: number; files: number; failed: number; lastError: string | null; broken: boolean }
+type LineOutcome = LineResult | "nothing ready" | "not started";
+
+const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Everything Upload history keeps of this line, and the icons and files it counted. */
+function countsOf(history: UploadRunHistoryDrafts, stockId: string): Pick<LineResult, "icons" | "files" | "failed"> {
+  const draft = history.byTarget.get(stockId);
+  const files = draft?.files ?? [];
+  return { icons: new Set(files.map((f) => f.itemId)).size, files: files.length, failed: draft?.failedCount ?? 0 };
+}
+
+/** One line as one upload run; `before` = the files of the lines above it, for the shared bar. */
+async function runLine(run: FactoryRun, k: number, before: number): Promise<LineResult> {
+  const { c, factory, plan } = run, line = plan.lines[k];
+  const history = newUploadRunHistory(boundRootPathInfo(run.root).path);
+  const where = `line ${k + 1} of ${plan.lines.length}`, runId = run.runId;
+  const deps = depsFor(c, run.root, {
+    runId, signal: run.controller.signal, gettyMaxBytes: run.gettyMaxBytes, randomize: c.model.prefs.randomBatches,
+    shown: (step) => ({ ...step, done: before + step.done, total: plan.files, label: `${factory.name} · ${where} · ${step.label}` }),
+  }, history);
+  let lastError: string | null, broken = false;
+  try { lastError = (await executeStockUploadBatch(line.plan, deps)).lastError; }
+  catch (error) { lastError = error instanceof Error ? error.message : String(error); broken = true; }
+  const note = `Factory “${factory.name}” · ${where} · ${lineText(line.line, c.rowBadges.catalog)} · ${line.line.count} random`;
+  saveUploadRunHistory(line.plan, history, { runId: `${runId}-${k + 1}`, cancelled: run.controller.signal.aborted }, note);
+  return { ...countsOf(history, plan.stock.id), lastError, broken };
+}
+
+async function runLines(run: FactoryRun): Promise<LineOutcome[]> {
+  const outcomes: LineOutcome[] = [];
+  let before = 0, stopped = false;
+  for (const [k, line] of run.plan.lines.entries()) {
+    if (stopped || run.controller.signal.aborted) { outcomes.push("not started"); continue; }
+    if (line.plan.tasks.length === 0) { outcomes.push("nothing ready"); continue; }
+    const result = await runLine(run, k, before);
+    before += line.plan.tasks.length;
+    stopped = result.files === 0 || result.broken;
+    outcomes.push(result);
+  }
+  return outcomes;
+}
+
+function outcomeText(outcome: LineOutcome, line: LinePlan): string {
+  if (outcome === "not started") return outcome;
+  if (outcome === "nothing ready") return "nothing was ready";
+  const notes = [
+    line.icons < line.line.count ? `only ${line.icons} were ready` : "",
+    outcome.failed > 0 ? `${plural(outcome.failed, "file")} failed: ${outcome.lastError ?? "no reason given"}` : outcome.lastError ?? "",
+  ].filter((n) => n !== "");
+  return `${outcome.icons} of ${line.line.count}${notes.length === 0 ? "" : ` (${notes.join("; ")})`}`;
+}
+
+/** The bar stays with what every line sent, until it is closed. */
+function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): void {
+  const { c, plan, factory } = run;
+  const done = outcomes.filter((o): o is LineResult => typeof o === "object");
+  const sum = (of: (r: LineResult) => number) => done.reduce((n, r) => n + of(r), 0);
+  const failed = sum((r) => r.failed), stopped = outcomes.includes("not started") || run.controller.signal.aborted;
+  const lines = outcomes.map((o, k) => `line ${k + 1}: ${outcomeText(o, plan.lines[k])}`).join(" · ");
+  const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}`;
+  c.dispatch({ type: "patch", patch: { uploading: false, progress: {
+    runId: run.runId, done: sum((r) => r.files), total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
+  } } });
+  c.say(label, failed > 0 || done.some((r) => r.lastError !== null));
+}
+
+/** Why the stock cannot be reached now; checked once, before the first line. */
+async function startFailure(run: FactoryRun): Promise<string | null> {
+  const { stock } = run.plan;
+  if (await readFtpCredentials(stock.id) === null) return `No saved sign-in for ${stock.name} — save it in the stock panel first`;
+  const budget = await budgetFor(run.c, [stock]);
+  run.gettyMaxBytes = budget.gettyMaxBytes;
+  return budget.failure;
+}
+
+export async function runFactory(c: OpsCtx, factory: UploadFactory, plan: FactoryPlan): Promise<void> {
+  if (c.model.uploading || c.r.abort.current !== null) { c.say("An upload is already running — wait until it ends, or cancel it", true); return; }
+  const root = c.r.root.current;
+  if (root === null || plan.problem !== null) { c.say(plan.problem ?? "Open a folder first", true); return; }
+  const run: FactoryRun = { c, factory, plan, root, runId: crypto.randomUUID(), controller: new AbortController() };
+  c.r.abort.current = run.controller; // before anything is asked: a second click finds it, and Cancel reaches it
+  c.dispatch(startProgress(run.runId, plan.files));
+  try {
+    const failure = await startFailure(run);
+    if (failure !== null && !run.controller.signal.aborted) abortStart(c, failure);
+    else finish(run, await runLines(run));
+  } catch (error) {
+    abortStart(c, `Factory “${factory.name}” could not run — ${error instanceof Error ? error.message : String(error)}`);
+  } finally {
+    c.r.abort.current = null;
+  }
+}

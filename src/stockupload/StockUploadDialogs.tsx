@@ -12,6 +12,7 @@ import { setAppState } from "../state/appstore";
 import type { StockUploadApi } from "./useStockUpload";
 import StockUploadHistoryDialog from "./StockUploadHistoryDialog";
 import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
+import StockFactoryDialog from "./StockFactoryDialog";
 import StockRemovalProgress from "./StockRemovalProgress";
 import UploadRenameProgress from "../ui/UploadRenameProgress";
 import { GettyWaitNote, GettyWaitSkip } from "./GettyWaitInfo";
@@ -21,6 +22,13 @@ function gettyTargetIds(plan: StockUploadPlan): ReadonlySet<string> {
   return new Set(plan.targets.filter((t) => t.protocol === "getty-web").map((t) => t.id));
 }
 
+/** The tab's windows that need nothing but the tab itself. */
+function OwnWindow({ g, kind }: { g: StockUploadApi; kind: string | undefined }) {
+  if (kind === "uploadHistory") return <StockUploadHistoryDialog g={g} />;
+  if (kind === "rejectedUploads") return <StockRejectedUploadsDialog g={g} />;
+  return kind === "factory" ? <StockFactoryDialog g={g} /> : null;
+}
+
 export default function StockUploadDialogs({ g }: { g: StockUploadApi }) {
   const d = g.model.dialog;
   return (
@@ -28,8 +36,7 @@ export default function StockUploadDialogs({ g }: { g: StockUploadApi }) {
       <StockProgressPortal g={g} />
       <StockRemovalProgress />
       <UploadRenameProgress source="stockUpload" />
-      {d?.kind === "uploadHistory" && <StockUploadHistoryDialog g={g} />}
-      {d?.kind === "rejectedUploads" && <StockRejectedUploadsDialog g={g} />}
+      <OwnWindow g={g} kind={d?.kind} />
       {d?.kind === "rowBadges" && (
         <UploadRowBadgeSettings
           state={g.rowBadges}

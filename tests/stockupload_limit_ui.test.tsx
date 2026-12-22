@@ -109,7 +109,7 @@ describe("the confirmation", () => {
 
 describe("wiring", () => {
   it("starting an upload applies the limit, and the run randomizes when a limit is set", () => {
-    const src = readFileSync("src/stockupload/panelops.ts", "utf8");
+    const src = readFileSync("src/stockupload/uploadops.ts", "utf8");
     expect(src).toContain("limitStockUploadPlan(");
     expect(src).toContain("uploadIsRandomized(c.model.prefs)");
   });
