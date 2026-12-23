@@ -1,5 +1,5 @@
-// StockAdobeProgress.tsx — the bar of an Adobe Stock run (submit, or the check of
-// tab Not accepted): what it does now, Cancel, and at the end the result, whose
+// StockAdobeProgress.tsx — the bar of a run on a stock's website (Adobe: submit, or the
+// check of tab Not accepted; Shutterstock: submit): what it does now, Cancel, and at the end the result, whose
 // window (StockAdobeResult, StockDeclinedResult) opens by itself.
 // It stays while other tabs are open. After a page reload it finds the run again
 // once the Upload tab is opened (the tab mounts on its first visit).
@@ -17,15 +17,16 @@ import { declinedBarOf } from "./declinedwords";
 import StockAdobeAttention from "./StockAdobeAttention";
 import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
+import { siteOf } from "./runsites";
 import type { StockUploadApi } from "./useStockUpload";
 
-const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf };
+const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf };
 
 /** The window at the end of a run, while it is open. */
 function ResultWindow({ p }: { p: AdobeProcess }) {
   const close = () => showAdobeResult(false);
   if (p.end === null || !p.open) return null;
-  return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} onClose={close} />;
+  return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} site={siteOf(p.job)} onClose={close} />;
 }
 
 export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {

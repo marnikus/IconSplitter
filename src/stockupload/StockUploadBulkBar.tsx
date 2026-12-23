@@ -174,6 +174,16 @@ function AdobeSubmitButton({ g }: { g: StockUploadApi }) {
   );
 }
 
+/** ✔ Shutterstock submit (2026-12-23): the window that fills in and sends what waits in Shutterstock's tab Not submitted. */
+function ShutterSubmitButton({ g }: { g: StockUploadApi }) {
+  return (
+    <button type="button" className="svg-btn" data-testid="stock-shutter-open" onClick={g.openShutterSubmit}
+      title="Shutterstock, tab Not submitted: opens a browser, fills in title, keywords and category from this list, and submits the files">
+      ✔ Shutterstock submit
+    </button>
+  );
+}
+
 /** ✕ Adobe declined (2026-12-23): why Adobe Stock did not accept files, and how many. */
 function AdobeDeclinedButton({ g }: { g: StockUploadApi }) {
   return (
@@ -182,6 +192,11 @@ function AdobeDeclinedButton({ g }: { g: StockUploadApi }) {
       ✕ Adobe declined
     </button>
   );
+}
+
+/** What a robot does on the stocks' websites after an upload. */
+function WebsiteButtons({ g }: { g: StockUploadApi }) {
+  return <><AdobeSubmitButton g={g} /><AdobeDeclinedButton g={g} /><ShutterSubmitButton g={g} /></>;
 }
 
 function UploadButtons({ g }: { g: StockUploadApi }) {
@@ -205,8 +220,7 @@ function UploadButtons({ g }: { g: StockUploadApi }) {
       </button>
       <RenameSelectedButton g={g} />
       <FactoryButton g={g} />
-      <AdobeSubmitButton g={g} />
-      <AdobeDeclinedButton g={g} />
+      <WebsiteButtons g={g} />
       <button type="button" className="svg-btn primary" data-testid="stock-upload-start"
         disabled={g.checked.length === 0 || g.model.uploading} onClick={g.startUploadFlow}>
         ⇪ Upload ({g.checked.length})

@@ -1,4 +1,4 @@
-// StockAdobeResult.tsx — the window at the end of an Adobe run (user, 2026-12-22:
+// StockAdobeResult.tsx — the window at the end of a submit on Adobe or Shutterstock (user, 2026-12-22:
 // "say user in popup how many files were able to send for review, how many stay
 // in tab New"). It lies on the page itself, not inside the Upload tab, which is
 // hidden while another tab is open. The bar's "Review results" opens it again.
@@ -6,6 +6,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import { resultOf, type ResultReason, type ResultStep, type StepState } from "./adoberesult";
+import { ADOBE_SITE, type RunSite } from "./runsites";
 
 const MARKS: Record<StepState, string> = { done: "✓", skipped: "–", failed: "✗", open: "○" };
 const WORDS: Record<StepState, string> = { done: "worked", skipped: "not needed", failed: "stopped here", open: "not reached" };
@@ -45,8 +46,8 @@ function StepList({ steps }: { steps: readonly ResultStep[] | null }) {
   );
 }
 
-export default function StockAdobeResult({ end, onClose }: { end: AdobeEnd; onClose: () => void }) {
-  const view = resultOf(end);
+export default function StockAdobeResult({ end, site = ADOBE_SITE, onClose }: { end: AdobeEnd; site?: RunSite; onClose: () => void }) {
+  const view = resultOf(end, site);
   const box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus(); }, []); // the window, not a button: a key typed elsewhere must not close it
   return createPortal(

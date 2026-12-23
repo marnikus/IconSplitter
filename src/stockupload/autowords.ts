@@ -2,7 +2,8 @@
 // add, and the bar while it looks at Adobe. Pure.
 
 import type { AdobeProcess } from "./adoberun";
-import { files, YOUR_TURN, type AdobeBar } from "./adobewords";
+import { files, type AdobeBar } from "./adobewords";
+import { ADOBE_SITE } from "./runsites";
 import type { AutoDoc } from "./automodel";
 
 /** What the factory would send now. */
@@ -45,6 +46,6 @@ const PHASES: Record<string, string> = { review: "Reading how many files are in 
 /** The bar of the short look at Adobe's two tabs. */
 export function countsBarOf(p: AdobeProcess): AdobeBar {
   const phase = p.live?.phase ?? "opening";
-  const [title, say] = YOUR_TURN[phase] ?? ["Auto upload · looking at Adobe Stock", null];
+  const [title, say] = ADOBE_SITE.turn[phase] ?? ["Auto upload · looking at Adobe Stock", null];
   return { title, detail: PHASES[phase] ?? "Opening the browser", done: phase === "new" ? 1 : 0, total: 2, say };
 }

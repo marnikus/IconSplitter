@@ -2,7 +2,7 @@
 // reads and presses, no selectors. `pageOf` binds the in-page steps to anything
 // that can run them; `cdpAdobePage` is that for one real browser page.
 
-import { evaluate, navigate } from "../webdriver/cdp.mjs";
+import { leaveFreely, load, pathOn, sourceOf, stepRunner } from "../webdriver/pagesteps.mjs";
 import * as declined from "./declinedsteps.mjs";
 import * as dialog from "./dialogsteps.mjs";
 import * as steps from "./steps.mjs";
@@ -61,34 +61,11 @@ export function pageOf(run, open, origin) {
 const SHIPPED = new Map([[steps.readPage, steps.READ_HELPERS], [declined.readTab, [steps.servedState]], [declined.readReason, [declined.heldFile]]]);
 
 /** One step as a self-contained page expression with its JSON argument. */
-export function stepSource(fn, arg) {
-  const helpers = (SHIPPED.get(fn) ?? []).map((f) => f.toString()).join("\n");
-  return `(() => {\n${helpers}\nconst kit = (${steps.pageKit.toString()})();\nreturn (${fn.toString()})(kit${arg === undefined ? "" : `, ${JSON.stringify(arg)}`});\n})()`;
-}
-
-/** A step that ran into a page load answers null: the flow reads again. */
-const BETWEEN_PAGES = /context|navigated|cannot find|target closed/i;
+export const stepSource = (fn, arg) => sourceOf(steps.pageKit, SHIPPED.get(fn) ?? [], fn, arg);
 
 /** Adobe's page in one browser session. */
 export function cdpAdobePage(connection, sessionId, origin = ADOBE_ORIGIN) {
-  // "Leave site? Changes may not be saved": the robot saves first, so leaving is right.
-  connection.on("Page.javascriptDialogOpening", (_params, from) => {
-    if (from === sessionId) void connection.send("Page.handleJavaScriptDialog", { accept: true }, sessionId).catch(() => null);
-  });
-  const run = async (fn, arg) => {
-    try {
-      return await evaluate(connection, stepSource(fn, arg), sessionId);
-    } catch (err) {
-      if (connection.closed === null && BETWEEN_PAGES.test(String(err?.message))) return null;
-      throw err;
-    }
-  };
-  const open = async (n, tab) => {
-    const at = await evaluate(connection, "location.origin + ' ' + location.pathname", sessionId).catch(() => "");
-    const [here, path] = String(at).split(" ");
-    await navigate(connection, tabUrl(origin, here === origin ? path : "", tab, n), sessionId).catch((err) => {
-      if (connection.closed !== null || !BETWEEN_PAGES.test(String(err?.message))) throw err;
-    });
-  };
-  return pageOf(run, open, origin);
+  leaveFreely(connection, sessionId);
+  const open = async (n, tab) => load(connection, sessionId, tabUrl(origin, await pathOn(connection, sessionId, origin), tab, n));
+  return pageOf(stepRunner(connection, sessionId, stepSource), open, origin);
 }

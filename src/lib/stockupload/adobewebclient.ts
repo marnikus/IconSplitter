@@ -1,11 +1,13 @@
-// adobewebclient.ts — the loopback helper's /adobe-web routes (2026-12-22): start
-// an Adobe Stock run (submit tab New, read why files were declined, or count the
-// files in review), look at it, cancel it. Only the three answers, or a number of files, travel; no
+// adobewebclient.ts — the loopback helper's /adobe-web and /shutter-web routes (2026-12-22):
+// start a run on a stock's website (Adobe: submit tab New, read why files were declined, or
+// count the files in review; Shutterstock: submit), look at it, cancel it. Only the answers
+// of the window travel, for Shutterstock with the icons' titles and keywords; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
 import type { DeclinedFile } from "./declined";
+import type { ShutterWant } from "./shutterstock";
 
 /** "yes" ticks Adobe's AI box for all files; "keep" never touches it (new files have it off). */
 export type AdobeAi = "yes" | "keep";
@@ -15,6 +17,8 @@ export interface AdobeLive {
   phase: string; round: number; total: number | null; onPage: number; submitted: number; shortened: number; stuck: number; name: string;
   /** Files looked at in tab Not accepted. */
   checked: number;
+  /** Shutterstock: files whose missing texts were filled in. */
+  filled?: number;
   /** It waits for the person (sign-in, human check), up to this time; null = it works. */
   waitUntil: number | null;
 }
@@ -27,13 +31,16 @@ export interface AdobeEnd {
   steps: string[] | null;
   /** Files in tab New at the last look; null = not known. */
   inNew: number | null;
+  /** Shutterstock: files filled in, and the pop-ups the person had to answer. */
+  filled?: number;
+  asked?: string[];
   /** Only the reading of tab Not accepted has it. */
   check?: DeclinedCheck;
   /** Only the look at In review and New has it. */
   counts?: AdobeCounts;
 }
-/** What a run is for: sending tab New to review, reading tab Not accepted, or counting In review and New. */
-export type AdobeJob = "submit" | "declined" | "counts";
+/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; or submitting on Shutterstock. */
+export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock";
 /** Files in the two tabs, null = not read; `blocked` = why this account may not submit now. */
 export interface AdobeCounts { inReview: number | null; inNew: number | null; blocked: string | null }
 /** Tab Not accepted: files looked at, Adobe's own total, files without an answer. */
@@ -55,6 +62,7 @@ function liveOf(raw: unknown): AdobeLive | null {
   return {
     phase: text(raw.phase), round: num(raw.round), total: numOrNull(raw.total), onPage: num(raw.onPage), submitted: num(raw.submitted),
     shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name), checked: num(raw.checked), waitUntil: numOrNull(raw.waitUntil),
+    ...(raw.filled === undefined ? {} : { filled: num(raw.filled) }),
   };
 }
 
@@ -74,6 +82,14 @@ function checkOf(raw: Record<string, unknown>): DeclinedCheck {
 const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
   ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
 
+/** What only Shutterstock's result has: files filled in, and what its pop-ups said (with their buttons). */
+function shutterOf(raw: Record<string, unknown>): Pick<AdobeEnd, "filled" | "asked"> {
+  const pressable = (a: Record<string, unknown>) => (Array.isArray(a.buttons) ? a.buttons : []).filter(isRecord).map((b) => text(b.text)).filter((name) => name !== "");
+  const asked = (Array.isArray(raw.asked) ? raw.asked : []).filter(isRecord)
+    .map((a) => [text(a.text).slice(0, 400), ...pressable(a).map((name) => `[${name}]`)].filter((part) => part !== "").join(" ")).filter((words) => words !== "");
+  return { filled: num(raw.filled), asked };
+}
+
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
   if (!isRecord(raw)) return null;
   const stuck = (Array.isArray(raw.stuck) ? raw.stuck : []).filter(isRecord)
@@ -83,12 +99,16 @@ function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
     ...(job === "declined" ? { check: checkOf(raw) } : {}), ...(job === "counts" ? { counts: countsOf(raw) } : {}),
+    ...(job === "shutterstock" ? shutterOf(raw) : {}),
   };
 }
 
+/** Each stock's run has its own routes in the helper. */
+const baseOf = (job: AdobeJob): string => (job === "shutterstock" ? "shutter-web" : "adobe-web");
+
 async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
   try {
-    const res = await fetch(`${helperBase(bridgeUrl)}/adobe-web/${path}`, body === undefined ? undefined
+    const res = await fetch(`${helperBase(bridgeUrl)}/${path}`, body === undefined ? undefined
       : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
     const raw: unknown = await res.json().catch(() => null);
     return { status: res.status, body: isRecord(raw) ? raw : {} };
@@ -98,12 +118,14 @@ async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ s
 }
 
 /** Sends everything in tab New to review. */
-export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<AdobeStart> => start(bridgeUrl, "start", want);
+export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/start", want);
+/** Fills in and submits what waits in Shutterstock's tab Not submitted. */
+export const startShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<AdobeStart> => start(bridgeUrl, "shutter-web/start", want);
 /** Reads why the newest `count` files of tab Not accepted were declined. */
-export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "declined", { count });
+export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/declined", { count });
 
 /** Reads how many files are in review and in tab New. */
-export const startAdobeCounts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "counts", {});
+export const startAdobeCounts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/counts", {});
 
 /** Starts a run. One already working (another tab started it) is named, so it can be followed. */
 async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {
@@ -116,20 +138,20 @@ async function start(bridgeUrl: string, path: string, want: unknown): Promise<Ad
 }
 
 /** The run by its name: null once the helper no longer knows it (it was restarted). */
-export async function lookAtAdobeRun(bridgeUrl: string, runId: string): Promise<AdobeLook> {
-  const got = await ask(bridgeUrl, `progress?runId=${encodeURIComponent(runId)}`);
+export async function lookAtAdobeRun(bridgeUrl: string, runId: string, of: AdobeJob = "submit"): Promise<AdobeLook> {
+  const got = await ask(bridgeUrl, `${baseOf(of)}/progress?runId=${encodeURIComponent(runId)}`);
   if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
-  const job: AdobeJob = run.job === "declined" || run.job === "counts" ? run.job : "submit";
+  const job: AdobeJob = run.job === "declined" || run.job === "counts" || run.job === "shutterstock" ? run.job : "submit";
   return { ok: true, run: { runId: text(run.runId), job, ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result, job) } };
 }
 
 /** Brings the run's browser window to the front. */
-export async function showAdobeWindow(bridgeUrl: string): Promise<void> {
-  await ask(bridgeUrl, "show", {});
+export async function showAdobeWindow(bridgeUrl: string, job: AdobeJob = "submit"): Promise<void> {
+  await ask(bridgeUrl, `${baseOf(job)}/show`, {});
 }
 
-export async function cancelAdobeRun(bridgeUrl: string, runId: string): Promise<void> {
-  await ask(bridgeUrl, "cancel", { runId });
+export async function cancelAdobeRun(bridgeUrl: string, runId: string, job: AdobeJob = "submit"): Promise<void> {
+  await ask(bridgeUrl, `${baseOf(job)}/cancel`, { runId });
 }

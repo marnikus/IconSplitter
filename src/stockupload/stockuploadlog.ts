@@ -14,6 +14,7 @@ export const STOCKUPLOAD_FEATURE = "stockupload";
 export const STOCKUPLOAD_LOG_ACTIONS = [
   "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
   "run-finished", "adobe-run-started", "adobe-run-finished", "auto-upload",
+  "shutterstock-run-started", "shutterstock-run-finished",
 ] as const;
 
 export type StockUploadLogAction = (typeof STOCKUPLOAD_LOG_ACTIONS)[number];
@@ -47,6 +48,22 @@ export function adobeFinishedSpec(input: { ok: boolean; submitted: number; left:
   return {
     level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-finished",
     ids: { submitted: input.submitted, left: input.left }, detail: `Adobe Stock: ${input.detail}`,
+  };
+}
+
+/** ✔ Shutterstock submit started. */
+export function shutterStartedSpec(input: { trial: boolean }): StockUploadLogSpec {
+  return {
+    level: "info", feature: STOCKUPLOAD_FEATURE, action: "shutterstock-run-started",
+    detail: input.trial ? "Shutterstock test run started: every step but Submit" : "Shutterstock submit started for tab Not submitted",
+  };
+}
+
+/** ✔ Shutterstock submit ended: counts only, never a file name. */
+export function shutterFinishedSpec(input: { ok: boolean; submitted: number; left: number; detail: string }): StockUploadLogSpec {
+  return {
+    level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "shutterstock-run-finished",
+    ids: { submitted: input.submitted, left: input.left }, detail: `Shutterstock: ${input.detail}`,
   };
 }
 

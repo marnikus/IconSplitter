@@ -35,6 +35,8 @@ export interface StockPanelOps {
   runFactory: (factory: UploadFactory, plan: FactoryPlan) => void;
   /** ✔ Adobe submit (2026-12-22): the window that starts the Adobe Stock run. */
   openAdobeSubmit: () => void;
+  /** ✔ Shutterstock submit (2026-12-23): the window that starts the Shutterstock run. */
+  openShutterSubmit: () => void;
   openDeclined: () => void;
   /** ⏱ Auto upload (2026-12-23): its window, and the factory run it starts by itself. */
   openAuto: () => void;
@@ -135,13 +137,13 @@ function buildMetaAndUploadOps(ref: { current: OpsCtx }): Pick<
 
 /** The tab's windows: which one is open, and what 🏭 Factory starts. */
 function buildWindowOps(ref: { current: OpsCtx }): Pick<
-  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openDeclined" | "openAuto" | "closeDialog" | "runFactory" | "autoUpload"
+  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openShutterSubmit" | "openDeclined" | "openAuto" | "closeDialog" | "runFactory" | "autoUpload"
 > {
   const show = (dialog: StockDialog) => () => ref.current.dispatch({ type: "patch", patch: { dialog } });
   return {
     openRowBadges: show({ kind: "rowBadges" }), openUploadHistory: show({ kind: "uploadHistory" }),
     openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }),
-    openAdobeSubmit: show({ kind: "adobe" }), openDeclined: show({ kind: "declined" }), openAuto: show({ kind: "auto" }), closeDialog: show(null),
+    openAdobeSubmit: show({ kind: "adobe" }), openShutterSubmit: show({ kind: "shutterstock" }), openDeclined: show({ kind: "declined" }), openAuto: show({ kind: "auto" }), closeDialog: show(null),
     runFactory: (factory, plan) => { void runFactory(ref.current, factory, plan); },
     autoUpload: (factory, plan) => runFactory(ref.current, factory, plan, true),
   };

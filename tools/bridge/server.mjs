@@ -43,6 +43,7 @@ import {
   aichatBusy, aichatHealth, handleAichatCancel, handleAichatClose, handleAichatProgress, handleAichatSend,
 } from "./aichat/routes.mjs";
 import { adobeWebBusy, adobeWebHealth, handleAdobeWeb } from "./adobeweb/routes.mjs";
+import { handleShutterWeb, shutterWebBusy, shutterWebHealth } from "./shutterweb/routes.mjs";
 import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
 import { defaultLibraryFile, handleLibrary } from "./library/routes.mjs";
@@ -196,7 +197,7 @@ function health(res, port) {
   const inkscape = findInkscape(config.inkscape);
   return json(res, 200, {
     ok: inkscape.found, inkscape, ftps: { ready: true }, sftp: { ready: true }, esp: { ready: true },
-    gettyWeb: gettyWebHealth(), aichat: aichatHealth(), adobeWeb: adobeWebHealth(), port,
+    gettyWeb: gettyWebHealth(), aichat: aichatHealth(), adobeWeb: adobeWebHealth(), shutterWeb: shutterWebHealth(), port,
     // The app can tell a helper that just picked up a new build from one that
     // needs the window closed by hand.
     // `served` is the bundle at `/` right now: the open tab compares its own stamp
@@ -289,6 +290,7 @@ async function route(req, res, port) {
   if (req.method === "POST" && url === "/aichat/cancel") return handleAichatCancel(req, res, readBody, json);
   if (req.method === "POST" && url === "/aichat/close") return handleAichatClose(req, res, readBody, json);
   if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
+  if (url.startsWith("/shutter-web/")) return handleShutterWeb(req, res, url, { readBody, json });
   if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, databases });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);
@@ -310,7 +312,7 @@ let inFlight = 0;
 
 /** True while an upload is moving, seen either as a request or as a live session. */
 function busyWithUpload() {
-  return inFlight > 0 || gettyWebBusy() || aichatBusy() || adobeWebBusy();
+  return inFlight > 0 || gettyWebBusy() || aichatBusy() || adobeWebBusy() || shutterWebBusy();
 }
 
 /** The update watchers (autoupdate.mjs): committed + quiet code only, self-tested, staged builds. */

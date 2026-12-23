@@ -4,11 +4,11 @@
 // file counts as submitted only when it has left the tab. Files that cannot turn
 // green stay on Adobe, named with the reason; nothing is ever deleted.
 
+import { createTally } from "../webdriver/tally.mjs";
 import { PAGE_SIZE } from "./page.mjs";
 import { learnNames, preparePage } from "./prepare.mjs";
 import { failureOf, waitSignedIn } from "./session.mjs";
 import { submitPage } from "./submit.mjs";
-import { createTally } from "./tally.mjs";
 import { checkCancel, DEFAULTS, sleep, StopRun, until, untilCalm } from "./waits.mjs";
 
 const NOT_SENT = "Adobe did not take it when it was submitted";

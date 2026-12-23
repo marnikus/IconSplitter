@@ -1,15 +1,15 @@
-// StockAdobeAttention.tsx — Adobe asks something only the person can answer: the
-// sign-in, or its human check (2026-12-23, docs/current/sor/stock-upload-adobe-web.md).
+// StockAdobeAttention.tsx — a stock's website asks something only the person can answer: the
+// sign-in, a human check, a question the app does not know (2026-12-23, docs/current/sor/stock-upload-adobe-web.md).
 // A warning over whatever tab is open, with its own sound until it is answered or
-// closed, and the time left. The helper brings Adobe's window to the front by
+// closed, and the time left. The helper brings the stock's window to the front by
 // itself; the button does it once more. The answer is never given by the app.
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { showAdobeWindow } from "../lib/stockupload/adobewebclient";
 import { playWarningSound } from "../ui/completionSound";
 import { stopAdobeRun, type AdobeProcess } from "./adoberun";
-import { YOUR_TURN } from "./adobewords";
 import { autoClock } from "./autowords";
+import { siteOf, yourTurn } from "./runsites";
 
 const SOUND_MS = 30_000;
 
@@ -23,9 +23,9 @@ function useAlarm(): void {
   }, []);
 }
 
-interface WarningProps { words: readonly [title: string, what: string]; until: number; auto: boolean; bridgeUrl: string; onClose: () => void }
+interface WarningProps { words: readonly [title: string, what: string]; until: number; p: AdobeProcess; bridgeUrl: string; onClose: () => void }
 
-function Warning({ words: [title, what], until, auto, bridgeUrl, onClose }: WarningProps) {
+function Warning({ words: [title, what], until, p: { auto, job }, bridgeUrl, onClose }: WarningProps) {
   useAlarm();
   return (
     <div className="svg-backdrop stock-attention-layer" data-testid="stock-attention-backdrop">
@@ -39,7 +39,7 @@ function Warning({ words: [title, what], until, auto, bridgeUrl, onClose }: Warn
           <div className="svg-modal-actions">
             <button type="button" className="svg-btn danger" data-testid="stock-attention-cancel" onClick={() => stopAdobeRun(bridgeUrl)}>Cancel run</button>
             <button type="button" className="svg-btn" data-testid="stock-attention-close" title="No more sound; the bar at the top still says it" onClick={onClose}>Close, no more sound</button>
-            <button type="button" className="svg-btn primary" data-testid="stock-attention-show" autoFocus onClick={() => { void showAdobeWindow(bridgeUrl); }}>Show the Adobe window</button>
+            <button type="button" className="svg-btn primary" data-testid="stock-attention-show" autoFocus onClick={() => { void showAdobeWindow(bridgeUrl, job); }}>Show the {siteOf(job).short} window</button>
           </div>
         </div>
       </section>
@@ -51,7 +51,7 @@ function Warning({ words: [title, what], until, auto, bridgeUrl, onClose }: Warn
 export default function StockAdobeAttention({ p, bridgeUrl }: { p: AdobeProcess; bridgeUrl: string }) {
   const [closed, setClosed] = useState<number | null>(null);
   const until = p.end === null && !p.cancelling ? p.live?.waitUntil ?? null : null;
-  const words = YOUR_TURN[p.live?.phase ?? ""];
-  if (until === null || words === undefined || until === closed) return null;
-  return createPortal(<Warning key={until} words={words} until={until} auto={p.auto} bridgeUrl={bridgeUrl} onClose={() => setClosed(until)} />, document.body);
+  const words = yourTurn(siteOf(p.job), p.live);
+  if (until === null || words === null || until === closed) return null;
+  return createPortal(<Warning key={until} words={words} until={until} p={p} bridgeUrl={bridgeUrl} onClose={() => setClosed(until)} />, document.body);
 }

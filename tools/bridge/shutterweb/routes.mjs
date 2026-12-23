@@ -1,0 +1,42 @@
+// routes.mjs — loopback routes of the Shutterstock run (2026-12-23):
+//   POST /shutter-web/start   { category, files: [{ name, description, keywords }], stopBeforeSubmit }  → { runId } at once
+//   GET  /shutter-web/progress?runId=…   the live progress and, at the end, the result
+//   POST /shutter-web/cancel { runId } · /shutter-web/show · /shutter-web/close
+// The log of the helper never sees a name or a word of it (../webdriver/runroutes.mjs).
+
+import { parsedBody, runRoutes } from "../webdriver/runroutes.mjs";
+import { openShutterBrowser } from "./browser.mjs";
+import { createShutterRuns } from "./run.mjs";
+
+export { shutterWebHealth } from "./browser.mjs";
+
+/** Every icon of a big folder with its texts; 1 300 icons are about 1 MB. */
+const MAX_BODY = 16 * 1024 * 1024;
+const MAX_FILES = 20_000;
+/** Shutterstock's own length of a description. */
+const MAX_DESCRIPTION = 1024;
+/** How often the page is read; the end-to-end test asks faster, and its page needs no long waits. */
+const pollMs = Number(process.env.SHUTTER_WEB_POLL_MS);
+const runs = createShutterRuns({ open: () => openShutterBrowser(), timing: pollMs > 0 ? { pollMs, emptyMs: pollMs * 20, arriveMs: pollMs * 40 } : {} });
+
+export const shutterWebBusy = () => runs.holds();
+
+const isText = (value, max) => typeof value === "string" && value.trim() !== "" && value.length <= max;
+
+function fileOf(raw) {
+  if (!isText(raw?.name, 255) || !isText(raw.description, MAX_DESCRIPTION) || !Array.isArray(raw.keywords)) return null;
+  const keywords = raw.keywords.filter((w) => isText(w, 100));
+  return { name: raw.name, description: raw.description.trim(), keywords };
+}
+
+/** What a request may ask for, or why it is refused. */
+export function parseStart(text) {
+  const raw = parsedBody(text);
+  if (raw === null) return { ok: false, reason: "the request body is not a JSON object" };
+  if (!isText(raw.category, 60)) return { ok: false, reason: "no Shutterstock category was chosen" };
+  const files = Array.isArray(raw.files) && raw.files.length <= MAX_FILES ? raw.files.map(fileOf) : [];
+  if (files.length === 0 || files.includes(null)) return { ok: false, reason: "the files to submit are missing, or one has no title" };
+  return { ok: true, want: { category: raw.category, files, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
+}
+
+export const handleShutterWeb = runRoutes(runs, "/shutter-web/", { start: parseStart }, MAX_BODY);

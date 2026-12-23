@@ -1,0 +1,93 @@
+// runsites.ts — what differs between the stocks whose website a robot works on: their
+// names, tabs, steps, and what only the person can do there. The bar (adobewords.ts), the
+// warning and the end window (adoberesult.ts) are the same for all of them.
+
+import type { AdobeJob, AdobeLive } from "../lib/stockupload/adobewebclient";
+
+export type YourTurn = readonly [title: string, what: string];
+/** `skip` = what it means when the stock did not need the step; `only` = the kind of run that has it. */
+export interface SiteStep { step: string; text: string; skip?: string; only?: "real" }
+export interface RunSite {
+  /** "Adobe Stock", and in a sentence "Adobe". */
+  name: string; short: string;
+  /** The tab with the files that are not sent yet; the one they go to. */
+  tab: string; review: string;
+  phases: Record<string, string>; turn: Record<string, YourTurn>; steps: readonly SiteStep[];
+  /** What a test run leaves unchecked. */
+  onePage: string;
+}
+
+export const ADOBE_SITE: RunSite = {
+  name: "Adobe Stock", short: "Adobe", tab: "tab New", review: "tab In review", onePage: "one page (100 files)",
+  phases: {
+    opening: "Opening the browser",
+    "sign-in": "Waiting for your sign-in",
+    loading: "Opening tab New",
+    answers: "Select all · category · people or property: No · AI box",
+    titles: "Looking at the red files",
+    saving: "Saving on Adobe",
+    submitting: "Pressing Submit",
+    terms: "Adobe’s terms",
+    human: "Waiting for your answer",
+    confirming: "Selecting the files to submit",
+    verifying: "Checking what Adobe took",
+  },
+  turn: {
+    "sign-in": ["Your turn: sign in at Adobe", "Sign in to Adobe Stock in the browser window that opened. The run goes on by itself."],
+    human: ["Your turn: Adobe’s human check", "Adobe asks whether you are a human: answer it in the browser window. The app then selects the files and presses the last Submit by itself."],
+  },
+  steps: [
+    { step: "signed-in", text: "Signed in to Adobe Stock" },
+    { step: "opened", text: "Tab New opened" },
+    { step: "answers", text: "All files selected, category, people or property: No, AI answer" },
+    { step: "titles", text: "Red files checked, too long titles shortened", skip: "no file needed it" },
+    { step: "saved", text: "Answers saved on Adobe" },
+    { step: "submit", text: "Submit pressed, Adobe’s pop-up opened" },
+    { step: "terms", text: "First pop-up: both boxes ticked, Continue", skip: "Adobe did not ask" },
+    { step: "human", text: "Human check answered by you", skip: "Adobe did not ask" },
+    { step: "chosen", text: "Last pop-up: files selected" },
+    { step: "last-ready", text: "Last Submit button works" },
+    { step: "last-sent", text: "Last Submit pressed", only: "real" },
+    { step: "counted", text: "Files gone from tab New", only: "real" },
+  ],
+};
+
+export const SHUTTER_SITE: RunSite = {
+  name: "Shutterstock", short: "Shutterstock", tab: "tab Not submitted", review: "tab Pending", onePage: "one page",
+  phases: {
+    opening: "Opening the browser",
+    "sign-in": "Waiting for your sign-in",
+    loading: "Opening tab Not submitted",
+    filling: "Filling in title, keywords and category",
+    choosing: "Selecting the ready files",
+    submitting: "Pressing Submit",
+    human: "Waiting for your answer",
+    verifying: "Checking what Shutterstock took",
+  },
+  turn: {
+    "sign-in": ["Your turn: sign in at Shutterstock", "Sign in to Shutterstock in the browser window that opened. The run goes on by itself."],
+    human: ["Your turn: Shutterstock asks something", "The app does not know this question yet: answer it in the browser window. The run then goes on by itself."],
+  },
+  steps: [
+    { step: "signed-in", text: "Signed in to Shutterstock" },
+    { step: "opened", text: "Tab Not submitted opened" },
+    { step: "filled", text: "Files complete: title, keywords, category, saved on Shutterstock" },
+    { step: "chosen", text: "Ready files selected" },
+    { step: "last-ready", text: "Submit button works" },
+    { step: "last-sent", text: "Submit pressed", only: "real" },
+    { step: "human", text: "Shutterstock’s question answered by you", skip: "Shutterstock did not ask", only: "real" },
+    { step: "counted", text: "Files gone from tab Not submitted", only: "real" },
+  ],
+};
+
+export const siteOf = (job: AdobeJob): RunSite => (job === "shutterstock" ? SHUTTER_SITE : ADOBE_SITE);
+
+/** What the person must do now; null while the run works. A question the app does not know is quoted. */
+export function yourTurn(site: RunSite, live: AdobeLive | null): YourTurn | null {
+  const words = site.turn[live?.phase ?? ""];
+  if (words === undefined) return null;
+  return site === SHUTTER_SITE && live?.phase === "human" && live.name !== "" ? [words[0], `${words[1]} It says: “${live.name}”`] : words;
+}
+
+/** At the start of a sentence. */
+export const upper = (text: string): string => text.slice(0, 1).toUpperCase() + text.slice(1);

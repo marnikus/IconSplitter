@@ -1,12 +1,14 @@
-// adoberun.ts — an Adobe Stock run as the app sees it (2026-12-22; since 2026-12-23
-// also the check of tab "Not accepted" and the look of ⏱ Auto upload, one at a time): it is started
+// adoberun.ts — a run on a stock's website as the app sees it (2026-12-22: Adobe Stock;
+// since 2026-12-23 also the check of tab "Not accepted", the look of ⏱ Auto upload, and
+// ✔ Shutterstock submit; one at a time): it is started
 // in the local helper, which goes on by itself; this side only asks how far it is.
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import {
-  cancelAdobeRun, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
+  cancelAdobeRun, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
 } from "../lib/stockupload/adobewebclient";
 import type { DeclinedMatch } from "../lib/stockupload/declined";
+import type { ShutterWant } from "../lib/stockupload/shutterstock";
 import { isRecord } from "../lib/isrecord";
 import { createProcessSlot, publishProcess, subscribeProcess } from "../lib/processslot";
 import { log } from "../log/logstore";
@@ -15,7 +17,10 @@ import { readKey, removeKey, writeKey } from "../state/safestorage";
 import { endDetail } from "./adobewords";
 import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
-import { adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, type StockUploadLogSpec } from "./stockuploadlog";
+import { siteOf, type RunSite } from "./runsites";
+import {
+  adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
+} from "./stockuploadlog";
 
 export const ADOBE_RUN_KEY = "iconSplitter.stockUpload.adobeRun.v1";
 const LOOK_MS = 1000;
@@ -41,12 +46,15 @@ export const adobeSlot = createProcessSlot<AdobeProcess>();
 let timer: ReturnType<typeof setTimeout> | null = null;
 
 /** The run whose bar is still open. `ended` is kept, so a reload never takes a finished run for a lost one. */
-interface StoredRun { runId: string; ended: boolean; auto: boolean }
+interface StoredRun { runId: string; ended: boolean; auto: boolean; job: AdobeJob }
+
+/** Kept to know whom to ask after a reload; which of its jobs an Adobe run is, the helper tells. */
+const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" ? raw : "submit");
 
 function storedRun(): StoredRun | null {
   try {
     const raw: unknown = JSON.parse(readKey(ADOBE_RUN_KEY) ?? "null");
-    return isRecord(raw) && typeof raw.runId === "string" && raw.runId !== "" ? { runId: raw.runId, ended: raw.ended === true, auto: raw.auto === true } : null;
+    return isRecord(raw) && typeof raw.runId === "string" && raw.runId !== "" ? { runId: raw.runId, ended: raw.ended === true, auto: raw.auto === true, job: jobOf(raw.job) } : null;
   } catch {
     return null;
   }
@@ -58,10 +66,16 @@ const publish = (patch: Partial<AdobeProcess>): void => {
   if (adobeSlot.value !== null) publishProcess(adobeSlot, { ...adobeSlot.value, ...patch });
 };
 
+const shownJob = (): AdobeJob => adobeSlot.value?.job ?? "submit";
+
 const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefined ? null : applyDeclined(end.check.files));
 
 function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
-  if (adobeSlot.value?.job !== "declined") return adobeFinishedSpec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end) });
+  const job = shownJob();
+  if (job !== "declined") {
+    const spec = job === "shutterstock" ? shutterFinishedSpec : adobeFinishedSpec;
+    return spec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end, siteOf(job)) });
+  }
   return declinedFinishedSpec({ ok: end.ok, checked: end.check?.checked ?? 0, found: matched?.found ?? 0, detail: declinedDetail({ end, matched }) });
 }
 
@@ -71,7 +85,7 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   if (run === null) return;
   publish({ end, matched, open: !run.auto, ...(live ? { live } : {}) });
   if (run.job === "counts") { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
-  storeRun({ runId: run.runId, ended: true, auto: run.auto });
+  storeRun({ runId: run.runId, ended: true, auto: run.auto, job: run.job });
   log(finishedSpec(end, matched));
 }
 
@@ -81,16 +95,19 @@ function lostEnd(reason: string): AdobeEnd {
   return { ok: false, code: "lost", reason, submitted: live?.submitted ?? 0, shortened: live?.shortened ?? 0, submits: 0, tried: null, unsure: 0, stuck: [], trial: false, steps: null, inNew: null };
 }
 
+/** Why nobody can tell the result: the helper is gone, or it no longer knows the run. */
+function lostWords(got: { ok: false; reason: string } | { ok: true }, { short, name }: RunSite): string {
+  return got.ok ? `the helper was restarted and no longer knows this run. Look at ${name} to see how far it got`
+    : `${got.reason}. Look at the ${short} window to see how far it got`;
+}
+
 async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promise<number | null> {
-  const got = await lookAtAdobeRun(bridgeUrl, runId);
+  const job = shownJob();
+  const got = await lookAtAdobeRun(bridgeUrl, runId, job);
   if (adobeSlot.value?.runId !== runId) return null; // dismissed, or another run is shown now
-  if (!got.ok) {
-    if (missed + 1 < MISSES) return missed + 1;
-    finish(lostEnd(`${got.reason}. Look at the Adobe window to see how far it got`));
-    return null;
-  }
-  if (got.run === null) {
-    finish(lostEnd("the helper was restarted and no longer knows this run. Look at Adobe Stock to see how far it got"));
+  if (!got.ok && missed + 1 < MISSES) return missed + 1;
+  if (!got.ok || got.run === null) {
+    finish(lostEnd(lostWords(got, siteOf(job))));
     return null;
   }
   publish({ job: got.run.job });
@@ -105,7 +122,7 @@ async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promi
 function follow(bridgeUrl: string, runId: string, job: AdobeJob, auto = false): void {
   if (timer !== null) clearTimeout(timer);
   publishProcess(adobeSlot, { runId, job, auto, matched: null, live: null, end: null, cancelling: false, open: false });
-  storeRun({ runId, ended: false, auto });
+  storeRun({ runId, ended: false, auto, job });
   const step = (missed: number) => {
     timer = setTimeout(() => { void lookOnce(bridgeUrl, runId, missed).then((next) => { if (next !== null) step(next); }); }, LOOK_MS);
   };
@@ -114,7 +131,7 @@ function follow(bridgeUrl: string, runId: string, job: AdobeJob, auto = false): 
 
 /** One press on Start; null when a run is shown now, else why there is none. */
 async function begin(bridgeUrl: string, job: AdobeJob, ask: () => Promise<AdobeStart>, started: StockUploadLogSpec): Promise<string | null> {
-  if (adobeRunning()) return "an Adobe run is already working";
+  if (adobeRunning()) return "a run is already working — see the bar at the top";
   const got = await ask();
   if (!got.ok && got.runId === null) return got.reason;
   if (got.ok) log(started);
@@ -124,6 +141,9 @@ async function begin(bridgeUrl: string, job: AdobeJob, ask: () => Promise<AdobeS
 
 export const beginAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<string | null> =>
   begin(bridgeUrl, "submit", () => startAdobeRun(bridgeUrl, want), adobeStartedSpec({ trial: want.stopBeforeSubmit }));
+
+export const beginShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<string | null> =>
+  begin(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want), shutterStartedSpec({ trial: want.stopBeforeSubmit }));
 
 export const beginDeclinedCheck = (bridgeUrl: string, count: number): Promise<string | null> =>
   begin(bridgeUrl, "declined", () => startDeclinedCheck(bridgeUrl, count), declinedStartedSpec({ count }));
@@ -148,7 +168,7 @@ function shownEnd(runId: string): Promise<AdobeEnd> {
 
 /** One run of ⏱ Auto upload, to its end. It never follows a run that somebody else started. */
 async function quietly(bridgeUrl: string, job: AdobeJob, ask: () => Promise<AdobeStart>): Promise<AdobeEnd> {
-  if (adobeRunning()) return didNotRun("another Adobe run is working");
+  if (adobeRunning()) return didNotRun("another run is working");
   const got = await ask();
   if (!got.ok) return didNotRun(got.reason);
   follow(bridgeUrl, got.runId, job, true);
@@ -167,8 +187,8 @@ const endedProcess = (run: AdobeRunView, end: AdobeEnd): AdobeProcess =>
   ({ runId: run.runId, job: run.job, auto: false, matched: matchedOf(end), live: run.live, end, cancelling: false, open: false });
 
 /** A run that had ended before the reload: its result again, or nothing once the helper forgot it. */
-async function showEnded(bridgeUrl: string, runId: string): Promise<void> {
-  const got = await lookAtAdobeRun(bridgeUrl, runId);
+async function showEnded(bridgeUrl: string, { runId, job }: StoredRun): Promise<void> {
+  const got = await lookAtAdobeRun(bridgeUrl, runId, job);
   if (adobeSlot.value !== null || storedRun()?.runId !== runId) return; // another run is shown by now
   const run = got.ok ? got.run : null;
   if (run === null || run.end === null || run.job === "counts") { removeKey(ADOBE_RUN_KEY); return; }
@@ -181,15 +201,15 @@ export const showAdobeResult = (open: boolean): void => { publish({ open }); };
 export function resumeAdobeRun(bridgeUrl: string): void {
   const stored = storedRun();
   if (stored === null || adobeSlot.value !== null) return;
-  if (stored.ended) void showEnded(bridgeUrl, stored.runId);
-  else follow(bridgeUrl, stored.runId, "submit", stored.auto); // the helper tells which job it is
+  if (stored.ended) void showEnded(bridgeUrl, stored);
+  else follow(bridgeUrl, stored.runId, stored.job, stored.auto);
 }
 
 export function stopAdobeRun(bridgeUrl: string): void {
   const run = adobeSlot.value;
   if (run === null || run.end !== null) return;
   publish({ cancelling: true });
-  void cancelAdobeRun(bridgeUrl, run.runId);
+  void cancelAdobeRun(bridgeUrl, run.runId, run.job);
 }
 
 export const adobeRunning = (): boolean => adobeSlot.value !== null && adobeSlot.value.end === null;

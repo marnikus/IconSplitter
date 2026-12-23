@@ -1,0 +1,95 @@
+// StockShutterDialog.tsx — "✔ Shutterstock submit" (2026-12-23, docs/current/sor/
+// stock-upload-shutterstock-web.md): what the run will do and the one answer it gives for
+// every file. This window IS the confirmation (RULE 20): one press on Start, and nothing
+// is sent before it. The titles and keywords come from the list that is open.
+
+import { useMemo, useState } from "react";
+import { SHUTTER_CATEGORIES, shutterFilesOf } from "../lib/stockupload/shutterstock";
+import { useProcessSlot } from "../ui/useProcessSlot";
+import { adobeSlot, beginShutterRun } from "./adoberun";
+import { loadShutterCategory, saveShutterCategory } from "./shuttersettings";
+import type { StockUploadApi } from "./useStockUpload";
+
+/** The stock's own "title + description" choice, as for an upload to it. */
+function combines(g: StockUploadApi): boolean {
+  const id = g.presetState.presets.find((p) => p.template === "shutterstock")?.id ?? "";
+  return g.presetState.targetOptions?.[id]?.combineTitleDescription ?? g.model.prefs.combineTitleDescription;
+}
+
+function useShutterWindow(g: StockUploadApi) {
+  const run = useProcessSlot(adobeSlot);
+  const [category, setCategory] = useState(loadShutterCategory);
+  const [trial, setTrial] = useState(false);
+  const [asking, setAsking] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
+  const combine = combines(g);
+  const files = useMemo(() => shutterFilesOf(g.items, combine), [g.items, combine]);
+  const why = run !== null && run.end === null ? "A run is working — see the bar at the top."
+    : g.model.uploading ? "An upload is still sending files — start when it has ended."
+      : files.length === 0 ? "This list has no icon with accepted metadata — open the folder you uploaded from." : null;
+  const start = async () => {
+    if (why !== null || asking) return;
+    setAsking(true);
+    const refused = await beginShutterRun(g.model.prefs.bridgeUrl, { category, files, stopBeforeSubmit: trial });
+    setProblem(refused);
+    setAsking(false);
+    if (refused === null) g.closeDialog(); // the bar under this window tells what to do next: sign in
+  };
+  const choose = (name: string) => { setCategory(name); saveShutterCategory(name); };
+  return { category, choose, trial, setTrial, asking, problem, files, why, start };
+}
+type ShutterWindow = ReturnType<typeof useShutterWindow>;
+
+function Steps({ count }: { count: number }) {
+  return (
+    <ol className="stock-adobe-steps">
+      <li>Opens a browser window with your Shutterstock tab <b>Not submitted</b>. Sign in there once; it is remembered. If Shutterstock refuses that window, sign in with <b>stock_login.bat</b> first.</li>
+      <li>Fills in what a file still misses: its title and keywords from the list that is open here (<b data-testid="stock-shutter-known">{count}</b> files with accepted metadata), the category below, Illustration, Commercial. What is already there stays.</li>
+      <li>Selects the complete files and presses <b>Submit</b>, page by page. If Shutterstock then asks something, you answer it in its window.</li>
+      <li>At the end a window tells how many files were sent, how many stayed, and why. A file this list does not know is left alone. Nothing is deleted.</li>
+    </ol>
+  );
+}
+
+function Answers({ w }: { w: ShutterWindow }) {
+  return (
+    <>
+      <label className="svg-field stock-adobe-category">
+        <span className="svg-label">Category for files without one</span>
+        <select className="svg-input" data-testid="stock-shutter-category" value={w.category} onChange={(e) => w.choose(e.target.value)}>
+          {SHUTTER_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
+      <label className="stock-adobe-choice">
+        <input type="checkbox" data-testid="stock-shutter-trial" checked={w.trial} onChange={(e) => w.setTrial(e.target.checked)} />
+        <span><b>Test run:</b> do not press Submit. The files of the first page are really filled in and saved on Shutterstock, then a window here tells whether every step worked. Nothing is sent.</span>
+      </label>
+    </>
+  );
+}
+
+export default function StockShutterDialog({ g }: { g: StockUploadApi }) {
+  const w = useShutterWindow(g);
+  return (
+    <div className="svg-backdrop" data-testid="stock-shutter-backdrop" onClick={g.closeDialog}>
+      <section className="svg-modal wide" role="dialog" aria-modal="true" aria-labelledby="stock-shutter-title" data-testid="stock-shutter-dialog"
+        onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") g.closeDialog(); }}>
+        <header className="svg-modal-head">
+          <h2 id="stock-shutter-title">✔ Submit to Shutterstock</h2>
+          <button type="button" className="svg-btn tiny" data-testid="stock-shutter-close" onClick={g.closeDialog}>Close</button>
+        </header>
+        <div className="svg-modal-body stock-adobe-body">
+          <Steps count={w.files.length} />
+          <Answers w={w} />
+          {w.problem !== null && <p className="stock-factory-note is-error" role="alert" data-testid="stock-shutter-problem">Not started: {w.problem}</p>}
+        </div>
+        <footer className="svg-modal-foot stock-adobe-foot">
+          {w.why !== null && <span className="svg-note" data-testid="stock-shutter-why">{w.why}</span>}
+          <button type="button" className="svg-btn primary" data-testid="stock-shutter-start" disabled={w.why !== null || w.asking} onClick={() => { void w.start(); }}>
+            {w.asking ? "Starting…" : w.trial ? "▶ Start the test run" : "▶ Start"}
+          </button>
+        </footer>
+      </section>
+    </div>
+  );
+}

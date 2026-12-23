@@ -3,7 +3,8 @@
 
 import type { AdobeEnd, AdobeLive, DeclinedCheck } from "../lib/stockupload/adobewebclient";
 import type { AdobeProcess } from "./adoberun";
-import { YOUR_TURN, type AdobeBar } from "./adobewords";
+import type { AdobeBar } from "./adobewords";
+import { ADOBE_SITE } from "./runsites";
 
 const PHASES: Record<string, string> = {
   opening: "Opening the browser", "sign-in": "Waiting for your sign-in", loading: "Opening tab Not accepted", reasons: "Reading why each image was not accepted",
@@ -44,7 +45,7 @@ function endedBar(p: AdobeProcess, end: AdobeEnd): AdobeBar {
 /** `live` is null until the helper has said something. */
 function workingBar(live: AdobeLive | null, cancelling: boolean): AdobeBar {
   const { phase, checked: done, total } = { phase: "opening", checked: 0, ...live, total: live?.total ?? 0 };
-  const [title, say] = cancelling ? ["Adobe Stock · stopping…", null] : YOUR_TURN[phase] ?? ["Checking declined images", null];
+  const [title, say] = cancelling ? ["Adobe Stock · stopping…", null] : ADOBE_SITE.turn[phase] ?? ["Checking declined images", null];
   return { title, detail: `${PHASES[phase] ?? "Working"}${total > 0 ? ` · ${done} of ${total}` : ""}`, done, total: Math.max(total, done), say };
 }
 

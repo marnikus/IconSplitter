@@ -78,17 +78,18 @@ files were able to send for review, how many stay in tab New and why".
 - `tools/bridge/adobeweb/`: `run` (one run at a time) → `flow` (rounds) →
   `prepare` (answers, titles, save) / `submit` (pop-ups) → `page` (CDP) → `steps`,
   `dialogsteps` (inside the page). `titles` shortens; `tally` counts; `waits`
-  holds the deadlines; `browser` is the window; `routes` the HTTP side.
+  holds the deadlines; `browser` is the window; `routes` the HTTP side. What
+  [Shutterstock](stock-upload-shutterstock-web.md) needs too is in `webdriver/`.
 - The run lives **in the helper**, so a page reload does not stop it. The app
   (`adoberun.ts`) asks every second and keeps the run's name, so after a reload
   the bar comes back **when the Upload tab is opened**. A run that had ended shows
   its result again, or nothing once the helper forgot it: never as a failure. The
   helper does not restart itself while a run works, nor for a minute after it.
-- Bar: `StockAdobeProgress.tsx`, words in `adobewords.ts`, Cancel stops before the
+- Bar: `StockAdobeProgress.tsx`, words in `adobewords.ts` and `runsites.ts`, Cancel stops before the
   next press, the result stays until ✕, other tabs keep it on top. What the user
   must do (sign in, human check) and why it stopped stand in full in its note. The log gets counts only, no file names.
 - **When Adobe needs the user** (2026-12-23): the helper brings its window to the front
-  (`browser.mjs`), the progress carries `waitUntil`, and `StockAdobeAttention.tsx` warns over any
+  (`webdriver/stockwindow.mjs`), the progress carries `waitUntil`, and `StockAdobeAttention.tsx` warns over any
   tab: what to do, the time left, a sound of its own every 30 s until answered or closed. If the
   user presses the last Submit too, tab New is counted and the files are sent ones.
 

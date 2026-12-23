@@ -1,0 +1,42 @@
+// page.mjs — Shutterstock's page "Not submitted" as the flow (flow.mjs) sees it: named
+// reads and presses, no selectors. `pageOf` binds the in-page steps to anything that can
+// run them; `cdpShutterPage` is that for one real browser page.
+
+import { leaveFreely, load, sourceOf, stepRunner } from "../webdriver/pagesteps.mjs";
+import * as steps from "./steps.mjs";
+
+export const SHUTTER_ORIGIN = "https://submit.shutterstock.com";
+export const TAB_PATH = "/portfolio/not_submitted/photo";
+
+/** `run(step, arg)` executes one in-page step, `open()` loads the tab from its first page. */
+export function pageOf(run, open, origin) {
+  return {
+    open,
+    /** `onSite`: the sign-in may happen on another address, which the robot must leave alone. */
+    read: async () => {
+      const r = await run(steps.readPage);
+      return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin };
+    },
+    nextPage: () => run(steps.pressNextPage),
+    toggle: (id) => run(steps.toggleCard, id),
+    setDescription: (name, text) => run(steps.setDescription, { name, text }),
+    typeKeywords: (name, text) => run(steps.typeKeywords, { name, text }),
+    enterKeywords: () => run(steps.enterKeywords),
+    openChoices: (field) => run(steps.openChoices, field),
+    choices: () => run(steps.readChoices),
+    pick: (name) => run(steps.pickChoice, name),
+    closeChoices: () => run(steps.closeChoices),
+    commercial: () => run(steps.pressCommercial),
+    save: () => run(steps.pressSave),
+    submit: (ids) => run(steps.pressSubmit, ids),
+  };
+}
+
+/** One step as a self-contained page expression with its JSON argument. */
+export const stepSource = (fn, arg) => sourceOf(steps.pageKit, fn === steps.readPage ? steps.READ_HELPERS : [], fn, arg);
+
+/** Shutterstock's page in one browser session. */
+export function cdpShutterPage(connection, sessionId, origin = SHUTTER_ORIGIN) {
+  leaveFreely(connection, sessionId);
+  return pageOf(stepRunner(connection, sessionId, stepSource), () => load(connection, sessionId, `${origin}${TAB_PATH}?sortOrder=newest`), origin);
+}
