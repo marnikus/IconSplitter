@@ -24,8 +24,8 @@ export function tabUrl(origin, path, tab, n) {
  * sign-in happens on another site, which the robot must leave alone.
  */
 export function pageOf(run, open, origin) {
-  const reader = (step) => async () => {
-    const r = await run(step);
+  const reader = (step, arg) => async () => {
+    const r = await run(step, arg);
     return r === null || r === undefined ? null : { ...r, onAdobe: r.origin === origin };
   };
   return {
@@ -33,9 +33,11 @@ export function pageOf(run, open, origin) {
     read: reader(steps.readPage),
     /** Tab "Not accepted": looking only. */
     declined: {
-      open: (n) => open(n, "uploads/rejected"), read: reader(declined.readDeclined), pressSignIn: () => run(steps.pressSignIn),
+      open: (n) => open(n, "uploads/rejected"), read: reader(declined.readTab, "rejected_page"), pressSignIn: () => run(steps.pressSignIn),
       pick: (index) => run(declined.pressDeclined, index), reason: () => run(declined.readReason),
     },
+    /** Tab "In review": only its size is read (counts.mjs). */
+    review: { open: (n) => open(n, "uploads/review"), read: reader(declined.readTab, "review_page"), pressSignIn: () => run(steps.pressSignIn) },
     pressSignIn: () => run(steps.pressSignIn),
     selectAll: () => run(steps.selectAll),
     selectOne: (index) => run(steps.selectOne, index),
@@ -56,7 +58,7 @@ export function pageOf(run, open, origin) {
 }
 
 /** What a step calls by name, shipped into the page along with it. */
-const SHIPPED = new Map([[steps.readPage, steps.READ_HELPERS], [declined.readDeclined, [steps.servedState]], [declined.readReason, [declined.heldFile]]]);
+const SHIPPED = new Map([[steps.readPage, steps.READ_HELPERS], [declined.readTab, [steps.servedState]], [declined.readReason, [declined.heldFile]]]);
 
 /** One step as a self-contained page expression with its JSON argument. */
 export function stepSource(fn, arg) {

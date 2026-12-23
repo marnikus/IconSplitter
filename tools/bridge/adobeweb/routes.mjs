@@ -1,6 +1,7 @@
 // routes.mjs — loopback routes of the Adobe Stock run (2026-12-22):
 //   POST /adobe-web/start     { category, ai: "yes"|"no"|"keep", stopBeforeSubmit }  → { runId } at once
 //   POST /adobe-web/declined  { count }  → { runId }: why files were not accepted (looks only)
+//   POST /adobe-web/counts    {}  → { runId }: files in review and in New (looks only)
 //   GET  /adobe-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /adobe-web/cancel    { runId }
 //   POST /adobe-web/close     let go of the browser page
@@ -47,7 +48,9 @@ export function parseDeclined(text) {
   return { ok: true, want: { job: "declined", count } };
 }
 
-/** Starts either job; `parse` says what the request may ask for. */
+const parseCounts = () => ({ ok: true, want: { job: "counts" } });
+
+/** Starts one of the jobs; `parse` says what the request may ask for. */
 async function handleAdobeStart(req, res, parse, { readBody, json }) {
   const asked = parse(await readBody(req, MAX_BODY));
   if (!asked.ok) return json(res, 400, { ok: false, code: "bad-request", reason: asked.reason });
@@ -77,6 +80,7 @@ export function handleAdobeWeb(req, res, url, { readBody, json }) {
   if (req.method !== "POST") return json(res, 404, { reason: "not found" });
   if (url === "/adobe-web/start") return handleAdobeStart(req, res, parseStart, { readBody, json });
   if (url === "/adobe-web/declined") return handleAdobeStart(req, res, parseDeclined, { readBody, json });
+  if (url === "/adobe-web/counts") return handleAdobeStart(req, res, parseCounts, { readBody, json });
   if (url === "/adobe-web/cancel") return handleAdobeCancel(req, res, readBody, json);
   if (url === "/adobe-web/close") return handleAdobeClose(req, res, readBody, json);
   return json(res, 404, { reason: "not found" });

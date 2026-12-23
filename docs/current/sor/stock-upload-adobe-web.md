@@ -1,6 +1,6 @@
 # Upload — ✔ Adobe submit: tab New to review, by itself (2026-12-22)
 
-[Upload owner](stock-upload.md) · [why declined](stock-upload-adobe-declined.md) · handles: [selectors](../selectors/stock-upload-adobe-web.md) · [helper](bridge-helper.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · [why declined](stock-upload-adobe-declined.md) · [by itself](stock-upload-auto.md) · handles: [selectors](../selectors/stock-upload-adobe-web.md) · [helper](bridge-helper.md) · [router](../README.md)
 
 User: "open the browser same as the Getty Images does and log it to the Adobe
 Stock website, and automatically approve all files in tab New … category Graphic

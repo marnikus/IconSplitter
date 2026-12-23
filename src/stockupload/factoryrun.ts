@@ -30,6 +30,9 @@ interface FactoryRun {
 interface LineResult { icons: number; files: number; failed: number; lastError: string | null; broken: boolean }
 type LineOutcome = LineResult | "nothing ready" | "not started";
 
+/** The whole run in numbers, for ⏱ Auto upload; `reason` = what went wrong, if anything did. */
+export interface FactoryEnd { files: number; failed: number; cancelled: boolean; reason: string | null }
+
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
 /** Everything Upload history keeps of this line, and the icons and files it counted. */
@@ -81,7 +84,7 @@ function outcomeText(outcome: LineOutcome, line: LinePlan): string {
 }
 
 /** The bar stays with what every line sent, until it is closed. */
-function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): void {
+function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   const { c, plan, factory } = run;
   const done = outcomes.filter((o): o is LineResult => typeof o === "object");
   const sum = (of: (r: LineResult) => number) => done.reduce((n, r) => n + of(r), 0);
@@ -92,6 +95,7 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): void {
     runId: run.runId, done: sum((r) => r.files), total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
   } } });
   c.say(label, failed > 0 || done.some((r) => r.lastError !== null));
+  return { files: sum((r) => r.files), failed, cancelled: run.controller.signal.aborted, reason: done.find((r) => r.lastError !== null)?.lastError ?? null };
 }
 
 /** Why the stock cannot be reached now; checked once, before the first line. */
@@ -103,19 +107,35 @@ async function startFailure(run: FactoryRun): Promise<string | null> {
   return budget.failure;
 }
 
-export async function runFactory(c: OpsCtx, factory: UploadFactory, plan: FactoryPlan): Promise<void> {
-  if (c.model.uploading || c.r.abort.current !== null) { c.say("An upload is already running — wait until it ends, or cancel it", true); return; }
-  const root = c.r.root.current;
-  if (root === null || plan.problem !== null) { c.say(plan.problem ?? "Open a folder first", true); return; }
+const nothingSent = (reason: string): FactoryEnd => ({ files: 0, failed: 0, cancelled: false, reason });
+
+/** Why this run cannot start at all, before anything is asked. */
+function refusal(c: OpsCtx, plan: FactoryPlan): string | null {
+  if (c.model.uploading || c.r.abort.current !== null) return "An upload is already running — wait until it ends, or cancel it";
+  return plan.problem ?? (c.r.root.current === null ? "Open a folder first" : null);
+}
+
+/** All lines, once the stock can be reached. */
+async function runNow(run: FactoryRun): Promise<FactoryEnd> {
+  const failure = await startFailure(run);
+  if (failure === null || run.controller.signal.aborted) return finish(run, await runLines(run));
+  abortStart(run.c, failure);
+  return nothingSent(failure);
+}
+
+/** `quiet` = started by ⏱ Auto upload: a window the user has open stays open. */
+export async function runFactory(c: OpsCtx, factory: UploadFactory, plan: FactoryPlan, quiet = false): Promise<FactoryEnd> {
+  const no = refusal(c, plan), root = c.r.root.current;
+  if (no !== null || root === null) { c.say(no ?? "", true); return nothingSent(no ?? ""); }
   const run: FactoryRun = { c, factory, plan, root, runId: crypto.randomUUID(), controller: new AbortController() };
   c.r.abort.current = run.controller; // before anything is asked: a second click finds it, and Cancel reaches it
-  c.dispatch(startProgress(run.runId, plan.files));
+  c.dispatch(startProgress(run.runId, plan.files, quiet));
   try {
-    const failure = await startFailure(run);
-    if (failure !== null && !run.controller.signal.aborted) abortStart(c, failure);
-    else finish(run, await runLines(run));
+    return await runNow(run);
   } catch (error) {
-    abortStart(c, `Factory “${factory.name}” could not run — ${error instanceof Error ? error.message : String(error)}`);
+    const reason = `Factory “${factory.name}” could not run — ${error instanceof Error ? error.message : String(error)}`;
+    abortStart(c, reason);
+    return nothingSent(reason);
   } finally {
     c.r.abort.current = null;
   }

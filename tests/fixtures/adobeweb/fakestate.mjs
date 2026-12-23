@@ -25,12 +25,18 @@ export const fakeDeclinedFiles = (count, patch = () => ({})) => Array.from({ len
 
 export function createFakeState(files, flags = {}) {
   const state = {
-    files: files.map((f) => ({ ...f })), flags: { ...flags }, submits: [], loads: 0, notAccepted: [], asked: [],
+    files: files.map((f) => ({ ...f })), flags: { ...flags }, submits: [], loads: 0, notAccepted: [], asked: [], inReview: 0,
     declined(page) {
       if (state.flags.signedOutLoads > 0) { state.flags.signedOutLoads -= 1; return { signedOut: true }; }
       if (state.flags.elsewhereLoads > 0) { state.flags.elsewhereLoads -= 1; return { elsewhere: true, files: [], total: 5 }; }
       const shown = state.notAccepted.slice((page - 1) * PAGE, page * PAGE);
       return { files: shown.map((f) => ({ id: f.id, name: f.name, title: f.title, date: f.date, noThumb: f.noThumb })), total: state.notAccepted.length };
+    },
+    /** Tab "In review": only its size matters. */
+    review(page) {
+      if (state.flags.signedOutLoads > 0) { state.flags.signedOutLoads -= 1; return { signedOut: true }; }
+      const here = Math.max(0, Math.min(PAGE, state.inReview - (page - 1) * PAGE));
+      return { files: Array.from({ length: here }, (_, i) => ({ id: String(9000000000 + i) })), ...(state.flags.noContext === true ? {} : { total: state.inReview }) };
     },
     /** Asked once per press; null = Adobe could not tell. */
     reason(id) {
@@ -69,6 +75,7 @@ export function createFakeState(files, flags = {}) {
       const successIds = ids.filter((id) => !errorIds.includes(id));
       state.submits.push(successIds.map((id) => ({ ...state.files.find((f) => f.id === id) })));
       state.files = state.files.filter((f) => !successIds.includes(f.id));
+      state.inReview += successIds.length;
       return { errorIds, successIds };
     },
   };

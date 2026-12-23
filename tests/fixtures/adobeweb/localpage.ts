@@ -33,6 +33,21 @@ export function localDeclined(files: FakeDeclined[], flags: FakeFlags = {}): Loc
   return { page: page.declined, site, calls };
 }
 
+/** The robot's page over both stand-in tabs the auto upload looks at: "In review" and "New". */
+export function localCounts(files: FakeFile[], inReview: number, flags: FakeFlags = {}): { page: AdobePage; site: FakeState; calls: string[] } {
+  const site = createFakeState(files, flags);
+  site.inReview = inReview;
+  const later = <T>(value: T) => new Promise<T>((resolve) => { setTimeout(() => resolve(value), 1); });
+  const news = fakeAdobe(window, { flags: site.flags, load: (n) => later(site.load(n)), save: () => later([]), submit: (ids) => later(site.submit(ids)) });
+  const review = fakeDeclined(window, { flags: site.flags, declined: (n) => later(site.declined(n)), reason: () => later(null), review: (n) => later(site.review(n)) });
+  const calls: string[] = [];
+  const page = pageOf(async (step, arg) => step(pageKit(), arg), (n, tab) => {
+    calls.push(`${tab} ${n}`);
+    return tab === "uploads" ? news.open(n) : review.open(n, tab);
+  }, location.origin);
+  return { page, site, calls };
+}
+
 /** Real timing shrunk: the flow's waits, a thousand times faster. */
 export const FAST = {
   pollMs: 1, calmReads: 2, loginMs: 600, humanMs: 600, loadMs: 600, busyMs: 300, fieldMs: 900, tileMs: 200, saveMs: 900, dialogMs: 900,

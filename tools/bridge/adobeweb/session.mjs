@@ -1,7 +1,10 @@
-// session.mjs — what both Adobe jobs (flow.mjs, declined.mjs) share: waiting for
-// the person's sign-in, and telling a stop in words. `page` is the job's own tab.
+// session.mjs — what the Adobe jobs (flow.mjs, declined.mjs, counts.mjs) share:
+// waiting for the person's sign-in, opening a tab, and telling a stop in words. `page` is the job's own tab.
 
-import { StopRun, until } from "./waits.mjs";
+import { checkCancel, StopRun, until, untilCalm } from "./waits.mjs";
+
+/** Adobe may open another of its tabs after the sign-in. */
+const OPEN_TRIES = 3;
 
 /** Waits for a signed-in page; the user signs in themselves, in the window. `o.phase` shows it. */
 export async function waitSignedIn(page, o) {
@@ -20,6 +23,20 @@ export async function waitSignedIn(page, o) {
     return false;
   }, o.loginMs, o);
   if (inside === null) throw new StopRun("auth", "nobody signed in to Adobe Stock in the browser window — sign in there once, then start again");
+}
+
+/** Loads page `n` of a tab that is only looked at and answers its calm reading. */
+export async function openTab(page, n, o, { name, phase }) {
+  for (let i = 0; i < OPEN_TRIES; i += 1) {
+    checkCancel(o);
+    await page.open(n);
+    await waitSignedIn(page, o);
+    o.steps.add("signed-in");
+    o.phase(phase);
+    const shown = await untilCalm(page.read, (r) => r.signedIn && !r.loading, o.loadMs, o);
+    if (shown?.onTab) { o.steps.add("opened"); return shown; }
+  }
+  throw new StopRun("page", `Adobe’s tab ${name} did not open`);
 }
 
 /** A window closed during the sign-in: the site it showed tells the person (and us) how far it was. */

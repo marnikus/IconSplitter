@@ -5,10 +5,11 @@
 
 /* global AbortController */
 import { randomUUID } from "node:crypto";
+import { runAdobeCounts } from "./counts.mjs";
 import { runAdobeDeclined } from "./declined.mjs";
 import { runAdobeSubmit } from "./flow.mjs";
 
-/** The two jobs: how each is run, and its result when it did nothing. */
+/** The jobs: how each is run, and its result when it did nothing. */
 const JOBS = {
   submit: {
     run: runAdobeSubmit,
@@ -18,8 +19,9 @@ const JOBS = {
     run: (page, want, options) => runAdobeDeclined(page.declined, want, options),
     nothing: () => ({ checked: 0, total: null, unread: 0, steps: [], files: [] }),
   },
+  counts: { run: runAdobeCounts, nothing: () => ({ inReview: null, inNew: null, blocked: null, steps: [] }) },
 };
-const jobOf = (want) => (want.job === "declined" ? "declined" : "submit");
+const jobOf = (want) => want.job ?? "submit";
 const nothing = (want) => JOBS[jobOf(want)].nothing(want);
 /** How long the helper keeps still after a run, so that the app can fetch the result before a restart. */
 const HOLD_MS = 60_000;

@@ -4,27 +4,11 @@
 // Always answers with what was read, also when it stopped.
 
 import { PAGE_SIZE } from "./page.mjs";
-import { failureOf, waitSignedIn } from "./session.mjs";
-import { checkCancel, DEFAULTS, StopRun, until, untilCalm } from "./waits.mjs";
+import { failureOf, openTab } from "./session.mjs";
+import { checkCancel, DEFAULTS, StopRun, until } from "./waits.mjs";
 
-/** Adobe may open another of its tabs after the sign-in. */
-const OPEN_TRIES = 3;
 /** Files in a row without an answer: then Adobe has stopped answering. */
 const SILENT_MAX = 3;
-
-/** Loads page `n` of the tab and answers its calm reading. */
-async function openTab(page, n, o) {
-  for (let i = 0; i < OPEN_TRIES; i += 1) {
-    checkCancel(o);
-    await page.open(n);
-    await waitSignedIn(page, o);
-    o.steps.add("signed-in");
-    o.phase("loading");
-    const shown = await untilCalm(page.read, (r) => r.signedIn && !r.loading, o.loadMs, o);
-    if (shown?.onTab) { o.steps.add("opened"); return shown; }
-  }
-  throw new StopRun("page", "Adobe’s tab Not accepted did not open");
-}
 
 const isoOf = (value) => {
   const ms = typeof value === "number" && value < 1e11 ? value * 1000 : value; // seconds or milliseconds
@@ -59,7 +43,7 @@ async function readPageOf(page, shown, count, o) {
 
 async function readTab(page, count, o) {
   for (let n = 1; ; n += 1) {
-    const shown = await openTab(page, n, o);
+    const shown = await openTab(page, n, o, { name: "Not accepted", phase: "loading" });
     if (n === 1) { o.total = shown.total ?? (shown.ids.length < PAGE_SIZE ? shown.ids.length : null); o.goal = Math.min(count, o.total ?? count); }
     o.page = n;
     if (shown.ids.length === 0) return;

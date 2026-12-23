@@ -1,4 +1,5 @@
-// fakedeclined.mjs — a stand-in for Adobe's tab "Not accepted" (/uploads/rejected).
+// fakedeclined.mjs — a stand-in for Adobe's tabs "Not accepted" (/uploads/rejected)
+// and "In review" (/uploads/review), which are built alike.
 // NOT Adobe's code: it repeats the handles and what the robot must survive. A file
 // shows its reason only after a press, and LATE; until then the panel is a spinner
 // (or still the file of before). The page's words are in another language, and the
@@ -20,7 +21,7 @@ export function fakeDeclined(win, api) {
   function draw() {
     if (S.signedOut) { doc.body.innerHTML = '<button data-t="header-signin-button">Sign in</button>'; return; }
     doc.body.innerHTML = `<ul><li data-t="sub_menu_new"></li><li data-t="sub_menu_rejected"></li></ul>
-      <div data-t="content-spinner-wrapper" style="display:none"></div><div data-t="${S.elsewhere ? "upload-page" : "rejected_page"}"><div role="listbox">${S.files.map(tile).join("")}</div>${panel()}</div>`;
+      <div data-t="content-spinner-wrapper" style="display:none"></div><div data-t="${S.elsewhere ? "upload-page" : S.root}"><div role="listbox">${S.files.map(tile).join("")}</div>${panel()}</div>`;
     for (const el of doc.querySelectorAll('[role="option"]')) el.addEventListener("click", () => { void pick(Number(el.getAttribute("data-i"))); });
     const title = doc.querySelector('[data-t="rejection-reason-title"]');
     if (title !== null && api.flags.noReact !== true) {
@@ -42,9 +43,11 @@ export function fakeDeclined(win, api) {
     draw();
   }
   return {
-    async open(page) {
-      win.history.pushState({}, "", `/uk/uploads/rejected?limit=100&page=${page}`);
-      const got = await api.declined(page);
+    async open(page, tab = "uploads/rejected") {
+      win.history.pushState({}, "", `/uk/${tab}?limit=100&page=${page}`);
+      const review = tab === "uploads/review";
+      const got = await (review ? api.review(page) : api.declined(page));
+      S.root = review ? "review_page" : "rejected_page";
       Object.assign(S, { files: got.files ?? [], total: got.total, picked: -1, shown: null, signedOut: got.signedOut === true, elsewhere: got.elsewhere === true });
       win.__react_context__ = { reduxState: { contentMeta: { contentTotal: got.total }, user: {} } };
       draw();

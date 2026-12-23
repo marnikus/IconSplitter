@@ -4,11 +4,13 @@
 import { useEffect, type CSSProperties } from "react";
 import { useSelectShortcuts } from "../lib/selectshortcuts";
 import { OpenFolderButton } from "../ui/FolderBar";
+import StockAutoStrip from "./StockAutoStrip";
 import StockUploadBulkBar from "./StockUploadBulkBar";
 import StockUploadControls from "./StockUploadControls";
 import StockUploadDialogs from "./StockUploadDialogs";
 import StockUploadList from "./StockUploadList";
 import { useRunning } from "../ui/rebuildwatch";
+import { useAutoUpload } from "./useAutoUpload";
 import { useStockUpload, type StockUploadApi } from "./useStockUpload";
 import { useBusyActivity } from "../ui/useBusyActivity";
 
@@ -38,6 +40,7 @@ function thumbCss(px: number): CSSProperties {
 
 export default function StockUploadPanel({ active = true }: { active?: boolean }) {
   const g = useStockUpload();
+  const autoMine = useAutoUpload(g);
   useBusyActivity("stock", g.model.busy);
   const keysEnabled = active && g.model.dialog === null;
   useSelectShortcuts({
@@ -56,14 +59,15 @@ export default function StockUploadPanel({ active = true }: { active?: boolean }
       </div>
     );
   }
-  return <MountedPanel g={g} />;
+  return <MountedPanel g={g} autoMine={autoMine} />;
 }
 
-function MountedPanel({ g }: { g: StockUploadApi }) {
+function MountedPanel({ g, autoMine }: { g: StockUploadApi; autoMine: boolean }) {
   return (
     <div className="svg up" data-testid="stock-upload-panel" style={thumbCss(g.model.prefs.thumb)}>
       <StockUploadControls g={g} />
       <DiscoveryWarnings g={g} />
+      <StockAutoStrip g={g} mine={autoMine} />
       {g.model.rootName === "" ? (
         <div className="svg-empty-root" data-testid="stock-pick-root">
           <p>Choose a workspace root folder to list exported stock packages (`export/` + `export.json`).</p>

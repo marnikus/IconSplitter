@@ -13,7 +13,7 @@ export const STOCKUPLOAD_FEATURE = "stockupload";
 /** The CLOSED set of actions the tab may emit, in one place for the lock test. */
 export const STOCKUPLOAD_LOG_ACTIONS = [
   "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
-  "run-finished", "adobe-run-started", "adobe-run-finished",
+  "run-finished", "adobe-run-started", "adobe-run-finished", "auto-upload",
 ] as const;
 
 export type StockUploadLogAction = (typeof STOCKUPLOAD_LOG_ACTIONS)[number];
@@ -64,6 +64,11 @@ export function declinedFinishedSpec(input: { ok: boolean; checked: number; foun
     level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-finished",
     ids: { checked: input.checked, found: input.found }, detail: `Adobe Stock: ${input.detail}`,
   };
+}
+
+/** ⏱ Auto upload: what its last step found or did, as its line says it. */
+export function autoUploadSpec(input: { err: boolean; text: string }): StockUploadLogSpec {
+  return { level: input.err ? "warn" : "info", feature: STOCKUPLOAD_FEATURE, action: "auto-upload", detail: `Auto upload: ${input.text}` };
 }
 
 /** One file Getty (or the FTPS/SFTP site) took. */

@@ -16,7 +16,7 @@ import { isPackageRoot } from "../library/packageroot";
 import { libraryMode, workFromFolder } from "../state/librarymode";
 import type { FactoryPlan } from "./factorydraw";
 import type { UploadFactory } from "./factorymodel";
-import { runFactory } from "./factoryrun";
+import { runFactory, type FactoryEnd } from "./factoryrun";
 import { performConfirmUpload, performStartUpload, type OpsCtx } from "./uploadops";
 
 export interface StockPanelOps {
@@ -36,6 +36,9 @@ export interface StockPanelOps {
   /** ✔ Adobe submit (2026-12-22): the window that starts the Adobe Stock run. */
   openAdobeSubmit: () => void;
   openDeclined: () => void;
+  /** ⏱ Auto upload (2026-12-23): its window, and the factory run it starts by itself. */
+  openAuto: () => void;
+  autoUpload: (factory: UploadFactory, plan: FactoryPlan) => Promise<FactoryEnd>;
   closeDialog: () => void;
   metaDraftOf: (item: ExportedItem) => StockMetaDraft;
   editMeta: (item: ExportedItem, patch: Partial<IconMetadata>) => void;
@@ -132,14 +135,15 @@ function buildMetaAndUploadOps(ref: { current: OpsCtx }): Pick<
 
 /** The tab's windows: which one is open, and what 🏭 Factory starts. */
 function buildWindowOps(ref: { current: OpsCtx }): Pick<
-  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openDeclined" | "closeDialog" | "runFactory"
+  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openDeclined" | "openAuto" | "closeDialog" | "runFactory" | "autoUpload"
 > {
   const show = (dialog: StockDialog) => () => ref.current.dispatch({ type: "patch", patch: { dialog } });
   return {
     openRowBadges: show({ kind: "rowBadges" }), openUploadHistory: show({ kind: "uploadHistory" }),
     openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }),
-    openAdobeSubmit: show({ kind: "adobe" }), openDeclined: show({ kind: "declined" }), closeDialog: show(null),
+    openAdobeSubmit: show({ kind: "adobe" }), openDeclined: show({ kind: "declined" }), openAuto: show({ kind: "auto" }), closeDialog: show(null),
     runFactory: (factory, plan) => { void runFactory(ref.current, factory, plan); },
+    autoUpload: (factory, plan) => runFactory(ref.current, factory, plan, true),
   };
 }
 

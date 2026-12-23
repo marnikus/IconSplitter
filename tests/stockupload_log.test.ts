@@ -22,7 +22,7 @@ describe("stock upload log vocabulary", () => {
   it("keeps one closed set of actions and never a data field", () => {
     expect([...STOCKUPLOAD_LOG_ACTIONS]).toEqual([
       "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
-      "run-finished", "adobe-run-started", "adobe-run-finished",
+      "run-finished", "adobe-run-started", "adobe-run-finished", "auto-upload",
     ]);
     for (const spec of [
       adobeStartedSpec({ trial: true }), adobeFinishedSpec({ ok: true, submitted: 2, left: 1, detail: "2 files submitted" }),

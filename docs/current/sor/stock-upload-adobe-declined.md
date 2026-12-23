@@ -57,8 +57,8 @@ many rejected … user can specify how many images from the past should be contr
 
 ## Known limits
 
-- Built from Adobe's own page code and proven on a local stand-in only. **Not yet
-  proven live.** That the tab lists the newest images first is assumed.
+- Built from Adobe's own page code. **Proven live** by the user's run of 2026-12-23: 2045
+  images asked for and read (of 2088), none without an answer, newest first.
 - Adobe has no list of reasons: each image is opened, so many of them take a while.
 - Files that **Remove unsuccessful uploads** took out of the history are not found.
 - The terms note of [Adobe submit](stock-upload-adobe-web.md#known-limits) holds here too.

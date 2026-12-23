@@ -12,10 +12,13 @@ import { useRunning } from "../ui/rebuildwatch";
 import { useProcessSlot } from "../ui/useProcessSlot";
 import { adobeSlot, dismissAdobeRun, resumeAdobeRun, showAdobeResult, stopAdobeRun, type AdobeProcess } from "./adoberun";
 import { adobeBarOf, adobeStatusOf } from "./adobewords";
+import { countsBarOf } from "./autowords";
 import { declinedBarOf } from "./declinedwords";
 import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
 import type { StockUploadApi } from "./useStockUpload";
+
+const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf };
 
 /** The window at the end of a run, while it is open. */
 function ResultWindow({ p }: { p: AdobeProcess }) {
@@ -30,7 +33,7 @@ export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
   useEffect(() => { resumeAdobeRun(bridgeUrl); }, [bridgeUrl]);
   useRunning("stock-adobe", p !== null && p.end === null);
   if (p === null) return null;
-  const bar = p.job === "declined" ? declinedBarOf(p) : adobeBarOf(p);
+  const bar = BARS[p.job](p);
   const t = processTotals(bar);
   const content = (
     <ProcessProgressBar prefix="stock-adobe" theme="svg" title={bar.title} detail={bar.detail}

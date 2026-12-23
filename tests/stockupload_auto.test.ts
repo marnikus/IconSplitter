@@ -1,0 +1,133 @@
+// ⏱ Auto upload: what comes after each look, upload and submit, and when. Every
+// rule here keeps it from sending twice, or from sending on when nothing arrives.
+
+import { describe, expect, it } from "vitest";
+import { afterCounts, afterSubmit, afterUpload, AUTO_OFF, DEFAULT_AUTO, parseAuto, parseHours, parseWhole, resumed, turnedOn, withSettings, type AutoDoc } from "../src/stockupload/automodel";
+import { autoClock, autoLine } from "../src/stockupload/autowords";
+
+const HOUR = 3_600_000, MIN = 60_000, NOW = 1_800_000_000_000;
+const SET = { ...DEFAULT_AUTO, factoryId: "f1" };
+const doc = (patch: Partial<AutoDoc["state"]> = {}, settings = SET): AutoDoc => ({ settings, state: { ...turnedOn(NOW), ...patch } });
+const counts = (inReview: number, inNew = 0, blocked: string | null = null) => ({ ok: true as const, inReview, inNew, blocked });
+const end = (patch: Record<string, unknown> = {}) => ({ ok: true, code: "", reason: "", submitted: 40, left: 0, ...patch });
+
+describe("the look at In review", () => {
+  it("is done at once when it is turned on, and then every hour while enough files wait there", () => {
+    expect(turnedOn(NOW)).toMatchObject({ since: NOW, step: "check", nextAt: NOW });
+    const next = afterCounts(doc(), counts(50), NOW);
+    expect(next).toMatchObject({ step: "check", nextAt: NOW + HOUR, last: { err: false } });
+    expect(next.last?.text).toBe("50 files in review — enough, nothing added");
+  });
+
+  it("uploads only below the number, and remembers what was already in New", () => {
+    expect(afterCounts(doc(), counts(49, 3), NOW)).toMatchObject({ step: "upload", nextAt: NOW, before: 3 });
+  });
+
+  it("adds nothing while Adobe takes nothing", () => {
+    expect(afterCounts(doc(), counts(10, 0, "limit"), NOW)).toMatchObject({ step: "check", nextAt: NOW + HOUR });
+    expect(afterCounts(doc(), counts(10, 0, "payout"), NOW).last).toMatchObject({ err: true });
+  });
+
+  it("looks again in 10 minutes when Adobe could not be read, and never uploads then", () => {
+    const next = afterCounts(doc(), { ok: false, code: "auth", reason: "nobody signed in" }, NOW);
+    expect(next).toMatchObject({ step: "check", nextAt: NOW + 10 * MIN, fails: 0, last: { err: true, text: "Could not look at Adobe Stock: nobody signed in" } });
+  });
+});
+
+describe("the upload and its way to review", () => {
+  it("waits the set time, then submits once all files are in New", () => {
+    const up = afterUpload(doc({ step: "uploading", before: 3 }), { files: 40, failed: 1, cancelled: false, reason: "x" }, NOW);
+    expect(up).toMatchObject({ step: "arrive", nextAt: NOW + HOUR, sent: 40, looks: 0 });
+    expect(afterCounts({ settings: SET, state: up }, counts(20, 43), NOW)).toMatchObject({ step: "submit", nextAt: NOW });
+  });
+
+  it("looks again every 10 minutes while files are missing; after six looks it submits what came", () => {
+    let state = doc({ step: "arrive", before: 3, sent: 40 }).state;
+    for (let i = 1; i <= 5; i += 1) {
+      state = afterCounts({ settings: SET, state }, counts(20, 30), NOW);
+      expect(state).toMatchObject({ step: "arrive", nextAt: NOW + 10 * MIN, looks: i });
+    }
+    expect(afterCounts({ settings: SET, state }, counts(20, 30), NOW)).toMatchObject({ step: "submit" });
+  });
+
+  it("counts an upload of which nothing ever arrived as a failure, and does not submit", () => {
+    const state = doc({ step: "arrive", before: 3, sent: 40, looks: 5 }).state;
+    expect(afterCounts({ settings: SET, state }, counts(20, 3), NOW)).toMatchObject({ step: "check", nextAt: NOW + HOUR, fails: 1, last: { err: true } });
+  });
+
+  it("goes back to looking after the submit", () => {
+    const next = afterSubmit(doc({ step: "submit", sent: 40, fails: 2 }), end({ left: 2 }), NOW);
+    expect(next).toMatchObject({ step: "check", nextAt: NOW + HOUR, fails: 0 });
+    expect(next.last?.text).toBe("40 files sent to review · 2 stayed in tab New");
+  });
+
+  it("tries the submit again later and uploads nothing before it worked", () => {
+    const again = afterSubmit(doc({ step: "submit" }), end({ ok: false, code: "page", reason: "no pop-up", submitted: 0 }), NOW);
+    expect(again).toMatchObject({ step: "submit", nextAt: NOW + HOUR, fails: 1 });
+    expect(afterSubmit(doc({ step: "submit", fails: 2 }), end({ ok: false, code: "limit", reason: "limit", submitted: 0 }), NOW)).toMatchObject({ step: "submit", fails: 2 }); // a limit is no fault
+  });
+
+  it("nothing uploaded: nothing to submit, the next look comes as usual", () => {
+    expect(afterUpload(doc({ step: "uploading" }), { files: 0, failed: 0, cancelled: false, reason: "No line has an icon" }, NOW))
+      .toMatchObject({ step: "check", nextAt: NOW + HOUR, fails: 1, last: { err: true, text: "Nothing was uploaded: No line has an icon" } });
+  });
+});
+
+describe("turning off by itself", () => {
+  it("after three failures in a row", () => {
+    const off = afterUpload(doc({ step: "uploading", fails: 2 }), { files: 0, failed: 4, cancelled: false, reason: "sign-in refused" }, NOW);
+    expect(off).toMatchObject({ since: 0, last: { err: true } });
+    expect(off.last?.text).toMatch(/turned off after 3 failures in a row.*sign-in refused/i);
+  });
+
+  it("when the user presses Cancel", () => {
+    expect(afterUpload(doc({ step: "uploading" }), { files: 5, failed: 0, cancelled: true, reason: null }, NOW).since).toBe(0);
+    expect(afterSubmit(doc({ step: "submit" }), end({ ok: false, code: "cancelled", submitted: 0 }), NOW).since).toBe(0);
+    expect(afterCounts(doc(), { ok: false, code: "cancelled", reason: "" }, NOW).since).toBe(0);
+  });
+});
+
+describe("a closed or reloaded page", () => {
+  it("gives a minute before anything overdue is done", () => {
+    expect(resumed(doc({ nextAt: NOW - 5 * HOUR }), NOW).nextAt).toBe(NOW + MIN);
+    expect(resumed(doc({ nextAt: NOW + HOUR }), NOW).nextAt).toBe(NOW + HOUR);
+    expect(resumed({ settings: SET, state: AUTO_OFF }, NOW)).toBe(AUTO_OFF);
+  });
+
+  it("never repeats an upload that was cut off: what arrived is submitted instead", () => {
+    expect(resumed(doc({ step: "uploading", before: 3 }), NOW)).toMatchObject({ step: "arrive", nextAt: NOW + HOUR, sent: 0 });
+    expect(afterCounts(doc({ step: "arrive", before: 3, sent: 0 }), counts(9, 8), NOW)).toMatchObject({ step: "submit" });
+  });
+
+  it("reads back only what is whole", () => {
+    const kept = { settings: { ...SET, below: 80 }, state: doc({ step: "arrive", sent: 7 }).state };
+    expect(parseAuto(JSON.stringify({ v: 1, ...kept }))).toEqual(kept);
+    expect(parseAuto("{")).toEqual({ settings: DEFAULT_AUTO, state: AUTO_OFF });
+    expect(parseAuto(JSON.stringify({ v: 1, settings: { below: -4, everyH: "x", times: 1.5 }, state: { since: 5, step: "fly", nextAt: 1 } }))).toEqual({ settings: DEFAULT_AUTO, state: AUTO_OFF });
+  });
+});
+
+describe("the settings", () => {
+  it("take whole numbers and part hours, nothing else", () => {
+    expect([parseWhole("50", 10000), parseWhole("0", 10000), parseWhole("1.5", 9), parseWhole("", 9), parseWhole("99", 9)]).toEqual([50, null, null, null, null]);
+    expect([parseHours("1"), parseHours("0.5"), parseHours("0,5"), parseHours("0.1"), parseHours("999"), parseHours("x")]).toEqual([1, 0.5, 0.5, null, null, null]);
+  });
+
+  it("changed while it is on: the clock starts again with the new time", () => {
+    const next = withSettings(doc({ nextAt: NOW + 5 * HOUR }), { ...SET, everyH: 2 }, NOW);
+    expect(next.state).toMatchObject({ step: "check", nextAt: NOW + 2 * HOUR });
+    expect(withSettings(doc({ step: "arrive", nextAt: NOW + 5 * HOUR }), { ...SET, waitH: 0.5 }, NOW).state.nextAt).toBe(NOW + HOUR / 2);
+    expect(withSettings({ settings: SET, state: AUTO_OFF }, SET, NOW).state).toBe(AUTO_OFF);
+  });
+});
+
+describe("the words", () => {
+  it("say when the next look is and what it may add", () => {
+    expect([autoClock(HOUR + 61_000), autoClock(59_400), autoClock(-5)]).toEqual(["1:01:01", "0:01:00", "0:00:00"]);
+    const at = (patch: Partial<AutoDoc["state"]>) => autoLine(doc({ nextAt: NOW + 90_000, ...patch }), { icons: 40, files: 41, name: "Adobe v1", problem: null }, NOW);
+    expect(at({})).toEqual({ clock: "0:01:30", what: "Next look at Adobe Stock", then: "fewer than 50 files in review: adds 41 files (40 icons) with “Adobe v1”" });
+    expect(at({ step: "arrive", sent: 41 })).toMatchObject({ what: "Next: Adobe submit", then: "41 files were uploaded; once they are in tab New, everything there is submitted" });
+    expect(at({ step: "uploading" })).toMatchObject({ clock: "", what: "Uploading now" });
+    expect(autoLine(doc(), { icons: 0, files: 0, name: "Adobe v1", problem: "Everything listed is already on Adobe Stock." }, NOW).then).toContain("cannot add anything now: Everything listed");
+  });
+});

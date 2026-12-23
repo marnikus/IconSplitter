@@ -126,9 +126,9 @@ export function depsFor(c: OpsCtx, root: DirHandleLike, run: RunSetup, history: 
   };
 }
 
-/** The bar appears at once, carrying the run id its completion cue is keyed by. */
-export function startProgress(runId: string, total: number) {
-  return { type: "patch" as const, patch: { dialog: null, uploading: true, progress: { runId, done: 0, total, label: "Preparing upload batch…" } } };
+/** The bar appears at once, carrying the run id its completion cue is keyed by. `quiet` = an open window stays: nobody pressed anything. */
+export function startProgress(runId: string, total: number, quiet = false) {
+  return { type: "patch" as const, patch: { ...(quiet ? {} : { dialog: null }), uploading: true, progress: { runId, done: 0, total, label: "Preparing upload batch…" } } };
 }
 
 /**

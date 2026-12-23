@@ -42,6 +42,8 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
 - **A line of which nothing arrived stops the rest**, so a refused sign-in is
   not tried again per line; one failed file does not. The bar keeps the result
   of every line until it is closed.
+- **[Auto upload](stock-upload-auto.md)** starts the same run by itself (`quiet`: an open
+  window stays open) and is told how it ended (`FactoryEnd`).
 - **Limit** does not apply; **Random batches** works inside each line. The run
   path is shared with ⇪ Upload (`uploadops.ts`, moved out of `panelops.ts`).
 

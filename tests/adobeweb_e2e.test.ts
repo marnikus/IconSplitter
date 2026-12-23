@@ -106,6 +106,16 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     expect(site.submits).toEqual([]);
   }, 60_000);
 
+  it("tells how many files are in review and in New, and presses nothing", async () => {
+    reset(fakeFiles(3));
+    site.inReview = 212;
+    const { body } = await post("counts", {});
+    let view = await look(body.runId);
+    for (let i = 0; i < 400 && view.state !== "ended"; i += 1) { await pause(25); view = await look(body.runId); }
+    expect(view).toMatchObject({ job: "counts", result: { ok: true, inReview: 212, inNew: 3, blocked: null } });
+    expect(site.submits).toEqual([]);
+  }, 30_000);
+
   it("stops at Adobe's submission limit and counts what stayed in New", async () => {
     reset(fakeFiles(12), { limit: 5 });
     const { view } = await runToEnd({});

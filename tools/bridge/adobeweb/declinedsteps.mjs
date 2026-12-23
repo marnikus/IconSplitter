@@ -6,15 +6,15 @@
 
 import { servedState } from "./steps.mjs";
 
-/** The tab as it is shown now. `onTab` is false while Adobe shows another of its pages. */
-export function readDeclined(kit) {
+/** The tab with this root ("rejected_page", "review_page") as it is shown now; `onTab` is false while Adobe shows another page. */
+export function readTab(kit, root) {
   const spinner = kit.byT("content-spinner-wrapper");
   return {
     origin: String(location.origin), path: String(location.pathname),
     signedIn: kit.byT("sub_menu_new") !== null, signIn: kit.byT("header-signin-button") !== null,
     loading: spinner !== null && getComputedStyle(spinner).display !== "none",
-    onTab: kit.byT("rejected_page") !== null, total: servedState().total,
-    ids: kit.all('[data-t="rejected_page"] [role="option"]').map((el) => kit.idOf(el.querySelector("img"))),
+    onTab: kit.byT(root) !== null, total: servedState().total,
+    ids: kit.all(`[data-t="${root}"] [role="option"]`).map((el) => kit.idOf(el.querySelector("img"))),
   };
 }
 

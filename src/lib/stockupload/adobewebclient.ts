@@ -1,6 +1,6 @@
 // adobewebclient.ts — the loopback helper's /adobe-web routes (2026-12-22): start
-// an Adobe Stock run (submit tab New, or read why files were declined), look at
-// it, cancel it. Only the three answers, or a number of files, travel; no
+// an Adobe Stock run (submit tab New, read why files were declined, or count the
+// files in review), look at it, cancel it. Only the three answers, or a number of files, travel; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
@@ -27,9 +27,13 @@ export interface AdobeEnd {
   inNew: number | null;
   /** Only the reading of tab Not accepted has it. */
   check?: DeclinedCheck;
+  /** Only the look at In review and New has it. */
+  counts?: AdobeCounts;
 }
-/** What a run is for: sending tab New to review, or reading tab Not accepted. */
-export type AdobeJob = "submit" | "declined";
+/** What a run is for: sending tab New to review, reading tab Not accepted, or counting In review and New. */
+export type AdobeJob = "submit" | "declined" | "counts";
+/** Files in the two tabs, null = not read; `blocked` = why this account may not submit now. */
+export interface AdobeCounts { inReview: number | null; inNew: number | null; blocked: string | null }
 /** Tab Not accepted: files looked at, Adobe's own total, files without an answer. */
 export interface DeclinedCheck { checked: number; total: number | null; unread: number; files: DeclinedFile[] }
 export interface AdobeRunView { runId: string; job: AdobeJob; ended: boolean; live: AdobeLive | null; end: AdobeEnd | null }
@@ -65,6 +69,9 @@ function checkOf(raw: Record<string, unknown>): DeclinedCheck {
   return { checked: num(raw.checked), total: numOrNull(raw.total), unread: num(raw.unread), files };
 }
 
+const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
+  ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
+
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
   if (!isRecord(raw)) return null;
   const stuck = (Array.isArray(raw.stuck) ? raw.stuck : []).filter(isRecord)
@@ -73,7 +80,7 @@ function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
-    ...(job === "declined" ? { check: checkOf(raw) } : {}),
+    ...(job === "declined" ? { check: checkOf(raw) } : {}), ...(job === "counts" ? { counts: countsOf(raw) } : {}),
   };
 }
 
@@ -93,6 +100,9 @@ export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<Adobe
 /** Reads why the newest `count` files of tab Not accepted were declined. */
 export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "declined", { count });
 
+/** Reads how many files are in review and in tab New. */
+export const startAdobeCounts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "counts", {});
+
 /** Starts a run. One already working (another tab started it) is named, so it can be followed. */
 async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {
   const got = await ask(bridgeUrl, path, want);
@@ -109,7 +119,7 @@ export async function lookAtAdobeRun(bridgeUrl: string, runId: string): Promise<
   if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
-  const job: AdobeJob = run.job === "declined" ? "declined" : "submit";
+  const job: AdobeJob = run.job === "declined" || run.job === "counts" ? run.job : "submit";
   return { ok: true, run: { runId: text(run.runId), job, ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result, job) } };
 }
 

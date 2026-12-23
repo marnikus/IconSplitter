@@ -18,6 +18,9 @@ export interface FakeState {
   save(edits: FakeFile[]): string[];
   submit(ids: string[]): { errorIds: string[]; successIds: string[] };
   notAccepted: FakeDeclined[]; asked: string[];
+  /** Files in tab "In review"; a submit adds to it. */
+  inReview: number;
+  review(page: number): { files?: Array<{ id: string }>; total?: number; signedOut?: boolean };
   declined(page: number): { files?: Array<Partial<FakeDeclined>>; total?: number; signedOut?: boolean; elsewhere?: boolean };
   reason(id: string): { cause: number; label: string } | null;
 }

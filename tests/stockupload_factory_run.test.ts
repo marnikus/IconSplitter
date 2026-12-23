@@ -114,6 +114,21 @@ describe("▶ Run", () => {
     expect(p.said.at(-1)?.[1]).toBe(false);
   });
 
+  it("tells Auto upload what became of it, and leaves the window the user has open", async () => {
+    const p = panel();
+    expect(await runFactory(p.c, DAILY, p.plan(), true)).toEqual({ files: 8, failed: 0, cancelled: false, reason: null });
+    expect(p.c.model.dialog).toEqual({ kind: "factory" });
+    onUpload = () => ({ ok: false, reason: "disk full" });
+    setRowBadgeState(badgesOn({}));
+    const bad = panel();
+    expect(await runFactory(bad.c, DAILY, bad.plan(), true)).toMatchObject({ files: 0, failed: 3, cancelled: false, reason: expect.stringContaining("disk full") });
+    healthy = false;
+    const down = panel();
+    const end = await runFactory(down.c, DAILY, down.plan(), true);
+    expect(end).toMatchObject({ files: 0, failed: 0 });
+    expect(end.reason).not.toBeNull();
+  });
+
   it("each line is its own record in Upload history, with the factory, the line and what it drew as its note", async () => {
     const p = panel();
     await runFactory(p.c, DAILY, p.plan());

@@ -11,6 +11,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
 import { resetAppStore, setAppState } from "../src/state/appstore";
+import { DEFAULT_AUTO, turnedOn } from "../src/stockupload/automodel";
+import { resetAuto, setAuto } from "../src/stockupload/autostore";
 import { settle } from "./helpers/quiet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -39,6 +41,25 @@ beforeEach(() => {
   ui = createRoot(host);
 });
 afterEach(() => { act(() => ui.unmount()); host.remove(); vi.unstubAllGlobals(); });
+
+describe("the Upload tab", () => {
+  it("is mounted on its first visit — but at once while Auto upload is on, whatever tab the page starts on", async () => {
+    setAppState({ tab: "generateSvg" });
+    await act(async () => { ui.render(<Workbench />); });
+    await settle(0);
+    expect(q("stock-upload-shell")).toBeNull();
+    act(() => ui.unmount());
+    setAuto({ settings: DEFAULT_AUTO, state: turnedOn(Date.now()) });
+    ui = createRoot(host);
+    await act(async () => { ui.render(<Workbench />); });
+    await settle(0);
+    expect(q("stock-upload-shell")!.hidden).toBe(true);
+    expect(q("stock-upload-shell")!.childElementCount).toBeGreaterThan(0);
+    act(() => ui.unmount());
+    resetAuto();
+    ui = createRoot(host);
+  });
+});
 
 describe("Generate SVG mounts on its first visit", () => {
   it("is not mounted while the page starts on the Upload tab; once visited it stays", async () => {

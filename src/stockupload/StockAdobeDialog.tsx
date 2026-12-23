@@ -5,19 +5,17 @@
 // (RULE 20): one press on Start, and nothing is sent before it.
 
 import { useState } from "react";
-import { ADOBE_CATEGORIES, ADOBE_STATEMENTS } from "../lib/stockupload/adobecategories";
 import { useProcessSlot } from "../ui/useProcessSlot";
 import { adobeSlot, beginAdobeRun } from "./adoberun";
-import { loadAdobeSettings, saveAdobeSettings, type AdobeSettings } from "./adobesettings";
+import { AdobeAnswers, AdobeTerms, useAdobeAnswers } from "./StockAdobeAnswers";
 import type { StockUploadApi } from "./useStockUpload";
 
 function useAdobeWindow(g: StockUploadApi) {
   const run = useProcessSlot(adobeSlot);
-  const [settings, setSettings] = useState(loadAdobeSettings);
+  const answers = useAdobeAnswers(), { settings } = answers;
   const [trial, setTrial] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const set = (patch: Partial<AdobeSettings>) => { const next = { ...settings, ...patch }; setSettings(next); saveAdobeSettings(next); };
   const why = run !== null && run.end === null ? "A run is working — see the bar at the top."
     : g.model.uploading ? "An upload is still sending files — start when it has ended." : null;
   const start = async () => {
@@ -28,7 +26,7 @@ function useAdobeWindow(g: StockUploadApi) {
     setAsking(false);
     if (refused === null) g.closeDialog(); // the bar under this window tells what to do next: sign in
   };
-  return { settings, set, trial, setTrial, asking, problem, why, start };
+  return { answers, trial, setTrial, asking, problem, why, start };
 }
 type AdobeWindow = ReturnType<typeof useAdobeWindow>;
 
@@ -46,31 +44,12 @@ function Steps() {
 function Answers({ w }: { w: AdobeWindow }) {
   return (
     <>
-      <label className="svg-field stock-adobe-category">
-        <span className="svg-label">Category for all files</span>
-        <select className="svg-input" data-testid="stock-adobe-category" value={w.settings.category} onChange={(e) => w.set({ category: e.target.value })}>
-          {ADOBE_CATEGORIES.map(([value, name]) => <option key={value} value={value}>{name}</option>)}
-        </select>
-      </label>
-      <p className="svg-note">Recognizable people or property: <b>No</b> for all files.</p>
-      <label className="stock-adobe-choice">
-        <input type="checkbox" data-testid="stock-adobe-ai" checked={w.settings.ai} onChange={(e) => w.set({ ai: e.target.checked })} />
-        <span><b>Created with AI:</b> tick Adobe’s box “Created using generative AI tools” for all files. Off: files go without this mark; a file you ticked on Adobe yourself keeps it.</span>
-      </label>
+      <AdobeAnswers {...w.answers} />
       <label className="stock-adobe-choice">
         <input type="checkbox" data-testid="stock-adobe-trial" checked={w.trial} onChange={(e) => w.setTrial(e.target.checked)} />
         <span><b>Test run:</b> do not press the last Submit in Adobe’s last pop-up. Everything before it is really done, then a window here tells whether every step worked. Nothing is sent; the answers stay saved on Adobe.</span>
       </label>
     </>
-  );
-}
-
-function Terms() {
-  return (
-    <div className="stock-adobe-terms" data-testid="stock-adobe-terms">
-      <p>With Start you confirm, for all files and in your own name, what Adobe’s window asks:</p>
-      <ul>{ADOBE_STATEMENTS.map((line) => <li key={line}>{line}</li>)}</ul>
-    </div>
   );
 }
 
@@ -87,7 +66,7 @@ export default function StockAdobeDialog({ g }: { g: StockUploadApi }) {
         <div className="svg-modal-body stock-adobe-body">
           <Steps />
           <Answers w={w} />
-          <Terms />
+          <AdobeTerms intro="With Start you confirm, for all files and in your own name, what Adobe’s window asks:" />
           {w.problem !== null && <p className="stock-factory-note is-error" role="alert" data-testid="stock-adobe-problem">Not started: {w.problem}</p>}
         </div>
         <footer className="svg-modal-foot stock-adobe-foot">

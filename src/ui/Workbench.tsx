@@ -8,6 +8,7 @@ import { log } from "../log/logstore";
 import BatchPanel from "../batch/BatchPanel";
 import SelectionV2Panel from "../selectionv2/SelectionV2Panel";
 import SvgPanel from "../svg/SvgPanel";
+import { autoUploadIsOn } from "../stockupload/autostore";
 import StockUploadPanel from "../stockupload/StockUploadPanel";
 import UploadPanel from "../upload/UploadPanel";
 import SvgBuilderPanel from "../svgBuilder/SvgBuilderPanel";
@@ -150,8 +151,9 @@ function SvgBuilderWorkspace({ active }: { active: boolean }) {
   return <div className="builder-shell px-4 py-3" data-testid="builder-shell" hidden={!active}><SvgBuilderPanel active={active} /></div>;
 }
 
+/** Lazy too — but from the start while ⏱ Auto upload is on: it must go on after a reload on any tab. */
 function StockUploadWorkspace({ active }: { active: boolean }) {
-  const [visited, setVisited] = useState(active);
+  const [visited, setVisited] = useState(() => active || autoUploadIsOn());
   useEffect(() => { if (active) setVisited(true); }, [active]);
   if (!active && !visited) return null;
   return <div className="up-shell px-4 py-3" data-testid="stock-upload-shell" hidden={!active}><StockUploadPanel active={active} /></div>;

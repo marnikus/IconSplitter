@@ -25,6 +25,12 @@ const page = Number(new URLSearchParams(location.search).get("page") ?? 1);
 await fakeDeclined(window, { flags: await ask("flags", null), declined: (n) => ask("declined", n), reason: (id) => ask("reason", id) }).open(page);
 </script>`;
 
+const REVIEW = `<!doctype html><meta charset="utf-8"><title>In review</title><body></body><script type="module">
+import { fakeDeclined } from "/fakedeclined.mjs";
+const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
+await fakeDeclined(window, { flags: await ask("flags", null), review: (n) => ask("review", n) }).open(Number(new URLSearchParams(location.search).get("page") ?? 1), "uploads/review");
+</script>`;
+
 /** Every call of the page; a page without both sign-in cookies gets no files. */
 function answer(site: FakeState, url: string, body: any, cookie: string): unknown {
   if (url === "/api/flags") return site.flags;
@@ -33,6 +39,7 @@ function answer(site: FakeState, url: string, body: any, cookie: string): unknow
   if (url === "/api/load") return site.flags.cookieSignIn && !signedIn ? { signedOut: true } : site.load(body);
   if (url === "/api/declined") return site.declined(body);
   if (url === "/api/reason") return site.reason(body);
+  if (url === "/api/review") return site.review(body);
   return url === "/api/save" ? site.save(body) : site.submit(body);
 }
 
@@ -49,7 +56,7 @@ export async function serveFakeAdobe(site: FakeState): Promise<{ origin: string;
     const send = (type: string, data: string | Buffer) => { res.writeHead(200, { "content-type": type }); res.end(data); };
     const script = scripts.get(url);
     if (script !== undefined) return send("text/javascript", script);
-    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", url.endsWith("/uploads/rejected") ? DECLINED : HTML);
+    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", url.endsWith("/uploads/rejected") ? DECLINED : url.endsWith("/uploads/review") ? REVIEW : HTML);
     void bodyOf(req).then((body) => {
       send("application/json", JSON.stringify(answer(site, url, body, req.headers.cookie ?? "")));
     });
