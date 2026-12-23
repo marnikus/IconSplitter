@@ -465,6 +465,7 @@ describe("Upload (stockUpload) tab UI", () => {
     await act(async () => { thumb.dispatchEvent(new MouseEvent("mouseover", { bubbles: true })); });
     const hover = q("stock-history-hover-preview-run-eps-0");
     expect(hover).not.toBeNull();
+    expect(hover?.classList.contains("is-large")).toBe(true); // the whole picture, not another small one (2026-12-23)
     const hoverImage = hover?.querySelector("img");
     expect(hoverImage?.getAttribute("src")).toBe("blob:history-hover-preview");
     expect(hoverImage?.style.width).toBe("auto");
@@ -476,6 +477,22 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(largeImage?.getAttribute("src")).toBe("blob:history-hover-preview");
     expect(largeImage?.style.width).toBe("auto");
     expect(largeImage?.style.height).toBe("auto");
+  });
+
+  it("reads the pictures of a long run only for the rows near the visible ones", async () => {
+    const ws = makeWorkspace();
+    stored.set("__stock_upload__", { source: ws });
+    const files = Array.from({ length: 60 }, () => ({ itemId: "item-star", fileName: "star_icon.svg", format: "svg" as const, relPath: "icons_a/export/star_icon.svg", fullPath: null }));
+    appendStockUploadBatch({ id: "run-long", stockId: "shutterstock", stockName: "Shutterstock", uploadedAt: "2026-12-23T10:00:00.000Z", uploadedCount: 60, failedCount: 0, cancelled: false, rootPath: "", files });
+    vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:row");
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-star") !== null, "stock row loaded");
+    await clickEl(q("stock-upload-history-open")!);
+    await clickEl(q("stock-upload-history-batch-run-long")!);
+    await waitUntil(() => q("stock-history-thumb-run-long-19")?.querySelector("img") != null, "the first rows have their picture");
+    expect(q("stock-history-file-run-long-59")).not.toBeNull();
+    expect(q("stock-history-thumb-run-long-20")).toBeNull();
   });
 
   it("Ctrl-click removes an applied site badge from all checked Stock Upload rows", async () => {
