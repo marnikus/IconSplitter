@@ -30,6 +30,9 @@ added soon, turn on of the feature in upload section. Full automation."
 - **Never twice after a reload**: `uploading` is stored before the first file goes. A page
   closed meanwhile does not repeat the upload; what arrived is submitted. Overdue steps
   wait one minute after a reload, so there is time to turn it off.
+- **While it is on, its line is pinned on top of the app, on every tab** (user, 2026-12-23), above
+  the bars of runs; Settings opens over the tab that is shown. Off, the line stands in the Upload
+  tab. Turned off by itself, it stays on top with the reason until ✕.
 - **One window works**: of several open app windows the one that holds the browser lock
   `iconSplitter.autoUpload`; all show the same clock and can turn it off.
 - **A few lost files hold nothing back** (user, 2026-12-23): files that could not be uploaded, or
@@ -52,7 +55,7 @@ added soon, turn on of the feature in upload section. Full automation."
 - `automodel.ts` (settings, state, what comes next; pure) · `autostore.ts` (kept in the
   browser, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
   forecast) · `useAutoUpload.ts` (every second, the lock) · `autowords.ts` ·
-  `StockAutoStrip` (the line in the tab) · `StockAutoDialog` (the window).
+  `StockAutoStrip` (the line) · `StockAutoDialog` (the window).
 - `ui/Workbench.tsx` mounts the Upload tab at the start while it is on, whatever tab is shown.
 - Helper: `POST /adobe-web/counts` → `counts.mjs` opens both tabs and presses nothing. It is a
   run like the others (`job: "counts"`), one at a time; `adoberun.ts` runs it quietly.
@@ -73,4 +76,4 @@ added soon, turn on of the feature in upload section. Full automation."
 
 `adobeweb_counts`, `adobeweb_e2e` (the look, in a real browser), `stockupload_auto` (what
 follows what, storage, words), `stockupload_auto_ui` (window, line, the circle, failures,
-reload), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).
+reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).

@@ -2,9 +2,9 @@
 
 Behavior: [Auto upload](../sor/stock-upload-auto.md) · [Adobe submit selectors](stock-upload-adobe-web.md) · [Upload selectors](stock-upload.md).
 
-## The line (Upload tab, above the bulk bar)
+## The line (on: pinned in `stock-auto-mount`, above the tab buttons, on every tab; off: Upload tab, above the bulk bar)
 - `stock-auto` (`.is-on` while on), `stock-auto-state` — On / Off; `stock-auto-line` — what comes next and what it adds; `stock-auto-clock` — the time to it; `stock-auto-last` (`.is-error`) — what happened last.
-- `stock-auto-open` — Turn on… / Settings; `stock-auto-now` — does the next step now; `stock-auto-stop` — turns it off.
+- `stock-auto-open` — Turn on… / Settings; `stock-auto-now` — does the next step now; `stock-auto-stop` — turns it off; `stock-auto-hide` — closes the pinned line after it turned itself off.
 
 ## The window
 - `stock-auto-backdrop`, `stock-auto-dialog`, `stock-auto-close`.

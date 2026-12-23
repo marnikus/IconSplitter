@@ -1,8 +1,11 @@
 // StockAutoDialog.tsx — the window of ⏱ Auto upload (2026-12-23, docs/current/sor/
 // stock-upload-auto.md): when to look, when to upload what, when to submit, and what
 // would go now. It IS the confirmation (RULE 20) for every upload and submit that
-// follows, so it shows the answers and Adobe's statements too.
+// follows, so it shows the answers and Adobe's statements too. It lies on the page
+// itself: its line is on top of every tab, so it opens over whatever tab is shown.
 import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { setAppState } from "../state/appstore";
 import { AdobeAnswers, AdobeTerms, useAdobeAnswers } from "./StockAdobeAnswers";
 import { MAX_BELOW, MAX_TIMES, parseHours, parseWhole, turnedOn, withSettings, type AutoSettings } from "./automodel";
 import { adobeFactories, useAutoForecast } from "./autoplan";
@@ -77,8 +80,9 @@ function Forecast({ g, w }: { g: StockUploadApi; w: AutoWindow }) {
 export default function StockAutoDialog({ g }: { g: StockUploadApi }) {
   const w = useAutoWindow(g);
   const answers = useAdobeAnswers();
-  return (
-    <div className="svg-backdrop" data-testid="stock-auto-backdrop" onClick={g.closeDialog}>
+  const factories = () => { setAppState({ tab: "stockUpload" }); g.openFactories(); }; // that window belongs to the Upload tab
+  return createPortal(
+    <div className="svg-backdrop stock-adobe-result-layer" data-testid="stock-auto-backdrop" onClick={g.closeDialog}>
       <section className="svg-modal wide" role="dialog" aria-modal="true" aria-labelledby="stock-auto-title" data-testid="stock-auto-dialog"
         onClick={(e) => e.stopPropagation()} onKeyDown={(e) => { if (e.key === "Escape") g.closeDialog(); }}>
         <header className="svg-modal-head">
@@ -94,10 +98,9 @@ export default function StockAutoDialog({ g }: { g: StockUploadApi }) {
         </div>
         <footer className="svg-modal-foot stock-adobe-foot">
           {w.why !== null && <span className="svg-note" data-testid="stock-auto-why">{w.why}</span>}
-          <button type="button" className="svg-btn" data-testid="stock-auto-factories" onClick={g.openFactories}>🏭 Factory…</button>
+          <button type="button" className="svg-btn" data-testid="stock-auto-factories" onClick={factories}>🏭 Factory…</button>
           <button type="button" className="svg-btn primary" data-testid="stock-auto-start" disabled={w.why !== null} onClick={w.start}>{w.on ? "Save" : "▶ Turn on"}</button>
         </footer>
       </section>
-    </div>
-  );
+    </div>, document.body);
 }

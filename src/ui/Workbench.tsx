@@ -54,14 +54,7 @@ function Shell() {
   useScrollMemory(mainRef, tab);
   return (
     <div className="app-shell bg-slate-950 text-slate-100" data-testid="app-shell" onPointerDownCapture={armCompletionSound} onKeyDownCapture={armCompletionSound}>
-      <div className="progress-mounts flex flex-col gap-1">
-        <ActivityBars />
-        <div id="svg-progress-mount" data-testid="svg-progress-mount"></div>
-        <div id="batch-progress-mount" data-testid="batch-progress-mount"></div>
-        <div id="upload-progress-mount" data-testid="upload-progress-mount"></div>
-        <div id="stock-upload-progress-mount" data-testid="stock-upload-progress-mount"></div>
-        <div id="builder-progress-mount" data-testid="builder-progress-mount"></div>
-      </div>
+      <TopBars />
       <Nav tab={tab} />
       <main ref={mainRef} className="app-main" data-testid="app-main">
         <Panels tab={tab} />
@@ -71,6 +64,21 @@ function Shell() {
       <RebuildToast notice={rebuild.notice} onDismiss={rebuild.dismiss} onAction={rebuild.reloadNow} />
       {/* Fixed float — kept after the layout rows so main and the dock stay adjacent (I-27). */}
       <ScrollTopButton target={mainRef} />
+    </div>
+  );
+}
+
+/** Always in view, above the tab buttons: ⏱ Auto upload while it is on, then the bars of what runs. */
+function TopBars() {
+  return (
+    <div className="progress-mounts flex flex-col gap-1">
+      <div id="stock-auto-mount" data-testid="stock-auto-mount"></div>
+      <ActivityBars />
+      <div id="svg-progress-mount" data-testid="svg-progress-mount"></div>
+      <div id="batch-progress-mount" data-testid="batch-progress-mount"></div>
+      <div id="upload-progress-mount" data-testid="upload-progress-mount"></div>
+      <div id="stock-upload-progress-mount" data-testid="stock-upload-progress-mount"></div>
+      <div id="builder-progress-mount" data-testid="builder-progress-mount"></div>
     </div>
   );
 }
