@@ -48,9 +48,10 @@ function CardActions({ g, api, factory, plan, blocked }: Omit<CardProps, "pool">
         title="Uploads what is shown below now — no second question. Cancel is in the progress bar."
         onClick={() => { if (plan !== null) g.runFactory(factory, plan); }}>▶ Run</button>
       <button type="button" className="svg-btn tiny" data-testid={`stock-factory-edit-${id}`} disabled={plan === null} onClick={() => api.edit(factory)}>✎ Edit</button>
+      <button type="button" className="svg-btn tiny" data-testid={`stock-factory-duplicate-${id}`} title="The same lines once more for this stock, under a new name" disabled={plan === null} onClick={() => api.duplicate(factory)}>⧉ Duplicate</button>
       <select className="svg-input stock-factory-copy" data-testid={`stock-factory-copy-${id}`} aria-label={`Copy “${factory.name}” to a stock`} value=""
         onChange={(e) => { if (e.target.value !== "") api.copyTo(factory, e.target.value); }}>
-        <option value="">⧉ Copy to…</option>
+        <option value="">→ Copy to…</option>
         {g.presetState.presets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
       <button type="button" className="svg-btn tiny" data-testid={`stock-factory-remove-${id}`} title="Removes this factory (Undo brings it back)" onClick={() => api.remove(factory)}>🗑 Remove</button>

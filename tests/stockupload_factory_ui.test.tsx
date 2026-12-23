@@ -41,6 +41,28 @@ async function type(id: string, value: string): Promise<void> {
 }
 const saved = (stock = "adobe-stock") => factoriesOf(getStockFactories(), stock);
 
+/** The lines laid out 100 px high, one under another; returns their list. */
+function layRows(): Element {
+  const list = q("factory-line-0")!.parentElement!;
+  [...list.children].forEach((row, k) => { row.getBoundingClientRect = () => ({ top: k * 100, height: 100 }) as DOMRect; });
+  return list;
+}
+/** One drag event at height `y`; true = it was taken (a dragover that is not = the browser refuses the drop). */
+async function fire(el: Element, name: string, y = 0): Promise<boolean> {
+  const e = Object.assign(new MouseEvent(name, { bubbles: true, cancelable: true, clientY: y }), { dataTransfer: { setData: () => undefined, setDragImage: () => undefined } });
+  await act(async () => { el.dispatchEvent(e); });
+  return e.defaultPrevented;
+}
+/** Drags line `from` by its handle to height `y`. */
+async function drag(from: number, y: number, end: "drop" | "leave" = "drop"): Promise<void> {
+  const list = layRows(), handle = q(`factory-line-${from}-drag`)!;
+  await fire(handle, "dragstart", y);
+  expect(await fire(list.children[0], "dragover", y)).toBe(true);
+  if (end === "drop") await fire(list.children[0], "drop", y);
+  await fire(handle, "dragend", y);
+}
+const counts = () => [...host.querySelectorAll<HTMLInputElement>('[data-testid^="factory-line-"][data-testid$="-count"]')].map((el) => el.value);
+
 const ITEMS = [...packages("line", 30), ...packages("wiggle", 20, { style: "colored_wiggle" }), ...packages("sheet", 12, { sheet: true }), ...packages("raw", 4, { renamed: false })];
 const runFactory = vi.fn<(f: UploadFactory, p: FactoryPlan) => void>();
 const closeDialog = vi.fn();
@@ -162,6 +184,74 @@ describe("🏭 Factory", () => {
     await type("stock-factory-name", "Not wanted");
     await click("stock-factory-back");
     expect(saved()[0].name).toBe("Short");
+  });
+
+  it("a line is dragged by its handle to another place; the arrows still move it", async () => {
+    await show();
+    await buildDaily();
+    expect(counts()).toEqual(["15", "10", "40"]);
+    await drag(2, 20); // above the middle of the first line
+    expect(counts()).toEqual(["40", "15", "10"]);
+    await drag(0, 170); // below the middle of the second
+    expect(counts()).toEqual(["15", "40", "10"]);
+    await drag(0, 299); // the very end
+    expect(counts()).toEqual(["40", "10", "15"]);
+    await drag(1, 140); // its own place
+    await drag(1, 20, "leave"); // let go outside, or Escape
+    expect(counts()).toEqual(["40", "10", "15"]);
+    expect(host.querySelector(".is-dragged, .is-drop-before, .is-drop-after")).toBeNull();
+    await click("factory-line-2-up");
+    expect(counts()).toEqual(["40", "15", "10"]);
+    await click("stock-factory-save");
+    expect(saved()[0].lines.map((l) => l.count)).toEqual([40, 15, 10]);
+  });
+
+  it("shows where the dragged line will land", async () => {
+    await show();
+    await buildDaily();
+    const list = layRows();
+    expect(await fire(list, "dragover", 10)).toBe(false); // a file or text from elsewhere is not taken
+    await fire(q("factory-line-0-drag")!, "dragstart", 10);
+    await fire(list, "dragover", 210);
+    expect(q("factory-line-0")!.classList.contains("is-dragged")).toBe(true);
+    expect(q("factory-line-2")!.classList.contains("is-drop-before")).toBe(true);
+    await fire(list, "dragover", 290);
+    expect(q("factory-line-2")!.classList.contains("is-drop-after")).toBe(true);
+    await fire(list, "dragover", 120); // where it already is
+    expect(host.querySelector(".is-drop-before, .is-drop-after")).toBeNull();
+  });
+
+  it("⧉ puts the same line once more below it, and the two are changed separately", async () => {
+    await show();
+    await buildDaily();
+    await click("factory-line-1-duplicate");
+    expect(counts()).toEqual(["15", "10", "10", "40"]);
+    await type("factory-line-2-count", "3");
+    await click("stock-factory-save");
+    const { lines } = saved()[0];
+    expect(lines.map((l) => [l.count, l.filter.style])).toEqual([[15, "base"], [10, "colored_wiggle"], [3, "colored_wiggle"], [40, "all"]]);
+    expect(new Set(lines.map((l) => l.id)).size).toBe(4);
+  });
+
+  it("⧉ Duplicate opens a copy whose new name only has to be typed; it is kept when it is saved", async () => {
+    await show();
+    await buildDaily();
+    await click("stock-factory-save");
+    const first = saved()[0];
+    await click(`stock-factory-duplicate-${first.id}`);
+    const name = q("stock-factory-name") as HTMLInputElement;
+    expect(name.value).toBe("Adobe daily 2");
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([0, name.value.length]);
+    expect(text("stock-factory-note")).toMatch(/Copy of “Adobe daily”.*name.*Save/);
+    await click("stock-factory-back");
+    expect(saved()).toEqual([first]);
+    await click(`stock-factory-duplicate-${first.id}`);
+    await type("stock-factory-name", "Adobe evening");
+    await type("factory-line-0-count", "5");
+    await click("stock-factory-save");
+    expect(saved().map((f) => [f.name, f.lines.map((l) => l.count)])).toEqual([["Adobe daily", [15, 10, 40]], ["Adobe evening", [5, 10, 40]]]);
+    expect(saved()[0]).toEqual(first);
   });
 
   it("refuses to save what cannot run, and says why", async () => {

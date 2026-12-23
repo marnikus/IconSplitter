@@ -1,15 +1,17 @@
 // StockFactoryEditor.tsx — the lines of one upload factory while it is made or
 // changed: the same filters as the list's Find & filter bar, and how many icons
 // to draw at random. Every change shows at once what each line could send now.
+// Lines are dragged by their handle (factorylinedrag.ts) or moved with ↑ ↓.
 
-import { useMemo, type MouseEvent } from "react";
+import { useEffect, useMemo, useRef, type MouseEvent } from "react";
 import type { Multi } from "../lib/multifilter";
 import { STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
 import DraftNumberInput from "../ui/DraftNumberInput";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
 import { planFactory, type LinePlan, type StockPool } from "./factorydraw";
-import { FACTORY_NAME_MAX, newFactoryLine, parseLineCount, type FactoryLine, type UploadFactory } from "./factorymodel";
+import { movedLine, useLineDrag, type LineDrag } from "./factorylinedrag";
+import { FACTORY_NAME_MAX, newFactoryLine, parseLineCount, withLineTwice, type FactoryLine, type UploadFactory } from "./factorymodel";
 import { STOCK_FORMAT_OPTIONS, type StockListFilter } from "./rowlist";
 import { LineReady } from "./StockFactoryCard";
 import type { FactoriesApi } from "./StockFactoryDialog";
@@ -21,12 +23,6 @@ type LinesChange = (lines: FactoryLine[]) => void;
 function showWholeMenu(e: MouseEvent<HTMLElement>): void {
   const menu = (e.target as HTMLElement).closest(".multi-select")?.querySelector(".multi-select-menu");
   if (menu) requestAnimationFrame(() => menu.scrollIntoView({ block: "nearest" }));
-}
-
-function moved(lines: readonly FactoryLine[], from: number, to: number): FactoryLine[] {
-  const next = [...lines];
-  next.splice(to, 0, ...next.splice(from, 1));
-  return next;
 }
 
 /** The filters of one line: the list's own, except that "not on this stock yet" is always on. */
@@ -48,21 +44,25 @@ function LineFilters({ g, k, line, onFilter }: { g: StockUploadApi; k: number; l
 function LineOrder({ k, lines, onLines }: { k: number; lines: readonly FactoryLine[]; onLines: LinesChange }) {
   return (
     <span className="stock-factory-order">
-      <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-up`} aria-label={`Move line ${k + 1} up`} disabled={k === 0} onClick={() => onLines(moved(lines, k, k - 1))}>↑</button>
-      <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-down`} aria-label={`Move line ${k + 1} down`} disabled={k === lines.length - 1} onClick={() => onLines(moved(lines, k, k + 1))}>↓</button>
+      <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-up`} aria-label={`Move line ${k + 1} up`} disabled={k === 0} onClick={() => onLines(movedLine(lines, k, k - 1))}>↑</button>
+      <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-down`} aria-label={`Move line ${k + 1} down`} disabled={k === lines.length - 1} onClick={() => onLines(movedLine(lines, k, k + 1))}>↓</button>
+      <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-duplicate`} aria-label={`Duplicate line ${k + 1}`} title="Duplicate this line" onClick={() => onLines(withLineTwice(lines, k))}>⧉</button>
       <button type="button" className="svg-btn tiny" data-testid={`factory-line-${k}-remove`} aria-label={`Remove line ${k + 1}`} onClick={() => onLines(lines.filter((_l, i) => i !== k))}>✕</button>
     </span>
   );
 }
 
-interface LineEditorProps { g: StockUploadApi; k: number; lines: readonly FactoryLine[]; preview: LinePlan; onLines: LinesChange }
+interface LineEditorProps { g: StockUploadApi; k: number; lines: readonly FactoryLine[]; preview: LinePlan; drag: LineDrag; onLines: LinesChange }
 
-function LineEditor({ g, k, lines, preview, onLines }: LineEditorProps) {
+function LineEditor({ g, k, lines, preview, drag, onLines }: LineEditorProps) {
   const line = lines[k];
   const change = (patch: Partial<FactoryLine>) => onLines(lines.map((l, i) => (i === k ? { ...l, ...patch } : l)));
   return (
-    <li className="stock-factory-edit-line" data-testid={`factory-line-${k}`}>
-      <div className="stock-factory-edit-head"><strong>Line {k + 1}</strong><LineReady line={preview} testid={`factory-line-${k}-ready`} /><LineOrder k={k} lines={lines} onLines={onLines} /></div>
+    <li className={`stock-factory-edit-line${drag.classOf(k)}`} data-testid={`factory-line-${k}`}>
+      <div className="stock-factory-edit-head">
+        <span className="stock-factory-grip" data-testid={`factory-line-${k}-drag`} title="Drag this line to another place" aria-hidden="true" {...drag.handle(k)}>⠿ <strong>Line {k + 1}</strong></span>
+        <LineReady line={preview} testid={`factory-line-${k}-ready`} /><LineOrder k={k} lines={lines} onLines={onLines} />
+      </div>
       <div className="stock-factory-edit-grid">
         <LineFilters g={g} k={k} line={line} onFilter={(patch) => change({ filter: { ...line.filter, ...patch } })} />
         <label className="svg-field"><span className="svg-label">Random icons</span>
@@ -86,18 +86,27 @@ function EditorFoot({ g, api, lines, onLines }: { g: StockUploadApi; api: Factor
   );
 }
 
+/** A factory that is not saved yet is named first; a copy's suggested name is marked, so typing replaces it. */
+function useNameFirst(unsaved: boolean) {
+  const name = useRef<HTMLInputElement>(null);
+  useEffect(() => { if (unsaved) { name.current?.focus(); name.current?.select(); } }, [unsaved]);
+  return name;
+}
+
 export default function StockFactoryEditor({ g, api, draft, pool }: { g: StockUploadApi; api: FactoriesApi; draft: UploadFactory; pool: StockPool }) {
   const { lines } = draft;
   const plan = useMemo(() => planFactory({ lines }, pool), [lines, pool]);
   const onLines: LinesChange = (next) => api.setDraft({ ...draft, lines: next });
+  const drag = useLineDrag(lines, onLines);
+  const name = useNameFirst(!api.state.factories.some((f) => f.id === draft.id));
   return (
     <div data-testid="stock-factory-editor">
       <label className="svg-field"><span className="svg-label">Name</span>
-        <input className="svg-input" data-testid="stock-factory-name" value={draft.name} maxLength={FACTORY_NAME_MAX} placeholder={`e.g. ${pool.stock.name} daily`}
+        <input ref={name} className="svg-input" data-testid="stock-factory-name" value={draft.name} maxLength={FACTORY_NAME_MAX} placeholder={`e.g. ${pool.stock.name} daily`}
           onChange={(e) => api.setDraft({ ...draft, name: e.target.value })} /></label>
       <p className="svg-note" data-testid="stock-factory-rule">✓ Every line takes only icons that are <b>not on {pool.stock.name} yet</b>. Lines run from top to bottom; no icon is sent twice.</p>
-      <ol className="stock-factory-edit-lines" onClick={showWholeMenu}>
-        {lines.map((line, k) => <LineEditor key={line.id} g={g} k={k} lines={lines} preview={plan.lines[k]} onLines={onLines} />)}
+      <ol className="stock-factory-edit-lines" onClick={showWholeMenu} {...drag.list}>
+        {lines.map((line, k) => <LineEditor key={line.id} g={g} k={k} lines={lines} preview={plan.lines[k]} drag={drag} onLines={onLines} />)}
       </ol>
       <EditorFoot g={g} api={api} lines={lines} onLines={onLines} />
     </div>

@@ -1801,6 +1801,14 @@
 .stock-factory-edit-lines { margin: 10px 0; }
 .stock-factory-edit-head { display: flex; align-items: center; gap: 12px; margin-bottom: 8px; font-size: 12px; }
 .stock-factory-edit-head .stock-factory-order { margin-left: auto; }
+.stock-factory-grip { cursor: grab; user-select: none; padding: 4px 6px 4px 0; color: var(--v2-muted); }
+.stock-factory-grip strong { color: var(--v2-text); }
+.stock-factory-grip:active { cursor: grabbing; }
+.stock-factory-edit-line { position: relative; }
+.stock-factory-edit-line.is-dragged { opacity: .45; }
+.stock-factory-edit-line.is-drop-before::before, .stock-factory-edit-line.is-drop-after::after { content: ""; position: absolute; left: 0; right: 0; height: 3px; border-radius: 2px; background: var(--v2-green); }
+.stock-factory-edit-line.is-drop-before::before { top: -8px; }
+.stock-factory-edit-line.is-drop-after::after { bottom: -8px; }
 .stock-factory-edit-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)) 110px; gap: 8px; }
 .stock-factory-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stock-factory-gap { flex: 1; }

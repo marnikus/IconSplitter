@@ -10,9 +10,9 @@ Behavior: [Upload factory](../sor/stock-upload-factory.md) · Main Upload contro
 
 ## One factory
 - `stock-factory-<id>` — its card; `stock-factory-run-<id>` — **▶ Run**; `stock-factory-sum-<id>` — what ▶ Run sends; `stock-factory-why-<id>` — why it cannot run now.
-- `stock-factory-edit-<id>`, `stock-factory-copy-<id>` (select: the stock to copy to), `stock-factory-remove-<id>`.
+- `stock-factory-edit-<id>`, `stock-factory-duplicate-<id>` — opens a copy in the editor, `stock-factory-copy-<id>` (select: the stock to copy to), `stock-factory-remove-<id>`.
 
 ## Editor
 - `stock-factory-editor`, `stock-factory-name`, `stock-factory-rule` (the built-in "not on this stock yet"), `stock-factory-add-line`, `stock-factory-add-current` (a line from the list's Find & filter), `stock-factory-back`, `stock-factory-save`.
-- `factory-line-<n>` (from 0), `factory-line-<n>-ready` (live preview), `factory-line-<n>-up`, `-down`, `-remove`.
+- `factory-line-<n>` (from 0), `factory-line-<n>-ready` (live preview), `factory-line-<n>-drag` (the handle), `-up`, `-down`, `-duplicate`, `-remove`. While one is dragged: `.is-dragged` on it, `.is-drop-before` / `.is-drop-after` where it lands.
 - `factory-line-<n>-kind`, `-style`, `-badge`, `-format` — `MultiSelect` controls with the shared `-menu`, `-opt-<value>`, `-invert` parts; `factory-line-<n>-search`, `factory-line-<n>-count`.

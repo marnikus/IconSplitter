@@ -99,8 +99,14 @@ export function draftProblem(draft: UploadFactory, state: FactoryState): string 
   if (draft.name.trim() === "") return "Give the factory a name.";
   if (nameTaken(state, draft, draft.name)) return `This stock already has a factory named “${draft.name.trim()}”.`;
   if (draft.lines.length === 0) return "Add at least one line.";
+  if (draft.lines.length > MAX_LINES) return `A factory holds at most ${MAX_LINES} lines.`;
   const bad = draft.lines.findIndex((l) => parseLineCount(l.count) === 0);
   return bad === -1 ? null : `Line ${bad + 1}: say how many icons to draw (1 or more).`;
+}
+
+/** Line `k` once more, right below it. */
+export function withLineTwice(lines: readonly FactoryLine[], k: number): FactoryLine[] {
+  return [...lines.slice(0, k + 1), newFactoryLine(lines[k].filter, lines[k].count), ...lines.slice(k + 1)];
 }
 
 /** The same lines for a stock: under the same name, or — when that stock has it — "name 2", "name 3", … */

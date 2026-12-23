@@ -152,6 +152,9 @@ describe("a saved factory", () => {
     expect(draftProblem({ ...base, name: "A", lines: [] }, state)).toMatch(/line/);
     expect(draftProblem({ ...base, name: "A", lines: [line(0)] }, state)).toMatch(/Line 1.*how many/);
     expect(draftProblem(DAILY, state)).toBeNull(); // saving itself again
+    const lines = (n: number) => Array.from({ length: n }, () => newFactoryLine());
+    expect(draftProblem({ ...base, name: "A", lines: lines(50) }, state)).toBeNull();
+    expect(draftProblem({ ...base, name: "A", lines: lines(51) }, state)).toMatch(/50 lines/); // the rest would be lost on the next read
   });
 
   it("a copy for another stock keeps the lines and the name; on the same stock it gets a free name", () => {

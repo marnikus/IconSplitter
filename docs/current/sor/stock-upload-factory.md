@@ -44,6 +44,12 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
   of every line until it is closed.
 - **[Auto upload](stock-upload-auto.md)** starts the same run by itself (`quiet`: an open
   window stays open) and is told how it ended (`FactoryEnd`).
+- **Changing one** (2026-12-23): a line is dragged by its handle (`factorylinedrag.ts`; only
+  the handle, so text in the fields stays selectable) or moved with ↑ ↓; ⧉ puts the same line
+  once more below it. At most 50 lines; more is refused on Save, not lost on the next read.
+- **⧉ Duplicate** opens a copy for the same stock in the editor, its suggested name marked so
+  the new one is just typed. Save keeps it, Back drops it. **Copy to…** copies to another
+  stock at once.
 - **Limit** does not apply; **Random batches** works inside each line. The run
   path is shared with ⇪ Upload (`uploadops.ts`, moved out of `panelops.ts`).
 

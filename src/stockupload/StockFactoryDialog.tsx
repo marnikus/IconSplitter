@@ -43,6 +43,14 @@ function useDatabaseCopy(state: FactoryState): { text: string; err: boolean } | 
 
 const stockName = (g: StockUploadApi, id: string): string => g.presetState.presets.find((p) => p.id === id)?.name ?? id;
 
+/** A copy for the same stock is opened to be named; one for another stock is kept at once. */
+function copyActions({ state, open, keepAt }: { state: FactoryState; open: (copy: UploadFactory, text: string) => void; keepAt: (copy: UploadFactory) => void }) {
+  return {
+    duplicate: (factory: UploadFactory) => open(copyFactory(factory, factory.stockId, state), `Copy of “${factory.name}” — give it its own name and press Save.`),
+    copyTo: (factory: UploadFactory, to: string) => keepAt(copyFactory(factory, to, state)),
+  };
+}
+
 /** The window's state and what its buttons do. */
 function useFactories(g: StockUploadApi) {
   const state = useSyncExternalStore(subscribeStockFactories, getStockFactories);
@@ -65,11 +73,11 @@ function useFactories(g: StockUploadApi) {
       keep(draft, `Saved “${draft.name.trim()}” for ${stockName(g, draft.stockId)}.`);
       setDraft(null);
     },
-    copyTo: (factory: UploadFactory, to: string) => {
-      const copy = copyFactory(factory, to, state);
-      keep(copy, `Copied to ${stockName(g, to)} as “${copy.name}”.`);
-      setStockId(to);
-    },
+    ...copyActions({
+      state,
+      open: (copy, text) => { setDraft(copy); setNote({ text, err: false }); },
+      keepAt: (copy) => { keep(copy, `Copied to ${stockName(g, copy.stockId)} as “${copy.name}”.`); setStockId(copy.stockId); },
+    }),
     remove: (factory: UploadFactory) => { removeUploadFactory(factory, hist); setNote({ text: `Removed “${factory.name}”.`, err: false, undo: true }); },
     undo: () => { hist.undo(); setNote(null); },
   };
