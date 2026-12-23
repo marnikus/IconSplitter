@@ -6,17 +6,19 @@ User: "let try the factory upload first, then will create a submission part and 
 automation." This page is the submission part; automation is not built. It works the page in
 one of two ways, chosen in the window and kept: by the page's code, or by [vision](#vision).
 
+User, 2026-12-23, once the uploads worked: "now only is need open my profile and then on page …
+only select all them than select the category objects than press submit." That is the run.
+
 FTPS puts files into Shutterstock's tab **Not submitted**. They wait there as "Needs
-attention": on the user's page Shutterstock had read neither title nor keywords from our EPS
-(they are in the file as XMP only). On a later screenshot of theirs both were there and only the
-category was missing. So the run types in what is missing from the app's list, then submits.
+attention": their title and keywords are read from the file, the category is missing.
 
 ## The run
 
 | Step | What is done | Proof before the next step |
 |---|---|---|
 | browser, sign-in | as for Adobe: visible window, one Chrome profile for every stock, **the user signs in by hand** (30 min) | tab Not submitted is shown, page language English |
-| fill in | each file that needs attention, alone: title (its field "Description"), keywords up to 50, category, Illustration, Commercial, Save | the form names exactly this file; values read back from it; "Needs attention" is gone, if need be after a fresh load |
+| all files | every file of the page that needs attention is ticked; the category is chosen once for all; Save once | exactly these are ticked; the form shows the category; "Needs attention" is gone, if need be after a fresh load |
+| texts | only a file that still needs attention, alone: title (its field "Description"), keywords up to 50, from the list open in the app; Save | the form names exactly this file; values read back from it; "Needs attention" is gone |
 | choose | all complete files of the page | exactly these are ticked; Submit is on and says their number |
 | Submit | pressed once per page | — |
 | question | a pop-up the robot does not know: **the user answers it** (30 min) | pop-up is gone |
@@ -29,15 +31,17 @@ Then from the first page again, until nothing in the tab can go.
 - **The window is the confirmation** ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)): nothing
   is opened or sent before ▶ Start. The password is never asked for, stored or typed; the
   FTPS sign-in is not used.
-- **Only what is missing is filled in.** A description of five words, seven keywords (ours
-  are added below that), a category or a setting that is there stays as it is.
-- **Only files the open list knows are touched**: by name, without the number of Random
-  batches, with accepted metadata. A name two icons share with different texts is left out.
-  Every other file stays, named with the reason. No filter on how an icon was made: the user
-  picks the folder (user, 2026-12-23).
+- **No folder has to be open**, and every file waiting in the tab is meant, wherever it came
+  from (user: "select all them"). No filter on how an icon was made: the user picks what they
+  upload.
+- **Only what is missing is filled in.** A file that is complete is sent as it is, with its own
+  category. A description of five words, or seven keywords, stays (ours are added below that).
+- **Texts come only from an open list**, by file name, without the number of Random batches,
+  with accepted metadata. A name two icons share with different texts gives none. A file that
+  stays incomplete is left in the tab and named with what to do.
 - The text is the title; with the description behind it when the stock's "title +
   description" is on, or the title has under five words. Cut at 1024 letters, between words.
-- **Test run** (checkbox, never remembered): the first page is really filled in and saved;
+- **Test run** (checkbox, never remembered): the first page really gets its category, saved;
   Submit is read, not pressed.
 - **It stops** when the page is not as expected: three files in a row that could not be
   filled in before any could, a category the page does not offer (it names those it does),
@@ -51,7 +55,7 @@ Then from the first page again, until nothing in the tab can go.
 
 User, 2026-12-23: "add option … using only vision and mouse clicking. Do same steps but by
 recognition process of opened web page." The rounds, checks and stops above are the same
-(`flow`, `fill`, `send`, `look`); only the page behind them is another one (`sight`).
+(`flow`, `bulk`, `fill`, `send`, `look`); only the page behind them is another one (`sight`).
 
 - **Seeing**: pictures of the robot's own window, in tiles at double size; the texts by the
   recognizer that is part of Windows 10/11 (English), the colours from the pixels. On this
@@ -59,8 +63,10 @@ recognition process of opened web page." The rounds, checks and stops above are 
   for the address and the size of the page. **No picture is taken of the sign-in page.**
 - **Doing**: a mouse and a keyboard of that window. The user's own stay free; other windows
   may cover it; minimized it has no picture, so it is opened again.
+- All files are chosen with a click on the first and Shift on the last, as the page's own tip
+  says; what that misses, one by one with Ctrl, else by the tick box.
 - **The full name comes from a click on the picture** (user: "to see full name … click on the
-  image first"): a card shows it cut. Look-alike letters (O 0, l 1) and lost signs are allowed
+  image first"), only when a file needs texts: a card shows it cut. Look-alike letters (O 0, l 1) and lost signs are allowed
   for, nothing else: `cone_03` is not `cone_01`. A name it does not know is looked at twice.
 - **Every file must be recognized** before anything is done, else a missed one would count as
   sent; the run then stops and says "recognized 4 of 5".
@@ -68,11 +74,11 @@ recognition process of opened web page." The rounds, checks and stops above are 
   "Delete" is ever pressed.
 - The page is made as high as it is, so nothing is scrolled; it goes back to the window's
   size when the user must answer.
-- About 15 seconds a file; about 22 with a hundred files on the page.
+- On the test page: 12 files in 47 seconds, 100 files in 73; a file that needs texts about 15 more.
 
 ## Who does what
 
-- `tools/bridge/shutterweb/`: `flow` (rounds) → `fill` (one file) / `send` (one page) →
+- `tools/bridge/shutterweb/`: `flow` (rounds) → `bulk` (category for all) / `fill` (one file) / `send` (one page) →
   `look` (waits, pop-ups, tab) → `page` → `steps` (inside the page); `run`, `routes`, `browser`.
   Vision: `sight` (the page as `flow` wants it) → `seen` (picture → files, form, pop-up),
   `cards` (the same file in the next picture), `names`.
@@ -92,11 +98,11 @@ recognition process of opened web page." The rounds, checks and stops above are 
 ## Known limits
 
 - **Never run on Shutterstock itself yet.** Built from one page the user pasted (two files,
-  2026-12-23). Guessed until the first test run: how the keyword field splits a list (three
-  ways are handled), how fast a card turns complete, and all that follows Submit.
+  2026-12-23). Guessed until the first test run: that Save on several files keeps a category
+  for all, how the keyword field splits a list, and all that follows Submit.
 - Vision is measured on three screenshots of the user (a list, two forms) and run on a page
-  that looks like them. Guessed: the look of the form for several files, of an open list and
-  of a pop-up; that Ctrl and a click adds a file (else its tick box is used).
+  that looks like them. Guessed: the look of the form for several files (its
+  words are from the pasted page), of an open list and of a pop-up; what Shift and Ctrl do.
 - Images only, not videos. Category 2, releases and Mature content are left alone.
 - Terms: sections 1–16 of the Contributor Terms and the Submission Guidelines, read on
   2026-12-23, do not mention automated tools. Sections 17–18 and the website's own terms

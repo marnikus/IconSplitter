@@ -95,7 +95,7 @@ describe("the window", () => {
     await show();
     expect((byId("stock-shutter-how-code") as HTMLInputElement).checked).toBe(true);
     await press("stock-shutter-how-vision");
-    expect(words("stock-shutter-dialog")).toMatch(/clicks on every picture first.*full name/s);
+    expect(words("stock-shutter-dialog")).toMatch(/looks at the page like you do/);
     await press("stock-shutter-start");
     expect(calls[0].body).toEqual({ category: "Objects", files: FILES, stopBeforeSubmit: false, vision: true });
     expect(getLogState().entries[0].detail).toMatch(/by vision/);
@@ -106,12 +106,19 @@ describe("the window", () => {
   });
 
   it.each([
-    ["no icon of the list has accepted metadata", panel({ items: [] }), /open the folder you uploaded from/],
     ["an upload is still sending", panel({}, { uploading: true }), /upload is still sending/],
   ])("does not start while %s", async (_what, g, why) => {
     await show(g);
     expect(byId("stock-shutter-start")!.hasAttribute("disabled")).toBe(true);
     expect(words("stock-shutter-why")).toMatch(why);
+  });
+
+  it("starts without an open folder: the files are the ones on Shutterstock's page", async () => {
+    await show(panel({ items: [] }));
+    expect(words("stock-shutter-dialog")).toMatch(/Selects all files.*sets the category.*presses Submit/s);
+    expect(words("stock-shutter-dialog")).toMatch(/No folder has to be open/);
+    await press("stock-shutter-start");
+    expect(calls[0].body).toEqual({ category: "Objects", files: [], stopBeforeSubmit: false, vision: false });
   });
 
   it("says plainly when the helper is older than this", async () => {
@@ -139,7 +146,7 @@ describe("the bar, the warning and the result", () => {
     await tick();
     expect(calls.at(-1)!.path).toBe("/shutter-web/progress?runId=s1");
     expect(words("stock-adobe-progress-title")).toBe("Submitting to Shutterstock");
-    expect(words("stock-adobe-progress-header")).toMatch(/Filling in title, keywords and category · apple\.eps · round 1 · 5 files on this page · 2 filled in · 1 left out so far/);
+    expect(words("stock-adobe-progress-header")).toMatch(/Adding title and keywords to a file without them · apple\.eps · round 1 · 5 files on this page · 2 filled in · 1 left out so far/);
     answer = ended();
     await tick();
     expect(words("stock-adobe-progress-header")).toMatch(/Shutterstock · submitted.*4 files submitted · 3 files filled in · 1 file in tab Not submitted/s);

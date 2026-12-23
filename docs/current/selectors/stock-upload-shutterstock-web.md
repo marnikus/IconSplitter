@@ -4,9 +4,9 @@ Behavior: [Shutterstock submit](../sor/stock-upload-shutterstock-web.md) · Main
 
 ## The app
 
-- `stock-shutter-open` — **✔ Shutterstock submit** in the bulk bar, right after `stock-declined-open`.
+- `stock-shutter-open` — **✔ Shutterstock submit** in the bulk bar, right after `stock-declined-open`; with no folder open, in `stock-pick-root`.
 - `stock-shutter-backdrop`, `stock-shutter-dialog`, `stock-shutter-close` — the window; it closes itself once the run has started.
-- `stock-shutter-known` — how many files of the open list have accepted metadata; `stock-shutter-category` — native select, Shutterstock's English names; `stock-shutter-trial` — the test-run checkbox.
+- `stock-shutter-texts` — that no folder has to be open; in it `stock-shutter-known`, how many files of the open list could give missing texts; `stock-shutter-category` — native select, Shutterstock's English names; `stock-shutter-trial` — the test-run checkbox.
 - `stock-shutter-how` — how the page is worked: radios `stock-shutter-how-code` (default) and `stock-shutter-how-vision`; kept.
 - `stock-shutter-why` — why Start is off; `stock-shutter-problem` — why the run did not start; `stock-shutter-start`.
 - Bar, end window and warning are shared with Adobe: `stock-adobe-progress-*`, `stock-adobe-result*`, `stock-adobe-step-<step>`, `stock-attention*`, see [Adobe submit selectors](stock-upload-adobe-web.md).

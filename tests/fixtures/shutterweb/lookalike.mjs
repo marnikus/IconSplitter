@@ -13,7 +13,7 @@ const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;"
 
 export const LOOK = `
 *{box-sizing:border-box} body{margin:0;font:14px Roboto,Arial,sans-serif;color:#1b1f24;background:#fff} button{font:inherit;cursor:pointer}
-.head{height:50px;border-bottom:1px solid #bbb;display:flex;align-items:center;justify-content:space-between;padding:0 60px 0 14px;font-size:22px}
+.strip{height:96px;color:#0070f0;font-size:13px} .head{height:50px;border-bottom:1px solid #bbb;display:flex;align-items:center;justify-content:space-between;padding:0 60px 0 14px;font-size:22px}
 .red{background:#fc3441;color:#fff;border:0;border-radius:20px;font-weight:700;font-size:13px} .head .red{width:124px;height:40px}
 .side{position:absolute;left:0;top:51px;width:62px;font-size:11px;color:#555;text-align:center} .side div{margin-top:46px}
 .main{margin-left:63px;border-left:1px solid #bbb} .top{display:flex;justify-content:space-between;padding:26px 2px 0 16px;height:78px;color:#666}
@@ -43,6 +43,13 @@ const cardHtml = (f, on) => `<div class="card ${on ? "on" : ""}"><input type="ch
 const listField = (key, label, value) => `<div class="field ${value === "" ? "" : "full"}" data-list="${key}"><label>${label}</label><div class="value">${esc(value)}</div><div class="arrow"></div></div>`;
 const big = (text) => (text === "" ? "" : text[0].toUpperCase() + text.slice(1));
 
+/** Several files: as on the page the user pasted, their labels say "Multiple …" until a value is chosen for all. */
+const manyHtml = (n, category) => `<div class="strip">Deselect all</div><div class="title">Multiple items selected</div>
+<div class="field"><label>Multiple descriptions</label><textarea rows="1"></textarea></div><div class="hint"><span>Minimum 5 words</span><i>0/1024</i></div>
+${listField("category", category === "" ? "Multiple categories" : "Category 1", category)}${listField("second", "Multiple categories", "")}
+<div class="field"><label>Keywords</label><input></div><div class="hint"><span>Minimum 7 unique keywords</span><em>-/50 Keywords</em></div><div class="sub">Some selected items have</div><div class="chips"><span>icon<b>✕</b></span><span>line<b>✕</b></span></div>
+${listField("imageType", "Image type *", "Illustration")}<div style="margin-top:32px;color:#666;font-size:15px">Usage</div><div class="usage"><button class="on">✓ Commercial</button><button>Editorial</button></div>`;
+
 const formHtml = (d) => `<div class="title">${esc(d.name)}</div>
 <div class="field ${d.description === "" ? "" : "full"}"><label>Description</label><textarea rows="1">${esc(d.description)}</textarea></div><div class="hint"><span>Minimum 5 words</span><i>${d.description.length}/1024</i></div>
 ${listField("category", "Category 1", d.category)}${listField("second", "Category 2 (optional)", "")}
@@ -53,7 +60,7 @@ ${listField("imageType", "Image type *", big(d.imageType))}<div style="margin-to
 
 export function lookAlike(win, server) {
   const doc = win.document, { flags } = server;
-  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null };
+  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null, bulk: "", from: 0 };
   const one = (css) => doc.querySelector(css);
   const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -65,15 +72,18 @@ export function lookAlike(win, server) {
 <div class="body"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="panel"></div></div><div class="dark">English</div></div>`;
     one(".delete").addEventListener("click", () => { s.deleted = true; void server.save({ id: "deleted" }); });
     one(".next").addEventListener("click", () => { void go(s.n + 1); });
-    doc.querySelectorAll(".card").forEach((card, k) => card.addEventListener("click", (e) => { choose(files[k].id, e); }));
+    doc.querySelectorAll(".card").forEach((card, k) => card.addEventListener("click", (e) => { choose(files[k].id, e, k); }));
     drawPanel();
   };
 
-  /** A click chooses one file, with Ctrl it adds or removes one; the tick box always does the latter. */
-  const choose = (id, e) => {
+  /** A click chooses one file, with Shift all from the last one, with Ctrl it adds or removes one; so does the tick box. */
+  const choose = (id, e, k) => {
     const more = e.target.tagName === "INPUT" || (e.ctrlKey && !flags.noCtrl);
     if (flags.noCtrl && !more) return;
-    if (!more) s.picked = new Set([id]); else if (!s.picked.delete(id)) s.picked.add(id);
+    if (e.shiftKey && !flags.noShift) s.picked = new Set(s.list.files.slice(Math.min(s.from, k), Math.max(s.from, k) + 1).map((f) => f.id));
+    else if (!more) s.picked = new Set([id]); else if (!s.picked.delete(id)) s.picked.add(id);
+    s.from = k;
+    s.bulk = "";
     s.draft = null;
     draw();
     if (s.picked.size !== 1) return;
@@ -86,15 +96,15 @@ export function lookAlike(win, server) {
     box.classList.toggle("empty", !many && s.draft === null);
     if (!many && s.draft === null) { box.innerHTML = "Select an item to add details"; return; }
     const n = many ? ` (${s.picked.size})` : "";
-    box.innerHTML = `${many ? '<div class="title">Multiple items selected</div>' : formHtml(s.draft)}<div class="foot"><button class="save">Save${n}</button><button class="red send" ${flags.deadSubmit ? "disabled" : ""}>Submit${n}</button></div>`;
+    box.innerHTML = `${many ? manyHtml(s.picked.size, s.bulk) : formHtml(s.draft)}<div class="foot"><button class="save">Save${n}</button><button class="red send" ${flags.deadSubmit ? "disabled" : ""}>Submit${n}</button></div>`;
     one(".send").addEventListener("click", ask);
-    if (many) return;
     one(".save").addEventListener("click", () => { void save(); });
+    doc.querySelectorAll("[data-list]").forEach((field) => field.addEventListener("mousedown", () => { openList(field); }));
+    if (many) return;
     one(".yes").addEventListener("click", () => { s.draft.commercial = true; drawPanel(); });
     one("textarea").addEventListener("input", (e) => { s.draft.description = e.target.value; e.target.parentNode.classList.add("full"); });
     one(".words").addEventListener("input", (e) => { e.target.parentNode.classList.toggle("full", e.target.value !== ""); });
     one(".words").addEventListener("keydown", (e) => { if (e.key === "Enter") addWords(e.target.value.split(/[,;]/)); });
-    doc.querySelectorAll("[data-list]").forEach((field) => field.addEventListener("mousedown", () => { openList(field); }));
   };
 
   const addWords = (words) => {
@@ -108,11 +118,12 @@ export function lookAlike(win, server) {
     menu.innerHTML = (key === "imageType" ? ["Photo", "Illustration"] : CATEGORIES).map((name) => `<div>${name}</div>`).join("");
     menu.style.cssText = `left:${box.left + win.scrollX}px;top:${box.top + win.scrollY}px;width:${box.width}px`;
     doc.body.append(menu);
-    menu.addEventListener("click", (e) => { if (key !== "second") s.draft[key] = key === "imageType" ? e.target.textContent.toLowerCase() : e.target.textContent; menu.remove(); drawPanel(); });
+    menu.addEventListener("click", (e) => { if (s.picked.size > 1) { if (key === "category") s.bulk = e.target.textContent; } else if (key !== "second") s.draft[key] = key === "imageType" ? e.target.textContent.toLowerCase() : e.target.textContent; menu.remove(); drawPanel(); });
   };
 
   const save = async () => {
-    if (!(await server.save(s.draft)).ok) return;
+    const drafts = s.picked.size > 1 ? s.list.files.filter((f) => s.picked.has(f.id)).map((f) => ({ ...f, category: s.bulk || f.category })) : [s.draft];
+    for (const draft of drafts) if (!(await server.save(draft)).ok) return;
     s.list = await server.load(s.n);
     draw();
   };

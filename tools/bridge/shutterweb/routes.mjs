@@ -35,8 +35,10 @@ export function parseStart(text) {
   const raw = parsedBody(text);
   if (raw === null) return { ok: false, reason: "the request body is not a JSON object" };
   if (!isText(raw.category, 60)) return { ok: false, reason: "no Shutterstock category was chosen" };
-  const files = Array.isArray(raw.files) && raw.files.length <= MAX_FILES ? raw.files.map(fileOf) : [];
-  if (files.length === 0 || files.includes(null)) return { ok: false, reason: "the files to submit are missing, or one has no title" };
+  // The texts are for files that miss theirs on Shutterstock; without an open folder there are none.
+  if (!Array.isArray(raw.files) || raw.files.length > MAX_FILES) return { ok: false, reason: "the list of the texts is missing" };
+  const files = raw.files.map(fileOf);
+  if (files.includes(null)) return { ok: false, reason: "a file of the list has no title" };
   if (raw.vision === true && !canRead()) return { ok: false, reason: "vision needs Windows 10 or 11: its own text recognition reads the page" };
   return { ok: true, want: { category: raw.category, files, stopBeforeSubmit: raw.stopBeforeSubmit === true, vision: raw.vision === true } };
 }

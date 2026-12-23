@@ -47,10 +47,10 @@ export function card(x: number, y: number, name: string, { picked = false, atten
   };
 }
 
-export interface PaintedForm { title: Text[]; description?: string; category?: string; keywords?: Text[]; counter: string; commercial?: boolean; red?: boolean }
+export interface PaintedForm { title: Text[]; description?: string; category?: string; keywords?: Text[]; counter: string; commercial?: boolean; red?: boolean; /** The labels of the form for several files. */ several?: boolean }
 
 /** The form right of the list: a label is small above a value, and larger in an empty field. */
-export function form({ title, description = "", category = "", keywords = [], counter, commercial = true, red = true }: PaintedForm): { rects: Rect[]; texts: Text[] } {
+export function form({ title, description = "", category = "", keywords = [], counter, commercial = true, red = true, several = false }: PaintedForm): { rects: Rect[]; texts: Text[] } {
   const field = (y: number, label: string, value: string): Text[] => (value === "" ? [[1739, y + 15, label.length * 7, 15, label]] : [[1739, y, label.length * 5, 11, label], [1739, y + 25, value.length * 7, 15, value]]);
   return {
     rects: [
@@ -59,8 +59,8 @@ export function form({ title, description = "", category = "", keywords = [], co
       [1722, 1192, 808, 66, [255, 255, 255]], [2134, 1213, 381, 40, red ? RED : [220, 220, 220]],
     ],
     texts: [
-      ...title, ...field(302, "Description", description), [1739, 357, 104, 11, "Minimum 5 words"], [2473, 359, 47, 10, "101/1024"],
-      ...field(385, "Category 1", category), [1739, 466, 139, 15, "Category 2 (optional)"], [1739, 526, 64, 14, "Keywords"], [1739, 570, 165, 14, "Minimum 7 unique keywords"],
+      ...title, ...field(302, several ? "Multiple descriptions" : "Description", description), [1739, 357, 104, 11, "Minimum 5 words"], [2473, 359, 47, 10, "101/1024"],
+      ...field(385, several && category === "" ? "Multiple categories" : "Category 1", category), [1739, 466, 139, 15, several ? "Multiple categories" : "Category 2 (optional)"], [1739, 526, 64, 14, "Keywords"], [1739, 570, 165, 14, "Minimum 7 unique keywords"],
       [2434, 570, 86, 13, counter], ...keywords, [1739, 654, 155, 15, "Keyword suggestions"], [2470, 654, 40, 13, "Add all"], [1748, 705, 157, 12, "arrow + business +"],
       [1739, 862, 63, 10, "Image type*"], [1740, 887, 69, 13, "Illustration"], [1741, 944, 62, 14, "Usage O"], [1885, 984, 91, 11, commercial ? "V Commercial" : "Commercial"], [2305, 984, 46, 11, "Editorial"],
       [1921, 1227, 29, 11, "Save"], [2304, 1227, 44, 10, "Submit"],

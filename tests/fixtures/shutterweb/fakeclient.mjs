@@ -28,7 +28,7 @@ ${listHtml("imageType", "Image type", d.imageType)}
 
 export function fakeShutter(win, server) {
   const doc = win.document, { flags } = server;
-  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null, notice: "" };
+  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null, bulk: "", notice: "" };
   const byT = (name) => doc.querySelector(`[data-testid="${name}"]`);
   const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -47,6 +47,7 @@ export function fakeShutter(win, server) {
   const flip = (id) => {
     if (!s.picked.delete(id)) s.picked.add(id);
     s.draft = null;
+    s.bulk = "";
     const only = s.picked.size === 1 ? s.list.files.find((f) => s.picked.has(f.id)) : undefined;
     if (only !== undefined) setTimeout(() => { if (s.picked.size === 1 && s.picked.has(only.id)) { s.draft = { ...only, keywords: [...only.keywords] }; drawForm(); } }, flags.formMs ?? 2);
     draw();
@@ -57,15 +58,16 @@ export function fakeShutter(win, server) {
     if (box === null) return;
     const many = s.picked.size > 1;
     if (!many && s.draft === null) { box.innerHTML = ""; return; }
-    const d = many ? { description: "", keywords: [], category: "", imageType: "illustration", commercial: true } : s.draft;
+    const d = many ? { description: "", keywords: [], category: s.bulk, imageType: "illustration", commercial: true } : s.draft;
     box.innerHTML = formHtml(d, many ? "Multiple items selected" : d.name, s.picked.size);
-    byT("edit-dialog-save-button").addEventListener("click", () => { if (!many) void save(); });
+    byT("edit-dialog-save-button").addEventListener("click", () => { void save(); });
     byT("edit-dialog-submit-button").disabled = flags.deadSubmit === true;
     byT("edit-dialog-submit-button").addEventListener("click", ask);
+    byT("category1").querySelector('[role="button"]').addEventListener("mousedown", () => openList("category1"));
     if (many) return;
     box.querySelector("textarea").addEventListener("input", (e) => { s.draft.description = e.target.value; });
     byT("button-commercial").addEventListener("click", () => { s.draft.commercial = true; drawForm(); });
-    for (const field of ["category1", "imageType"]) byT(field).querySelector('[role="button"]').addEventListener("mousedown", () => openList(field));
+    byT("imageType").querySelector('[role="button"]').addEventListener("mousedown", () => openList("imageType"));
     bindWords(byT("keyword-input-text").querySelector("input"));
   };
 
@@ -98,15 +100,16 @@ export function fakeShutter(win, server) {
     doc.body.append(layer);
     layer.querySelector("ul").addEventListener("keydown", (e) => { if (e.key === "Escape") layer.remove(); });
     layer.querySelectorAll("li").forEach((li) => li.addEventListener("click", () => {
-      s.draft[field === "imageType" ? "imageType" : "category"] = field === "imageType" ? li.textContent.toLowerCase() : li.textContent;
+      if (s.picked.size > 1) s.bulk = li.textContent;
+      else s.draft[field === "imageType" ? "imageType" : "category"] = field === "imageType" ? li.textContent.toLowerCase() : li.textContent;
       layer.remove();
       drawForm();
     }));
   };
 
   const save = async () => {
-    const draft = s.draft;
-    if (!(await server.save(draft)).ok) return;
+    const drafts = s.picked.size > 1 ? s.list.files.filter((f) => s.picked.has(f.id)).map((f) => ({ ...f, category: s.bulk || f.category })) : [s.draft];
+    for (const draft of drafts) if (!(await server.save(draft)).ok) return;
     const fresh = (await server.load(s.n)).files ?? [];
     s.list.files = s.list.files.map((f) => ({ ...(fresh.find((x) => x.id === f.id) ?? f), ...(flags.lazyCards ? { attention: f.attention } : {}) }));
     draw();

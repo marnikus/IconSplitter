@@ -2,6 +2,7 @@
 // what was clicked. The user's own mouse is not touched; the window may be covered.
 
 const CTRL = 2;
+const SHIFT = 8;
 const KEYS = { Enter: { code: 13, text: "\r" }, Escape: { code: 27 }, Tab: { code: 9 }, Backspace: { code: 8 }, a: { code: 65, name: "KeyA" } };
 
 export function createHands(connection, sessionId) {
@@ -14,8 +15,8 @@ export function createHands(connection, sessionId) {
   };
   return {
     press,
-    async click(point, { ctrl = false } = {}) {
-      const held = { button: "left", clickCount: 1, modifiers: ctrl ? CTRL : 0 };
+    async click(point, { ctrl = false, shift = false } = {}) {
+      const held = { button: "left", clickCount: 1, modifiers: (ctrl ? CTRL : 0) + (shift ? SHIFT : 0) };
       await mouse("mouseMoved", point, { modifiers: held.modifiers });
       await mouse("mousePressed", point, { ...held, buttons: 1 });
       await mouse("mouseReleased", point, held);

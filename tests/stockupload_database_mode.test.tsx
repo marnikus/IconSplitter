@@ -130,6 +130,18 @@ describe("Upload tab — import to the database (on Folders)", () => {
   });
 });
 
+// 2026-12-23: the files to submit wait on Shutterstock's page, not in a folder.
+describe("Upload tab — no folder open", () => {
+  it("offers Shutterstock submit all the same, and its window can start", async () => {
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-pick-root") !== null, "no folder is open");
+    await click("stock-shutter-open");
+    expect(text("stock-shutter-dialog")).toMatch(/No folder has to be open/);
+    expect(q("stock-shutter-why")).toBeNull();
+    expect((q("stock-shutter-start") as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
 describe("Upload tab — on Database", () => {
   it("lists the database's packages with no folder opened; the import button is not offered there", async () => {
     dbPackages = [0, 1].map((k) => ({ id: `item-${k}`, kind: "icon", exportDir: `pack_${k}/export`, stem: `icon_${k}`, record: recordOf(`item-${k}`, `pack_${k}`, `icon_${k}`),

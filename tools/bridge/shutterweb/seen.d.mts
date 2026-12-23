@@ -13,5 +13,6 @@ export interface SeenPage {
   onTab: boolean; menu: boolean; cut: number | null; pieces: SeenWord[]; dialog: AskedDialog | null; images: number | null; of: number; next: Point | null;
   cards: SeenCard[]; form: SeenForm | null;
 }
+export const SEVERAL: string;
 export function piecesOf(lines: SeenLine[]): SeenWord[];
 export function seePage(pic: Picture): SeenPage;

@@ -1,7 +1,8 @@
 // StockShutterDialog.tsx — "✔ Shutterstock submit" (2026-12-23, docs/current/sor/
 // stock-upload-shutterstock-web.md): what the run will do and the one answer it gives for
-// every file. This window IS the confirmation (RULE 20): one press on Start, and nothing
-// is sent before it. The titles and keywords come from the list that is open.
+// every file: the category. This window IS the confirmation (RULE 20): one press on Start,
+// and nothing is sent before it. It needs no open folder; when one is open, its titles and
+// keywords help a file that has none on Shutterstock.
 
 import { useMemo, useState } from "react";
 import { SHUTTER_CATEGORIES, shutterFilesOf } from "../lib/stockupload/shutterstock";
@@ -25,8 +26,7 @@ function useShutterWindow(g: StockUploadApi) {
   const combine = combines(g);
   const files = useMemo(() => shutterFilesOf(g.items, combine), [g.items, combine]);
   const why = run !== null && run.end === null ? "A run is working — see the bar at the top."
-    : g.model.uploading ? "An upload is still sending files — start when it has ended."
-      : files.length === 0 ? "This list has no icon with accepted metadata — open the folder you uploaded from." : null;
+    : g.model.uploading ? "An upload is still sending files — start when it has ended." : null;
   const start = async () => {
     if (why !== null || asking) return;
     setAsking(true);
@@ -40,13 +40,23 @@ function useShutterWindow(g: StockUploadApi) {
 }
 type ShutterWindow = ReturnType<typeof useShutterWindow>;
 
-function Steps({ count }: { count: number }) {
+/** Only for a file that Shutterstock cannot take as it is. */
+function Texts({ count }: { count: number }) {
+  return (
+    <p className="svg-note" data-testid="stock-shutter-texts">
+      No folder has to be open. Only a file without a title or with too few keywords needs one: they are added from the list that is open here
+      (now <b data-testid="stock-shutter-known">{count}</b> files with accepted metadata). Without it, that file stays and is named at the end.
+    </p>
+  );
+}
+
+function Steps() {
   return (
     <ol className="stock-adobe-steps">
       <li>Opens a browser window with your Shutterstock tab <b>Not submitted</b>. Sign in there once; it is remembered. If Shutterstock refuses that window, sign in with <b>stock_login.bat</b> first.</li>
-      <li>Fills in what a file still misses: its title and keywords from the list that is open here (<b data-testid="stock-shutter-known">{count}</b> files with accepted metadata), the category below, Illustration, Commercial. What is already there stays.</li>
-      <li>Selects the complete files and presses <b>Submit</b>, page by page. If Shutterstock then asks something, you answer it in its window.</li>
-      <li>At the end a window tells how many files were sent, how many stayed, and why. A file this list does not know is left alone. Nothing is deleted.</li>
+      <li><b>Selects all files</b> waiting there, sets the category below for those without one, and saves.</li>
+      <li>Selects them and presses <b>Submit</b>, page by page. If Shutterstock then asks something, you answer it in its window.</li>
+      <li>At the end a window tells how many files were sent, how many stayed, and why. Nothing is deleted.</li>
     </ol>
   );
 }
@@ -63,7 +73,7 @@ function How({ w }: { w: ShutterWindow }) {
     <fieldset className="stock-shutter-how" data-testid="stock-shutter-how">
       <legend className="svg-label">How the robot works the page</legend>
       {way(false, "code", "Page code:", "finds the fields and buttons in the page’s code. Fast.")}
-      {way(true, "vision", "Vision:", "looks at the page like you do. It clicks on every picture first to see the full name, recognizes the texts, and works with its own mouse and keyboard; yours stay free. The recognition is done by Windows on this computer. Slower: about 15 seconds a file, more when many wait. Other windows may cover it.")}
+      {way(true, "vision", "Vision:", "looks at the page like you do: recognizes the texts and clicks with its own mouse; yours stays free. The recognition is done by Windows on this computer. Slower. Other windows may cover it.")}
     </fieldset>
   );
 }
@@ -80,7 +90,7 @@ function Answers({ w }: { w: ShutterWindow }) {
       <How w={w} />
       <label className="stock-adobe-choice">
         <input type="checkbox" data-testid="stock-shutter-trial" checked={w.trial} onChange={(e) => w.setTrial(e.target.checked)} />
-        <span><b>Test run:</b> do not press Submit. The files of the first page are really filled in and saved on Shutterstock, then a window here tells whether every step worked. Nothing is sent.</span>
+        <span><b>Test run:</b> do not press Submit. The category of the first page’s files is really set and saved on Shutterstock, then a window here tells whether every step worked. Nothing is sent.</span>
       </label>
     </>
   );
@@ -97,7 +107,8 @@ export default function StockShutterDialog({ g }: { g: StockUploadApi }) {
           <button type="button" className="svg-btn tiny" data-testid="stock-shutter-close" onClick={g.closeDialog}>Close</button>
         </header>
         <div className="svg-modal-body stock-adobe-body">
-          <Steps count={w.files.length} />
+          <Steps />
+          <Texts count={w.files.length} />
           <Answers w={w} />
           {w.problem !== null && <p className="stock-factory-note is-error" role="alert" data-testid="stock-shutter-problem">Not started: {w.problem}</p>}
         </div>

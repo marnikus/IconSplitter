@@ -6,39 +6,44 @@
 import { failureOf } from "../webdriver/session.mjs";
 import { createTally } from "../webdriver/tally.mjs";
 import { checkCancel, StopRun } from "../webdriver/waits.mjs";
+import { setForAll } from "./bulk.mjs";
 import { fillFile, nameOver, TOO_SHORT } from "./fill.mjs";
 import { DEFAULTS, openPage } from "./look.mjs";
 import { sendPage } from "./send.mjs";
 
-const UNKNOWN = "the open folder has no icon with this file name and accepted metadata";
+const UNKNOWN = "Shutterstock still says “Needs attention” after the category was set: its title or keywords are missing — open the folder it came from in the app and start again, or add them there by hand";
 /** So many files in a row that could not be filled in, and none before that could: the page is not as expected. */
 const GIVE_UP = 3;
 
 /** The name the app gave the file: Random batches put a number in front of it. */
 const ownName = (name) => name.replace(/^\d{4}-/, "").toLowerCase();
 
-/** Fills in what is missing on this page and answers the files that can go. */
-async function preparePage(page, shown, want, o) {
-  o.phase("filling");
-  const ready = [];
-  for (const card of shown.cards) {
+/** A file still incomplete after the category: its texts from the open list, or null, or why not. */
+async function complete(page, card, want, at, o) {
+  // Without a list there is nothing to look a name up in: a card's cut name will do.
+  const name = card.unsure && o.files.size > 0 ? await nameOver(page, card, o) : card.name;
+  const file = o.files.get(ownName(name));
+  const reason = file === undefined ? UNKNOWN : await fillFile(page, { id: card.id, name }, { file, category: want.category, at }, o);
+  if (reason === null) { o.tally.filled({ name }); return null; }
+  o.tally.stuck({ id: card.id, name, reason });
+  return reason;
+}
+
+/** Sets the category for all, completes what still misses its texts, and answers the files that can go. */
+async function preparePage(page, opened, want, o) {
+  const shown = await setForAll(page, opened, want.category, o);
+  const ready = shown.cards.filter((c) => !c.attention && !o.tally.isStuck(c.id));
+  if (ready.length > 0) o.failed = -Infinity;
+  for (const card of shown.cards.filter((c) => c.attention && !o.tally.isStuck(c.id))) {
     checkCancel(o);
-    if (o.tally.isStuck(card.id)) continue;
-    const { id, attention } = card, name = card.unsure ? await nameOver(page, card, o) : card.name;
-    const file = o.files.get(ownName(name));
-    if (file === undefined) { o.tally.stuck({ id, name, reason: UNKNOWN }); continue; }
-    const reason = attention ? await fillFile(page, { id, name }, { file, category: want.category, at: shown.page.n }, o) : null;
-    if (reason === null) {
-      ready.push({ id, name });
-      if (attention) { o.tally.filled({ name }); o.failed = -Infinity; }
-      continue;
-    }
-    o.tally.stuck({ id, name, reason });
-    if (reason !== TOO_SHORT) o.failed += 1;
+    o.phase("filling");
+    const reason = await complete(page, card, want, shown.page.n, o);
+    if (reason === null) { ready.push(card); o.failed = -Infinity; continue; }
+    if (reason !== TOO_SHORT && reason !== UNKNOWN) o.failed += 1;
     if (o.failed >= GIVE_UP) throw new StopRun("page", `the first ${GIVE_UP} files could not be filled in — ${reason}`);
   }
   if (ready.length > 0) o.tally.done("filled");
-  return ready;
+  return ready.map(({ id, name }) => ({ id, name }));
 }
 
 async function runRounds(page, want, o) {

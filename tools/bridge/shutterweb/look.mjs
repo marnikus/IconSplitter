@@ -3,7 +3,7 @@
 // was built (2026-12-23), so it is never answered by guess: the person answers, in the
 // window, and the run goes on. Its words are kept for the result (`o.asked`).
 
-import { PERSON_MS, StopRun, until, untilCalm } from "../webdriver/waits.mjs";
+import { checkCancel, PERSON_MS, StopRun, until, untilCalm } from "../webdriver/waits.mjs";
 import { waitSignedIn } from "../webdriver/session.mjs";
 
 export const DEFAULTS = Object.freeze({
@@ -68,6 +68,21 @@ export async function openPage(page, n, o) {
   o.tally.done("opened");
   o.tally.inNew(shown.images);
   return shown;
+}
+
+/** Ticks exactly these files; `page.all` = a page on which all of them can be chosen in one go. */
+export async function tickExactly(page, ids, o) {
+  const right = (r) => r.cards.length > 0 && r.cards.every((c) => c.picked === ids.includes(c.id));
+  const some = (r) => r.cards.length > 0;
+  let shown = await look(page, some, o.fieldMs, o);
+  if (page.all !== undefined && shown !== null && ids.length > 2 && shown.cards.length === ids.length && !right(shown) && await page.all()) {
+    shown = await look(page, right, o.againMs, o) ?? await look(page, some, o.fieldMs, o);
+  }
+  for (const card of shown?.cards ?? []) {
+    checkCancel(o);
+    if (card.picked !== ids.includes(card.id) && !await tick(page, card.id, !card.picked, o)) throw new StopRun("page", "a file could not be ticked on the Shutterstock page");
+  }
+  if (await look(page, right, o.fieldMs, o) === null) throw new StopRun("page", "the files could not all be ticked");
 }
 
 /** Ticks (or unticks) one file and waits until the page shows it; `page.tries` = ways it knows to do it. */

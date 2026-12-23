@@ -7,7 +7,7 @@
 import { LESS_SHARP } from "../webdriver/eyes.mjs";
 import { createCardBook } from "./cards.mjs";
 import { distance, fold, knownNames, nameOfTitle } from "./names.mjs";
-import { seePage } from "./seen.mjs";
+import { seePage, SEVERAL } from "./seen.mjs";
 
 /** A picture in which the page is half built is looked at again, so often and after so long. */
 const LOOKS = 12;
@@ -71,7 +71,7 @@ function watch(tab, names, origin) {
 
   /** A title that is none of the app's files is believed only when it was seen before: it may be half a title. */
   const isStrange = (title) => {
-    if (title === "" || s.titles.has(title) || known.some((k) => plain(k.name) === title)) return false;
+    if (title === "" || title === SEVERAL || s.titles.has(title) || known.some((k) => plain(k.name) === title)) return false;
     s.titles.add(title);
     return true;
   };
@@ -131,6 +131,11 @@ export function sightPage(tab, names, origin) {
     only: (id) => {
       const i = s.reading?.cards.findIndex((c) => c.id === id) ?? -1;
       return i < 0 || s.corner ? Promise.resolve(false) : press(s.seen.cards[i].place);
+    },
+    /** The first picture, then Shift and the last one: everything between them (the page's own tip). */
+    all: async () => {
+      const { cards } = s.seen;
+      return !s.corner && await press(cards[0].place) && press(cards.at(-1).place, { shift: true });
     },
     /** Ctrl and a click on the picture, or a click on the corner, where the tick box is: the one that worked last, then the other. */
     toggle: async (id) => {

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 // "Submit the files I uploaded" on Shutterstock, start to end, on the stand-in page with
-// the real in-page steps: what is missing is filled in, only known files go, one press per
-// page, and every stop says why.
+// the real in-page steps: all files of a page are selected, get the category at once and are
+// sent; what still misses its texts gets them from the open list, or stays with the reason.
 
 import { afterEach, describe, expect, it } from "vitest";
 import { runShutterSubmit, type ShutterProgress, type ShutterWant } from "../tools/bridge/shutterweb/flow.mjs";
@@ -14,6 +14,46 @@ const WORDS = ["icon", "vector", "line", "web", "sign", "symbol", "design"];
 
 afterEach(() => { document.body.innerHTML = ""; });
 
+describe("select all, category, Submit (user, 2026-12-23)", () => {
+  const complete = (n: number): Partial<FakeUpload> => ({ description: `Five words of file number ${n}`, keywords: WORDS });
+  const none: ShutterWant = { category: "Objects", files: [] };
+
+  it("needs no folder: one category for all files at once, one Save, one Submit", async () => {
+    const files = fakeUploads(5, complete);
+    const { page, site, calls } = localShutter(files);
+    const phases: string[] = [];
+    const out = await runShutterSubmit(page, none, { ...FAST, onProgress: (p: ShutterProgress) => { if (phases.at(-1) !== p.phase) phases.push(p.phase); } });
+    expect(out).toMatchObject({ ok: true, submitted: 5, filled: 5, submits: 1, stuck: [], inNew: 0 });
+    expect(phases.filter((p) => p !== "loading")).toEqual(["category", "choosing", "submitting", "verifying"]);
+    for (const step of ["openChoices", "pressSave", "pressSubmit"]) expect(calls.filter((c) => c === step)).toHaveLength(1);
+    expect(site.submits[0].map((f) => [f.category, f.description])).toEqual(files.map((f) => ["Objects", f.description]));
+  });
+
+  it("does so page by page, sends a complete file with the category it has, and stops before Submit in a test", async () => {
+    const files = fakeUploads(5, (n) => ({ ...complete(n), ...(n === 2 ? { category: "Technology" } : {}) }));
+    const { page, site } = localShutter(files, { pageSize: 3 });
+    expect(await runShutterSubmit(page, { ...none, stopBeforeSubmit: true }, FAST)).toMatchObject({ ok: true, trial: true, tried: 3, submitted: 0, filled: 2, inNew: 5 });
+    expect(site.submits).toEqual([]);
+    expect(await runShutterSubmit(page, none, FAST)).toMatchObject({ ok: true, submitted: 5, submits: 2, inNew: 0 });
+    expect(site.submits.flat().map((f) => f.category)).toEqual(["Objects", "Technology", "Objects", "Objects", "Objects"]);
+  });
+
+  it("sends the others when one misses its keywords, and says what to do about it", async () => {
+    const files = fakeUploads(3, (n) => ({ ...complete(n), ...(n === 2 ? { keywords: ["one"] } : {}) }));
+    const { page, site } = localShutter(files);
+    const out = await runShutterSubmit(page, none, FAST);
+    expect(out).toMatchObject({ ok: true, submitted: 2, inNew: 1, stuck: [{ name: files[1].name, reason: expect.stringMatching(/still says “Needs attention”.*title or keywords.*open the folder/s) }] });
+    expect(site.files[0]).toMatchObject({ category: "Objects", keywords: ["one"] });
+  });
+
+  it("adds the missing texts of a file from the list that is open", async () => {
+    const files = fakeUploads(3, (n) => ({ ...complete(n), ...(n === 2 ? { keywords: ["one"] } : {}) }));
+    const { page, site } = localShutter(files);
+    expect(await runShutterSubmit(page, want(files), FAST)).toMatchObject({ ok: true, submitted: 3, filled: 3, submits: 1, stuck: [] });
+    expect(site.submits[0].map((f) => f.keywords.length)).toEqual([7, 9, 7]);
+  });
+});
+
 describe("the whole run", () => {
   it.each(["enter", "keypress", "change", "single"] as const)("fills in each file's own texts and sends them (keywords split on: %s)", async (keywords) => {
     const files = fakeUploads(3);
@@ -22,7 +62,7 @@ describe("the whole run", () => {
     const out = await runShutterSubmit(page, want(files), { ...FAST, onProgress: (p: ShutterProgress) => { if (phases.at(-1) !== p.phase) phases.push(p.phase); } });
     expect(out).toMatchObject({ ok: true, submitted: 3, filled: 3, submits: 1, unsure: 0, stuck: [], inNew: 0, asked: [] });
     expect(out.steps).toEqual(["signed-in", "opened", "filled", "chosen", "last-ready", "last-sent", "counted"]);
-    expect(phases.filter((p) => p !== "loading")).toEqual(["filling", "choosing", "submitting", "verifying"]);
+    expect(phases.filter((p) => p !== "loading")).toEqual(["category", "filling", "choosing", "submitting", "verifying"]);
     expect(site.submits.map(names)).toEqual([names(files)]);
     for (const [k, sent] of site.submits[0].entries()) {
       expect(sent).toMatchObject({ description: `A title of five words 00${k + 1}`, category: "Objects", imageType: "illustration", commercial: true, keywords: [...WORDS, `tag00${k + 1}`] });
@@ -51,16 +91,16 @@ describe("the whole run", () => {
     expect(site.submits[0][0].keywords).toEqual(["mine", ...many.slice(0, 49)]);
   });
 
-  it("leaves files the app does not know, or that have too few words, and says why", async () => {
+  it("leaves files that stay incomplete: not in the open list, or too few words there; and says why", async () => {
     const files = fakeUploads(5, (n) => (n === 5 ? { description: "Ready but not from here", keywords: WORDS, category: "Objects" } : {}));
     const { page, site } = localShutter(files);
     const texts = textsFor(files.slice(0, 3)).map((f, k) => (k === 0 ? { ...f, description: "Two words" } : k === 1 ? { ...f, keywords: ["a", "b"] } : f));
     const out = await runShutterSubmit(page, { category: "Objects", files: texts }, FAST);
-    expect(out).toMatchObject({ ok: true, submitted: 1, inNew: 4 });
-    expect(names(site.submits[0])).toEqual([files[2].name]);
+    expect(out).toMatchObject({ ok: true, submitted: 2, inNew: 3 });
+    expect(names(site.submits[0])).toEqual([files[2].name, files[4].name]); // the last one was complete
     expect(out.stuck.map((s) => [s.name.slice(12, 15), s.reason])).toEqual([
       ["001", expect.stringMatching(/fewer than 5 words/)], ["002", expect.stringMatching(/it has 2 keywords — Shutterstock wants at least 7/)],
-      ["004", expect.stringMatching(/open folder has no icon/)], ["005", expect.stringMatching(/open folder has no icon/)],
+      ["004", expect.stringMatching(/still says “Needs attention”/)],
     ]);
   });
 

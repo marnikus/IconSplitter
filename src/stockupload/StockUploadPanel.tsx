@@ -5,7 +5,7 @@ import { useEffect, type CSSProperties } from "react";
 import { useSelectShortcuts } from "../lib/selectshortcuts";
 import { OpenFolderButton } from "../ui/FolderBar";
 import StockAutoStrip from "./StockAutoStrip";
-import StockUploadBulkBar from "./StockUploadBulkBar";
+import StockUploadBulkBar, { ShutterSubmitButton } from "./StockUploadBulkBar";
 import StockUploadControls from "./StockUploadControls";
 import StockUploadDialogs from "./StockUploadDialogs";
 import StockUploadList from "./StockUploadList";
@@ -72,6 +72,8 @@ function MountedPanel({ g, autoMine }: { g: StockUploadApi; autoMine: boolean })
         <div className="svg-empty-root" data-testid="stock-pick-root">
           <p>Choose a workspace root folder to list exported stock packages (`export/` + `export.json`).</p>
           <OpenFolderButton testid="stock-pick-root-btn" onClick={g.chooseRoot} />
+          <p>Uploaded files already wait at Shutterstock? Submitting them needs no folder.</p>
+          <ShutterSubmitButton g={g} />
         </div>
       ) : (
         <>

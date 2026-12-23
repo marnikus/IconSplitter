@@ -8,6 +8,8 @@ export interface ShutterFlags {
   keywords?: "change" | "enter" | "keypress" | "single" | "never";
   /** Only a card's own tick box chooses it. */
   noCtrl?: boolean;
+  /** Shift and a click choose one file only. */
+  noShift?: boolean;
   /** Words the site does not take. */
   badWords?: string[];
   /** A card says that it is ready only after the page was loaded again. */

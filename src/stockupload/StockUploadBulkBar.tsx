@@ -174,11 +174,11 @@ function AdobeSubmitButton({ g }: { g: StockUploadApi }) {
   );
 }
 
-/** ✔ Shutterstock submit (2026-12-23): the window that fills in and sends what waits in Shutterstock's tab Not submitted. */
-function ShutterSubmitButton({ g }: { g: StockUploadApi }) {
+/** ✔ Shutterstock submit (2026-12-23): the window that sends what waits in Shutterstock's tab Not submitted; it needs no open folder. */
+export function ShutterSubmitButton({ g }: { g: StockUploadApi }) {
   return (
     <button type="button" className="svg-btn" data-testid="stock-shutter-open" onClick={g.openShutterSubmit}
-      title="Shutterstock, tab Not submitted: opens a browser, fills in title, keywords and category from this list, and submits the files">
+      title="Shutterstock, tab Not submitted: opens a browser, selects all files, sets the category and submits them">
       ✔ Shutterstock submit
     </button>
   );

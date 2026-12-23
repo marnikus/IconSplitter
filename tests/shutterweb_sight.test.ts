@@ -20,7 +20,7 @@ function robot(first: Picture) {
   const done: string[] = [];
   const looks: Array<number | undefined> = [];
   const hands = {
-    click: vi.fn(async ({ x, y }: { x: number; y: number }, o?: { ctrl?: boolean }) => { done.push(`${o?.ctrl ? "ctrl+" : ""}click ${Math.round(x)},${Math.round(y)}`); }),
+    click: vi.fn(async ({ x, y }: { x: number; y: number }, o?: { ctrl?: boolean; shift?: boolean }) => { done.push(`${o?.ctrl ? "ctrl+" : ""}${o?.shift ? "shift+" : ""}click ${Math.round(x)},${Math.round(y)}`); }),
     away: async () => null, press: async (key: string) => { done.push(key); }, write: async (text: string) => { done.push(`type ${text}`); },
   };
   const stage = { fit: vi.fn(async () => false), normal: vi.fn(async () => false) };
@@ -76,6 +76,21 @@ describe("the page as it is seen", () => {
 });
 
 describe("what it does", () => {
+  it("chooses all files with a click on the first and Shift on the last, and reads their common form", async () => {
+    const { seen, shown, done } = robot(page([left(), right()], 2));
+    await seen.read();
+    expect(await seen.all!()).toBe(true);
+    expect(done).toEqual(["click 225,350", "shift+click 545,350"]);
+    const several = form({ title: [[1739, 190, 80, 13, "Deselect all"], [1739, 230, 240, 19, "Multiple items selected"]], counter: "-/50 Keywords", several: true });
+    shown.pic = page([left(true), right(true), several], 2);
+    expect(await seen.read()).toMatchObject({ cards: [{ picked: true, unsure: true }, { picked: true, unsure: true }], form: { title: "Multipleitemsselected", category: "", canSubmit: true } });
+    done.length = 0;
+    await seen.openChoices("category1");
+    expect(done).toEqual(["click 2496,418"]);
+    shown.pic = page([left(true), right(true), form({ title: [[1739, 230, 240, 19, "Multiple items selected"]], category: "Objects", counter: "-/50 Keywords", several: true })], 2);
+    expect((await seen.read())!.form).toMatchObject({ category: "Objects" });
+  });
+
   it("ticks with Ctrl on the picture; when that does nothing, on the tick box, and from then on there", async () => {
     const { seen, done } = robot(page([left(), right()], 2));
     const [a, b] = (await seen.read())!.cards;
@@ -126,23 +141,33 @@ describe("what it does", () => {
   });
 });
 
-it("asks for the full name of every cut card, and leaves a stranger alone", async () => {
+it("asks for the full name of a cut card only when its texts may be in the open list", async () => {
   const names: Record<string, string> = { "card-1": "Somebody_elses_file.eps", "card-2": NAMES[1] };
-  let picked = "";
+  let picked: string[] = [];
+  const done = new Set<string>();
   const clicks: string[] = [];
+  const one = () => picked.length === 1;
   const reading = (): ShutterReading => ({
     origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "",
-    cards: Object.keys(names).map((id) => ({ id, name: CUT, unsure: true, picked: id === picked, attention: false })),
-    form: picked === "" ? null : { title: names[picked], description: "", category: "", imageType: "illustration", commercial: true, keywords: [], typed: "", canSubmit: true, count: null, errors: "" },
+    cards: Object.keys(names).map((id) => ({ id, name: CUT, unsure: true, picked: picked.includes(id), attention: !done.has(id) })),
+    form: picked.length === 0 ? null : {
+      title: one() ? names[picked[0]] : "Multipleitemsselected", description: "A title of five words", category: "Objects", imageType: "illustration", commercial: true,
+      keywords: ["a", "b", "c", "d", "e", "f", "g"], typed: "", canSubmit: true, count: one() ? null : picked.length, errors: "",
+    },
   });
   const never = async () => { throw new Error("not to be used"); };
-  const only = async (id: string) => { clicks.push(id); picked = id; return true; };
+  const only = async (id: string) => { clicks.push(id); picked = [id]; return true; };
+  const save = async () => { if (one()) done.add(picked[0]); return true; }; // for both at once it was not enough
   const fake: ShutterPage = {
-    open: async () => { picked = ""; }, read: async () => reading(), only, toggle: async (id) => { picked = picked === id ? "" : id; }, submit: never, save: never, choices: never,
+    open: async () => { picked = []; }, read: async () => reading(), only, save, toggle: async (id) => { picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]; }, submit: never, choices: never,
     nextPage: never, setDescription: never, typeKeywords: never, enterKeywords: never, openChoices: never, pick: never, closeChoices: never, commercial: never,
   };
-  const want = { category: "Objects", stopBeforeSubmit: true, files: NAMES.map((name) => ({ name, description: "A title of five words", keywords: [] })) };
-  const result = await runShutterSubmit(fake, want, { pollMs: 1, tickMs: 1, calmReads: 1, fieldMs: 200, againMs: 50, loadMs: 200, loginMs: 200 });
+  const timing = { pollMs: 1, tickMs: 1, calmReads: 1, fieldMs: 200, againMs: 50, loadMs: 200, loginMs: 200, savedMs: 20 };
+  const texts = [{ name: NAMES[1], description: "A title of five words", keywords: [] }];
+  expect(await runShutterSubmit(fake, { category: "Objects", stopBeforeSubmit: true, files: [] }, timing)).toMatchObject({ ok: true, tried: null, stuck: [{ name: CUT }, { name: CUT }] });
+  expect(clicks).toEqual([]);
+  expect(await runShutterSubmit(fake, { category: "Objects", stopBeforeSubmit: true, files: texts }, timing)).toMatchObject({
+    ok: true, tried: 1, filled: 1, stuck: [{ name: "Somebody_elses_file.eps", reason: expect.stringMatching(/title or keywords are missing/) }],
+  });
   expect(clicks).toEqual(["card-1", "card-2"]);
-  expect(result).toMatchObject({ ok: true, trial: true, tried: 1, stuck: [{ name: "Somebody_elses_file.eps", reason: expect.stringMatching(/no icon with this file name/) }] });
 });

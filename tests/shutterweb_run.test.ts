@@ -51,14 +51,15 @@ describe("createShutterRuns", () => {
 describe("the request", () => {
   const ask = (patch: Record<string, unknown> = {}) => parseStart(JSON.stringify({ ...WANT, ...patch }));
 
-  it("takes a category and files with their texts", () => {
+  it("takes a category, and the texts of the open list, which may be empty", () => {
+    expect(ask({ files: [] })).toMatchObject({ ok: true, want: { files: [] } });
     expect(ask()).toEqual({ ok: true, want: { ...WANT, stopBeforeSubmit: false, vision: false } });
     expect(ask({ stopBeforeSubmit: true })).toMatchObject({ ok: true, want: { stopBeforeSubmit: true } });
   });
 
   it.each([
     ["no JSON", "{", /not a JSON object/], ["no category", JSON.stringify({ files: WANT.files }), /no Shutterstock category/],
-    ["no files", JSON.stringify({ category: "Objects", files: [] }), /files to submit are missing/],
+    ["no list", JSON.stringify({ category: "Objects" }), /list of the texts is missing/],
     ["a file without a title", JSON.stringify({ category: "Objects", files: [{ name: "a.eps", description: " ", keywords: [] }] }), /has no title/],
     ["a description that is too long", JSON.stringify({ category: "Objects", files: [{ name: "a.eps", description: "x".repeat(1025), keywords: [] }] }), /has no title/],
   ])("refuses %s", (_what, text, reason) => {

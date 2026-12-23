@@ -16,7 +16,7 @@ export interface ShutterPage {
   nextPage: Press; toggle: Press<[string]>; setDescription: Press<[string, string]>; typeKeywords: Press<[string, string]>; enterKeywords: Press;
   openChoices: Press<["category1" | "imageType"]>; pick: Press<[string]>; closeChoices: Press; commercial: Press; save: Press; submit: Press<[string[]]>;
   /** Only a page that is looked at: one click for "this file alone", its ways to tick, why files are missing. */
-  only?: Press<[string]>; tries?: number; why?(): string | null; rest?(): Promise<void>;
+  only?: Press<[string]>; all?: Press; tries?: number; why?(): string | null; rest?(): Promise<void>;
   bySight?(names: string[]): ShutterPage;
 }
 export type StepRunner = (step: (kit: any, arg?: any) => unknown, arg?: unknown) => Promise<any>;

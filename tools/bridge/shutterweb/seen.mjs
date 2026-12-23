@@ -119,10 +119,16 @@ function wordsOf({ own: pieces, keywords: label, many, counter, suggested }) {
   return Array.from({ length: n }, (_, i) => read[i] ?? `?${i + 1}`);
 }
 
+/** The form for several files says "Multiple categories" at both categories until one is chosen. */
+const CATEGORY = /^(?:categ\w+ [1il|]|multiple categ)/i;
+const SECOND = /^(?:categ\w+ 2|multiple categ)/i;
+/** Its title, without the space between the words. */
+export const SEVERAL = "Multipleitemsselected";
+
 function fieldsOf(pic, pieces, save) {
-  const right = pieces.filter((p) => p.x > pic.width / 2 && p.y < save.y);
+  const right = inRows(pieces.filter((p) => p.x > pic.width / 2 && p.y < save.y));
   const named = (test) => right.find((p) => test.test(p.text));
-  const description = named(/^descripti\w+$/i), category = named(/^categ\w+ [1il|]/i), second = named(/^categ\w+ 2/i);
+  const description = named(/^(?:multiple )?descripti\w+$/i), category = named(CATEGORY), second = right.find((p) => SECOND.test(p.text) && p.y > (category?.y ?? 0) + 20);
   const keywords = named(/^keyw\w+$/i), kind = named(/^image type/i), usage = named(/^usage/i), commercial = named(/commercial$/i);
   if ([description, category, second, keywords, kind, usage].includes(undefined)) return null;
   const left = Math.min(description.x, category.x, keywords.x);
@@ -148,7 +154,13 @@ function panelEdge(pic, y) {
   return x < pic.width - 200 && x > pic.width / 2 ? x + 1 : null;
 }
 
-/** Several files at once: another form, of which only the two buttons matter. */
+/** The file name over the form; for several files the words that say so, among other things there. */
+function titleOf({ own, description }, top) {
+  const above = own.filter((p) => p.y > top && p.y + p.h < description.y - 4);
+  return above.some((p) => /^multiple items/i.test(p.text)) ? SEVERAL : joined(above, "");
+}
+
+/** A form whose fields were not all recognized: only the two buttons matter. */
 function shortForm(save, submit, canSubmit) {
   const a = middle(save), b = middle(submit);
   return {
@@ -169,7 +181,7 @@ function formOf(pic, pieces, top) {
     keywords: fieldPlace(pic, f, f.keywords), commercial: f.commercial === undefined ? null : middle(f.commercial),
   };
   return {
-    title: joined(f.own.filter((p) => p.y > top && p.y + p.h < f.description.y - 4), ""),
+    title: titleOf(f, top),
     description: joined(f.between(f.description, f.few)), category: joined(f.between(f.category, f.second)), imageType: joined(f.between(f.kind, f.usage)).toLowerCase(),
     commercial: f.commercial !== undefined && count(pic, f.commercial, BLUE) >= 12,
     keywords: wordsOf(f),

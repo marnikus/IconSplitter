@@ -58,7 +58,8 @@ export const SHUTTER_SITE: RunSite = {
     opening: "Opening the browser",
     "sign-in": "Waiting for your sign-in",
     loading: "Opening tab Not submitted",
-    filling: "Filling in title, keywords and category",
+    category: "Select all · category · Save",
+    filling: "Adding title and keywords to a file without them",
     choosing: "Selecting the ready files",
     submitting: "Pressing Submit",
     human: "Waiting for your answer",
@@ -71,7 +72,7 @@ export const SHUTTER_SITE: RunSite = {
   steps: [
     { step: "signed-in", text: "Signed in to Shutterstock" },
     { step: "opened", text: "Tab Not submitted opened" },
-    { step: "filled", text: "Files complete: title, keywords, category, saved on Shutterstock" },
+    { step: "filled", text: "All files selected, category set, saved on Shutterstock" },
     { step: "chosen", text: "Ready files selected" },
     { step: "last-ready", text: "Submit button works" },
     { step: "last-sent", text: "Submit pressed", only: "real" },

@@ -58,7 +58,8 @@ async function addKeywords(page, name, form, file, o) {
   }
 }
 
-async function choose(page, field, name, o) {
+/** Opens a list of the form and picks a name; stops with the names it offers when that one is not there. */
+export async function choose(page, field, name, o) {
   await page.openChoices(field);
   const quick = { ...o, pollMs: Math.min(o.pollMs, o.tickMs) };
   let names = null;

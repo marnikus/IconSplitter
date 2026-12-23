@@ -2,16 +2,13 @@
 // counts what has left the tab after a fresh load. Only that is called "sent".
 
 import { checkCancel, sleep, StopRun } from "../webdriver/waits.mjs";
-import { look, openPage, tick } from "./look.mjs";
+import { look, openPage, tickExactly } from "./look.mjs";
 
 const NOT_TAKEN = "Shutterstock did not take it when it was submitted";
 
-async function tickAll(page, shown, ids, o) {
+async function tickAll(page, ids, o) {
   o.phase("choosing");
-  for (const card of shown.cards) {
-    checkCancel(o);
-    if (card.picked !== ids.includes(card.id) && !await tick(page, card.id, !card.picked, o)) throw new StopRun("page", "a file could not be ticked on the Shutterstock page");
-  }
+  await tickExactly(page, ids, o);
   const right = (r) => r.cards.every((c) => c.picked === ids.includes(c.id)) && r.form !== null;
   if (await look(page, right, o.fieldMs, o) === null) throw new StopRun("page", "the ready files could not all be ticked");
   o.tally.done("chosen");
@@ -49,7 +46,7 @@ export async function sendPage(page, at, files, trial, o) {
   const here = files.filter((f) => shown.cards.some((c) => c.id === f.id));
   if (here.length === 0) return;
   const ids = here.map((f) => f.id);
-  await tickAll(page, shown, ids, o);
+  await tickAll(page, ids, o);
   if (trial) { o.tally.set({ tried: ids.length }); return; }
   checkCancel(o);
   o.phase("submitting");
