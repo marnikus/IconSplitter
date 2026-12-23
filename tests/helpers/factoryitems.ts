@@ -1,6 +1,7 @@
 // factoryitems.ts — exported packages as the Upload tab's scan lists them, for the upload-factory tests:
 // single icons and sheets of a style, renamed for upload and with accepted metadata unless a test says otherwise.
 import type { ExportedItem } from "../../src/lib/stockupload/types";
+import { FakeDir, FakeFile } from "./fakefs";
 import { ensureHardcodedBadges, EMPTY_ROW_BADGES, type RowBadgeState } from "../../src/lib/upload/rowbadge";
 
 export interface ItemOver { style?: string; sheet?: boolean; renamed?: boolean; metadata?: boolean; jpg?: boolean; eps?: boolean }
@@ -29,3 +30,19 @@ export const packages = (name: string, n: number, over: ItemOver = {}): Exported
 
 /** The stock badges, on the given items. */
 export const badgesOn = (assigned: Record<string, string[]>): RowBadgeState => ({ ...ensureHardcodedBadges(EMPTY_ROW_BADGES), assigned });
+
+/** A folder that holds the files of these packages. */
+export function folderOf(items: readonly ExportedItem[]): FakeDir {
+  const root = new FakeDir("stock_ws");
+  for (const file of items.flatMap((i) => Object.values(i.files)).filter((f) => f !== null)) {
+    const parts = file.relPath.split("/");
+    let dir = root;
+    for (const name of parts.slice(0, -1)) {
+      const next = (dir.children.get(name) as FakeDir | undefined) ?? new FakeDir(name);
+      dir.children.set(name, next);
+      dir = next;
+    }
+    dir.children.set(file.fileName, new FakeFile(file.fileName, 100, 1, `bytes of ${file.fileName}`));
+  }
+  return root;
+}

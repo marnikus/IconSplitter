@@ -141,13 +141,18 @@ function collectAdobeStockWarnings(
 }
 
 function collectShutterstockWarnings(targets: readonly StockFtpPreset[], tasks: readonly PlannedTransfer[]): string[] {
-  if (!targets.some((t) => t.template === "shutterstock")) return [];
-  const warns: string[] = [];
-  const unsafe = tasks.filter((t) => t.targetId === "shutterstock" && /[^A-Za-z0-9_.-]/.test(t.fileName));
+  const mine = tasks.filter((t) => t.targetId === "shutterstock");
+  if (!targets.some((t) => t.template === "shutterstock") || mine.length === 0) return [];
+  // Its help centre, "Content Policy Updates: AI-generated Content" (July 2025) and "EPS Uploading FAQ".
+  const warns = ["Shutterstock does not accept AI-generated content from contributors — send only icons made without AI."];
+  if (mine.some((t) => t.format === "raster") && mine.some((t) => t.format === "eps")) {
+    warns.push("Shutterstock makes its own preview from the EPS — a JPEG beside it is not needed (Stocks preset).");
+  }
+  const unsafe = mine.filter((t) => /[^A-Za-z0-9_.-]/.test(t.fileName));
   if (unsafe.length > 0) {
     warns.push(`${unsafe.length} file(s) contain characters outside A–Z, 0–9, underscore/hyphen — Shutterstock recommends ASCII/underscore names.`);
   }
-  const nonMedia = tasks.filter((t) => t.targetId === "shutterstock" && (t.format === "svg" || t.format === "zip"));
+  const nonMedia = mine.filter((t) => t.format === "svg" || t.format === "zip");
   if (nonMedia.length > 0) {
     warns.push("Shutterstock FTPS officially accepts JPEG and Illustrator EPS — SVG/ZIP files may be ignored by Shutterstock.");
   }

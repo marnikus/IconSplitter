@@ -6,7 +6,11 @@ import path from "node:path";
 import { computeSrcFingerprint, isDistStale } from "../tools/bridge/distfresh.mjs";
 import { afterEach, describe, expect, it } from "vitest";
 import { closeBridgeFtpsSession, probeBridgeFtps, testBridgeFtps, uploadBridgeFtps } from "../src/lib/stockupload/bridgeclient";
+import { buildStockUploadPlan } from "../src/lib/stockupload/plan";
+import { SHUTTERSTOCK_PRESET } from "../src/lib/stockupload/presets";
 import type { StockFtpPreset } from "../src/lib/stockupload/types";
+import { executeStockUploadBatch } from "../src/stockupload/runupload";
+import { folderOf, packages } from "./helpers/factoryitems";
 import { FAKE_FTPS_CERT_SHA256, startFakeFtpsServer } from "./helpers/fakeftps.mjs";
 
 const SERVER = path.resolve("tools/bridge/server.mjs");
@@ -148,6 +152,23 @@ describe("local loopback Explicit FTPS bridge", () => {
     expect(combinedLog).not.toContain("icon_01.jpg");
     expect(combinedLog).not.toContain("icon_01.eps");
     expect(combinedLog).not.toContain("artist@ss.test");
+  });
+
+  it("a Shutterstock run loses no file when the line breaks in the middle: the file goes again on a new connection", async () => {
+    const h = await startHelper();
+    const ftps = await startFakeFtpsServer({ username: "artist@ss.test", password: "TopSecretPassword!", dropOnStor: [2, 5] });
+    liveFtps.push(ftps);
+    const items = packages("line", 5, { eps: true, jpg: false });
+    const target = { ...SHUTTERSTOCK_PRESET, host: "127.0.0.1", port: ftps.port, tlsPolicy: "pinned" as const, pinnedCertSha256: FAKE_FTPS_CERT_SHA256 };
+    const plan = buildStockUploadPlan({ items, checkedIds: items.map((i) => i.id), presets: [target], checkedTargets: [target.id], formats: { raster: false, svg: false, eps: true, zip: false } });
+    const out = await executeStockUploadBatch(plan, {
+      root: folderOf(items), bridgeUrl: h.url, signal: new AbortController().signal, onProgress: () => undefined,
+      loadCreds: async () => ({ username: "artist@ss.test", password: "TopSecretPassword!" }),
+    } as never);
+    expect(out).toMatchObject({ uploadedFiles: 5, failedFiles: 0 });
+    expect([...ftps.uploaded.keys()].sort()).toEqual(plan.tasks.map((t) => `/${t.fileName}`).sort());
+    for (const t of plan.tasks) expect(ftps.uploaded.get(`/${t.fileName}`)!.toString()).toBe(`bytes of ${t.fileName}`);
+    expect(ftps.getLogins()).toBe(3); // one, and one more after each break
   });
 
   it("detects when dist/index.html is missing or older than src/ after git pull so server.mjs auto-rebuilds", () => {

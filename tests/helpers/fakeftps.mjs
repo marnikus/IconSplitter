@@ -23,8 +23,9 @@ const TLS_OPTS = {
   cert: toPem("CERTIFICATE", CERT_B64),
 };
 
-export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!" } = {}) {
+export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [] } = {}) {
   const uploaded = new Map();
+  let stors = 0;
   let logins = 0;
   const sockets = new Set();
 
@@ -97,6 +98,8 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       }
       if (cmd === "STOR") {
         if (!pendingDataConn) return send("425 Use EPSV first");
+        stors += 1;
+        if (dropOnStor.includes(stors)) { rawSocket.destroy(); return; } // the line breaks in the middle of this file
         send("150 Opening BINARY mode data connection");
         const ds = await pendingDataConn;
         pendingDataConn = null;

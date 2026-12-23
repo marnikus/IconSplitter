@@ -27,6 +27,23 @@ interface TaskCtx {
   deps: UploadBatchDeps;
 }
 
+const AGAIN_MS = 1000;
+
+/** The line broke, or the server said "try again" (an FTP reply 4xx) — not a refusal of this file or of the sign-in. */
+const lineBroke = (code: string, reason: string): boolean =>
+  code === "network" || code === "timeout" || (code === "ftp" && /: 4\d\d\b/.test(reason));
+
+/**
+ * FTPS (Shutterstock): a file whose connection broke goes once more. The helper has dropped that connection, so this
+ * is a new one, and the same name replaces what had arrived. In November up to 38 % of a run was lost this way.
+ */
+async function sendOnceMore(ctx: TaskCtx, send: () => Promise<BridgeUploadResult>): Promise<BridgeUploadResult> {
+  const first = await send();
+  if (first.ok || !ctx.target.protocol.startsWith("ftps-") || !lineBroke(first.code, first.reason) || ctx.deps.signal.aborted) return first;
+  await new Promise((resolve) => { setTimeout(resolve, AGAIN_MS); });
+  return ctx.deps.signal.aborted ? first : send();
+}
+
 /** One file on the wire; `fileName` may be the shuffled one the site receives. */
 async function runSingleTask(
   task: PlannedTransfer, ctx: TaskCtx, fileName: string,
@@ -36,10 +53,10 @@ async function runSingleTask(
   const payload = await resolveTransferBytes(ctx.deps.root, item, task, ctx.combine);
   if (!payload.ok) return payload;
   const upload = ctx.deps.uploadFn ?? uploadBridgeFtps;
-  const res = await upload({
+  const res = await sendOnceMore(ctx, () => upload({
     bridgeUrl: ctx.deps.bridgeUrl, preset: ctx.target, creds: ctx.creds,
     fileName, bytes: payload.bytes, sessionKey: ctx.sessionKey, signal: ctx.deps.signal,
-  });
+  }));
   if (res.ok) return { ok: true };
   if (res.code === "cert" && res.serverCertSha256) ctx.deps.onCertWarning?.(ctx.target.id, res.serverCertSha256);
   return { ok: false, reason: res.reason };

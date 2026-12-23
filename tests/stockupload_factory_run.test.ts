@@ -5,7 +5,7 @@
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ADOBE_STOCK_PRESET, DEFAULT_STOCK_STATE, GETTY_IMAGES_PRESET } from "../src/lib/stockupload/presets";
-import type { ExportedItem, StockFtpPreset } from "../src/lib/stockupload/types";
+import type { StockFtpPreset } from "../src/lib/stockupload/types";
 import { getRowBadgeState, resetRowBadges, setRowBadgeState } from "../src/upload/rowbadgestore";
 import { batchesForStock, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { planFactory, stockPool } from "../src/stockupload/factorydraw";
@@ -17,8 +17,7 @@ import { DEFAULT_STOCK_PREFS, type StockUploadPrefs } from "../src/stockupload/p
 import { ALL_STOCK_FILTER, type StockListFilter } from "../src/stockupload/rowlist";
 import type { UploadProgressStep } from "../src/stockupload/runupload";
 import type { OpsCtx } from "../src/stockupload/uploadops";
-import { FakeDir, FakeFile } from "./helpers/fakefs";
-import { badgesOn, packages } from "./helpers/factoryitems";
+import { badgesOn, folderOf, packages } from "./helpers/factoryitems";
 
 const line = (count: number, filter: Partial<StockListFilter>) => ({ id: `${count}-${JSON.stringify(filter)}`, count, filter: { ...ALL_STOCK_FILTER, ...filter } });
 const DAILY: UploadFactory = { id: "f1", stockId: "adobe-stock", name: "Adobe daily", updatedAt: "", lines: [
@@ -26,21 +25,6 @@ const DAILY: UploadFactory = { id: "f1", stockId: "adobe-stock", name: "Adobe da
 ] };
 const eps = { eps: true, jpg: false };
 const ITEMS = [...packages("line", 6, eps), ...packages("wiggle", 5, { ...eps, style: "colored_wiggle" }), ...packages("sheet", 3, { ...eps, sheet: true })];
-
-function folderOf(items: readonly ExportedItem[]): FakeDir {
-  const root = new FakeDir("stock_ws");
-  for (const file of items.flatMap((i) => Object.values(i.files)).filter((f) => f !== null)) {
-    const parts = file.relPath.split("/");
-    let dir = root;
-    for (const name of parts.slice(0, -1)) {
-      const next = (dir.children.get(name) as FakeDir | undefined) ?? new FakeDir(name);
-      dir.children.set(name, next);
-      dir = next;
-    }
-    dir.children.set(file.fileName, new FakeFile(file.fileName, 100, 1, `bytes of ${file.fileName}`));
-  }
-  return root;
-}
 
 let sent: string[] = [];
 let asked: string[] = [];

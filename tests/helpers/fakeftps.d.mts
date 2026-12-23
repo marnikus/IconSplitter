@@ -11,4 +11,6 @@ export interface FakeFtpsServer {
 export function startFakeFtpsServer(opts?: {
   username?: string;
   password?: string;
+  /** The line breaks in the middle of these files (counted from 1). */
+  dropOnStor?: number[];
 }): Promise<FakeFtpsServer>;

@@ -43,6 +43,7 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
   the end is a warning (yellow bar, ⚠). Only a run of which nothing has arrived after 3
   refused files stops, so a refused sign-in is not tried for every line. The bar keeps the
   result of every line until it is closed.
+- **Shutterstock** (2026-12-23) runs like any other stock: see [Shutterstock](stock-upload-shutterstock.md).
 - **[Auto upload](stock-upload-auto.md)** starts the same run by itself (`quiet`: an open
   window stays open) and is told how it ended (`FactoryEnd`).
 - **Changing one** (2026-12-23): a line is dragged by its handle (`factorylinedrag.ts`; only
