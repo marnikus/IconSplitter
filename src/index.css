@@ -1822,6 +1822,8 @@
 .stock-adobe-steps { margin: 0; padding-left: 20px; list-style: decimal; display: grid; gap: 4px; }
 .stock-adobe-category { max-width: 320px; }
 .stock-adobe-choice { display: flex; align-items: baseline; gap: 8px; cursor: pointer; }
+.stock-shutter-how { display: grid; gap: 8px; margin: 0; padding: 0; border: 0; }
+.stock-shutter-how legend { margin-bottom: 6px; padding: 0; }
 .stock-adobe-terms { padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-adobe-terms ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .stock-adobe-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 14px; }

@@ -6368,3 +6368,4 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-12-23 — Auto upload line pinned on top of every tab while on; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Shutterstock: a broken FTPS line sends the file once more; AI and JPEG warnings; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Shutterstock submit: tab Not submitted filled in from the list and sent, on a stand-in only; what both robots share moved to `webdriver/`; gate, tsc, eslint and tests recorded in the commit.
+- 2026-12-23 — Shutterstock submit by vision: pictures, Windows' text recognition, mouse and keyboard, on a look-alike page only; gate, tsc, eslint and tests recorded in the commit.

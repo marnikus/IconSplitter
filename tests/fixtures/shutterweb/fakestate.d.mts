@@ -6,6 +6,8 @@ export interface ShutterFlags {
   signedOutLoads?: number; homeLoads?: number;
   /** How the keyword field splits a list: while typing, on Enter (seen by its number, too), one word at a time, or not at all. */
   keywords?: "change" | "enter" | "keypress" | "single" | "never";
+  /** Only a card's own tick box chooses it. */
+  noCtrl?: boolean;
   /** Words the site does not take. */
   badWords?: string[];
   /** A card says that it is ready only after the page was loaded again. */

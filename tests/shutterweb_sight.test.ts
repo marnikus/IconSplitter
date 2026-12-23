@@ -1,0 +1,148 @@
+// @vitest-environment node
+// Vision submission: how the recognized page is worked. Clicks go where something was seen,
+// the full name comes from a click on the picture, and what is not certain is not done.
+
+import { describe, expect, it, vi } from "vitest";
+import { runShutterSubmit } from "../tools/bridge/shutterweb/flow.mjs";
+import type { ShutterPage, ShutterReading } from "../tools/bridge/shutterweb/page.mjs";
+import { sightPage } from "../tools/bridge/shutterweb/sight.mjs";
+import { LESS_SHARP, type Picture } from "../tools/bridge/webdriver/eyes.mjs";
+import { card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
+
+const NAMES = ["Minimal_people_in_a_garden_teamwork.eps", "Minimal_people_with_a_boat_teamwork.eps"];
+const CUT = "0001-Minimal...teamwork.eps";
+const title = (name: string): Text[] => [[1739, 207, 400, 19, name]];
+const left = (picked = false) => card(90, 440, CUT, { picked, shade: 40 });
+const right = (picked = false) => card(410, 440, CUT, { picked, shade: 160 });
+
+function robot(first: Picture) {
+  const shown = { pic: first, url: "http://127.0.0.1:1/portfolio/not_submitted/photo" };
+  const done: string[] = [];
+  const looks: Array<number | undefined> = [];
+  const hands = {
+    click: vi.fn(async ({ x, y }: { x: number; y: number }, o?: { ctrl?: boolean }) => { done.push(`${o?.ctrl ? "ctrl+" : ""}click ${Math.round(x)},${Math.round(y)}`); }),
+    away: async () => null, press: async (key: string) => { done.push(key); }, write: async (text: string) => { done.push(`type ${text}`); },
+  };
+  const stage = { fit: vi.fn(async () => false), normal: vi.fn(async () => false) };
+  const eyes = { look: async (_cut?: number | null, sharp?: number) => { looks.push(sharp); return shown.pic; }, stop: vi.fn() };
+  const seen: ShutterPage = sightPage({ eyes, hands, stage, address: async () => shown.url, go: async () => { done.push("go"); }, lookMs: 0 }, NAMES, "http://127.0.0.1:1");
+  return { seen, shown, done, looks, stage };
+}
+
+describe("the page as it is seen", () => {
+  it("shows cut names as unsure, and learns the full one from the title after a click on the picture", async () => {
+    const { seen, shown, done } = robot(page([left(), right()], 2));
+    const before = (await seen.read())!;
+    expect(before.cards.map((c) => [c.unsure, c.picked])).toEqual([[true, false], [true, false]]);
+    await seen.only!(before.cards[1].id);
+    expect(done).toEqual(["click 545,350"]);
+    shown.pic = page([left(), right(true), form({ title: title("0002-MinimaI_people_with_a_boat_teamwork.eps"), counter: "0/50 Keywords" })], 2);
+    expect(await seen.read()).toMatchObject({ cards: [{ unsure: true }, { id: before.cards[1].id, unsure: false, name: NAMES[1], picked: true }], form: { title: NAMES[1], category: "" } });
+    shown.pic = page([left(), right()], 2);
+    expect((await seen.read())!.cards.map((c) => c.name)).toEqual([CUT, NAMES[1]]);
+  });
+
+  it("looks a second time, at another size, before it believes a title it does not know", async () => {
+    const { seen, looks } = robot(page([left(true), form({ title: title("Somebody_elses_file.eps"), counter: "0/50 Keywords" })], 1));
+    expect((await seen.read())!.cards).toMatchObject([{ name: "Somebody_elses_file.eps", unsure: false }]);
+    expect(looks).toEqual([undefined, LESS_SHARP]);
+  });
+
+  it("does not go on while a file is missing on the picture, and says how many it recognized", async () => {
+    const { seen, looks } = robot(page([left()], 2));
+    expect(await seen.read()).toBeNull();
+    expect(seen.why!()).toBe("the program recognized 1 of 2 files on the picture of the page");
+    expect(looks).toContain(LESS_SHARP);
+  });
+
+  it("gives the person a page of the window's size: for the sign-in and for a question", async () => {
+    const { seen, shown, stage } = robot(page([left()], 1));
+    await seen.read();
+    expect([stage.fit.mock.calls.length, stage.normal.mock.calls.length]).toEqual([1, 0]);
+    shown.pic = painted([[0, 0, 2530, 1258, [127, 127, 127]], [900, 500, 600, 240, [255, 255, 255]]], [...FRAME(1), [940, 540, 300, 16, "Do you own these files?"]]);
+    expect(await seen.read()).toMatchObject({ dialog: { text: "Do you own these files?" } });
+    expect([stage.fit.mock.calls.length, stage.normal.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("takes no picture of the sign-in page: its address says enough", async () => {
+    const { seen, shown, looks, stage } = robot(painted([], []));
+    for (const url of ["https://accounts.example/login", "http://127.0.0.1:1/login?next=x"]) {
+      shown.url = url;
+      expect(await seen.read()).toMatchObject({ signedIn: false, home: false, onTab: false, path: "/login", cards: [], form: null });
+    }
+    expect(looks).toEqual([]);
+    expect(stage.normal).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("what it does", () => {
+  it("ticks with Ctrl on the picture; when that does nothing, on the tick box, and from then on there", async () => {
+    const { seen, done } = robot(page([left(), right()], 2));
+    const [a, b] = (await seen.read())!.cards;
+    for (const id of [a.id, a.id, b.id]) await seen.toggle(id);
+    expect(done).toEqual(["ctrl+click 225,350", "click 96,280", "click 416,280"]);
+    expect(await seen.only!(b.id)).toBe(false);
+  });
+
+  it("types only into the form of the file it means", async () => {
+    const { seen, done } = robot(page([left(true), form({ title: title(NAMES[0]), counter: "0/50 Keywords" })], 1));
+    await seen.read();
+    expect(await seen.setDescription(NAMES[1], "wrong file")).toBe(false);
+    expect(done).toEqual([]);
+    expect(await seen.setDescription(NAMES[0], "People in a green garden")).toBe(true);
+    expect(done).toEqual(["click 1829,334", "type People in a green garden", "Tab"]);
+  });
+
+  it("chooses from a list by what appeared when it was opened", async () => {
+    const base = [left(true), form({ title: title(NAMES[0]), counter: "9/50 Keywords" })];
+    const { seen, shown, done } = robot(page(base, 1));
+    await seen.read();
+    await seen.openChoices("category1");
+    shown.pic = page([...base, { rects: [], texts: [[1755, 600, 60, 15, "0bjects"], [1755, 760, 60, 15, "People"]] }], 1);
+    expect(await seen.choices()).toEqual(["0bjects", "People"]);
+    expect(await seen.pick("Robots")).toBe(false);
+    expect(await seen.pick("Objects")).toBe(true);
+    expect(done).toEqual(["click 2496,418", "click 1785,608"]);
+  });
+
+  it("presses Submit only while exactly the wanted files are seen as ticked", async () => {
+    const ready = form({ title: title(NAMES[0]), counter: "9/50 Keywords" });
+    const { seen, shown, done } = robot(page([left(true), right(), ready], 2));
+    const [a, b] = (await seen.read())!.cards.map((c) => c.id);
+    expect([await seen.submit([b]), await seen.submit([a, b])]).toEqual([false, false]);
+    shown.pic = page([left(true), right(), form({ title: title(NAMES[0]), counter: "9/50 Keywords", red: false })], 2);
+    expect(await seen.submit([a])).toBe(false);
+    expect(done).toEqual([]);
+    shown.pic = page([left(true), right(), ready], 2);
+    await seen.submit([a]);
+    expect(done).toEqual(["click 2326,1232"]);
+  });
+
+  it("never presses anything next to “Delete”", async () => {
+    const { seen, done } = robot(page([left(true), form({ title: title(NAMES[0]), counter: "0/50 Keywords" }), { rects: [], texts: [[1950, 1200, 41, 12, "Delete"]] }], 1));
+    await seen.read();
+    await expect(seen.save()).rejects.toThrow(/next to “Delete”/);
+    expect(done).toEqual([]);
+  });
+});
+
+it("asks for the full name of every cut card, and leaves a stranger alone", async () => {
+  const names: Record<string, string> = { "card-1": "Somebody_elses_file.eps", "card-2": NAMES[1] };
+  let picked = "";
+  const clicks: string[] = [];
+  const reading = (): ShutterReading => ({
+    origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "",
+    cards: Object.keys(names).map((id) => ({ id, name: CUT, unsure: true, picked: id === picked, attention: false })),
+    form: picked === "" ? null : { title: names[picked], description: "", category: "", imageType: "illustration", commercial: true, keywords: [], typed: "", canSubmit: true, count: null, errors: "" },
+  });
+  const never = async () => { throw new Error("not to be used"); };
+  const only = async (id: string) => { clicks.push(id); picked = id; return true; };
+  const fake: ShutterPage = {
+    open: async () => { picked = ""; }, read: async () => reading(), only, toggle: async (id) => { picked = picked === id ? "" : id; }, submit: never, save: never, choices: never,
+    nextPage: never, setDescription: never, typeKeywords: never, enterKeywords: never, openChoices: never, pick: never, closeChoices: never, commercial: never,
+  };
+  const want = { category: "Objects", stopBeforeSubmit: true, files: NAMES.map((name) => ({ name, description: "A title of five words", keywords: [] })) };
+  const result = await runShutterSubmit(fake, want, { pollMs: 1, tickMs: 1, calmReads: 1, fieldMs: 200, againMs: 50, loadMs: 200, loginMs: 200 });
+  expect(clicks).toEqual(["card-1", "card-2"]);
+  expect(result).toMatchObject({ ok: true, trial: true, tried: 1, stuck: [{ name: "Somebody_elses_file.eps", reason: expect.stringMatching(/no icon with this file name/) }] });
+});

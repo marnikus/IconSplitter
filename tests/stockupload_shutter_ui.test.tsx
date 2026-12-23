@@ -79,16 +79,30 @@ describe("the window", () => {
     await act(async () => { category.value = "Signs/Symbols"; category.dispatchEvent(new Event("change", { bubbles: true })); });
     await press("stock-shutter-trial");
     await press("stock-shutter-start");
-    expect(calls[0]).toEqual({ path: "/shutter-web/start", body: { category: "Signs/Symbols", files: FILES, stopBeforeSubmit: true } });
+    expect(calls[0]).toEqual({ path: "/shutter-web/start", body: { category: "Signs/Symbols", files: FILES, stopBeforeSubmit: true, vision: false } });
     expect(g.closeDialog).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(localStorage.getItem(SHUTTER_SETTINGS_KEY)!)).toEqual({ v: 1, category: "Signs/Symbols" }); // the test run is not kept
+    expect(JSON.parse(localStorage.getItem(SHUTTER_SETTINGS_KEY)!)).toEqual({ v: 1, category: "Signs/Symbols", vision: false }); // the test run is not kept
   });
 
   it("uses title + description when the stock is set so, and reads a damaged choice as the default", async () => {
     localStorage.setItem(SHUTTER_SETTINGS_KEY, '{"category":"Robots"}');
     await show(panel({ presetState: { presets: [{ id: "mine", template: "shutterstock" }], targetOptions: { mine: { combineTitleDescription: true } } } }));
     await press("stock-shutter-start");
-    expect(calls[0].body).toEqual({ category: "Objects", files: [{ ...FILES[0], description: "Red apple on a white table. An icon." }], stopBeforeSubmit: false });
+    expect(calls[0].body).toEqual({ category: "Objects", files: [{ ...FILES[0], description: "Red apple on a white table. An icon." }], stopBeforeSubmit: false, vision: false });
+  });
+
+  it("offers vision as the second way, sends it, says so in the log and remembers it", async () => {
+    await show();
+    expect((byId("stock-shutter-how-code") as HTMLInputElement).checked).toBe(true);
+    await press("stock-shutter-how-vision");
+    expect(words("stock-shutter-dialog")).toMatch(/clicks on every picture first.*full name/s);
+    await press("stock-shutter-start");
+    expect(calls[0].body).toEqual({ category: "Objects", files: FILES, stopBeforeSubmit: false, vision: true });
+    expect(getLogState().entries[0].detail).toMatch(/by vision/);
+    expect(JSON.parse(localStorage.getItem(SHUTTER_SETTINGS_KEY)!)).toEqual({ v: 1, category: "Objects", vision: true });
+    await act(async () => { root.render(null); });
+    await show();
+    expect((byId("stock-shutter-how-vision") as HTMLInputElement).checked).toBe(true);
   });
 
   it.each([

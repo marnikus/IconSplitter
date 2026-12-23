@@ -143,7 +143,7 @@ export const beginAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<strin
   begin(bridgeUrl, "submit", () => startAdobeRun(bridgeUrl, want), adobeStartedSpec({ trial: want.stopBeforeSubmit }));
 
 export const beginShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<string | null> =>
-  begin(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want), shutterStartedSpec({ trial: want.stopBeforeSubmit }));
+  begin(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want), shutterStartedSpec({ trial: want.stopBeforeSubmit, vision: want.vision }));
 
 export const beginDeclinedCheck = (bridgeUrl: string, count: number): Promise<string | null> =>
   begin(bridgeUrl, "declined", () => startDeclinedCheck(bridgeUrl, count), declinedStartedSpec({ count }));

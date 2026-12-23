@@ -1,6 +1,6 @@
 import type { ShutterPage } from "./page.mjs";
 export interface ShutterFile { name: string; description: string; keywords: string[] }
-export interface ShutterWant { category: string; files: ShutterFile[]; stopBeforeSubmit?: boolean }
+export interface ShutterWant { category: string; files: ShutterFile[]; stopBeforeSubmit?: boolean; vision?: boolean }
 export interface ShutterProgress {
   phase: string; round: number; page: number; total: number | null; onPage: number; submitted: number; ready: number; filled: number;
   stuck: number; name: string; tried: number | null;

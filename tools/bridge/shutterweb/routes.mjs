@@ -1,9 +1,10 @@
 // routes.mjs — loopback routes of the Shutterstock run (2026-12-23):
-//   POST /shutter-web/start   { category, files: [{ name, description, keywords }], stopBeforeSubmit }  → { runId } at once
+//   POST /shutter-web/start   { category, files: [{ name, description, keywords }], stopBeforeSubmit, vision }  → { runId } at once
 //   GET  /shutter-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /shutter-web/cancel { runId } · /shutter-web/show · /shutter-web/close
 // The log of the helper never sees a name or a word of it (../webdriver/runroutes.mjs).
 
+import { canRead } from "../webdriver/ocr.mjs";
 import { parsedBody, runRoutes } from "../webdriver/runroutes.mjs";
 import { openShutterBrowser } from "./browser.mjs";
 import { createShutterRuns } from "./run.mjs";
@@ -36,7 +37,8 @@ export function parseStart(text) {
   if (!isText(raw.category, 60)) return { ok: false, reason: "no Shutterstock category was chosen" };
   const files = Array.isArray(raw.files) && raw.files.length <= MAX_FILES ? raw.files.map(fileOf) : [];
   if (files.length === 0 || files.includes(null)) return { ok: false, reason: "the files to submit are missing, or one has no title" };
-  return { ok: true, want: { category: raw.category, files, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
+  if (raw.vision === true && !canRead()) return { ok: false, reason: "vision needs Windows 10 or 11: its own text recognition reads the page" };
+  return { ok: true, want: { category: raw.category, files, stopBeforeSubmit: raw.stopBeforeSubmit === true, vision: raw.vision === true } };
 }
 
 export const handleShutterWeb = runRoutes(runs, "/shutter-web/", { start: parseStart }, MAX_BODY);

@@ -6,7 +6,7 @@
 import { failureOf } from "../webdriver/session.mjs";
 import { createTally } from "../webdriver/tally.mjs";
 import { checkCancel, StopRun } from "../webdriver/waits.mjs";
-import { fillFile, TOO_SHORT } from "./fill.mjs";
+import { fillFile, nameOver, TOO_SHORT } from "./fill.mjs";
 import { DEFAULTS, openPage } from "./look.mjs";
 import { sendPage } from "./send.mjs";
 
@@ -21,9 +21,10 @@ const ownName = (name) => name.replace(/^\d{4}-/, "").toLowerCase();
 async function preparePage(page, shown, want, o) {
   o.phase("filling");
   const ready = [];
-  for (const { id, name, attention } of shown.cards) {
+  for (const card of shown.cards) {
     checkCancel(o);
-    if (o.tally.isStuck(id)) continue;
+    if (o.tally.isStuck(card.id)) continue;
+    const { id, attention } = card, name = card.unsure ? await nameOver(page, card, o) : card.name;
     const file = o.files.get(ownName(name));
     if (file === undefined) { o.tally.stuck({ id, name, reason: UNKNOWN }); continue; }
     const reason = attention ? await fillFile(page, { id, name }, { file, category: want.category, at: shown.page.n }, o) : null;

@@ -16,7 +16,8 @@ export const SHUTTER_CATEGORIES: readonly string[] = [
 export const SHUTTER_DEFAULT = "Objects";
 
 export interface ShutterFile { name: string; description: string; keywords: string[] }
-export interface ShutterWant { category: string; files: ShutterFile[]; stopBeforeSubmit: boolean }
+/** `vision`: the robot reads the page from its picture and works with a mouse, instead of using the page's code. */
+export interface ShutterWant { category: string; files: ShutterFile[]; stopBeforeSubmit: boolean; vision: boolean }
 
 /** Shutterstock's limits: words it wants at least, letters it takes at most. */
 const MIN_WORDS = 5;

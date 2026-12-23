@@ -2,7 +2,11 @@
 // reads and presses, no selectors. `pageOf` binds the in-page steps to anything that can
 // run them; `cdpShutterPage` is that for one real browser page.
 
+import { createEyes } from "../webdriver/eyes.mjs";
+import { createHands } from "../webdriver/hands.mjs";
 import { leaveFreely, load, sourceOf, stepRunner } from "../webdriver/pagesteps.mjs";
+import { createStage } from "../webdriver/stage.mjs";
+import { sightPage } from "./sight.mjs";
 import * as steps from "./steps.mjs";
 
 export const SHUTTER_ORIGIN = "https://submit.shutterstock.com";
@@ -35,8 +39,13 @@ export function pageOf(run, open, origin) {
 /** One step as a self-contained page expression with its JSON argument. */
 export const stepSource = (fn, arg) => sourceOf(steps.pageKit, fn === steps.readPage ? steps.READ_HELPERS : [], fn, arg);
 
-/** Shutterstock's page in one browser session. */
+/** Shutterstock's page in one browser session; `bySight(names)` is the same page, read from its picture. */
 export function cdpShutterPage(connection, sessionId, origin = SHUTTER_ORIGIN) {
   leaveFreely(connection, sessionId);
-  return pageOf(stepRunner(connection, sessionId, stepSource), () => load(connection, sessionId, `${origin}${TAB_PATH}?sortOrder=newest`), origin);
+  const go = () => load(connection, sessionId, `${origin}${TAB_PATH}?sortOrder=newest`);
+  const address = async () => (await connection.send("Page.getNavigationHistory", {}, sessionId).then(({ entries, currentIndex }) => entries[currentIndex]?.url)) ?? "about:blank";
+  const bySight = (names) => sightPage({
+    eyes: createEyes(connection, sessionId), hands: createHands(connection, sessionId), stage: createStage(connection, sessionId), address, go,
+  }, names, origin);
+  return { ...pageOf(stepRunner(connection, sessionId, stepSource), go, origin), bySight };
 }

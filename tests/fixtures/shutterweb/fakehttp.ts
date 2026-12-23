@@ -6,12 +6,17 @@ import { createServer, type IncomingMessage, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { ShutterState } from "./fakestate.mjs";
 
-const HTML = `<!doctype html><meta charset="utf-8"><title>Not submitted</title><body></body><script type="module">
-import { fakeShutter } from "/fakeclient.mjs";
+/** `client` = fakeclient.mjs (the page's code is right) or lookalike.mjs (its picture is right). */
+const htmlOf = (client: string, name: string) => `<!doctype html><meta charset="utf-8"><title>Not submitted</title><body></body><script type="module">
+import { ${name} } from "/${client}";
 const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
 const flags = await ask("flags", null);
-await fakeShutter(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }).open();
-if (flags.ask !== undefined) setInterval(() => document.querySelector('[data-testid="ask-yes"]')?.click(), flags.personMs ?? 700); // the "person" of a test
+await ${name}(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }).open();
+let seen = null; // the "person" of a test: reads the question for a while, then answers it
+if (flags.ask !== undefined) setInterval(() => {
+  const yes = document.querySelector('[data-testid="ask-yes"], .ask .ok');
+  if (yes !== null && yes !== seen) { seen = yes; setTimeout(() => yes.click(), flags.personMs ?? 700); }
+}, 50);
 </script>`;
 
 const answer = (site: ShutterState, url: string, body: any): unknown =>
@@ -23,13 +28,14 @@ async function bodyOf(req: IncomingMessage): Promise<any> {
   return JSON.parse(Buffer.concat(chunks).toString("utf8"));
 }
 
-export async function serveFakeShutter(site: ShutterState): Promise<{ origin: string; server: Server }> {
-  const script = readFileSync("tests/fixtures/shutterweb/fakeclient.mjs");
+export async function serveFakeShutter(site: ShutterState, looks = false): Promise<{ origin: string; server: Server }> {
+  const client = looks ? "lookalike.mjs" : "fakeclient.mjs";
+  const script = readFileSync(`tests/fixtures/shutterweb/${client}`), html = htmlOf(client, looks ? "lookAlike" : "fakeShutter");
   const server = createServer((req, res) => {
     const url = (req.url ?? "/").split("?")[0];
     const send = (type: string, data: string | Buffer) => { res.writeHead(200, { "content-type": type }); res.end(data); };
-    if (url === "/fakeclient.mjs") return send("text/javascript", script);
-    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", HTML);
+    if (url === `/${client}`) return send("text/javascript", script);
+    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", html);
     void bodyOf(req).then((body) => { send("application/json", JSON.stringify(answer(site, url, body))); });
   });
   await new Promise<void>((resolve) => { server.listen(0, "127.0.0.1", () => resolve()); });

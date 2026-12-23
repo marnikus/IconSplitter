@@ -63,16 +63,19 @@ export async function openPage(page, n, o) {
     await page.nextPage();
     shown = await lookCalm(page, (r) => r.page.n === k && r.cards.length > 0, o.loadMs, o);
   }
-  if (shown === null) throw new StopRun("page", "Shutterstock’s tab “Not submitted” did not finish loading");
+  if (shown === null) throw new StopRun("page", page.why?.() ?? "Shutterstock’s tab “Not submitted” did not finish loading");
   if (shown.lang !== null && shown.lang !== "en") throw new StopRun("language", "the Shutterstock page is not in English — choose English at the bottom of that page, then start again");
   o.tally.done("opened");
   o.tally.inNew(shown.images);
   return shown;
 }
 
-/** Ticks (or unticks) one file and waits until the page shows it. */
+/** Ticks (or unticks) one file and waits until the page shows it; `page.tries` = ways it knows to do it. */
 export async function tick(page, id, on, o) {
-  await page.toggle(id);
   const quick = { ...o, pollMs: Math.min(o.pollMs, o.tickMs) };
-  return (await look(page, (r) => r.cards.find((c) => c.id === id)?.picked === on, o.againMs, quick)) !== null;
+  for (let i = 0; i < (page.tries ?? 1); i += 1) {
+    await page.toggle(id);
+    if (await look(page, (r) => r.cards.find((c) => c.id === id)?.picked === on, o.againMs, quick) !== null) return true;
+  }
+  return false;
 }

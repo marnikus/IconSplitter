@@ -1,0 +1,178 @@
+// sight.mjs — "vision submission" (user, 2026-12-23: "using only vision and mouse
+// clicking … by recognition process of opened web page"): the page as flow.mjs wants it,
+// read from pictures and worked with a mouse and a keyboard. The flow, its checks and its
+// stops are the same as with the page's own fields (page.mjs); nothing is read from the
+// page's code. What the browser is asked beside the picture: the address, and the page's size.
+
+import { LESS_SHARP } from "../webdriver/eyes.mjs";
+import { createCardBook } from "./cards.mjs";
+import { distance, fold, knownNames, nameOfTitle } from "./names.mjs";
+import { seePage } from "./seen.mjs";
+
+/** A picture in which the page is half built is looked at again, so often and after so long. */
+const LOOKS = 12;
+const LOOK_MS = 250;
+/** What is known of a page that is not looked at. */
+const NOTHING = Object.freeze({ onTab: false, menu: false, pieces: [], dialog: null, images: null, of: 1, next: null, cards: [], form: null });
+const plain = (text) => text.replace(/\s/g, "");
+const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+/** The field "Image type" as the page's own value says it. */
+const kindOf = (text) => (distance(fold(text), fold("illustration"), 2) <= 2 ? "illustration" : text);
+
+/** The page number stands alone in a small box and is too short to be read: it is told by its look. */
+function pageMark(pic, next) {
+  if (next === null) return "";
+  let mark = "";
+  for (let y = -9; y <= 9; y += 2) for (let x = -62; x <= -38; x += 2) mark += pic.at(next.x + x, next.y + y)[0] < 140 ? "1" : "0";
+  return mark;
+}
+
+/** The seeing half: `read()` → what the page shows now; `s` = the last picture and what was recognized on it. */
+function watch(tab, names, origin) {
+  const { eyes, stage } = tab;
+  const known = knownNames(names), book = createCardBook(known);
+  const s = { pic: null, seen: null, reading: null, n: 1, mark: null, turning: false, before: [], tried: null, size: null, short: null, sharp: undefined, corner: false, titles: new Set() };
+
+  const cardsIn = (seen) => {
+    const cards = book.recognize(seen.cards);
+    const picked = cards.filter((c) => c.picked), title = seen.form?.title ?? "";
+    if (picked.length !== 1 || title === "") return cards;
+    const name = nameOfTitle(title, known) ?? plain(title);
+    if (picked[0].unsure) book.learn(picked[0].id, name);
+    return cards.map((c) => (c === picked[0] && c.unsure ? { ...c, name, unsure: false } : c));
+  };
+  const formIn = (form) => {
+    if (form === null) return null;
+    const { description, category, commercial, keywords, typed, canSubmit, count, title, imageType } = form;
+    return { description, category, commercial, keywords, typed, canSubmit, count, title: plain(nameOfTitle(title, known) ?? title), imageType: kindOf(imageType), errors: "" };
+  };
+  const pageIn = (pic, seen) => {
+    const mark = pageMark(pic, seen.next);
+    if (s.turning && mark !== s.mark && mark !== "") { s.n += 1; s.turning = false; }
+    if (!s.turning && mark !== "") s.mark = mark;
+    return { n: s.n, of: Math.max(seen.of, s.n) };
+  };
+  const readingOf = (pic, seen, url) => ({
+    origin: url.origin, path: url.pathname, onSite: url.origin === origin, signIn: false, signedIn: seen.onTab, home: !seen.onTab && seen.menu,
+    onTab: seen.onTab, lang: null, images: seen.images, page: pageIn(pic, seen), cards: seen.onTab ? cardsIn(seen) : [], form: formIn(seen.form),
+    dialog: seen.dialog, notice: "",
+  });
+  /** Every file must be found: a missed one would be taken for a sent one. Full pages hold equally many. */
+  const whole = ({ onTab, dialog, images, page: { n, of }, cards: { length: found } }) => {
+    if (!onTab || dialog !== null) return true;
+    if (images === null) return false;
+    if (n === 1 && of > 1) s.size = found;
+    const all = of === 1 ? images : n < of ? s.size : images - (of - 1) * s.size;
+    const good = found === all && (of === 1 || (Math.ceil(images / found) === of || n > 1));
+    s.short = good ? null : `the program recognized ${found} of ${all} files on the picture of the page`;
+    return good;
+  };
+
+  /** A title that is none of the app's files is believed only when it was seen before: it may be half a title. */
+  const isStrange = (title) => {
+    if (title === "" || s.titles.has(title) || known.some((k) => plain(k.name) === title)) return false;
+    s.titles.add(title);
+    return true;
+  };
+
+  const lookOnce = async () => {
+    const url = new URL(await tab.address());
+    // The sign-in is the person's: no picture is taken of it, the address says enough.
+    if (url.origin !== origin || url.pathname.includes("/login")) {
+      await stage.normal();
+      Object.assign(s, { pic: null, seen: null, reading: readingOf(null, NOTHING, url) });
+      return s.reading;
+    }
+    const pic = await eyes.look(s.seen?.cut ?? null, s.sharp);
+    s.sharp = undefined;
+    if (pic === s.pic && s.reading?.path === url.pathname) return s.reading;
+    const seen = seePage(pic);
+    // The person needs a page of the window's size; the robot one on which everything shows at once.
+    if (seen.onTab && seen.dialog === null ? await stage.fit() : await stage.normal()) return null;
+    Object.assign(s, { pic, seen, reading: readingOf(pic, seen, url) });
+    return s.reading;
+  };
+  const read = async () => {
+    for (let i = 0; i < LOOKS; i += 1) {
+      const reading = await lookOnce();
+      const doubt = reading !== null && isStrange(reading.form?.title ?? "");
+      if (reading !== null && whole(reading) && !doubt) return reading;
+      // The recognizer may have missed a word: it gets one more picture of the same page, in another size.
+      s.sharp = doubt || (s.short !== null && i % 2 === 1) ? LESS_SHARP : undefined;
+      await pause(tab.lookMs ?? LOOK_MS);
+    }
+    return null;
+  };
+  return { read, lookOnce, s };
+}
+
+/** `tab` = { eyes, hands, stage, address(), go(), lookMs? } of one browser tab; `names` = the app's file names. */
+export function sightPage(tab, names, origin) {
+  const { eyes, hands, stage } = tab, { read, lookOnce, s } = watch(tab, names, origin);
+  /** The one way to click. "Delete" stands at the top of the page: nothing near it is ever pressed. */
+  const press = async (place, options) => {
+    if (place === null || place === undefined) return false;
+    const danger = s.seen.pieces.some((p) => /^delet/i.test(p.text) && Math.abs(p.x + p.w / 2 - place.x) < 60 && Math.abs(p.y - place.y) < 45);
+    if (danger) throw new Error("the place to click is next to “Delete”");
+    await hands.click(place, options);
+    await hands.away();
+    return true;
+  };
+  const placeOf = (what) => s.seen?.form?.places[what] ?? null;
+  const showsFile = (name) => s.reading?.form?.title === plain(name);
+  const fresh = () => s.seen.pieces.filter((p) => !s.before.some((b) => b.text === p.text && Math.abs(b.x - p.x) < 8 && Math.abs(b.y - p.y) < 8));
+
+  return {
+    read, tries: 2, why: () => s.short,
+    open: async () => { await stage.normal(); await tab.go(); Object.assign(s, { pic: null, reading: null, seen: null, n: 1, mark: null, turning: false, tried: null }); },
+    nextPage: async () => { s.turning = await press(s.seen?.next); return s.turning; },
+    /** A click on the picture chooses this file alone and shows its form, with the full name. */
+    only: (id) => {
+      const i = s.reading?.cards.findIndex((c) => c.id === id) ?? -1;
+      return i < 0 || s.corner ? Promise.resolve(false) : press(s.seen.cards[i].place);
+    },
+    /** Ctrl and a click on the picture, or a click on the corner, where the tick box is: the one that worked last, then the other. */
+    toggle: async (id) => {
+      const i = s.reading.cards.findIndex((c) => c.id === id);
+      if (i < 0) return false;
+      const mine = `${id} ${s.reading.cards[i].picked}`;
+      if (s.tried === mine) s.corner = !s.corner;
+      s.tried = mine;
+      return s.corner ? press(s.seen.cards[i].corner) : press(s.seen.cards[i].place, { ctrl: true });
+    },
+    setDescription: async (name, text) => {
+      if (!showsFile(name) || !await press(placeOf("description"))) return false;
+      await hands.write(text);
+      await hands.press("Tab");
+      return true;
+    },
+    typeKeywords: async (name, text) => {
+      if (!showsFile(name) || !await press(placeOf("keywords"))) return false;
+      await hands.write(text);
+      return true;
+    },
+    enterKeywords: () => hands.press("Enter"),
+    openChoices: (field) => { s.before = s.seen.pieces; return press(placeOf(field)); },
+    choices: async () => {
+      await lookOnce();
+      const names = fresh().map((p) => p.text);
+      return names.length === 0 ? null : names;
+    },
+    pick: async (name) => {
+      const wanted = fold(name);
+      const found = fresh().map((p) => ({ p, d: distance(fold(p.text), wanted, 1) })).filter(({ d }) => d <= (wanted.length > 5 ? 1 : 0)).sort((a, b) => a.d - b.d)[0];
+      return found === undefined ? false : press({ x: found.p.x + found.p.w / 2, y: found.p.y + found.p.h / 2 });
+    },
+    closeChoices: () => hands.press("Escape"),
+    commercial: () => press(placeOf("commercial")),
+    save: () => press(placeOf("save")),
+    /** The one press that sends: only while exactly these files are seen as ticked. */
+    submit: async (ids) => {
+      const now = await read(), picked = (now?.cards ?? []).filter((c) => c.picked).map((c) => c.id);
+      if (picked.length !== ids.length || !ids.every((id) => picked.includes(id)) || now.form?.canSubmit !== true) return false;
+      return press(placeOf("submit"));
+    },
+    rest: async () => { eyes.stop(); await stage.normal().catch(() => null); },
+  };
+}

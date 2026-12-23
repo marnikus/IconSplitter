@@ -1,0 +1,139 @@
+// lookalike.mjs — the stand-in page for the vision run: it LOOKS like the page "Not
+// submitted" on the user's screenshots (2026-12-23: sizes, colours, places) and answers a
+// real mouse and keyboard only. It has no test ids and no roles, so nothing but a picture
+// tells what is where. `server` = { flags, load, save, submit } as in fakeclient.mjs.
+/* global setTimeout */
+
+const CATEGORIES = [
+  "Abstract", "Animals/Wildlife", "Arts", "Backgrounds/Textures", "Beauty/Fashion", "Buildings/Landmarks", "Business/Finance", "Celebrities", "Education", "Food and drink",
+  "Healthcare/Medical", "Holidays", "Industrial", "Interiors", "Miscellaneous", "Nature", "Objects", "Parks/Outdoor", "People", "Religion", "Science", "Signs/Symbols",
+  "Sports/Recreation", "Technology", "Transportation", "Vintage",
+];
+const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+
+export const LOOK = `
+*{box-sizing:border-box} body{margin:0;font:14px Roboto,Arial,sans-serif;color:#1b1f24;background:#fff} button{font:inherit;cursor:pointer}
+.head{height:50px;border-bottom:1px solid #bbb;display:flex;align-items:center;justify-content:space-between;padding:0 60px 0 14px;font-size:22px}
+.red{background:#fc3441;color:#fff;border:0;border-radius:20px;font-weight:700;font-size:13px} .head .red{width:124px;height:40px}
+.side{position:absolute;left:0;top:51px;width:62px;font-size:11px;color:#555;text-align:center} .side div{margin-top:46px}
+.main{margin-left:63px;border-left:1px solid #bbb} .top{display:flex;justify-content:space-between;padding:26px 2px 0 16px;height:78px;color:#666}
+.top b{font-size:22px;color:#1b1f24} .top span{margin-left:16px;font-size:15px;cursor:pointer} .tabs{display:flex;height:50px;padding-left:16px;border-bottom:1px solid #ddd;font-size:13px;color:#666}
+.tabs div{padding:18px 16px 0} .tabs .on{color:#000;font-weight:700;border-bottom:3px solid #000} .body{display:flex;align-items:stretch}
+.list{flex:1;padding:14px 16px;min-height:738px} .bar{display:flex;align-items:center;font-size:13px;height:40px} .bar .kind{border:1px solid #999;padding:9px 12px 9px 30px;height:36px}
+.pages{margin-left:auto;display:flex;align-items:center;gap:8px;color:#555} .pages button{width:40px;height:40px;border:0;background:#fafafa} .pages i{font-style:normal;border:1px solid #ccc;border-radius:3px;width:41px;height:36px;padding-top:9px;text-align:center;color:#000}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:2px solid #e3e3e3;border-radius:8px;cursor:pointer}
+.card.on{border-color:#0070f0} .pic{height:158px;margin:0 10px;background:#fff;overflow:hidden} .card input{position:absolute;left:12px;top:10px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
+.name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000}
+.panel{width:808px;background:#f5f5f5;padding:16px 10px 0 16px;position:relative} .panel.empty{background:#fff;text-align:center;padding-top:300px;color:#777} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
+.field{position:relative;border-bottom:1px solid #8e8e8e;margin-top:16px;padding-top:18px;min-height:41px} .field label{position:absolute;left:0;top:18px;font-size:15px;color:#666;pointer-events:none} .field.full label{top:0;font-size:11px}
+.field textarea,.field input{border:0;background:none;width:100%;font:15px Roboto,Arial,sans-serif;outline:0;resize:none;padding:0;height:20px;display:block} .field .value{height:20px;font-size:15px} .field .arrow{position:absolute;right:6px;top:22px;border:5px solid transparent;border-top-color:#555}
+.hint{display:flex;justify-content:space-between;font-size:13px;margin-top:5px} .hint i{font-style:normal;font-size:11px} .hint em{font-style:normal;color:#aaa} .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chips span{border:1px solid #ccc;border-radius:3px;padding:7px 9px;font-size:13px} .chips b{font-weight:400;margin-left:9px} .sub{font-weight:700;font-size:15px;margin:12px 0} .usage{display:flex;gap:14px;margin-top:8px}
+.usage button{flex:1;height:43px;border:1px solid #ccc;border-radius:4px;background:#fff;font-size:13px} .usage .on{border:2px solid #0070f0;color:#0070f0} .foot{display:flex;gap:8px;background:#fff;margin:40px -10px 0 -16px;padding:20px} .foot button{flex:1;height:40px;border-radius:20px;border:1px solid #333;background:#fff;font-size:13px;font-weight:700}
+.foot .red{background:#fc3441;border:0} .foot .red:disabled{background:#ddd;color:#999} .dark{background:#0a121c;color:#fff;height:340px;padding:70px 200px}
+.menu{position:absolute;background:#fff;box-shadow:0 3px 12px #0006;padding:8px 0;z-index:5} .menu div{height:36px;padding:9px 16px;font-size:15px;cursor:pointer} .veil{position:fixed;inset:0;background:#00000080;z-index:9;display:flex;align-items:center;justify-content:center} .ask{background:#fff;border-radius:6px;padding:24px;font-size:16px} .ask button{margin:20px 10px 0 0;width:90px;height:36px}`;
+
+/** A picture for a file: shapes that depend on its number, so that every file looks different. */
+const pictureHtml = (f) => {
+  const n = Number(String(f.id).slice(-4)), at = (k, most) => (n * (k * 37 + 11) + k * 53) % most;
+  return `<svg width="270" height="158">${[1, 2, 3, 4].map((k) => `<rect x="${at(k, 210)}" y="${at(k + 5, 110)}" width="${30 + at(k + 9, 40)}" height="${20 + at(k + 3, 30)}" fill="hsl(${at(k, 360)} 80% ${30 + at(k + 2, 30)}%)"/>`).join("")}</svg>`;
+};
+const short = (name) => (name.length > 30 ? `${name.slice(0, 12)}...${name.slice(-12)}` : name);
+const cardHtml = (f, on) => `<div class="card ${on ? "on" : ""}"><input type="checkbox" ${on ? "checked" : ""}><div class="pic">${pictureHtml(f)}</div><div class="name">${esc(short(f.name))}</div><div class="tags">${f.attention ? '<span class="need">Needs attention</span>' : ""}<span>Illustration</span></div></div>`;
+const listField = (key, label, value) => `<div class="field ${value === "" ? "" : "full"}" data-list="${key}"><label>${label}</label><div class="value">${esc(value)}</div><div class="arrow"></div></div>`;
+const big = (text) => (text === "" ? "" : text[0].toUpperCase() + text.slice(1));
+
+const formHtml = (d) => `<div class="title">${esc(d.name)}</div>
+<div class="field ${d.description === "" ? "" : "full"}"><label>Description</label><textarea rows="1">${esc(d.description)}</textarea></div><div class="hint"><span>Minimum 5 words</span><i>${d.description.length}/1024</i></div>
+${listField("category", "Category 1", d.category)}${listField("second", "Category 2 (optional)", "")}
+<div class="field"><label>Keywords</label><input class="words"></div><div class="hint"><span>Minimum 7 unique keywords</span><em>${d.keywords.length}/50 Keywords</em></div>
+<div class="chips">${d.keywords.map((w) => `<span>${esc(w)}<b>✕</b></span>`).join("")}</div><div class="sub">Keyword suggestions</div><div class="chips">${["arrow", "business", "glass"].map((w) => `<span>${w}<b>＋</b></span>`).join("")}</div>
+${listField("imageType", "Image type *", big(d.imageType))}<div style="margin-top:32px;color:#666;font-size:15px">Usage</div>
+<div class="usage"><button class="yes ${d.commercial ? "on" : ""}">${d.commercial ? "✓ " : ""}Commercial</button><button class="${d.commercial ? "" : "on"}">Editorial</button></div>`;
+
+export function lookAlike(win, server) {
+  const doc = win.document, { flags } = server;
+  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null };
+  const one = (css) => doc.querySelector(css);
+  const wait = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
+
+  const draw = () => {
+    const { files, images, of } = s.list;
+    const pages = `<div class="pages"><button class="back">&lt;</button><i>${s.n}</i><button class="next" ${s.n >= of ? "disabled" : ""}>&gt;</button>of ${of}</div>`;
+    doc.body.innerHTML = `<style>${LOOK}</style><div class="head">stand-in contributor<button class="red">Upload</button></div><div class="side"><div>Home</div><div>Earnings</div><div>Portfolio</div><div>Insights</div></div>
+<div class="main"><div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div><div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (0)</div><div>Recently reviewed (0)</div></div>
+<div class="body"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="panel"></div></div><div class="dark">English</div></div>`;
+    one(".delete").addEventListener("click", () => { s.deleted = true; void server.save({ id: "deleted" }); });
+    one(".next").addEventListener("click", () => { void go(s.n + 1); });
+    doc.querySelectorAll(".card").forEach((card, k) => card.addEventListener("click", (e) => { choose(files[k].id, e); }));
+    drawPanel();
+  };
+
+  /** A click chooses one file, with Ctrl it adds or removes one; the tick box always does the latter. */
+  const choose = (id, e) => {
+    const more = e.target.tagName === "INPUT" || (e.ctrlKey && !flags.noCtrl);
+    if (flags.noCtrl && !more) return;
+    if (!more) s.picked = new Set([id]); else if (!s.picked.delete(id)) s.picked.add(id);
+    s.draft = null;
+    draw();
+    if (s.picked.size !== 1) return;
+    const file = s.list.files.find((f) => s.picked.has(f.id));
+    setTimeout(() => { if (s.picked.size === 1 && s.picked.has(file.id)) { s.draft = { ...file, keywords: [...file.keywords] }; drawPanel(); } }, flags.formMs ?? 60);
+  };
+
+  const drawPanel = () => {
+    const box = one(".panel"), many = s.picked.size > 1;
+    box.classList.toggle("empty", !many && s.draft === null);
+    if (!many && s.draft === null) { box.innerHTML = "Select an item to add details"; return; }
+    const n = many ? ` (${s.picked.size})` : "";
+    box.innerHTML = `${many ? '<div class="title">Multiple items selected</div>' : formHtml(s.draft)}<div class="foot"><button class="save">Save${n}</button><button class="red send" ${flags.deadSubmit ? "disabled" : ""}>Submit${n}</button></div>`;
+    one(".send").addEventListener("click", ask);
+    if (many) return;
+    one(".save").addEventListener("click", () => { void save(); });
+    one(".yes").addEventListener("click", () => { s.draft.commercial = true; drawPanel(); });
+    one("textarea").addEventListener("input", (e) => { s.draft.description = e.target.value; e.target.parentNode.classList.add("full"); });
+    one(".words").addEventListener("input", (e) => { e.target.parentNode.classList.toggle("full", e.target.value !== ""); });
+    one(".words").addEventListener("keydown", (e) => { if (e.key === "Enter") addWords(e.target.value.split(/[,;]/)); });
+    doc.querySelectorAll("[data-list]").forEach((field) => field.addEventListener("mousedown", () => { openList(field); }));
+  };
+
+  const addWords = (words) => {
+    for (const word of words.map((w) => w.trim().toLowerCase())) if (word !== "" && !s.draft.keywords.includes(word)) s.draft.keywords.push(word);
+    drawPanel();
+  };
+
+  const openList = (field) => {
+    const key = field.dataset.list, box = field.getBoundingClientRect(), menu = doc.createElement("div");
+    menu.className = "menu";
+    menu.innerHTML = (key === "imageType" ? ["Photo", "Illustration"] : CATEGORIES).map((name) => `<div>${name}</div>`).join("");
+    menu.style.cssText = `left:${box.left + win.scrollX}px;top:${box.top + win.scrollY}px;width:${box.width}px`;
+    doc.body.append(menu);
+    menu.addEventListener("click", (e) => { if (key !== "second") s.draft[key] = key === "imageType" ? e.target.textContent.toLowerCase() : e.target.textContent; menu.remove(); drawPanel(); });
+  };
+
+  const save = async () => {
+    if (!(await server.save(s.draft)).ok) return;
+    s.list = await server.load(s.n);
+    draw();
+  };
+  const send = async () => { await server.submit([...s.picked]); await go(s.n); };
+  const ask = () => {
+    if (flags.ask === undefined) { void send(); return; }
+    const veil = doc.createElement("div");
+    veil.className = "veil";
+    veil.innerHTML = `<div class="ask">${esc(flags.ask)}<br><button>No</button><button class="ok">Yes</button></div>`;
+    doc.body.append(veil);
+    veil.querySelector(".ok").addEventListener("click", () => { veil.remove(); void send(); });
+  };
+
+  const go = async (n) => {
+    const got = await server.load(n);
+    if (got.signedOut) { doc.body.innerHTML = '<h1>Log in</h1><p>Email</p><input><p>Password</p><input type="password">'; return; }
+    Object.assign(s, { list: { files: [], images: got.images, of: got.of }, n, picked: new Set(), draft: null });
+    draw(); // the frame first, the files a moment later
+    await wait(flags.formMs ?? 60);
+    s.list = got;
+    draw();
+  };
+  return { open: () => go(1), state: s };
+}

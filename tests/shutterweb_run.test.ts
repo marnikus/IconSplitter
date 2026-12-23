@@ -52,7 +52,7 @@ describe("the request", () => {
   const ask = (patch: Record<string, unknown> = {}) => parseStart(JSON.stringify({ ...WANT, ...patch }));
 
   it("takes a category and files with their texts", () => {
-    expect(ask()).toEqual({ ok: true, want: { ...WANT, stopBeforeSubmit: false } });
+    expect(ask()).toEqual({ ok: true, want: { ...WANT, stopBeforeSubmit: false, vision: false } });
     expect(ask({ stopBeforeSubmit: true })).toMatchObject({ ok: true, want: { stopBeforeSubmit: true } });
   });
 

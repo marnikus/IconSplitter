@@ -52,10 +52,11 @@ export function adobeFinishedSpec(input: { ok: boolean; submitted: number; left:
 }
 
 /** ✔ Shutterstock submit started. */
-export function shutterStartedSpec(input: { trial: boolean }): StockUploadLogSpec {
+export function shutterStartedSpec(input: { trial: boolean; vision: boolean }): StockUploadLogSpec {
+  const how = input.vision ? ", by vision" : "";
   return {
     level: "info", feature: STOCKUPLOAD_FEATURE, action: "shutterstock-run-started",
-    detail: input.trial ? "Shutterstock test run started: every step but Submit" : "Shutterstock submit started for tab Not submitted",
+    detail: input.trial ? `Shutterstock test run started${how}: every step but Submit` : `Shutterstock submit started${how} for tab Not submitted`,
   };
 }
 

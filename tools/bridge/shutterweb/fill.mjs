@@ -16,11 +16,13 @@ const wordsIn = (text) => text.split(/\s+/).filter((w) => w !== "").length;
 const cardOf = (r, id) => r.cards.find((c) => c.id === id);
 /** The file's own texts are too short: nothing is wrong with the page then. */
 export const TOO_SHORT = `its title and description have fewer than ${MIN_WORDS} words`;
-const showsFile = (r, card) => r.form?.title === card.name.replace(/\s/g, "");
+/** A card with a shortened name (`unsure`) is recognized by the name over its form. */
+const showsFile = (r, card) => (card.unsure ? (r.form?.title ?? "") !== "" : r.form?.title === card.name.replace(/\s/g, ""));
 
-/** Ticks exactly this file and answers its form. */
+/** Ticks exactly this file and answers its form; `page.only` = a page on which one click does that. */
 async function formOf(page, card, o) {
   const alone = (r) => r.cards.every((c) => c.picked === (c.id === card.id)) && showsFile(r, card);
+  if (page.only !== undefined && !alone(await page.read() ?? { cards: [] }) && await page.only(card.id)) await look(page, alone, o.againMs, o);
   for (let r = await page.read(), left = (r?.cards.length ?? 0) + 1; r !== null && left > 0; r = await page.read(), left -= 1) {
     if (cardOf(r, card.id) === undefined) throw new StopRun("page", "a file left the tab while the robot was filling it in");
     const wrong = r.cards.find((c) => c.picked !== (c.id === card.id));
@@ -31,6 +33,9 @@ async function formOf(page, card, o) {
   if (shown === null) throw new StopRun("page", "Shutterstock did not show the form of a file");
   return shown.form;
 }
+
+/** The full name of a file whose card shows only a part of it. */
+export const nameOver = async (page, card, o) => (await formOf(page, card, o)).title;
 
 /** The whole list at once; when the page does not split it, word by word. */
 async function addKeywords(page, name, form, file, o) {
