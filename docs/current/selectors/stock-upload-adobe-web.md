@@ -7,6 +7,7 @@ Behavior: [Adobe submit](../sor/stock-upload-adobe-web.md) · Main Upload contro
 - `stock-adobe-backdrop`, `stock-adobe-dialog`, `stock-adobe-close` — the window; it closes itself once the run has started.
 - `stock-adobe-category` — native select, values are Adobe's own; `stock-adobe-ai` — checkbox "Created with AI", for all files; `stock-adobe-trial` — the test-run checkbox.
 - `stock-adobe-terms` — Adobe's statements; `stock-adobe-why` — why Start is off; `stock-adobe-problem` — why the run did not start; `stock-adobe-start`.
+- `stock-attention` (`-backdrop`, `-left` = time left, `-show`, `-close`, `-cancel`) — the warning while Adobe waits for the user.
 - `stock-adobe-progress-*` — the shared bar parts (`-header`, `-title`, `-file`, `-cancel`, `-dismiss` …) in `stock-upload-progress-mount`; `-review` opens the result window.
 - `stock-adobe-result` (`data-good`), `-backdrop`, `-close` — the result window, on `document.body`; `stock-adobe-result-ready` (test run), `-sent`, `-stayed`, `-hint`, `-reasons`, `-steps`; `stock-adobe-step-<step>` with `data-state` `done`, `skipped`, `failed` or `open`.
 

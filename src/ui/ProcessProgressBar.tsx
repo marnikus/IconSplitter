@@ -5,12 +5,13 @@
 // differently (2026-11-03):
 //   running   → the feature's thumbnail + Cancel; silent
 //   completed → ✓ green, Review results + ✕; one completion sound
+//   warning   → ! yellow, the same: done, but a part was left out (2026-12-23)
 //   failed    → ! red,   Review results + ✕; one completion sound (it ended)
 //   cancelled → ■,       Review results + ✕; silent; real percentage kept
 // A finished bar stays until its ✕ (onDismiss) or until the feature starts its
 // next run — the bar has no timer, and no caller may add one.
 import { useEffect, useRef, type ReactNode } from "react";
-import type { ProcessStatus } from "../lib/processprogress";
+import type { BarStatus } from "../lib/processprogress";
 import { notifyBarCompletion } from "./completionSound";
 import ProgressFrame from "./ProgressFrame";
 
@@ -26,7 +27,7 @@ export interface ProcessProgressBarProps {
   remaining: number;
   percent: number;
   /** Where the run is; everything else the bar shows and does follows from it. */
-  status: ProcessStatus;
+  status: BarStatus;
   /**
    * Identity of the process — the same id its feature uses for its own cue, so
    * one end never sounds twice and a new run is a new bar.
@@ -48,14 +49,14 @@ export interface ProcessProgressBarProps {
   runningExtra?: ReactNode;
 }
 
-const MARKS: Record<Exclude<ProcessStatus, "running">, string> = { completed: "✓", failed: "!", cancelled: "■" };
-const CLASSES: Record<ProcessStatus, string> = { running: "", completed: " complete", failed: " failed", cancelled: " cancelled" };
+const MARKS: Record<Exclude<BarStatus, "running">, string> = { completed: "✓", warning: "!", failed: "!", cancelled: "■" };
+const CLASSES: Record<BarStatus, string> = { running: "", completed: " complete", warning: " warning", failed: " failed", cancelled: " cancelled" };
 
 /** One sound per ended run that the user did not stop, never per render. */
-function useCompletionCue(runId: string, status: ProcessStatus, total: number): void {
+function useCompletionCue(runId: string, status: BarStatus, total: number): void {
   const fired = useRef<string | null>(null);
   useEffect(() => {
-    if (total <= 0 || (status !== "completed" && status !== "failed")) return;
+    if (total <= 0 || status === "running" || status === "cancelled") return;
     if (fired.current === runId) return;
     fired.current = runId;
     notifyBarCompletion(runId);

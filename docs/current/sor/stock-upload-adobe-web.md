@@ -15,13 +15,13 @@ answers and submits them on the website. This run does that part.
 | Step | What is done | Proof before the next step |
 |---|---|---|
 | browser | visible Chrome/Edge window, Getty's profile when it has one | page is on Adobe's own address |
-| sign-in | **the user signs in by hand**; the profile remembers it | tab New is shown |
+| sign-in | **the user signs in by hand** (waits 30 min); the profile remembers it | tab New is shown |
 | answers | Select All · category · people/property **No** · AI box | read back from the page |
 | titles | each red file alone: a title over 200 loses whole words from its end | file turned green |
 | save | Save work | no unsaved files |
 | Submit | at most one page = 100 files | terms pop-up is open |
 | terms | both boxes, one after the other, Continue | next pop-up is open |
-| human check | **waits for the user**, never answered by the app | pop-up is gone |
+| human check | **waits for the user** (30 min), never answered by the app | pop-up is gone |
 | last pop-up | Select all, Submit | exactly the expected number is ticked, 1–100 |
 | check | page is opened again and counted | files are gone from New |
 
@@ -87,6 +87,10 @@ files were able to send for review, how many stay in tab New and why".
 - Bar: `StockAdobeProgress.tsx`, words in `adobewords.ts`, Cancel stops before the
   next press, the result stays until ✕, other tabs keep it on top. What the user
   must do (sign in, human check) and why it stopped stand in full in its note. The log gets counts only, no file names.
+- **When Adobe needs the user** (2026-12-23): the helper brings its window to the front
+  (`browser.mjs`), the progress carries `waitUntil`, and `StockAdobeAttention.tsx` warns over any
+  tab: what to do, the time left, a sound of its own every 30 s until answered or closed. If the
+  user presses the last Submit too, tab New is counted and the files are sent ones.
 
 ## Helper routes
 
@@ -121,6 +125,6 @@ files were able to send for review, how many stay in tab New and why".
 
 `adobeweb_titles` (shortening), `_steps` (each press, on the saved page), `_flow`
 (every step and every stop, on a stand-in of Adobe's page), `_run` (one run, look,
-cancel), `_e2e` (real helper and headless browser on a local stand-in);
-`stockupload_adobe_ui` (window, bar, reload, lost helper), `stockupload_adobe_result`
+cancel), `_attention` (30 minutes, window to the front, finished by hand), `_e2e` (real helper and headless browser on a local stand-in);
+`stockupload_adobe_ui` (window, bar, reload, lost helper), `stockupload_attention_ui` (the warning), `stockupload_adobe_result`
 (counts, reasons, steps, the result window), `stock_login` (the normal sign-in window).

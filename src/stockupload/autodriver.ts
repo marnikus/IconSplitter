@@ -4,6 +4,7 @@
 
 import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import { log } from "../log/logstore";
+import { playWarningSound } from "../ui/completionSound";
 import { adobeRunning, countAdobeTabs, submitAdobeQuietly } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
@@ -55,6 +56,7 @@ function broken(doc: AutoDoc, reason: string): AutoState {
 function keep(doc: AutoDoc, next: AutoState): void {
   const now = getAuto();
   setAuto({ ...now, state: now.state.since === doc.state.since ? next : { ...now.state, last: next.last } });
+  if (next.since === 0 && next.last?.err === true) playWarningSound(); // it turned itself off
   if (next.last !== null) log(autoUploadSpec({ err: next.last.err, text: next.last.text }));
 }
 

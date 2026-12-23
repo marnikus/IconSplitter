@@ -11,7 +11,8 @@ import { fakeAdobe } from "/fakeclient.mjs";
 const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
 const flags = await ask("flags", null);
 const page = Number(new URLSearchParams(location.search).get("page") ?? 1);
-await fakeAdobe(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }).open(page);
+window.fakeSite = fakeAdobe(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }); // for the "person" of a test
+await window.fakeSite.open(page);
 if (flags.cookieSignIn && document.querySelector('[data-t="header-signin-button"]')) setTimeout(async () => {
   await ask("signin", null); // the person signs in: one lasting cookie, one for as long as the browser lives
   document.cookie = "device=1; max-age=999999"; document.cookie = "session=1"; location.reload();

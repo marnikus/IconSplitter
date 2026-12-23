@@ -3,14 +3,18 @@ import type { DeclinedProgress, DeclinedResult, DeclinedWant } from "./declined.
 import type { AdobeProgress, AdobeResult, AdobeWant } from "./flow.mjs";
 import type { AdobePage } from "./page.mjs";
 export type AdobeOpen = () => Promise<
-  | { ok: true; page: AdobePage; close: () => void; closed?: () => boolean; keep?: () => Promise<unknown> }
+  | { ok: true; page: AdobePage; close: () => void; closed?: () => boolean; keep?: () => Promise<unknown>; front?: () => Promise<unknown> }
   | { ok: false; code: string; reason: string }
 >;
-interface RunOf<Job, Progress, Result> { runId: string; job: Job; state: "running" | "ended"; progress: Progress | null; result: Result | null; at: number }
+/** `waitUntil`: the run waits for the person, up to this time; null = it works. */
+type Waiting<Progress> = Progress & { waitUntil: number | null };
+interface RunOf<Job, Progress, Result> { runId: string; job: Job; state: "running" | "ended"; progress: Waiting<Progress> | null; result: Result | null; at: number }
 export type AdobeRunView = RunOf<"submit", AdobeProgress, AdobeResult>;
 export type DeclinedRunView = RunOf<"declined", DeclinedProgress, DeclinedResult>;
 export type CountsRunView = RunOf<"counts", CountsProgress, CountsResult>;
 export interface AdobeRuns {
+  /** Brings the run's window to the front; false = there is none. */
+  front(): Promise<boolean>;
   busy(): boolean;
   /** Working, or ended less than a minute ago. */
   holds(): boolean; look(runId: string): AdobeRunView | DeclinedRunView | CountsRunView | null; cancel(runId: string): boolean; close(): boolean;

@@ -1,5 +1,7 @@
 // Generic, local batch progress. Settled items are not necessarily successful.
 export type ProcessStatus = "running" | "completed" | "cancelled" | "failed";
+/** What a bar can show: `warning` = it is done, only a part was left out. */
+export type BarStatus = ProcessStatus | "warning";
 export interface ProcessProgress {
   runId: string;
   done: number;

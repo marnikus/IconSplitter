@@ -187,7 +187,25 @@ describe("▶ Run", () => {
     expect(sent).toHaveLength(8);
     expect(p.last()).toMatchObject({ done: 7, failed: 1 });
     expect(p.last()?.label).toMatch(/line 1: 2 of 3 \(1 file failed: disk quota\)/);
-    expect(p.said.at(-1)?.[1]).toBe(true);
+    expect(p.said.at(-1)).toEqual([expect.stringMatching(/^⚠ Factory.*7 icons uploaded/), false]); // a warning, no error
+  });
+
+  it("a line whose few icons all fail does not stop the others", async () => {
+    const p = panel();
+    onUpload = () => (sent.length > 3 && sent.length <= 5 ? { ok: false, reason: "bad file" } : { ok: true });
+    await runFactory(p.c, DAILY, p.plan());
+    expect(sent).toHaveLength(8);
+    expect(p.last()).toMatchObject({ failed: 2, done: 6 });
+    expect(p.last()?.label).toMatch(/line 1: 3 of 3 · line 2: 0 of 2 \(2 files failed: bad file\) · line 3: 3 of 4/);
+    expect(p.last()?.label).not.toMatch(/stopped|not started/);
+  });
+
+  it("a small first line that fails does not stop the others either: one or two files say nothing about the connection", async () => {
+    const p = panel();
+    const small = { ...DAILY, lines: [{ ...DAILY.lines[0], count: 1 }, ...DAILY.lines.slice(1)] };
+    onUpload = () => (sent.length === 1 ? { ok: false, reason: "bad file" } : { ok: true });
+    await runFactory(p.c, small, p.plan(small));
+    expect(p.last()).toMatchObject({ failed: 1, done: 5 });
   });
 
   it("a line of which nothing arrived stops the rest: the site is not asked again and again", async () => {

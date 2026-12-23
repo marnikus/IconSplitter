@@ -39,9 +39,10 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
   factory, the line and its filter. For the user it is one run: one start (a
   double click starts one), one bar over all lines, one Cancel — also while the
   helper is still being asked. Sign-in and helper are checked once, first.
-- **A line of which nothing arrived stops the rest**, so a refused sign-in is
-  not tried again per line; one failed file does not. The bar keeps the result
-  of every line until it is closed.
+- **Files that fail hold nothing back** (2026-12-23): the other files and lines go on, and
+  the end is a warning (yellow bar, ⚠). Only a run of which nothing has arrived after 3
+  refused files stops, so a refused sign-in is not tried for every line. The bar keeps the
+  result of every line until it is closed.
 - **[Auto upload](stock-upload-auto.md)** starts the same run by itself (`quiet`: an open
   window stays open) and is told how it ended (`FactoryEnd`).
 - **Changing one** (2026-12-23): a line is dragged by its handle (`factorylinedrag.ts`; only

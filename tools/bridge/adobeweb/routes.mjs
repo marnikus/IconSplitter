@@ -4,6 +4,7 @@
 //   POST /adobe-web/counts    {}  → { runId }: files in review and in New (looks only)
 //   GET  /adobe-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /adobe-web/cancel    { runId }
+//   POST /adobe-web/show      bring the Adobe window to the front
 //   POST /adobe-web/close     let go of the browser page
 // Privacy (RULE 20): the helper's log sees method, status and bytes only — never
 // a file name, a title or anything of the Adobe account.
@@ -69,6 +70,11 @@ export async function handleAdobeCancel(req, res, post, json) {
   return json(res, 200, { ok: true, cancelled: runs.cancel(typeof raw.runId === "string" ? raw.runId : "") });
 }
 
+async function handleAdobeShow(req, res, post, json) {
+  await post(req, MAX_BODY);
+  return json(res, 200, { ok: true, shown: await runs.front() });
+}
+
 export async function handleAdobeClose(req, res, post, json) {
   await post(req, MAX_BODY);
   return json(res, 200, { ok: true, closed: runs.close() });
@@ -82,6 +88,7 @@ export function handleAdobeWeb(req, res, url, { readBody, json }) {
   if (url === "/adobe-web/declined") return handleAdobeStart(req, res, parseDeclined, { readBody, json });
   if (url === "/adobe-web/counts") return handleAdobeStart(req, res, parseCounts, { readBody, json });
   if (url === "/adobe-web/cancel") return handleAdobeCancel(req, res, readBody, json);
+  if (url === "/adobe-web/show") return handleAdobeShow(req, res, readBody, json);
   if (url === "/adobe-web/close") return handleAdobeClose(req, res, readBody, json);
   return json(res, 404, { reason: "not found" });
 }

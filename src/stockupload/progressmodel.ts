@@ -3,7 +3,7 @@
 // marked done at 100% and can be closed. Pure, so the display rules are testable
 // without mounting the panel's whole hook.
 
-import type { ProcessStatus } from "../lib/processprogress";
+import type { BarStatus } from "../lib/processprogress";
 import type { UploadProgressStep } from "./batchtypes";
 
 export interface UploadBar {
@@ -21,11 +21,12 @@ export interface UploadBar {
 }
 
 function titleOf(step: UploadProgressStep, finished: boolean, failed: boolean, done: number): string {
+  const leftOut = `Uploaded — ${step.failed === 1 ? "1 file was" : `${step.failed} files were`} left out`;
   if (step.complete === true) {
     if (!failed) return "Upload complete";
     // Nothing landed: saying "finished with errors" over a full bar still reads
     // like a success, so a run that uploaded no file says exactly that.
-    return done === 0 ? "Upload failed — nothing was uploaded" : "Upload finished with errors";
+    return done === 0 ? "Upload failed — nothing was uploaded" : leftOut;
   }
   // A full upload phase only means the bytes are in: the run still has to save
   // metadata and see Getty mark each card "Ready to submit", so it is not done.
@@ -58,10 +59,14 @@ export function uploadBar(step: UploadProgressStep): UploadBar {
   };
 }
 
-/** The bar's lifecycle state: a user stop wins over files that did not upload. */
-export function stockStatusOf(step: UploadProgressStep): ProcessStatus {
+/**
+ * The bar's lifecycle state: a user stop wins over files that did not upload. A few
+ * files left out are a warning (user, 2026-12-23): the upload itself stands.
+ */
+export function stockStatusOf(step: UploadProgressStep): BarStatus {
   const bar = uploadBar(step);
   if (!bar.finished) return "running";
   if (step.stopped === true) return "cancelled";
-  return bar.failed ? "failed" : "completed";
+  if (!bar.failed) return "completed";
+  return bar.done > 0 ? "warning" : "failed";
 }

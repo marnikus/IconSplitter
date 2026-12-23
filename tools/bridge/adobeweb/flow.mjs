@@ -12,6 +12,7 @@ import { createTally } from "./tally.mjs";
 import { checkCancel, DEFAULTS, sleep, StopRun, until, untilCalm } from "./waits.mjs";
 
 const NOT_SENT = "Adobe did not take it when it was submitted";
+const CLOSED = "Adobe’s window was closed at its human check — these files were not sent";
 const FACE = "Adobe sees a person in it and wants a model release";
 /** Adobe's own reasons to take nothing more from this account now. */
 const BLOCKED = {
@@ -47,7 +48,7 @@ async function stillThere(page, n, ready, o) {
 async function verifySent(page, n, ready, sent, o) {
   let look = await stillThere(page, n, ready, o);
   const expected = ready.length - sent.dropped.length;
-  const tries = sent.all ? o.lagTries : 1;
+  const tries = sent.all || sent.byHand ? o.lagTries : 1;
   for (let i = 0; i < tries && ready.length - look.left.length < expected; i += 1) {
     await sleep(o.lagMs, o.signal);
     look = await stillThere(page, n, ready, o);
@@ -57,11 +58,18 @@ async function verifySent(page, n, ready, sent, o) {
     const next = await stillThere(page, n + 1, ready, o);
     look = { shown: await openPage(page, n, o), left: [...look.left, ...next.left] };
   }
-  noteRefused(look, sent, o);
+  if (sent.byHand) noteByHand(look, ready, o); else noteRefused(look, sent, o);
   o.tally.submitted(ready.length - look.left.length);
   if (look.left.length < ready.length) o.tally.done("counted");
   if (look.shown.blocked === null) await learnNames(page, look.shown.tiles, o);
   return look.shown;
+}
+
+/** The person sent them, or closed the window: what they left out is sent in the next round. */
+function noteByHand(look, ready, o) {
+  if (look.left.length === ready.length) throw new StopRun("human", CLOSED);
+  o.tally.done("human");
+  o.tally.handed(ready.length - look.left.length);
 }
 
 /** Files that came back. Under a limit nothing is wrong with them: the limit itself is the reason. */

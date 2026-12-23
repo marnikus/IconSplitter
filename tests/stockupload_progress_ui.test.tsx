@@ -110,15 +110,16 @@ describe("stock upload progress bar", () => {
     expect(bar.className).not.toContain("complete");
   });
 
-  it("says the run finished with errors instead of claiming success", async () => {
+  it("a few files that did not upload are a warning, neither a failure nor a full success", async () => {
     const g = api({
       model: {
         dialog: null, uploading: false,
-        progress: { done: 14, total: 14, label: "13 file(s) uploaded, 1 failed", complete: true, failed: 1 },
+        progress: { done: 13, total: 14, label: "13 file(s) uploaded, 1 failed", complete: true, failed: 1 },
       },
     } as Partial<StockUploadApi>);
     await render(g);
-    expect(mount.querySelector('[data-testid="stock-upload-progress-title"]')!.textContent).toBe("Upload finished with errors");
+    expect(mount.querySelector('[data-testid="stock-upload-progress-title"]')!.textContent).toBe("Uploaded — 1 file was left out");
+    expect(mount.querySelector<HTMLElement>('[data-testid="stock-upload-progress-header"]')!.dataset.status).toBe("warning");
     expect(mount.querySelector('[data-testid="stock-upload-progress-dismiss"]')).not.toBeNull();
   });
 
@@ -153,7 +154,7 @@ describe("stock upload progress bar", () => {
     await render(g);
     expect(mount.querySelector('[data-testid="stock-upload-progress-percent"]')!.textContent).toBe("60%");
     expect(mount.querySelector('[data-testid="stock-upload-progress-remaining"]')!.textContent).toBe("2 remaining");
-    expect(mount.querySelector('[data-testid="stock-upload-progress-title"]')!.textContent).toBe("Upload finished with errors");
+    expect(mount.querySelector('[data-testid="stock-upload-progress-title"]')!.textContent).toBe("Uploaded — 2 files were left out");
   });
 
   it("stays on screen after the run returns, until it is closed", async () => {

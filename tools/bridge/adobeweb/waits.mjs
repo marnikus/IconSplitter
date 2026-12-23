@@ -1,8 +1,11 @@
 // waits.mjs — how the Adobe run waits, stops and reports. A stop is an exception
 // (`StopRun`) with a code the app can show, so no step has to pass one along.
 
+/** Half an hour for what only the person can do: the sign-in and Adobe's human check. */
+const PERSON_MS = 1_800_000;
+
 export const DEFAULTS = Object.freeze({
-  pollMs: 400, calmReads: 3, loginMs: 900_000, humanMs: 900_000, loadMs: 60_000, busyMs: 90_000,
+  pollMs: 400, calmReads: 3, loginMs: PERSON_MS, humanMs: PERSON_MS, loadMs: 60_000, busyMs: 90_000,
   fieldMs: 60_000, tileMs: 15_000, saveMs: 240_000, dialogMs: 240_000, againMs: 5_000, sendMs: 240_000, lagMs: 4_000, lagTries: 4, reopenMs: 8_000,
   maxRounds: 500, reasonMs: 20_000, reasonPollMs: 150,
 });

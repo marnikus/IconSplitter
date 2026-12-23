@@ -14,6 +14,7 @@ import { adobeSlot, dismissAdobeRun, resumeAdobeRun, showAdobeResult, stopAdobeR
 import { adobeBarOf, adobeStatusOf } from "./adobewords";
 import { countsBarOf } from "./autowords";
 import { declinedBarOf } from "./declinedwords";
+import StockAdobeAttention from "./StockAdobeAttention";
 import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
 import type { StockUploadApi } from "./useStockUpload";
@@ -48,6 +49,7 @@ export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
     <>
       {mount ? createPortal(content, mount) : content}
       <ResultWindow p={p} />
+      <StockAdobeAttention p={p} bridgeUrl={bridgeUrl} />
     </>
   );
 }

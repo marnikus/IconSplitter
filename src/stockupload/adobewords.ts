@@ -3,7 +3,7 @@
 // Pure, so every sentence is testable.
 
 import type { AdobeEnd, AdobeLive } from "../lib/stockupload/adobewebclient";
-import type { ProcessStatus } from "../lib/processprogress";
+import type { BarStatus } from "../lib/processprogress";
 import type { AdobeProcess } from "./adoberun";
 
 const PHASES: Record<string, string> = {
@@ -23,7 +23,7 @@ const PHASES: Record<string, string> = {
 /** The two moments only the person can do; the small line of the bar is too short to say it. */
 export const YOUR_TURN: Record<string, readonly [title: string, what: string]> = {
   "sign-in": ["Your turn: sign in at Adobe", "Sign in to Adobe Stock in the browser window that opened. The run goes on by itself."],
-  human: ["Your turn: Adobe’s human check", "Adobe asks whether you are a human: answer it in the browser window. The run goes on by itself."],
+  human: ["Your turn: Adobe’s human check", "Adobe asks whether you are a human: answer it in the browser window. The app then selects the files and presses the last Submit by itself."],
 };
 
 export const files = (n: number): string => `${n} ${n === 1 ? "file" : "files"}`;
@@ -66,11 +66,12 @@ export function endDetail(end: AdobeEnd): string {
   return parts.join(" · ");
 }
 
-export function adobeStatusOf(p: AdobeProcess): ProcessStatus {
+export function adobeStatusOf(p: AdobeProcess): BarStatus {
   if (p.end === null) return "running";
   if (p.end.code === "cancelled") return "cancelled";
   const nothing = p.end.submitted === 0 && p.end.tried === null && (p.end.trial || p.end.stuck.length > 0);
-  return p.end.ok && !nothing ? "completed" : "failed";
+  if (!p.end.ok || nothing) return "failed";
+  return p.end.submitted > 0 && p.end.stuck.length > 0 ? "warning" : "completed";
 }
 
 /** `say`: what must be read in full, in the wide part of the bar. */

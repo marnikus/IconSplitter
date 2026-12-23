@@ -1,6 +1,6 @@
 // submit.mjs — Submit and its pop-ups: "Terms and conditions" (tick both, one at
 // a time, then Continue) → perhaps a human check (the user answers it; the robot
-// only waits) → "Submit N items" (select all, Submit). The last press happens
+// only waits, and goes on also when the user pressed the last Submit too) → "Submit N items" (select all, Submit). The last press happens
 // only when that pop-up shows exactly the expected files, at most 100.
 
 import { checkCancel, StopRun, until } from "./waits.mjs";
@@ -19,12 +19,13 @@ async function nextDialog(page, last, o) {
   return now;
 }
 
-/** The human check belongs to the user: wait until it is gone. */
+/** The human check belongs to the user: wait until it is gone. False = the whole window is gone with it. */
 async function waitForHuman(page, o) {
   o.tally.phase("human");
   const now = await until(page.dialog, (d) => d.step !== "human" && d.step !== "loading", o.humanMs, o);
   if (now === null) throw new StopRun("human", "Adobe asked to verify that you are a human, and nobody answered in the browser window — these files were not sent");
   o.tally.phase("confirming");
+  return now.step !== "none";
 }
 
 async function agreeTerms(page, dialog, o) {
@@ -56,7 +57,7 @@ function noteDialog(step, seen, o) {
   seen.add(step);
 }
 
-/** Walks the pop-ups up to the last one with the right files ticked; returns their number. */
+/** Walks the pop-ups up to the last one with the right files ticked; returns their number, or null when the person took over. */
 async function walkDialogs(page, o) {
   let last = "";
   const seen = new Set();
@@ -68,7 +69,11 @@ async function walkDialogs(page, o) {
     last = text;
     if (dialog.step === "none" && seen.size > 0) throw new StopRun("page", "Adobe’s Submit window was closed before the end — these files were not sent");
     noteDialog(dialog.step, seen, o);
-    if (dialog.step === "human") { await waitForHuman(page, o); last = ""; deadline = Date.now() + o.dialogMs; }
+    if (dialog.step === "human") {
+      if (!await waitForHuman(page, o)) return null;
+      last = "";
+      deadline = Date.now() + o.dialogMs;
+    }
     if (dialog.step === "terms") await agreeTerms(page, dialog, o);
     const on = dialog.step === "review" ? await chooseFiles(page, dialog, o) : null;
     if (on !== null) return on;
@@ -87,6 +92,7 @@ async function lastReady(page, on, o) {
 /**
  * Sends the ready files of the open page. `stop` = everything but the last press.
  * Answers how many files were ticked, and whether Adobe itself said they all went.
+ * `byHand` = the window closed at the human check: only tab New tells whether the person sent them.
  */
 export async function submitPage(page, count, stop, o) {
   o.tally.phase("submitting");
@@ -96,6 +102,7 @@ export async function submitPage(page, count, stop, o) {
   checkCancel(o);
   await page.submit();
   const on = await walkDialogs(page, o);
+  if (on === null) return { on: 0, all: false, byHand: true, dropped: [] };
   if (on > 0) await lastReady(page, on, o);
   if (stop || on === 0) { await page.closeDialog(); return { on, all: false, dropped: o.dropped }; }
   checkCancel(o);

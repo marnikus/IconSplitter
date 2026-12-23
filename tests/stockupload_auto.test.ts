@@ -29,8 +29,16 @@ describe("the look at In review", () => {
   });
 
   it("looks again in 10 minutes when Adobe could not be read, and never uploads then", () => {
-    const next = afterCounts(doc(), { ok: false, code: "auth", reason: "nobody signed in" }, NOW);
-    expect(next).toMatchObject({ step: "check", nextAt: NOW + 10 * MIN, fails: 0, last: { err: true, text: "Could not look at Adobe Stock: nobody signed in" } });
+    const next = afterCounts(doc(), { ok: false, code: "page", reason: "no answer" }, NOW);
+    expect(next).toMatchObject({ step: "check", nextAt: NOW + 10 * MIN, fails: 0, last: { err: true, text: "Could not look at Adobe Stock: no answer" } });
+  });
+
+  it("does not call for the person again and again when nobody came in half an hour: next hour, and off after three times", () => {
+    for (const step of ["check", "arrive"] as const) {
+      const next = afterCounts(doc({ step, sent: 4 }), { ok: false, code: "auth", reason: "nobody signed in" }, NOW);
+      expect(next).toMatchObject({ step, nextAt: NOW + HOUR, fails: 1, last: { err: true, text: expect.stringMatching(/nobody signed in/) } });
+    }
+    expect(afterCounts(doc({ fails: 2 }), { ok: false, code: "auth", reason: "nobody signed in" }, NOW)).toMatchObject({ since: 0, last: { err: true } });
   });
 });
 
@@ -41,13 +49,28 @@ describe("the upload and its way to review", () => {
     expect(afterCounts({ settings: SET, state: up }, counts(20, 43), NOW)).toMatchObject({ step: "submit", nextAt: NOW });
   });
 
-  it("looks again every 10 minutes while files are missing; after six looks it submits what came", () => {
+  it("a few files that never arrive hold nothing back: once no more come in 10 minutes, the rest is submitted with a warning", () => {
+    const at = (state: AutoDoc["state"], inNew: number) => afterCounts({ settings: SET, state }, counts(20, inNew), NOW);
+    const first = at(doc({ step: "arrive", before: 3, sent: 47 }).state, 20);
+    expect(first).toMatchObject({ step: "arrive", nextAt: NOW + 10 * MIN, looks: 1, seen: 20 });
+    const more = at(first, 39); // Adobe is still taking them in
+    expect(more).toMatchObject({ step: "arrive", nextAt: NOW + 10 * MIN, looks: 2, seen: 39 });
+    const go = at(more, 39);
+    expect(go).toMatchObject({ step: "submit", nextAt: NOW, fails: 0, last: { err: true } });
+    expect(go.last?.text).toMatch(/39 files in tab New.*11 of the 47 uploaded files did not arrive/);
+  });
+
+  it("waits up to six looks when none has arrived yet", () => {
     let state = doc({ step: "arrive", before: 3, sent: 40 }).state;
     for (let i = 1; i <= 5; i += 1) {
-      state = afterCounts({ settings: SET, state }, counts(20, 30), NOW);
+      state = afterCounts({ settings: SET, state }, counts(20, 3), NOW);
       expect(state).toMatchObject({ step: "arrive", nextAt: NOW + 10 * MIN, looks: i });
     }
-    expect(afterCounts({ settings: SET, state }, counts(20, 30), NOW)).toMatchObject({ step: "submit" });
+  });
+
+  it("a few files that could not be uploaded are a warning, not a failure", () => {
+    const up = afterUpload(doc({ step: "uploading", fails: 0 }), { files: 44, failed: 3, cancelled: false, reason: "disk quota" }, NOW);
+    expect(up).toMatchObject({ step: "arrive", sent: 44, fails: 0, last: { err: true, text: "44 files uploaded · 3 could not be uploaded: disk quota" } });
   });
 
   it("counts an upload of which nothing ever arrived as a failure, and does not submit", () => {
@@ -58,7 +81,7 @@ describe("the upload and its way to review", () => {
   it("goes back to looking after the submit", () => {
     const next = afterSubmit(doc({ step: "submit", sent: 40, fails: 2 }), end({ left: 2 }), NOW);
     expect(next).toMatchObject({ step: "check", nextAt: NOW + HOUR, fails: 0 });
-    expect(next.last?.text).toBe("40 files sent to review · 2 stayed in tab New");
+    expect(next.last).toMatchObject({ err: true, text: "40 files sent to review · 2 stayed in tab New" }); // a warning, and it goes on
   });
 
   it("tries the submit again later and uploads nothing before it worked", () => {
@@ -101,6 +124,8 @@ describe("a closed or reloaded page", () => {
 
   it("reads back only what is whole", () => {
     const kept = { settings: { ...SET, below: 80 }, state: doc({ step: "arrive", sent: 7 }).state };
+    const { seen: _seen, ...older } = kept.state; // stored before 2026-12-23 evening: it must stay on
+    expect(parseAuto(JSON.stringify({ v: 1, settings: kept.settings, state: older })).state).toEqual(kept.state);
     expect(parseAuto(JSON.stringify({ v: 1, ...kept }))).toEqual(kept);
     expect(parseAuto("{")).toEqual({ settings: DEFAULT_AUTO, state: AUTO_OFF });
     expect(parseAuto(JSON.stringify({ v: 1, settings: { below: -4, everyH: "x", times: 1.5 }, state: { since: 5, step: "fly", nextAt: 1 } }))).toEqual({ settings: DEFAULT_AUTO, state: AUTO_OFF });

@@ -4,8 +4,8 @@
 // confirmation (RULE 20). The lines go one after another, as the chain the user
 // did by hand: each is its own upload run with its own record in Upload history,
 // so Cancel leaves finished lines finished. For the user it is ONE run — one
-// start, one bar over all lines, one Cancel. A line of which nothing arrived
-// stops the rest: a refused sign-in is not tried again for every line.
+// start, one bar over all lines, one Cancel. Files that fail hold nothing back; only
+// a run of which nothing arrives stops: a refused sign-in is not tried for every line.
 
 import type { DirHandleLike } from "../lib/fs";
 import { boundRootPathInfo } from "../lib/knownroots";
@@ -32,6 +32,9 @@ type LineOutcome = LineResult | "nothing ready" | "not started";
 
 /** The whole run in numbers, for ⏱ Auto upload; `reason` = what went wrong, if anything did. */
 export interface FactoryEnd { files: number; failed: number; cancelled: boolean; reason: string | null }
+
+/** This many files refused and none taken: it is the connection or the sign-in, not the files. */
+const HOPELESS = 3;
 
 const plural = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
@@ -61,13 +64,15 @@ async function runLine(run: FactoryRun, k: number, before: number): Promise<Line
 
 async function runLines(run: FactoryRun): Promise<LineOutcome[]> {
   const outcomes: LineOutcome[] = [];
-  let before = 0, stopped = false;
+  let before = 0, arrived = 0, refused = 0, stopped = false;
   for (const [k, line] of run.plan.lines.entries()) {
     if (stopped || run.controller.signal.aborted) { outcomes.push("not started"); continue; }
     if (line.plan.tasks.length === 0) { outcomes.push("nothing ready"); continue; }
     const result = await runLine(run, k, before);
     before += line.plan.tasks.length;
-    stopped = result.files === 0 || result.broken;
+    arrived += result.files;
+    refused += result.failed;
+    stopped = result.broken || (arrived === 0 && refused >= HOPELESS);
     outcomes.push(result);
   }
   return outcomes;
@@ -94,8 +99,9 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   c.dispatch({ type: "patch", patch: { uploading: false, progress: {
     runId: run.runId, done: sum((r) => r.files), total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
   } } });
-  c.say(label, failed > 0 || done.some((r) => r.lastError !== null));
-  return { files: sum((r) => r.files), failed, cancelled: run.controller.signal.aborted, reason: done.find((r) => r.lastError !== null)?.lastError ?? null };
+  const files = sum((r) => r.files), trouble = failed > 0 || done.some((r) => r.lastError !== null);
+  c.say(trouble && files > 0 ? `⚠ ${label}` : label, trouble && files === 0);
+  return { files, failed, cancelled: run.controller.signal.aborted, reason: done.find((r) => r.lastError !== null)?.lastError ?? null };
 }
 
 /** Why the stock cannot be reached now; checked once, before the first line. */

@@ -10,7 +10,7 @@ describe("stock upload result summary", () => {
   it("reports cancellation and failed files without calling an incomplete run successful", () => {
     expect(summarizeUploadRun(summary({ cancelled: true }), 2).text).toContain("Upload cancelled (2 file(s) sent)");
     expect(summarizeUploadRun(summary({ failedFiles: 1, lastError: "network" }), 2))
-      .toEqual({ text: "Uploaded 2 file(s), 1 failed: network", err: true });
+      .toEqual({ text: "⚠ Uploaded 2 file(s), 1 not uploaded: network", err: false }); // the upload stands: a warning
   });
 
   it("reports local Getty staging and successful site counts", () => {

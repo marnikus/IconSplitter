@@ -125,7 +125,8 @@ describe("each feature maps its run onto the same four states", () => {
   it("failed: it ended, but not everything worked", () => {
     expect(imageStatusOf(image({ saved: 3, failed: 1 }))).toBe("failed");
     expect(batchStatusOf(batch({ saved: 3, failed: 1 }), false)).toBe("failed");
-    expect(stockStatusOf(stock({ failed: 2 }))).toBe("failed");
+    expect(stockStatusOf(stock({ done: 0, failed: 2 }))).toBe("failed");
+    expect(stockStatusOf(stock({ failed: 2 }))).toBe("warning"); // the rest is up: only a warning (user, 2026-12-23)
     expect(svgRunStatusOf(false, { cancelled: false, failed: true })).toBe("failed");
     expect(registerStatusOf({ phase: "failed" })).toBe("failed");
   });

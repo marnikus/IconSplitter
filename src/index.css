@@ -1133,6 +1133,10 @@
 .svg-progress-header.failed .svg-progress-fill { background: #f0596a; }
 .svg-progress-header.failed .svg-progress-percent { color: #ff9aa5; }
 .svg-progress-header.failed .svg-progress-check { background: #3a1720; color: #ff9aa5; }
+/* Done, but a part was left out: a warning, never green and never red. */
+.svg-progress-header.warning .svg-progress-fill { background: #ffc45c; }
+.svg-progress-header.warning .svg-progress-percent, .svg-progress-header.warning strong { color: #ffc45c; }
+.svg-progress-header.warning .svg-progress-check { background: #3a2f17; color: #ffc45c; }
 .svg-progress-stats { display: flex; gap: 12px; color: var(--v2-muted); font-size: 10px; }
 /* "N new files registered": what the run produced, not only what is left. */
 .svg-progress-stats .svg-progress-note { color: #7ee3b6; white-space: nowrap; }
@@ -1821,6 +1825,12 @@
 .stock-adobe-terms { padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-adobe-terms ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .stock-adobe-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 14px; }
+.stock-attention { width: min(560px, 94vw); border: 2px solid #ffc45c; }
+.stock-attention h2 { color: #ffc45c; }
+.stock-attention .svg-modal-body { display: grid; gap: 10px; font-size: 14px; }
+.stock-attention p { margin: 0; }
+.stock-attention .svg-note { margin: 0; font-size: 12px; }
+.stock-attention .svg-modal-actions { flex-wrap: wrap; }
 .stock-auto { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin: 10px 0; padding: 9px 14px; border: 1px solid var(--v2-line); border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-auto.is-on { border-color: var(--v2-green); }
 .stock-auto-state { padding: 1px 8px; border-radius: 9px; border: 1px solid var(--v2-line-strong); color: var(--v2-muted); font-size: 11px; }
@@ -1843,7 +1853,7 @@
 .stock-history-numbers { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 16px; border-bottom: 1px solid var(--v2-line); font-size: 10px; }
 .stock-adobe-say { display: block; font-size: 12px; white-space: normal; color: var(--v2-warning, #ffd479); }
 /* The result window lies on the page itself: it brings its own text colour, and stands above every tab's header. */
-.svg-backdrop.stock-adobe-result-layer { z-index: 1000; color: var(--v2-text); }
+.svg-backdrop.stock-attention-layer, .svg-backdrop.stock-adobe-result-layer { z-index: 1000; color: var(--v2-text); }
 .stock-adobe-result-layer .svg-modal:focus { outline: none; }
 .stock-adobe-body h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }
 .stock-adobe-numbers { display: flex; flex-wrap: wrap; gap: 10px; }

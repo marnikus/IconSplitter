@@ -99,6 +99,35 @@ export async function playCompletionSound(): Promise<boolean> {
   } catch { return false; }
 }
 
+const WARNING_TONES = [880, 587, 880, 587, 880, 587], TONE_S = 0.22;
+
+function playTone(context: AudioContext, hertz: number, at: number): void {
+  const tone = context.createOscillator(), volume = context.createGain();
+  tone.frequency.value = hertz;
+  volume.gain.setValueAtTime(0.3, at);
+  volume.gain.exponentialRampToValueAtTime(0.001, at + TONE_S);
+  tone.connect(volume);
+  volume.connect(context.destination);
+  tone.start(at);
+  tone.stop(at + TONE_S);
+}
+
+/**
+ * Something waits for the person: two tones in turn, unlike the sound of an ended
+ * run. Never kept for later as those are: whoever warns repeats it until answered.
+ */
+export function playWarningSound(): boolean {
+  const context = audio;
+  if (context === null || !completionSoundEnabled()) return false;
+  try {
+    if (context.state !== "running") { void context.resume().catch(() => undefined); return false; }
+    const start = Math.max(context.currentTime, nextAt);
+    WARNING_TONES.forEach((hertz, k) => playTone(context, hertz, start + k * TONE_S));
+    nextAt = start + WARNING_TONES.length * TONE_S + 0.1;
+    return true;
+  } catch { return false; }
+}
+
 function playBuffer(context: AudioContext, buffer: AudioBuffer, start: number): void {
   const source = context.createBufferSource();
   source.buffer = buffer;

@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { runAdobeCounts } from "./counts.mjs";
 import { runAdobeDeclined } from "./declined.mjs";
 import { runAdobeSubmit } from "./flow.mjs";
+import { DEFAULTS } from "./waits.mjs";
 
 /** The jobs: how each is run, and its result when it did nothing. */
 const JOBS = {
@@ -23,6 +24,8 @@ const JOBS = {
 };
 const jobOf = (want) => want.job ?? "submit";
 const nothing = (want) => JOBS[jobOf(want)].nothing(want);
+/** What only the person can do, and how long the run waits for it. */
+const PERSON = { "sign-in": "loginMs", human: "humanMs" };
 /** How long the helper keeps still after a run, so that the app can fetch the result before a restart. */
 const HOLD_MS = 60_000;
 
@@ -32,6 +35,19 @@ export function createAdobeRuns(deps) {
   let latest = null;
   const now = deps.now ?? Date.now;
 
+  const front = async () => {
+    if (opened === null || opened.closed?.() === true) return false;
+    await opened.front?.();
+    return true;
+  };
+  /** A step for the person begins: the window comes to them, and the app is told until when the run waits. */
+  const note = (progress) => {
+    const limit = PERSON[progress.phase], before = latest.progress;
+    const same = before?.phase === progress.phase;
+    const waitUntil = limit === undefined ? null : same ? before.waitUntil : now() + ({ ...DEFAULTS, ...deps.timing })[limit];
+    latest = { ...latest, progress: { ...progress, waitUntil }, at: now() };
+    if (limit !== undefined && !same) void front();
+  };
   const drop = () => { opened?.close(); opened = null; };
   const pageOf = async () => {
     if (opened !== null && opened.closed?.() !== true) return { ok: true, page: opened.page };
@@ -44,13 +60,14 @@ export function createAdobeRuns(deps) {
     const got = await pageOf().catch((err) => ({ ok: false, code: "browser", reason: String(err?.message ?? "").slice(0, 200) }));
     if (!got.ok) return { ok: false, code: got.code, reason: got.reason, ...nothing(want) };
     const result = await JOBS[jobOf(want)].run(got.page, want, {
-      ...deps.timing, signal: run.stop.signal, onProgress: (progress) => { latest = { ...latest, progress, at: now() }; },
+      ...deps.timing, signal: run.stop.signal, onProgress: note,
     });
     // The sign-in is kept after every run: the user may close the window by hand.
     if (opened?.closed?.() === true) opened = null; else await opened?.keep?.();
     return result;
   };
   return {
+    front,
     busy: () => active !== null,
     /** Working, or just ended: the helper must not restart now. */
     holds: () => active !== null || (latest !== null && now() - latest.at < HOLD_MS),

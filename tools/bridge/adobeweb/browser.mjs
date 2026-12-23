@@ -70,7 +70,22 @@ async function tidyTabs(connection, targetId, origin) {
   setTimeout(() => { void tidy(); }, LATE_TABS_MS).unref();
 }
 
-/** Launches (or attaches to) the browser and opens one page: `{ ok, page, keep, close, closed }`. */
+/**
+ * Brings the run's tab and its window in front of everything: the person must see
+ * where Adobe asks. Windows lets a program come forward only while its window is
+ * being restored (tried 2026-12-23), so it is put away for a moment first. From
+ * there it only comes back as a normal window; a maximized one is made so again.
+ */
+async function windowToFront(connection, targetId, sessionId) {
+  const { windowId, bounds } = await connection.send("Browser.getWindowForTarget", { targetId });
+  const state = (windowState) => connection.send("Browser.setWindowBounds", { windowId, bounds: { windowState } });
+  await state("minimized").catch(() => null);
+  await state("normal");
+  if (bounds?.windowState === "maximized") await state("maximized").catch(() => null);
+  await connection.send("Page.bringToFront", {}, sessionId);
+}
+
+/** Launches (or attaches to) the browser and opens one page: `{ ok, page, front, keep, close, closed }`. */
 export async function openAdobeBrowser(env = process.env) {
   const profileDir = adobeProfileDir(env);
   const headed = adobeHeaded(env);
@@ -86,13 +101,14 @@ export async function openAdobeBrowser(env = process.env) {
     if (browser.launched === true) await tidyTabs(connection, targetId, origin);
     await connection.send("Page.bringToFront", {}, sessionId).catch(() => null);
     const page = cdpAdobePage(connection, sessionId, origin);
+    const front = () => windowToFront(connection, targetId, sessionId).catch(() => null);
     /** Keeps the sign-in even when the user closes the window by hand later. */
     const keep = () => saveSessionCookies(connection, profileDir).catch(() => null);
     const close = () => { void keep().finally(() => { connection.close(); browser.stop({ keepOpen: headed, force: !headed }); }); };
     // The tab itself may be closed while the browser stays: that page is gone too.
     let gone = false;
     connection.on("Target.detachedFromTarget", (params) => { if (params.sessionId === sessionId) gone = true; });
-    return { ok: true, page, keep, close, closed: () => gone || connection.closed !== null };
+    return { ok: true, page, front, keep, close, closed: () => gone || connection.closed !== null };
   } catch (err) {
     connection.close();
     browser.stop({ force: true });

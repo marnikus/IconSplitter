@@ -127,12 +127,11 @@ A missing asset fails the build; decode failures stay silent and Test reports.
 ## One lifecycle for every bar (2026-11-03)
 
 `ProcessProgressBar` owns the lifecycle; a caller passes `status`
-(`ProcessStatus`), `runId`, `onCancel`, `onReview`, `onDismiss` — never its own
+(`BarStatus`), `runId`, `onCancel`, `onReview`, `onDismiss` — never its own
 actions, marks or cue. `running`: the caller's `leading` + Cancel (`cancelLabel`,
-`cancelDisabled`). `completed` ✓ green, `failed` ! red, `cancelled` ■: Review
-results + ✕. One cue per `runId` for completed/failed with `total > 0`
-(`notifyBarCompletion` skips an id the feature already cued); cancelled is
-silent. A finished bar stays until ✕ or the feature's next run: no timer.
+`cancelDisabled`). `completed` ✓ green, `warning` ! yellow (a part left out), `failed` ! red, `cancelled` ■: Review
+results + ✕. One cue per `runId` for all but cancelled with `total > 0`
+(`notifyBarCompletion` skips an id already cued). A finished bar stays until ✕ or the feature's next run: no timer.
 Per-feature mappings (a user stop wins):
 `batchStatusOf`, `svgRunStatusOf`, `imageStatusOf`, `registerStatusOf`,
 `stockStatusOf`; Upload and SVG builder export (`exportprogress.ts`) use their

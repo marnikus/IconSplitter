@@ -15,6 +15,8 @@ export interface AdobeLive {
   phase: string; round: number; total: number | null; onPage: number; submitted: number; shortened: number; stuck: number; name: string;
   /** Files looked at in tab Not accepted. */
   checked: number;
+  /** It waits for the person (sign-in, human check), up to this time; null = it works. */
+  waitUntil: number | null;
 }
 export interface AdobeLeft { id: string; name: string; reason: string }
 export interface AdobeEnd {
@@ -52,7 +54,7 @@ function liveOf(raw: unknown): AdobeLive | null {
   if (!isRecord(raw)) return null;
   return {
     phase: text(raw.phase), round: num(raw.round), total: numOrNull(raw.total), onPage: num(raw.onPage), submitted: num(raw.submitted),
-    shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name), checked: num(raw.checked),
+    shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name), checked: num(raw.checked), waitUntil: numOrNull(raw.waitUntil),
   };
 }
 
@@ -121,6 +123,11 @@ export async function lookAtAdobeRun(bridgeUrl: string, runId: string): Promise<
   if (!isRecord(run)) return { ok: true, run: null };
   const job: AdobeJob = run.job === "declined" || run.job === "counts" ? run.job : "submit";
   return { ok: true, run: { runId: text(run.runId), job, ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result, job) } };
+}
+
+/** Brings the run's browser window to the front. */
+export async function showAdobeWindow(bridgeUrl: string): Promise<void> {
+  await ask(bridgeUrl, "show", {});
 }
 
 export async function cancelAdobeRun(bridgeUrl: string, runId: string): Promise<void> {

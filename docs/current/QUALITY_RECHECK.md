@@ -6364,3 +6364,4 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-12-23 — Adobe declined: tab Not accepted read by the helper, marks in upload history and list, statistic; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Auto upload: look at In review, factory run, submit of New, by the clock; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Upload factory: lines dragged and duplicated, a factory duplicated under a new name; gate, tsc, eslint and tests recorded in the commit.
+- 2026-12-23 — Partly failed uploads are warnings; Adobe sign-in and human check: 30 minutes, window to the front, warning window and sound; gate, tsc, eslint and tests recorded in the commit.

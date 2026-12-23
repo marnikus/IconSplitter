@@ -119,6 +119,21 @@ describe("completion sound", () => {
     expect(starts).toHaveLength(1);
   });
 
+  it("the warning is another sound: six tones, none while muted or not yet allowed, and never kept for later", async () => {
+    const { starts } = fakeAudio(true);
+    const sound = await import("../src/ui/completionSound");
+    expect(sound.playWarningSound()).toBe(false); // nothing was clicked yet
+    sound.armCompletionSound();
+    expect(sound.playWarningSound()).toBe(false); // the browser has not let it go yet
+    await Promise.resolve(); await Promise.resolve();
+    expect(starts).toEqual([]); // … and it is not played late
+    expect(sound.playWarningSound()).toBe(true);
+    expect(starts).toHaveLength(6);
+    sound.setCompletionSound(false);
+    expect(sound.playWarningSound()).toBe(false);
+    expect(starts).toHaveLength(6);
+  });
+
   it("handles unsupported or blocked audio without rejecting work", async () => {
     vi.stubGlobal("AudioContext", undefined);
     const sound = await import("../src/ui/completionSound");
