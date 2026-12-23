@@ -6,7 +6,7 @@ import { describe, expect, it, vi } from "vitest";
 import { runShutterSubmit } from "../tools/bridge/shutterweb/flow.mjs";
 import type { ShutterPage, ShutterReading } from "../tools/bridge/shutterweb/page.mjs";
 import { sightPage } from "../tools/bridge/shutterweb/sight.mjs";
-import { LESS_SHARP, type Picture } from "../tools/bridge/webdriver/eyes.mjs";
+import { SIZES, type Picture } from "../tools/bridge/webdriver/eyes.mjs";
 import { card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
 
 const NAMES = ["Minimal_people_in_a_garden_teamwork.eps", "Minimal_people_with_a_boat_teamwork.eps"];
@@ -15,7 +15,7 @@ const title = (name: string): Text[] => [[1739, 207, 400, 19, name]];
 const left = (picked = false) => card(90, 440, CUT, { picked, shade: 40 });
 const right = (picked = false) => card(410, 440, CUT, { picked, shade: 160 });
 
-function robot(first: Picture) {
+function robot(first: Picture, blindMs = 60_000) {
   const shown = { pic: first, url: "http://127.0.0.1:1/portfolio/not_submitted/photo" };
   const done: string[] = [];
   const looks: Array<number | undefined> = [];
@@ -23,9 +23,9 @@ function robot(first: Picture) {
     click: vi.fn(async ({ x, y }: { x: number; y: number }, o?: { ctrl?: boolean; shift?: boolean }) => { done.push(`${o?.ctrl ? "ctrl+" : ""}${o?.shift ? "shift+" : ""}click ${Math.round(x)},${Math.round(y)}`); }),
     away: async () => null, press: async (key: string) => { done.push(key); }, write: async (text: string) => { done.push(`type ${text}`); },
   };
-  const stage = { fit: vi.fn(async () => false), normal: vi.fn(async () => false) };
+  const stage = { fit: vi.fn(async () => false), grow: vi.fn(async () => false), normal: vi.fn(async () => false), zoom: () => 1 };
   const eyes = { look: async (_cut?: number | null, sharp?: number) => { looks.push(sharp); return shown.pic; }, stop: vi.fn() };
-  const seen: ShutterPage = sightPage({ eyes, hands, stage, address: async () => shown.url, go: async () => { done.push("go"); }, lookMs: 0 }, NAMES, "http://127.0.0.1:1");
+  const seen: ShutterPage = sightPage({ eyes, hands, stage, address: async () => shown.url, go: async () => { done.push("go"); }, lookMs: 0, blindMs }, NAMES, "http://127.0.0.1:1");
   return { seen, shown, done, looks, stage };
 }
 
@@ -45,14 +45,68 @@ describe("the page as it is seen", () => {
   it("looks a second time, at another size, before it believes a title it does not know", async () => {
     const { seen, looks } = robot(page([left(true), form({ title: title("Somebody_elses_file.eps"), counter: "0/50 Keywords" })], 1));
     expect((await seen.read())!.cards).toMatchObject([{ name: "Somebody_elses_file.eps", unsure: false }]);
-    expect(looks).toEqual([undefined, LESS_SHARP]);
+    expect(looks).toEqual(SIZES.slice(0, 2));
+  });
+
+  it("does not take a part of a title for a name, however often it is read so, and reads on for the whole one", async () => {
+    const part = [left(true), form({ title: title("0002-MinimaI_peop"), counter: "0/50 Keywords" })], whole = [left(true), form({ title: title("Somebody_elses_file.eps"), counter: "0/50 Keywords" })];
+    const { seen, shown, looks } = robot(page(part, 1));
+    setTimeout(() => { shown.pic = page(whole, 1); }, 0);
+    const reads = seen.read();
+    expect((await reads)!.cards).toMatchObject([{ name: "Somebody_elses_file.eps", unsure: false }]);
+    expect(new Set(looks)).toEqual(new Set(SIZES));
+    const never = robot(page(part, 1));
+    expect((await never.seen.read())!.cards).toMatchObject([{ name: CUT, unsure: true }]); // it stays unsure, and the run goes on
+  });
+
+  it("reads on in the size that helped", async () => {
+    const good = page([left(true), form({ title: title(NAMES[0]), counter: "9/50 Keywords" })], 1), blurred = page([left(true)], 1);
+    const { seen, shown, looks } = robot(good);
+    Object.defineProperty(shown, "pic", { get: () => (looks.at(-1) === SIZES[1] ? good : blurred) });
+    for (let i = 0; i < 4; i += 1) await seen.read();
+    expect(looks).toEqual([SIZES[0], SIZES[1], SIZES[1], SIZES[1]]);
+    expect((await seen.read())!.form).not.toBeNull();
   });
 
   it("does not go on while a file is missing on the picture, and says how many it recognized", async () => {
     const { seen, looks } = robot(page([left()], 2));
     expect(await seen.read()).toBeNull();
-    expect(seen.why!()).toBe("the program recognized 1 of 2 files on the picture of the page");
-    expect(looks).toContain(LESS_SHARP);
+    expect(seen.why!()).toMatch(/^the program recognized 1 of 2 files on the picture of the page.*“Page code”/);
+    expect(new Set(looks)).toEqual(new Set(SIZES));
+  });
+
+  it("makes the page higher when files are cut off, and not again while that shows no more of them", async () => {
+    const { seen, shown, stage } = robot(page([left()], 3));
+    stage.grow.mockResolvedValue(true);
+    expect(await seen.read()).toBeNull();
+    expect(await seen.read()).toBeNull();
+    expect(stage.grow).toHaveBeenCalledTimes(1);
+    shown.pic = page([left(), right()], 3);
+    await seen.read();
+    expect(stage.grow).toHaveBeenCalledTimes(2);
+    shown.pic = page([], 3); // the frame of the page, its files not loaded yet
+    await seen.read();
+    expect(stage.grow).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not look for ever at a page it cannot make out: it stops and says what it saw", async () => {
+    const { seen } = robot(page([left()], 2), 0);
+    await expect(seen.read()).rejects.toMatchObject({ code: "page", message: expect.stringMatching(/could not make out.*recognized 1 of 2 files.*“Page code”/) });
+  });
+
+  it("keeps the size while the tab's name is missed on a picture or two, and gives up when no size helps", async () => {
+    const good = page([left()], 1), blank = painted([], []);
+    const { seen, shown, stage } = robot(good);
+    await seen.read();
+    shown.pic = blank;
+    expect(await seen.read()).toMatchObject({ onTab: false });
+    expect(await seen.read()).toMatchObject({ onTab: false });
+    expect(stage.normal).not.toHaveBeenCalled();
+    // In the window's size it is recognized, in the robot's it is not.
+    stage.normal.mockImplementation(async () => { shown.pic = good; return true; });
+    stage.fit.mockImplementation(async () => { shown.pic = painted([[0, 0, 9, 9, [1, 2, 3]]], []); return true; });
+    await expect((async () => { for (let i = 0; i < 40; i += 1) await seen.read(); })()).rejects.toThrow(/could not make out/);
+    expect(stage.normal.mock.calls.length).toBeLessThanOrEqual(3);
   });
 
   it("gives the person a page of the window's size: for the sign-in and for a question", async () => {
@@ -76,6 +130,13 @@ describe("the page as it is seen", () => {
 });
 
 describe("what it does", () => {
+  it("loads the page again without giving it another size", async () => {
+    const { seen, done, stage } = robot(page([left()], 1));
+    await seen.open();
+    expect(done).toEqual(["go"]);
+    expect(stage.normal).not.toHaveBeenCalled();
+  });
+
   it("chooses all files with a click on the first and Shift on the last, and reads their common form", async () => {
     const { seen, shown, done } = robot(page([left(), right()], 2));
     await seen.read();
@@ -131,6 +192,17 @@ describe("what it does", () => {
     shown.pic = page([left(true), right(), ready], 2);
     await seen.submit([a]);
     expect(done).toEqual(["click 2326,1232"]);
+  });
+
+  it("never presses anything above the tabs, where “Delete” stands, also when that word was not read", async () => {
+    const { seen, shown, done } = robot(page([left(true), form({ title: title(NAMES[0]), counter: "9/50 Keywords" })], 1));
+    await seen.read();
+    await seen.openChoices("category1");
+    done.length = 0;
+    shown.pic = page([left(true), form({ title: title(NAMES[0]), counter: "9/50 Keywords" }), { rects: [], texts: [[1200, 96, 50, 14, "Objects"]] }], 1);
+    expect(await seen.choices()).toEqual(["Objects"]);
+    await expect(seen.pick("Objects")).rejects.toThrow(/above the list/);
+    expect(done).toEqual([]);
   });
 
   it("never presses anything next to “Delete”", async () => {

@@ -5,8 +5,9 @@ const CTRL = 2;
 const SHIFT = 8;
 const KEYS = { Enter: { code: 13, text: "\r" }, Escape: { code: 27 }, Tab: { code: 9 }, Backspace: { code: 8 }, a: { code: 65, name: "KeyA" } };
 
-export function createHands(connection, sessionId) {
-  const mouse = (type, { x, y }, extra) => connection.send("Input.dispatchMouseEvent", { type, x, y, ...extra }, sessionId);
+/** `zoom()` = how much larger than its own points the page is shown (stage.mjs). */
+export function createHands(connection, sessionId, zoom = () => 1) {
+  const mouse = (type, { x, y }, extra) => connection.send("Input.dispatchMouseEvent", { type, x: x * zoom(), y: y * zoom(), ...extra }, sessionId);
   const press = async (key, modifiers = 0) => {
     const { code, name = key, text } = KEYS[key];
     const event = { key, code: name, windowsVirtualKeyCode: code, modifiers };

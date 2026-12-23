@@ -1,7 +1,7 @@
 # ocr.ps1 - reads the text of a picture with the recognizer that is part of Windows 10/11
 # (Windows.Media.Ocr): on this computer, without a network or a key. One process for a whole
-# run: a line in ("<id> <png as base64>"), a line of JSON out ({ id, lines } or
-# { id, error }). It ends when its input is closed. Started by ocr.mjs.
+# run: a line in ("<id> <how much to enlarge it> <png as base64>"), a line of JSON out
+# ({ id, lines } in the pixels of the enlarged picture, or { id, error }). It ends when its input is closed. Started by ocr.mjs.
 $ErrorActionPreference = 'Stop'
 $out = [Console]::Out
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
@@ -31,19 +31,21 @@ function Open-Picture([byte[]]$bytes) {
 # Shapes on a picture can make the recognizer take the whole for tilted, and then it misses
 # words and misplaces the rest. A web page is never tilted: it is read again in halves.
 $spare = 60; $least = 240
-function Read-Strip($decoder, [int]$top, [int]$bottom) {
-  $from = [Math]::Max(0, $top - $spare); $to = [Math]::Min([int]$decoder.PixelHeight, $bottom + $spare)
+function Read-Strip($decoder, [double]$scale, [int]$top, [int]$bottom) {
+  $wide = [int][Math]::Round($decoder.PixelWidth * $scale); $tall = [int][Math]::Round($decoder.PixelHeight * $scale)
+  $from = [Math]::Max(0, $top - $spare); $to = [Math]::Min($tall, $bottom + $spare)
   $bounds = New-Object Windows.Graphics.Imaging.BitmapBounds
-  $bounds.X = 0; $bounds.Y = $from; $bounds.Width = $decoder.PixelWidth; $bounds.Height = $to - $from
+  $bounds.X = 0; $bounds.Y = $from; $bounds.Width = $wide; $bounds.Height = $to - $from
   $transform = New-Object Windows.Graphics.Imaging.BitmapTransform
+  $transform.ScaledWidth = $wide; $transform.ScaledHeight = $tall; $transform.InterpolationMode = 'Cubic'
   $transform.Bounds = $bounds
   $bitmap = Wait-Op ($decoder.GetSoftwareBitmapAsync('Bgra8', 'Ignore', $transform, 'IgnoreExifOrientation', 'DoNotColorManage')) ([Windows.Graphics.Imaging.SoftwareBitmap])
   $result = Wait-Op ($engine.RecognizeAsync($bitmap)) ([Windows.Media.Ocr.OcrResult])
   $bitmap.Dispose()
   if ([Math]::Abs([double]$result.TextAngle) -gt 0.2 -and $bottom - $top -gt $least) {
     $middle = [int](($top + $bottom) / 2)
-    Read-Strip $decoder $top $middle
-    Read-Strip $decoder $middle $bottom
+    Read-Strip $decoder $scale $top $middle
+    Read-Strip $decoder $scale $middle $bottom
     return
   }
   foreach ($line in $result.Lines) {
@@ -70,10 +72,11 @@ $reader = New-Object System.IO.StreamReader ([Console]::OpenStandardInput()), ([
 while ($null -ne ($text = $reader.ReadLine())) {
   $id = 0
   try {
-    $cut = $text.IndexOf(' ')
-    $id = [int]$text.Substring(0, $cut)
-    $decoder = Open-Picture ([Convert]::FromBase64String($text.Substring($cut + 1)))
-    Write-Answer @{ id = $id; lines = @(Read-Strip $decoder 0 $decoder.PixelHeight) }
+    $parts = $text.Split(' ')
+    $id = [int]$parts[0]
+    $scale = [double]$parts[1]
+    $decoder = Open-Picture ([Convert]::FromBase64String($parts[2]))
+    Write-Answer @{ id = $id; lines = @(Read-Strip $decoder $scale 0 ([int][Math]::Round($decoder.PixelHeight * $scale))) }
   } catch {
     Write-Answer @{ id = $id; error = [string]$_.Exception.GetBaseException().Message }
   }

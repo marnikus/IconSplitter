@@ -15,9 +15,9 @@ const MAX_SIDE = 10_000;
 
 export const canRead = (platform = process.platform) => platform === "win32";
 
-/** One recognized line: its text, its box, and its words with theirs. */
-function lineOf(raw) {
-  const words = raw.map(({ t, b: [x, y, w, h] }) => ({ text: t, x, y, w, h }));
+/** One recognized line: its text, its box, and its words with theirs, in the pixels of the picture before it was enlarged. */
+function lineOf(raw, scale) {
+  const words = raw.map(({ t, b }) => { const [x, y, w, h] = b.map((n) => n / scale); return { text: t, x, y, w, h }; });
   const x = Math.min(...words.map((w) => w.x)), y = Math.min(...words.map((w) => w.y));
   return {
     text: words.map((w) => w.text).join(" "), words, x, y,
@@ -29,7 +29,7 @@ function lineOf(raw) {
 const middle = (l) => [l.x + l.w / 2, l.y + l.h / 2];
 const once = (lines) => lines.filter((line, i) => !lines.slice(0, i).some((other) => middle(other).every((v, k) => Math.abs(v - middle(line)[k]) < 5)));
 
-/** `{ read(pngBase64), stop() }`; `read` answers the lines in the picture's own pixels. */
+/** `{ read(pngBase64, scale), stop() }`: reads the picture enlarged so much, and answers its lines in its own pixels. */
 export function createReader(spawnFn = spawn) {
   const waiting = new Map();
   let child = null;
@@ -65,14 +65,14 @@ export function createReader(spawnFn = spawn) {
   };
   let starting = null;
   return {
-    async read(png) {
+    async read(png, scale = 1) {
       if (child === null) starting = begin();
       await starting;
       id += 1;
       const answer = expect(id, READ_MS);
-      child?.stdin.write(`${id} ${png}\n`);
+      child?.stdin.write(`${id} ${scale} ${png}\n`);
       const { lines } = await answer;
-      return once((lines ?? []).filter((l) => l.length > 0).map(lineOf));
+      return once((lines ?? []).filter((l) => l.length > 0).map((l) => lineOf(l, scale)));
     },
     stop() { child?.stdin.end(); child = null; },
     maxSide: MAX_SIDE,

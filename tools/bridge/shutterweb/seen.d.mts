@@ -10,7 +10,7 @@ export interface SeenForm {
   canSubmit: boolean; count: number | null; places: Partial<Record<Field, Point | null>>; left: number;
 }
 export interface SeenPage {
-  onTab: boolean; menu: boolean; cut: number | null; pieces: SeenWord[]; dialog: AskedDialog | null; images: number | null; of: number; next: Point | null;
+  onTab: boolean; top: number; menu: boolean; cut: number | null; pieces: SeenWord[]; dialog: AskedDialog | null; images: number | null; of: number; next: Point | null;
   cards: SeenCard[]; form: SeenForm | null;
 }
 export const SEVERAL: string;

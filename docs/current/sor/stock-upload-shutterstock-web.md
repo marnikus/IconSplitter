@@ -57,9 +57,9 @@ User, 2026-12-23: "add option … using only vision and mouse clicking. Do same 
 recognition process of opened web page." The rounds, checks and stops above are the same
 (`flow`, `bulk`, `fill`, `send`, `look`); only the page behind them is another one (`sight`).
 
-- **Seeing**: pictures of the robot's own window, in tiles at double size; the texts by the
-  recognizer that is part of Windows 10/11 (English), the colours from the pixels. On this
-  computer, in memory only: nothing is sent or kept. Beside the picture the browser is asked
+- **Seeing**: pictures of the robot's own window; the texts by the recognizer that is part of
+  Windows 10/11 (English), the colours from the pixels. In memory only: nothing is
+  sent or kept. Beside the picture the browser is asked
   for the address and the size of the page. **No picture is taken of the sign-in page.**
 - **Doing**: a mouse and a keyboard of that window. The user's own stay free; other windows
   may cover it; minimized it has no picture, so it is opened again.
@@ -70,11 +70,17 @@ recognition process of opened web page." The rounds, checks and stops above are 
   for, nothing else: `cone_03` is not `cone_01`. A name it does not know is looked at twice.
 - **Every file must be recognized** before anything is done, else a missed one would count as
   sent; the run then stops and says "recognized 4 of 5".
-- Submit only while exactly the wanted files show the blue frame. Nothing within a thumb of
-  "Delete" is ever pressed.
-- The page is made as high as it is, so nothing is scrolled; it goes back to the window's
-  size when the user must answer.
-- On the test page: 12 files in 47 seconds, 100 files in 73; a file that needs texts about 15 more.
+- Submit only while exactly the wanted files show the blue frame. Nothing above the
+  tabs, where "Delete" stands, or near that word is ever pressed.
+- **The page stands still** (user, 2026-12-23: "flickering like if zoom in out … and it
+  looped"). It gets the robot's size once, high enough that nothing is scrolled and twice as
+  large, and the window's size again when the user must answer. A picture is always the whole
+  view as shown: for a part of it, or for a sharper one, a visible window zooms each time. It
+  grows only when files are cut off: this page is always higher than its window (the footer
+  hangs below), so following its height never ends.
+- What is not found is looked for in the next of three sizes; labels may be a letter or two
+  off, names may not. After a minute without making the page out the run stops and says why.
+- On the test page: 5 files in 30 seconds, 100 files in 90; a file that needs texts about 15 more.
 
 ## Who does what
 
@@ -97,7 +103,8 @@ recognition process of opened web page." The rounds, checks and stops above are 
 
 ## Known limits
 
-- **Never run on Shutterstock itself yet.** Built from one page the user pasted (two files,
+- **Nothing was ever submitted on Shutterstock itself.** One vision run saw the real tab and
+  got stuck there (above). Built from one page the user pasted (two files,
   2026-12-23). Guessed until the first test run: that Save on several files keeps a category
   for all, how the keyword field splits a list, and all that follows Submit.
 - Vision is measured on three screenshots of the user (a list, two forms) and run on a page
@@ -106,7 +113,7 @@ recognition process of opened web page." The rounds, checks and stops above are 
 - Images only, not videos. Category 2, releases and Mature content are left alone.
 - Terms: sections 1–16 of the Contributor Terms and the Submission Guidelines, read on
   2026-12-23, do not mention automated tools. Sections 17–18 and the website's own terms
-  could not be read. The risk is the account's; the user decides.
+  could not be read. The user decides.
 
 ## Tests
 
@@ -114,4 +121,5 @@ recognition process of opened web page." The rounds, checks and stops above are 
 stand-in), `_run` (one run, request, profile), `_e2e` (real helper and headless browser);
 vision: `shutterweb_seen` (recognition), `_sight` (clicks and refusals), `_sight_e2e` (Chrome and
 Windows' recognizer on `lookalike.mjs`), `webdriver_sight` (tiles, pixels, mouse, reader);
+try such a change in a **visible** window too: a hidden one never flickers;
 `stockupload_shutter_files` (texts), `stockupload_shutter_ui` (window, bar, warning, result, reload).

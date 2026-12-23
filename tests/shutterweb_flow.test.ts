@@ -3,7 +3,7 @@
 // the real in-page steps: all files of a page are selected, get the category at once and are
 // sent; what still misses its texts gets them from the open list, or stays with the reason.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runShutterSubmit, type ShutterProgress, type ShutterWant } from "../tools/bridge/shutterweb/flow.mjs";
 import { fakeUpload, fakeUploads, textsFor, type FakeUpload } from "./fixtures/shutterweb/fakestate.mjs";
 import { FAST, localShutter } from "./fixtures/shutterweb/localpage";
@@ -27,6 +27,14 @@ describe("select all, category, Submit (user, 2026-12-23)", () => {
     expect(phases.filter((p) => p !== "loading")).toEqual(["category", "choosing", "submitting", "verifying"]);
     for (const step of ["openChoices", "pressSave", "pressSubmit"]) expect(calls.filter((c) => c === step)).toHaveLength(1);
     expect(site.submits[0].map((f) => [f.category, f.description])).toEqual(files.map((f) => ["Objects", f.description]));
+  });
+
+  it("does not look at an empty tab twice: the count after the last Submit was a fresh load already", async () => {
+    const files = fakeUploads(2, complete);
+    const { page } = localShutter(files);
+    const open = vi.spyOn(page, "open");
+    expect(await runShutterSubmit(page, none, FAST)).toMatchObject({ ok: true, submitted: 2, inNew: 0 });
+    expect(open).toHaveBeenCalledTimes(3); // to begin, before Submit, after it
   });
 
   it("does so page by page, sends a complete file with the category it has, and stops before Submit in a test", async () => {

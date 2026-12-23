@@ -73,7 +73,7 @@ function How({ w }: { w: ShutterWindow }) {
     <fieldset className="stock-shutter-how" data-testid="stock-shutter-how">
       <legend className="svg-label">How the robot works the page</legend>
       {way(false, "code", "Page code:", "finds the fields and buttons in the page’s code. Fast.")}
-      {way(true, "vision", "Vision:", "looks at the page like you do: recognizes the texts and clicks with its own mouse; yours stays free. The recognition is done by Windows on this computer. Slower. Other windows may cover it.")}
+      {way(true, "vision", "Vision:", "looks at the page like you do: recognizes the texts and clicks with its own mouse; yours stays free. The recognition is done by Windows on this computer. Slower. The page is shown enlarged meanwhile; other windows may cover it.")}
     </fieldset>
   );
 }

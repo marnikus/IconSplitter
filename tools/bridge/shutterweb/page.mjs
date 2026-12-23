@@ -44,8 +44,9 @@ export function cdpShutterPage(connection, sessionId, origin = SHUTTER_ORIGIN) {
   leaveFreely(connection, sessionId);
   const go = () => load(connection, sessionId, `${origin}${TAB_PATH}?sortOrder=newest`);
   const address = async () => (await connection.send("Page.getNavigationHistory", {}, sessionId).then(({ entries, currentIndex }) => entries[currentIndex]?.url)) ?? "about:blank";
-  const bySight = (names) => sightPage({
-    eyes: createEyes(connection, sessionId), hands: createHands(connection, sessionId), stage: createStage(connection, sessionId), address, go,
-  }, names, origin);
+  const bySight = (names) => {
+    const stage = createStage(connection, sessionId), hands = createHands(connection, sessionId, stage.zoom);
+    return sightPage({ eyes: createEyes(connection, sessionId), hands, stage, address, go }, names, origin);
+  };
   return { ...pageOf(stepRunner(connection, sessionId, stepSource), go, origin), bySight };
 }

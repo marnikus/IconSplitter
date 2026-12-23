@@ -56,7 +56,7 @@ async function runRounds(page, want, o) {
     o.tally.set({ ready: ready.length });
     if (ready.length > 0) {
       await sendPage(page, n, ready, want.stopBeforeSubmit === true, o);
-      if (want.stopBeforeSubmit === true) return;
+      if (want.stopBeforeSubmit === true || o.waiting === 0) return;
       n = 1;
     } else if (n >= shown.page.of) return;
     else n += 1;
@@ -71,7 +71,7 @@ async function runRounds(page, want, o) {
 export async function runShutterSubmit(page, want, options = {}) {
   const tally = createTally(options.onProgress, { filled: 0 });
   const files = new Map(want.files.map((f) => [f.name.toLowerCase(), f]));
-  const o = { ...DEFAULTS, ...options, tally, phase: tally.phase, files, asked: [], failed: 0 };
+  const o = { ...DEFAULTS, ...options, tally, phase: tally.phase, files, asked: [], failed: 0, waiting: null };
   const trial = want.stopBeforeSubmit === true;
   try {
     await runRounds(page, want, o);

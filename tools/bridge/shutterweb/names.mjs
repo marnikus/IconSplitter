@@ -25,6 +25,9 @@ export function distance(a, b, most) {
 /** The app's files, ready to be compared. */
 export const knownNames = (names) => names.map((name) => ({ name, folded: fold(name) }));
 
+/** A file's name ends with its kind; else only a part of it was read. */
+export const isWhole = (text) => /(?:ep5|jpe?9|a1|5v9|pn9)$/.test(fold(text));
+
 /** The one name of `known` that `text` means; null when there is none, or when two could be meant. */
 function sameName(text, known) {
   const seen = fold(text), found = known.filter((k) => k.folded === seen);

@@ -67,6 +67,7 @@ export async function openPage(page, n, o) {
   if (shown.lang !== null && shown.lang !== "en") throw new StopRun("language", "the Shutterstock page is not in English — choose English at the bottom of that page, then start again");
   o.tally.done("opened");
   o.tally.inNew(shown.images);
+  o.waiting = shown.images;
   return shown;
 }
 

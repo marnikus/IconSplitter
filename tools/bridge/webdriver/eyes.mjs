@@ -1,15 +1,19 @@
-// eyes.mjs — sees a page the way a person does: pictures of it, the text on them
-// (ocr.mjs) and their colours (png.mjs). Nothing is read from the page's code. All places
-// are in the page's own pixels, so a mouse click can go where a word was seen.
+// eyes.mjs — sees a page the way a person does: a picture of it, the text on it (ocr.mjs)
+// and its colours (png.mjs). Nothing is read from the page's code. All places are in the
+// page's own pixels, so a mouse click can go where a word was seen.
+// The picture is always the whole view as it is: for a part of it, or for a larger one, a
+// visible window really moves and zooms the page (user, 2026-12-23: "flickering like if zoom
+// in out"). It is cut and enlarged here.
 
 import { createReader } from "./ocr.mjs";
 import { decodePng } from "./png.mjs";
 
-/** Text of 11 pixels is too small for the recognizer: the picture is taken larger. */
-const SHARP = 2;
-/** Another size, for a picture on which something was missed. */
-export const LESS_SHARP = 1.6;
-/** On a high picture the recognizer loses words: the page is taken in tiles, which overlap by more than a line. */
+/**
+ * Text of 11 pixels is too small for the recognizer: it gets the page this much larger. The first is what the browser draws
+ * by itself (stage.mjs). At each size it now and then misses a word or half a name, but not the same one: measured.
+ */
+export const SIZES = Object.freeze([2, 1.6, 2.4]);
+/** On a high picture the recognizer loses words: it gets the page in tiles, which overlap by more than a line. */
 const HIGH = 1000;
 const OVER = 24;
 
@@ -23,53 +27,41 @@ export function tilesOf({ width, height }, cut, high = HIGH) {
   }));
 }
 
-/** What one tile shows, in the page's own pixels. */
-export async function seenOn(png, tile, scale, reader) {
-  const [lines, pixels] = await Promise.all([reader.read(png), Promise.resolve().then(() => decodePng(Buffer.from(png, "base64")))]);
-  const placed = (box) => ({ ...box, x: box.x / scale + tile.left, y: box.y / scale + tile.top, w: box.w / scale, h: box.h / scale });
-  const mine = ({ y, h }) => y + h / 2 >= tile.own[0] && y + h / 2 < tile.own[1];
-  return {
-    at: (x, y) => pixels.at((x - tile.left) * scale, (y - tile.top) * scale),
-    lines: lines.map((line) => ({ ...placed(line), words: line.words.map(placed) })).filter(mine),
-  };
-}
-
-/** One picture of all tiles: `{ width, height, lines, at(x, y) }`. */
-function joined(size, shots) {
-  const at = (x, y) => {
-    const found = shots.find(({ tile }) => x >= tile.left && x < tile.left + tile.wide && y >= tile.own[0] && y < tile.own[1]);
-    return found === undefined ? [255, 255, 255] : found.seen.at(x, y);
-  };
-  return { ...size, lines: shots.flatMap(({ seen }) => seen.lines), at };
-}
-
 /** Looks at one browser tab. A tile that looks as before is not recognized again. */
 export function createEyes(connection, sessionId, reader = createReader(), high = HIGH) {
-  let last = [];
-  let picture = null;
-  const shoot = async (view, { left, wide, top, tall }, scale) => (await connection.send("Page.captureScreenshot", {
-    format: "png", optimizeForSpeed: true, captureBeyondViewport: false, clip: { x: view.pageX + left, y: view.pageY + top, width: wide, height: tall, scale },
-  }, sessionId)).data;
+  let last = { data: null, key: null, picture: null, tiles: [] };
   /** A minimized window has no picture (a covered one has): it is opened again. */
   const opened = async () => {
     const { windowId, bounds } = await connection.send("Browser.getWindowForTarget", {}, sessionId).catch(() => ({}));
     if (bounds?.windowState === "minimized") await connection.send("Browser.setWindowBounds", { windowId, bounds: { windowState: "normal" } }, sessionId);
   };
+  const sizeNow = async () => {
+    const { cssVisualViewport: view } = await connection.send("Page.getLayoutMetrics", {}, sessionId);
+    return { width: Math.round(view.clientWidth), height: Math.round(view.clientHeight) };
+  };
+  const linesOn = async (pixels, tile, ratio, scale) => {
+    const [x, y, width, height] = [tile.left, tile.top, tile.wide, tile.tall].map((n) => Math.round(n * ratio));
+    const png = pixels.piece({ x, y, width, height }).toString("base64"), key = JSON.stringify([tile, scale]);
+    const old = last.tiles.find((t) => t.key === key && t.png === png);
+    if (old !== undefined) return old;
+    const placed = (box) => ({ ...box, x: box.x / ratio + tile.left, y: box.y / ratio + tile.top, w: box.w / ratio, h: box.h / ratio });
+    const mine = ({ y: at, h }) => at + h / 2 >= tile.own[0] && at + h / 2 < tile.own[1];
+    const lines = await reader.read(png, scale / ratio);
+    return { key, png, lines: lines.map((line) => ({ ...placed(line), words: line.words.map(placed) })).filter(mine) };
+  };
   return {
-    /** `cut` = a column to divide the page at (list | form): one changes without the other. */
-    async look(cut = null, scale = SHARP) {
+    /** `{ width, height, ratio, lines, at(x, y) }`: `ratio` = how many of its pixels make one of the page's; `cut` = a column to divide the page at (list | form): one changes without the other. */
+    async look(cut = null, scale = SIZES[0]) {
       await opened();
-      const { cssVisualViewport: view } = await connection.send("Page.getLayoutMetrics", {}, sessionId);
-      const size = { width: Math.round(view.clientWidth), height: Math.round(view.clientHeight) };
-      const shots = [];
-      for (const tile of tilesOf(size, cut, high)) {
-        const data = await shoot(view, tile, scale), key = JSON.stringify([tile, scale]);
-        const old = last.find((shot) => shot.key === key && shot.data === data);
-        shots.push(old ?? { key, data, tile, seen: await seenOn(data, tile, scale, reader) });
-      }
-      if (picture === null || shots.length !== last.length || shots.some((shot) => !last.includes(shot))) picture = joined(size, shots);
-      last = shots;
-      return picture;
+      const size = await sizeNow(), key = JSON.stringify([size, cut, scale]);
+      const { data } = await connection.send("Page.captureScreenshot", { format: "png", optimizeForSpeed: true }, sessionId);
+      if (data === last.data && key === last.key) return last.picture;
+      const pixels = decodePng(Buffer.from(data, "base64")), tiles = [];
+      // A scroll bar is on the picture but not in the page's size: it stands at one side only.
+      const ratio = Math.min(pixels.width / size.width, pixels.height / size.height);
+      for (const tile of tilesOf(size, cut, high)) tiles.push(await linesOn(pixels, tile, ratio, scale));
+      last = { data, key, tiles, picture: { ...size, ratio, lines: tiles.flatMap(({ lines }) => lines), at: (x, y) => pixels.at(x * ratio, y * ratio) } };
+      return last.picture;
     },
     stop: () => reader.stop(),
   };

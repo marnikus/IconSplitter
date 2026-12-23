@@ -11,6 +11,8 @@ const CATEGORIES = [
 ];
 const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
+/** As on the real page, the list is as high as the window lets it be and the dark footer hangs below: the page is
+ * always higher than its window, however high that is made (user, 2026-12-23: the run never ended). */
 export const LOOK = `
 *{box-sizing:border-box} body{margin:0;font:14px Roboto,Arial,sans-serif;color:#1b1f24;background:#fff} button{font:inherit;cursor:pointer}
 .strip{height:96px;color:#0070f0;font-size:13px} .head{height:50px;border-bottom:1px solid #bbb;display:flex;align-items:center;justify-content:space-between;padding:0 60px 0 14px;font-size:22px}
@@ -19,18 +21,18 @@ export const LOOK = `
 .main{margin-left:63px;border-left:1px solid #bbb} .top{display:flex;justify-content:space-between;padding:26px 2px 0 16px;height:78px;color:#666}
 .top b{font-size:22px;color:#1b1f24} .top span{margin-left:16px;font-size:15px;cursor:pointer} .tabs{display:flex;height:50px;padding-left:16px;border-bottom:1px solid #ddd;font-size:13px;color:#666}
 .tabs div{padding:18px 16px 0} .tabs .on{color:#000;font-weight:700;border-bottom:3px solid #000} .body{display:flex;align-items:stretch}
-.list{flex:1;padding:14px 16px;min-height:738px} .bar{display:flex;align-items:center;font-size:13px;height:40px} .bar .kind{border:1px solid #999;padding:9px 12px 9px 30px;height:36px}
+.left{flex:1} .list{padding:14px 16px;min-height:calc(100vh - 525px)} .bar{display:flex;align-items:center;font-size:13px;height:40px} .bar .kind{border:1px solid #999;padding:9px 12px 9px 30px;height:36px}
 .pages{margin-left:auto;display:flex;align-items:center;gap:8px;color:#555} .pages button{width:40px;height:40px;border:0;background:#fafafa} .pages i{font-style:normal;border:1px solid #ccc;border-radius:3px;width:41px;height:36px;padding-top:9px;text-align:center;color:#000}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:2px solid #e3e3e3;border-radius:8px;cursor:pointer}
 .card.on{border-color:#0070f0} .pic{height:158px;margin:0 10px;background:#fff;overflow:hidden} .card input{position:absolute;left:12px;top:10px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
 .name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000}
-.panel{width:808px;background:#f5f5f5;padding:16px 10px 0 16px;position:relative} .panel.empty{background:#fff;text-align:center;padding-top:300px;color:#777} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
+.panel{width:808px;height:calc(100vh - 180px);min-height:1070px;background:#f5f5f5;padding:16px 10px 0 16px;position:sticky;top:0;display:flex;flex-direction:column} .panel.empty{display:block;text-align:center;padding-top:560px;color:#222} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
 .field{position:relative;border-bottom:1px solid #8e8e8e;margin-top:16px;padding-top:18px;min-height:41px} .field label{position:absolute;left:0;top:18px;font-size:15px;color:#666;pointer-events:none} .field.full label{top:0;font-size:11px}
 .field textarea,.field input{border:0;background:none;width:100%;font:15px Roboto,Arial,sans-serif;outline:0;resize:none;padding:0;height:20px;display:block} .field .value{height:20px;font-size:15px} .field .arrow{position:absolute;right:6px;top:22px;border:5px solid transparent;border-top-color:#555}
 .hint{display:flex;justify-content:space-between;font-size:13px;margin-top:5px} .hint i{font-style:normal;font-size:11px} .hint em{font-style:normal;color:#aaa} .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .chips span{border:1px solid #ccc;border-radius:3px;padding:7px 9px;font-size:13px} .chips b{font-weight:400;margin-left:9px} .sub{font-weight:700;font-size:15px;margin:12px 0} .usage{display:flex;gap:14px;margin-top:8px}
-.usage button{flex:1;height:43px;border:1px solid #ccc;border-radius:4px;background:#fff;font-size:13px} .usage .on{border:2px solid #0070f0;color:#0070f0} .foot{display:flex;gap:8px;background:#fff;margin:40px -10px 0 -16px;padding:20px} .foot button{flex:1;height:40px;border-radius:20px;border:1px solid #333;background:#fff;font-size:13px;font-weight:700}
-.foot .red{background:#fc3441;border:0} .foot .red:disabled{background:#ddd;color:#999} .dark{background:#0a121c;color:#fff;height:340px;padding:70px 200px}
+.usage button{flex:1;height:43px;border:1px solid #ccc;border-radius:4px;background:#fff;font-size:13px} .usage .on{border:2px solid #0070f0;color:#0070f0} .foot{display:flex;gap:8px;background:#fff;margin:auto -10px 0 -16px;padding:20px} .foot button{flex:1;height:40px;border-radius:20px;border:1px solid #333;background:#fff;font-size:13px;font-weight:700}
+.foot .red{background:#fc3441;border:0} .foot .red:disabled{background:#ddd;color:#999} .dark{background:#0a121c;color:#fff;height:600px;padding:70px 200px}
 .menu{position:absolute;background:#fff;box-shadow:0 3px 12px #0006;padding:8px 0;z-index:5} .menu div{height:36px;padding:9px 16px;font-size:15px;cursor:pointer} .veil{position:fixed;inset:0;background:#00000080;z-index:9;display:flex;align-items:center;justify-content:center} .ask{background:#fff;border-radius:6px;padding:24px;font-size:16px} .ask button{margin:20px 10px 0 0;width:90px;height:36px}`;
 
 /** A picture for a file: shapes that depend on its number, so that every file looks different. */
@@ -69,7 +71,7 @@ export function lookAlike(win, server) {
     const pages = `<div class="pages"><button class="back">&lt;</button><i>${s.n}</i><button class="next" ${s.n >= of ? "disabled" : ""}>&gt;</button>of ${of}</div>`;
     doc.body.innerHTML = `<style>${LOOK}</style><div class="head">stand-in contributor<button class="red">Upload</button></div><div class="side"><div>Home</div><div>Earnings</div><div>Portfolio</div><div>Insights</div></div>
 <div class="main"><div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div><div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (0)</div><div>Recently reviewed (0)</div></div>
-<div class="body"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="panel"></div></div><div class="dark">English</div></div>`;
+<div class="body"><div class="left"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="dark">English</div></div><div class="panel"></div></div></div>`;
     one(".delete").addEventListener("click", () => { s.deleted = true; void server.save({ id: "deleted" }); });
     one(".next").addEventListener("click", () => { void go(s.n + 1); });
     doc.querySelectorAll(".card").forEach((card, k) => card.addEventListener("click", (e) => { choose(files[k].id, e, k); }));

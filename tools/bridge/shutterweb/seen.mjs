@@ -2,7 +2,10 @@
 // their places, colours: ../webdriver/eyes.mjs) to files, form and pop-up, with the
 // places to click. Pure. Measured on the user's own screenshots (2026-12-23): a blue frame
 // is a ticked file, an orange label "Needs attention", blue letters the chosen Usage, a
-// red Submit one that can be pressed, a dimmed page an open pop-up.
+// red Submit one that can be pressed, a dimmed page an open pop-up. The page's own words are
+// few and known: one is taken for what it is also with a letter or two misread (`like`).
+
+import { distance, fold } from "./names.mjs";
 
 const BLUE = ([r, g, b]) => r < 90 && g > 80 && g < 160 && b > 200;
 const ORANGE = ([r, g, b]) => r > 225 && g > 140 && g < 205 && b < 70;
@@ -28,6 +31,12 @@ export function piecesOf(lines) {
     }
   }
   return pieces;
+}
+
+/** Does a text begin with a word of the page, but for `most` letters the recognizer got wrong? */
+function like(text, word, most = 2) {
+  const wanted = fold(word);
+  return distance(fold(text).slice(0, wanted.length), wanted, most) <= most;
 }
 
 const DIGITS = { O: "0", o: "0", Q: "0", I: "1", l: "1", "|": "1", i: "1", S: "5", s: "5", Z: "2", B: "8" };
@@ -80,7 +89,7 @@ function cardOf(pic, pieces, { left, row }) {
   };
 }
 
-const KIND = /^(?:illustrati\w*|photo\w*|vector\w*)$/i;
+const isKind = (word) => like(word, "illustration", 3) || like(word, "photo", 1) || like(word, "vector", 1);
 const FILE = /\.\s?(?:eps|jpe?g|ai|svg|png)$/i;
 /** From a file's kind up to its name. */
 const KIND_BELOW = 22;
@@ -91,7 +100,7 @@ function cardsOf(pic, pieces, top, right) {
   const kinds = inGrid.flatMap((p) => {
     // A label joined to "Needs attention" ends with the file's kind all the same.
     const last = p.text.split(" ").at(-1);
-    if (!KIND.test(last)) return [];
+    if (!isKind(last)) return [];
     const tag = { ...p, x: p.x + p.w * (1 - last.length / p.text.length) };
     return [{ left: orangeEdge(pic, tag) ?? tag.x - 4, y: tag.y - KIND_BELOW, row: tag.y - KIND_BELOW, x: tag.x }];
   });
@@ -119,17 +128,18 @@ function wordsOf({ own: pieces, keywords: label, many, counter, suggested }) {
   return Array.from({ length: n }, (_, i) => read[i] ?? `?${i + 1}`);
 }
 
-/** The form for several files says "Multiple categories" at both categories until one is chosen. */
-const CATEGORY = /^(?:categ\w+ [1il|]|multiple categ)/i;
-const SECOND = /^(?:categ\w+ 2|multiple categ)/i;
+/** The form for several files says "Multiple …" at a field until a value is chosen for all. */
+const isCategory = (p) => like(p.text, "category") || like(p.text, "multiple categories", 4);
+const isDescription = (p) => p.text.length < 25 && (like(p.text, "description") || like(p.text, "multiple descriptions", 4));
 /** Its title, without the space between the words. */
 export const SEVERAL = "Multipleitemsselected";
 
 function fieldsOf(pic, pieces, save) {
   const right = inRows(pieces.filter((p) => p.x > pic.width / 2 && p.y < save.y));
-  const named = (test) => right.find((p) => test.test(p.text));
-  const description = named(/^(?:multiple )?descripti\w+$/i), category = named(CATEGORY), second = right.find((p) => SECOND.test(p.text) && p.y > (category?.y ?? 0) + 20);
-  const keywords = named(/^keyw\w+$/i), kind = named(/^image type/i), usage = named(/^usage/i), commercial = named(/commercial$/i);
+  const after = (label, test) => right.find((p) => p.y > (label?.y ?? 0) + 12 && test(p));
+  const description = right.find(isDescription), category = after(description, isCategory), second = after(category, isCategory);
+  const keywords = after(second, (p) => p.text.length < 12 && like(p.text, "keywords")), kind = after(keywords, (p) => like(p.text, "image type"));
+  const usage = after(kind, (p) => like(p.text, "usage", 1)), commercial = after(usage, (p) => like(p.text.split(" ").at(-1), "commercial"));
   if ([description, category, second, keywords, kind, usage].includes(undefined)) return null;
   const left = Math.min(description.x, category.x, keywords.x);
   const own = right.filter((p) => p.x >= left - 6);
@@ -157,7 +167,7 @@ function panelEdge(pic, y) {
 /** The file name over the form; for several files the words that say so, among other things there. */
 function titleOf({ own, description }, top) {
   const above = own.filter((p) => p.y > top && p.y + p.h < description.y - 4);
-  return above.some((p) => /^multiple items/i.test(p.text)) ? SEVERAL : joined(above, "");
+  return above.some((p) => like(p.text, "multiple items selected", 5)) ? SEVERAL : joined(above, "");
 }
 
 /** A form whose fields were not all recognized: only the two buttons matter. */
@@ -169,9 +179,18 @@ function shortForm(save, submit, canSubmit) {
   };
 }
 
+/** The two buttons below the form stand side by side: "Save", and right of it "Submit". */
+function buttonsOf(pic, pieces) {
+  const bare = (p) => p.text.replace(/\s*[([{].*$/, ""), right = pieces.filter((p) => p.x > pic.width / 2);
+  for (const save of right.filter((p) => bare(p).length < 6 && like(bare(p), "save", 1)).reverse()) {
+    const submit = right.find((p) => p.x > save.x + save.w && Math.abs(p.y - save.y) < 12 && bare(p).length < 9 && like(bare(p), "submit"));
+    if (submit !== undefined) return { save, submit };
+  }
+  return null;
+}
+
 function formOf(pic, pieces, top) {
-  const save = pieces.filter((p) => p.x > pic.width / 2 && /^[s5]ave\b/i.test(p.text)).at(-1);
-  const submit = save === undefined ? undefined : pieces.find((p) => /^sub\w{1,2}[il1]t\b/i.test(p.text) && p.x > save.x && Math.abs(p.y - save.y) < 12);
+  const { save, submit } = buttonsOf(pic, pieces) ?? {};
   if (submit === undefined) return null;
   const canSubmit = RED(pic.at(submit.x - 16, submit.y + submit.h / 2)) && RED(pic.at(submit.x + submit.w + 16, submit.y + submit.h / 2));
   const f = fieldsOf(pic, pieces, save);
@@ -204,22 +223,22 @@ function dialogOf(pic, pieces) {
 
 /** "Images (5)"; where only the tab's own number can be read, that one, unless videos are counted in it. */
 function imagesOf(pieces, tab, images) {
-  const videos = pieces.find((p) => /^v[il1]de[o0]s\b/i.test(p.text));
+  const videos = pieces.find((p) => like(p.text, "videos", 1));
   return bracket(images) ?? ((bracket(videos) ?? 0) === 0 ? bracket(tab) : null);
 }
 
 /** Everything the picture shows; `top` = below the row of tabs. */
 export function seePage(pic) {
   const pieces = piecesOf(pic.lines);
-  const tab = pieces.find((p) => /^n[o0]t subm/i.test(p.text)), images = pieces.find((p) => /mages\b/i.test(p.text) && p.x < pic.width / 2);
+  const tab = pieces.find((p) => like(p.text, "not submitted", 3)), images = pieces.find((p) => p.x < pic.width / 2 && p.text.split(" ").some((word) => like(word, "images", 1)));
   const menu = pieces.filter((p) => p.x < 90 && /^(?:home|ea\w{1,3}ings|portf\w+|insights)$/i.test(p.text)).length;
   const dialog = dialogOf(pic, pieces);
-  if (tab === undefined) return { onTab: false, menu: menu >= 2, cut: null, pieces, dialog, images: null, of: 1, next: null, cards: [], form: null };
+  if (tab === undefined) return { onTab: false, top: 0, menu: menu >= 2, cut: null, pieces, dialog, images: null, of: 1, next: null, cards: [], form: null };
   const top = tab.y + tab.h + 8, cut = panelEdge(pic, Math.round(tab.y + 40));
   const form = formOf(pic, pieces, top);
   const of = pieces.find((p) => /^[o0]f\s*\S+$/i.test(p.text) && p.y > top);
   return {
-    onTab: true, menu: true, cut, pieces, dialog, images: imagesOf(pieces, tab, images), of: digits(of?.text.slice(2) ?? "") ?? 1,
+    onTab: true, top, menu: true, cut, pieces, dialog, images: imagesOf(pieces, tab, images), of: digits(of?.text.slice(2) ?? "") ?? 1,
     next: of === undefined ? null : { x: Math.round(of.x - 27), y: Math.round(of.y + of.h / 2) },
     cards: cardsOf(pic, pieces, top + 90, cut ?? (form === null ? pic.width : form.left - 20)), form,
   };
