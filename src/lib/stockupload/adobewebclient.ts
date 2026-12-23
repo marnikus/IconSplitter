@@ -1,9 +1,11 @@
 // adobewebclient.ts — the loopback helper's /adobe-web routes (2026-12-22): start
-// the Adobe Stock run, look at it, cancel it. Only the three answers travel; no
+// an Adobe Stock run (submit tab New, or read why files were declined), look at
+// it, cancel it. Only the three answers, or a number of files, travel; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
+import type { DeclinedFile } from "./declined";
 
 /** "yes" ticks Adobe's AI box for all files; "keep" never touches it (new files have it off). */
 export type AdobeAi = "yes" | "keep";
@@ -11,6 +13,8 @@ export interface AdobeWant { category: string; ai: AdobeAi; stopBeforeSubmit: bo
 
 export interface AdobeLive {
   phase: string; round: number; total: number | null; onPage: number; submitted: number; shortened: number; stuck: number; name: string;
+  /** Files looked at in tab Not accepted. */
+  checked: number;
 }
 export interface AdobeLeft { id: string; name: string; reason: string }
 export interface AdobeEnd {
@@ -21,8 +25,14 @@ export interface AdobeEnd {
   steps: string[] | null;
   /** Files in tab New at the last look; null = not known. */
   inNew: number | null;
+  /** Only the reading of tab Not accepted has it. */
+  check?: DeclinedCheck;
 }
-export interface AdobeRunView { runId: string; ended: boolean; live: AdobeLive | null; end: AdobeEnd | null }
+/** What a run is for: sending tab New to review, or reading tab Not accepted. */
+export type AdobeJob = "submit" | "declined";
+/** Tab Not accepted: files looked at, Adobe's own total, files without an answer. */
+export interface DeclinedCheck { checked: number; total: number | null; unread: number; files: DeclinedFile[] }
+export interface AdobeRunView { runId: string; job: AdobeJob; ended: boolean; live: AdobeLive | null; end: AdobeEnd | null }
 
 export type AdobeStart = { ok: true; runId: string } | { ok: false; reason: string; runId: string | null };
 export type AdobeLook = { ok: true; run: AdobeRunView | null } | { ok: false; reason: string };
@@ -38,11 +48,24 @@ function liveOf(raw: unknown): AdobeLive | null {
   if (!isRecord(raw)) return null;
   return {
     phase: text(raw.phase), round: num(raw.round), total: numOrNull(raw.total), onPage: num(raw.onPage), submitted: num(raw.submitted),
-    shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name),
+    shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name), checked: num(raw.checked),
   };
 }
 
-function endOf(raw: unknown): AdobeEnd | null {
+function declinedFileOf(raw: Record<string, unknown>): DeclinedFile {
+  const date = text(raw.date);
+  return {
+    id: text(raw.id).slice(0, 40), name: text(raw.name).slice(0, 255), date: Number.isFinite(Date.parse(date)) ? date : null,
+    cause: Number.isInteger(raw.cause) ? raw.cause as number : null, label: text(raw.label).slice(0, 200),
+  };
+}
+
+function checkOf(raw: Record<string, unknown>): DeclinedCheck {
+  const files = (Array.isArray(raw.files) ? raw.files : []).filter(isRecord).map(declinedFileOf).filter((f) => f.name !== "");
+  return { checked: num(raw.checked), total: numOrNull(raw.total), unread: num(raw.unread), files };
+}
+
+function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
   if (!isRecord(raw)) return null;
   const stuck = (Array.isArray(raw.stuck) ? raw.stuck : []).filter(isRecord)
     .map((s) => ({ id: text(s.id), name: text(s.name), reason: text(s.reason) }));
@@ -50,6 +73,7 @@ function endOf(raw: unknown): AdobeEnd | null {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
+    ...(job === "declined" ? { check: checkOf(raw) } : {}),
   };
 }
 
@@ -64,9 +88,14 @@ async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ s
   }
 }
 
-/** Starts the run. A run already working (another tab started it) is named, so it can be followed. */
-export async function startAdobeRun(bridgeUrl: string, want: AdobeWant): Promise<AdobeStart> {
-  const got = await ask(bridgeUrl, "start", want);
+/** Sends everything in tab New to review. */
+export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<AdobeStart> => start(bridgeUrl, "start", want);
+/** Reads why the newest `count` files of tab Not accepted were declined. */
+export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "declined", { count });
+
+/** Starts a run. One already working (another tab started it) is named, so it can be followed. */
+async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {
+  const got = await ask(bridgeUrl, path, want);
   if (got === null) return { ok: false, reason: DOWN, runId: null };
   if (got.status === 404) return { ok: false, reason: OLD, runId: null };
   const runId = text(got.body.runId);
@@ -80,7 +109,8 @@ export async function lookAtAdobeRun(bridgeUrl: string, runId: string): Promise<
   if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
-  return { ok: true, run: { runId: text(run.runId), ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result) } };
+  const job: AdobeJob = run.job === "declined" ? "declined" : "submit";
+  return { ok: true, run: { runId: text(run.runId), job, ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result, job) } };
 }
 
 export async function cancelAdobeRun(bridgeUrl: string, runId: string): Promise<void> {

@@ -15,7 +15,7 @@ import type { AdobeRunView } from "../tools/bridge/adobeweb/run.mjs";
 import { openPage } from "../tools/bridge/gettyweb/session.mjs";
 import { findBrowser } from "../tools/bridge/webdriver/browser.mjs";
 import { openCdp } from "../tools/bridge/webdriver/cdp.mjs";
-import { createFakeState, fakeFile, fakeFiles, type FakeState } from "./fixtures/adobeweb/fakestate.mjs";
+import { createFakeState, fakeDeclinedFiles, fakeFile, fakeFiles, type FakeState } from "./fixtures/adobeweb/fakestate.mjs";
 import { serveFakeAdobe } from "./fixtures/adobeweb/fakehttp";
 
 const LONG = Array.from({ length: 50 }, (_, i) => `title${i}`).join(" ");
@@ -92,6 +92,18 @@ describe.skipIf(!findBrowser(process.env, ADOBE_NAMING).found)("the Adobe run in
     expect(site.submits.map((s) => s.length)).toEqual([99, 30]);
     const sent = site.submits.flat();
     expect(sent.every((f) => f.category === "10432" && f.releases === "no" && f.ai && f.title.length <= 200)).toBe(true);
+  }, 60_000);
+
+  it("reads in tab Not accepted why each of the newest files was turned back, over two pages", async () => {
+    reset([]);
+    site.notAccepted = fakeDeclinedFiles(110, (n) => (n === 2 ? { cause: 9, label: "Qualitätsprobleme" } : n === 3 ? { noThumb: true } : {}));
+    const { body } = await post("declined", { count: 104 });
+    let view = await look(body.runId);
+    for (let i = 0; i < 1600 && view.state !== "ended"; i += 1) { await pause(25); view = await look(body.runId); }
+    expect(view).toMatchObject({ job: "declined", result: { ok: true, checked: 104, total: 110, unread: 0 } });
+    const files = (view.result as unknown as { files: Array<{ name: string; cause: number }> }).files;
+    expect(files.slice(0, 3).map((f) => [f.name, f.cause])).toEqual([["0001-icon_1_v1.eps", 8], ["0002-icon_2_v1.eps", 9], ["0003-icon_3_v1.eps", 8]]);
+    expect(site.submits).toEqual([]);
   }, 60_000);
 
   it("stops at Adobe's submission limit and counts what stayed in New", async () => {

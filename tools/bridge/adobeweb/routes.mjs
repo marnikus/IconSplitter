@@ -1,5 +1,6 @@
 // routes.mjs — loopback routes of the Adobe Stock run (2026-12-22):
 //   POST /adobe-web/start     { category, ai: "yes"|"no"|"keep", stopBeforeSubmit }  → { runId } at once
+//   POST /adobe-web/declined  { count }  → { runId }: why files were not accepted (looks only)
 //   GET  /adobe-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /adobe-web/cancel    { runId }
 //   POST /adobe-web/close     let go of the browser page
@@ -13,6 +14,7 @@ export { adobeWebHealth } from "./browser.mjs";
 
 const AI = new Set(["yes", "no", "keep"]);
 const MAX_BODY = 65536;
+const MAX_DECLINED = 10_000;
 /** How often the page is read; the end-to-end test asks faster than a person needs. */
 const pollMs = Number(process.env.ADOBE_WEB_POLL_MS);
 const runs = createAdobeRuns({ open: () => openAdobeBrowser(), timing: pollMs > 0 ? { pollMs } : {} });
@@ -38,8 +40,16 @@ export function parseStart(text) {
   return { ok: true, want: { category: raw.category, ai: raw.ai, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
 }
 
-export async function handleAdobeStart(req, res, post, json) {
-  const asked = parseStart(await post(req, MAX_BODY));
+/** How many of the newest files of tab "Not accepted" to look at. */
+export function parseDeclined(text) {
+  const count = (typeof text === "string" ? parsed(text) : null)?.count;
+  if (!Number.isInteger(count) || count < 1 || count > MAX_DECLINED) return { ok: false, reason: `say how many images to check, 1 to ${MAX_DECLINED}` };
+  return { ok: true, want: { job: "declined", count } };
+}
+
+/** Starts either job; `parse` says what the request may ask for. */
+async function handleAdobeStart(req, res, parse, { readBody, json }) {
+  const asked = parse(await readBody(req, MAX_BODY));
   if (!asked.ok) return json(res, 400, { ok: false, code: "bad-request", reason: asked.reason });
   const run = runs.start(asked.want);
   if (!run.ok) return json(res, 409, { ok: false, code: run.code, reason: run.reason, runId: run.runId });
@@ -61,11 +71,12 @@ export async function handleAdobeClose(req, res, post, json) {
   return json(res, 200, { ok: true, closed: runs.close() });
 }
 
-/** The four routes behind one line of the server. */
+/** The routes behind one line of the server. */
 export function handleAdobeWeb(req, res, url, { readBody, json }) {
   if (req.method === "GET" && url === "/adobe-web/progress") return handleAdobeProgress(req, res, json);
   if (req.method !== "POST") return json(res, 404, { reason: "not found" });
-  if (url === "/adobe-web/start") return handleAdobeStart(req, res, readBody, json);
+  if (url === "/adobe-web/start") return handleAdobeStart(req, res, parseStart, { readBody, json });
+  if (url === "/adobe-web/declined") return handleAdobeStart(req, res, parseDeclined, { readBody, json });
   if (url === "/adobe-web/cancel") return handleAdobeCancel(req, res, readBody, json);
   if (url === "/adobe-web/close") return handleAdobeClose(req, res, readBody, json);
   return json(res, 404, { reason: "not found" });

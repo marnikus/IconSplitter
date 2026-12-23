@@ -12,6 +12,7 @@ import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
 import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
+import DeclinedBadge from "./DeclinedBadge";
 import StockUploadMetaFields from "./StockUploadMetaFields";
 import StockUploadPreview from "./StockUploadPreview";
 import { itemWorkName } from "./renameops";
@@ -130,6 +131,7 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
       <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>
       <UploadRowBadges pairId={item.id} state={a.rowBadges}
         onToggle={a.toggleRowBadge} onRemoveSelected={a.removeRowBadgeSelected} />
+      <DeclinedBadge itemId={item.id} />
     </div>
   );
 }

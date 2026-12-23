@@ -60,7 +60,7 @@ function readPanel(kit) {
  * What Adobe's server wrote into the page when it was loaded (never updated by a
  * press): how many files tab New holds, and why this account may not submit now.
  */
-function servedState() {
+export function servedState() {
   try {
     const raw = window.__react_context__;
     const state = (typeof raw === "string" ? JSON.parse(decodeURIComponent(raw)) : raw)?.reduxState;

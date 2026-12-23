@@ -14,6 +14,7 @@ import StockUploadHistoryDialog from "./StockUploadHistoryDialog";
 import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
 import StockAdobeDialog from "./StockAdobeDialog";
 import StockAdobeProgress from "./StockAdobeProgress";
+import StockDeclinedDialog from "./StockDeclinedDialog";
 import StockFactoryDialog from "./StockFactoryDialog";
 import StockRemovalProgress from "./StockRemovalProgress";
 import UploadRenameProgress from "../ui/UploadRenameProgress";
@@ -29,6 +30,7 @@ function OwnWindow({ g, kind }: { g: StockUploadApi; kind: string | undefined })
   if (kind === "uploadHistory") return <StockUploadHistoryDialog g={g} />;
   if (kind === "rejectedUploads") return <StockRejectedUploadsDialog g={g} />;
   if (kind === "adobe") return <StockAdobeDialog g={g} />;
+  if (kind === "declined") return <StockDeclinedDialog g={g} />;
   return kind === "factory" ? <StockFactoryDialog g={g} /> : null;
 }
 

@@ -1813,6 +1813,13 @@
 .stock-adobe-terms { padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-adobe-terms ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .stock-adobe-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 14px; }
+.stock-declined-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.stock-declined-limit .svg-input { width: 90px; }
+.stock-adobe-numbers .stock-declined-number strong, .stock-history-declined { color: var(--v2-red); }
+.svg-badge.stock-declined { display: inline-block; width: fit-content; }
+.stock-declined i { font-style: normal; font-weight: 700; }
+.stock-history-file-name .stock-declined { display: block; margin-top: 2px; font-size: 8px; }
+.stock-history-numbers { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 16px; border-bottom: 1px solid var(--v2-line); font-size: 10px; }
 .stock-adobe-say { display: block; font-size: 12px; white-space: normal; color: var(--v2-warning, #ffd479); }
 /* The result window lies on the page itself: it brings its own text colour, and stands above every tab's header. */
 .svg-backdrop.stock-adobe-result-layer { z-index: 1000; color: var(--v2-text); }

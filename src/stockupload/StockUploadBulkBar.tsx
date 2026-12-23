@@ -174,6 +174,16 @@ function AdobeSubmitButton({ g }: { g: StockUploadApi }) {
   );
 }
 
+/** ✕ Adobe declined (2026-12-23): why Adobe Stock did not accept files, and how many. */
+function AdobeDeclinedButton({ g }: { g: StockUploadApi }) {
+  return (
+    <button type="button" className="svg-btn" data-testid="stock-declined-open" onClick={g.openDeclined}
+      title="Adobe Stock, tab Not accepted: reads why each image was declined, marks it here, and shows how many were uploaded and declined">
+      ✕ Adobe declined
+    </button>
+  );
+}
+
 function UploadButtons({ g }: { g: StockUploadApi }) {
   return (
     <>
@@ -196,6 +206,7 @@ function UploadButtons({ g }: { g: StockUploadApi }) {
       <RenameSelectedButton g={g} />
       <FactoryButton g={g} />
       <AdobeSubmitButton g={g} />
+      <AdobeDeclinedButton g={g} />
       <button type="button" className="svg-btn primary" data-testid="stock-upload-start"
         disabled={g.checked.length === 0 || g.model.uploading} onClick={g.startUploadFlow}>
         ⇪ Upload ({g.checked.length})

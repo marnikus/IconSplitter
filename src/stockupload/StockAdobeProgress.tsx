@@ -1,5 +1,6 @@
-// StockAdobeProgress.tsx — the bar of the Adobe Stock run: what it does now,
-// Cancel, and at the end the result, whose window (StockAdobeResult) opens by itself.
+// StockAdobeProgress.tsx — the bar of an Adobe Stock run (submit, or the check of
+// tab Not accepted): what it does now, Cancel, and at the end the result, whose
+// window (StockAdobeResult, StockDeclinedResult) opens by itself.
 // It stays while other tabs are open. After a page reload it finds the run again
 // once the Upload tab is opened (the tab mounts on its first visit).
 import { useEffect } from "react";
@@ -9,10 +10,19 @@ import { setAppState } from "../state/appstore";
 import ProcessProgressBar from "../ui/ProcessProgressBar";
 import { useRunning } from "../ui/rebuildwatch";
 import { useProcessSlot } from "../ui/useProcessSlot";
-import { adobeSlot, dismissAdobeRun, resumeAdobeRun, showAdobeResult, stopAdobeRun } from "./adoberun";
+import { adobeSlot, dismissAdobeRun, resumeAdobeRun, showAdobeResult, stopAdobeRun, type AdobeProcess } from "./adoberun";
 import { adobeBarOf, adobeStatusOf } from "./adobewords";
+import { declinedBarOf } from "./declinedwords";
+import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
 import type { StockUploadApi } from "./useStockUpload";
+
+/** The window at the end of a run, while it is open. */
+function ResultWindow({ p }: { p: AdobeProcess }) {
+  const close = () => showAdobeResult(false);
+  if (p.end === null || !p.open) return null;
+  return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} onClose={close} />;
+}
 
 export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
   const p = useProcessSlot(adobeSlot);
@@ -20,7 +30,7 @@ export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
   useEffect(() => { resumeAdobeRun(bridgeUrl); }, [bridgeUrl]);
   useRunning("stock-adobe", p !== null && p.end === null);
   if (p === null) return null;
-  const bar = adobeBarOf(p);
+  const bar = p.job === "declined" ? declinedBarOf(p) : adobeBarOf(p);
   const t = processTotals(bar);
   const content = (
     <ProcessProgressBar prefix="stock-adobe" theme="svg" title={bar.title} detail={bar.detail}
@@ -34,7 +44,7 @@ export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
   return (
     <>
       {mount ? createPortal(content, mount) : content}
-      {p.end !== null && p.open && <StockAdobeResult end={p.end} onClose={() => showAdobeResult(false)} />}
+      <ResultWindow p={p} />
     </>
   );
 }

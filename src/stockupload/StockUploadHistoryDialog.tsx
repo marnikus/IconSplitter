@@ -3,6 +3,8 @@
 import { useMemo, useState, useSyncExternalStore } from "react";
 import type { StockUploadBatch } from "../lib/stockupload/batchhistory";
 import { getStockUploadBatches, subscribeStockUploadBatches } from "./batchhistorystore";
+import { shareOf, useDeclineStats } from "./DeclinedNumbers";
+import { ADOBE_STOCK_ID } from "./declinedmarks";
 import StockUploadHistoryFiles from "./StockUploadHistoryFiles";
 import { stockOptionsOf, type StockOption } from "./stockoptions";
 import type { StockUploadApi } from "./useStockUpload";
@@ -33,6 +35,7 @@ export default function StockUploadHistoryDialog({ g }: { g: StockUploadApi }) {
           <button type="button" className="svg-btn tiny" onClick={g.closeDialog}>Close</button>
         </header>
         <HistoryStockPicker options={options} value={stockId} onChange={(id) => { setStockId(id); setBatchId(null); }} />
+        <HistoryNumbers g={g} stockId={stockId} />
         <HistoryBatchList batches={selected} openedId={batchId} onOpen={setBatchId} />
         {opened && <BatchDetail g={g} batch={opened} />}
       </section>
@@ -55,6 +58,29 @@ function HistoryStockPicker({ options, value, onChange }: {
   );
 }
 
+/** The chosen stock in one line: uploaded, declined, why (2026-12-23). */
+function HistoryNumbers({ g, stockId }: { g: StockUploadApi; stockId: string }) {
+  const stats = useDeclineStats(stockId);
+  const why = stats.reasons.map((r) => `${r.count} ${r.label}`).join(" · ");
+  return (
+    <p className="stock-history-numbers" data-testid="stock-history-numbers">
+      <span><b>{stats.uploaded}</b> uploaded · <b className={stats.declined > 0 ? "stock-history-declined" : ""}>{stats.declined} declined</b>{shareOf(stats)}{why !== "" && ` — ${why}`}</span>
+      {stockId === ADOBE_STOCK_ID && <button type="button" className="svg-btn tiny" data-testid="stock-history-declined-open" onClick={g.openDeclined}>✕ Check declined on Adobe</button>}
+    </p>
+  );
+}
+
+/** How a run ended; files the stock declined later are said first. */
+function BatchOutcome({ batch }: { batch: StockUploadBatch }) {
+  const declined = batch.files.filter((file) => file.declined !== undefined).length;
+  return (
+    <span className="stock-history-outcome">
+      {declined > 0 && <b className="stock-history-declined">✕ {declined} declined · </b>}
+      {batch.failedCount > 0 ? `${batch.failedCount} failed` : batch.cancelled ? "Cancelled" : "Complete"}
+    </span>
+  );
+}
+
 function HistoryBatchList({ batches, openedId, onOpen }: {
   batches: StockUploadBatch[]; openedId: string | null; onOpen: (id: string | null) => void;
 }) {
@@ -69,7 +95,7 @@ function HistoryBatchList({ batches, openedId, onOpen }: {
           <span className="stock-history-note" data-testid={`stock-upload-history-note-${batch.id}`} title={batch.note ?? "No note"}>
             {batch.note?.trim() || "—"}
           </span>
-          <span className="stock-history-outcome">{batch.failedCount > 0 ? `${batch.failedCount} failed` : batch.cancelled ? "Cancelled" : "Complete"}</span>
+          <BatchOutcome batch={batch} />
         </button>
       ))}
     </div>

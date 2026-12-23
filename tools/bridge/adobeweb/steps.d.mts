@@ -1,6 +1,7 @@
 import type { AdobeReading } from "./page.mjs";
 export interface PageKit { tileEls(): Element[]; panelIds(): string[]; [name: string]: any }
 export function pageKit(): PageKit;
+export function servedState(): { total: number | null; blocked: "limit" | "payout" | null };
 export const READ_HELPERS: Array<(...args: any[]) => unknown>;
 export function readPage(kit: PageKit): Omit<AdobeReading, "onAdobe">;
 export function pressSignIn(kit: PageKit): boolean;

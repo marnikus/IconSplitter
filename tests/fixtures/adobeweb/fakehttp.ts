@@ -18,12 +18,21 @@ if (flags.cookieSignIn && document.querySelector('[data-t="header-signin-button"
 }, 300);
 </script>`;
 
+const DECLINED = `<!doctype html><meta charset="utf-8"><title>Not accepted</title><body></body><script type="module">
+import { fakeDeclined } from "/fakedeclined.mjs";
+const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
+const page = Number(new URLSearchParams(location.search).get("page") ?? 1);
+await fakeDeclined(window, { flags: await ask("flags", null), declined: (n) => ask("declined", n), reason: (id) => ask("reason", id) }).open(page);
+</script>`;
+
 /** Every call of the page; a page without both sign-in cookies gets no files. */
 function answer(site: FakeState, url: string, body: any, cookie: string): unknown {
   if (url === "/api/flags") return site.flags;
   if (url === "/api/signin") { site.flags.signIns = (site.flags.signIns ?? 0) + 1; return {}; }
   const signedIn = /device=1/.test(cookie) && /session=1/.test(cookie);
   if (url === "/api/load") return site.flags.cookieSignIn && !signedIn ? { signedOut: true } : site.load(body);
+  if (url === "/api/declined") return site.declined(body);
+  if (url === "/api/reason") return site.reason(body);
   return url === "/api/save" ? site.save(body) : site.submit(body);
 }
 
@@ -34,12 +43,13 @@ async function bodyOf(req: IncomingMessage): Promise<any> {
 }
 
 export async function serveFakeAdobe(site: FakeState): Promise<{ origin: string; server: Server }> {
-  const client = readFileSync("tests/fixtures/adobeweb/fakeclient.mjs");
+  const scripts = new Map(["fakeclient", "fakedeclined"].map((name) => [`/${name}.mjs`, readFileSync(`tests/fixtures/adobeweb/${name}.mjs`)]));
   const server = createServer((req, res) => {
     const url = (req.url ?? "/").split("?")[0];
     const send = (type: string, data: string | Buffer) => { res.writeHead(200, { "content-type": type }); res.end(data); };
-    if (url === "/fakeclient.mjs") return send("text/javascript", client);
-    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", HTML);
+    const script = scripts.get(url);
+    if (script !== undefined) return send("text/javascript", script);
+    if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", url.endsWith("/uploads/rejected") ? DECLINED : HTML);
     void bodyOf(req).then((body) => {
       send("application/json", JSON.stringify(answer(site, url, body, req.headers.cookie ?? "")));
     });

@@ -7,6 +7,7 @@ import type { StockUploadBatch, StockUploadHistoryFile } from "../lib/stockuploa
 import HoverPreview, { HOVER_LARGE, useHoverPreview } from "../ui/HoverPreview";
 import LazyPreview, { withRowIndexes } from "../ui/LazyPreview";
 import { trackPreviewRead } from "../lib/previewload";
+import { DeclinedLabel } from "./DeclinedBadge";
 import { loadHistoryPreviewUrl } from "./historypreview";
 
 interface PreviewRef { current: DirHandleLike | null }
@@ -56,7 +57,9 @@ function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, in
       <LazyPreview size={THUMB.height} width={THUMB.width}>
         <HistoryThumbnail batch={batch} file={file} rootRef={rootRef} rootToken={rootToken} index={index} onPreview={onPreview} />
       </LazyPreview>
-      <span className="stock-history-file-name" title={file.fileName}>{file.fileName}</span>
+      <span className="stock-history-file-name" title={file.fileName}>
+        {file.fileName}{file.declined && <DeclinedLabel stockName={batch.stockName} mark={file.declined} />}
+      </span>
       <span className="stock-history-file-path" title={location}>{location}</span>
       <button type="button" className="svg-btn tiny" data-testid={`stock-history-location-${batch.id}-${index}`}
         title={location} onClick={() => onCopy(location)}>Location</button>

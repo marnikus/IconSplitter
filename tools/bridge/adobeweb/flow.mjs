@@ -6,6 +6,7 @@
 
 import { PAGE_SIZE } from "./page.mjs";
 import { learnNames, preparePage } from "./prepare.mjs";
+import { failureOf, waitSignedIn } from "./session.mjs";
 import { submitPage } from "./submit.mjs";
 import { createTally } from "./tally.mjs";
 import { checkCancel, DEFAULTS, sleep, StopRun, until, untilCalm } from "./waits.mjs";
@@ -17,25 +18,6 @@ const BLOCKED = {
   limit: "Adobe’s submission limit is reached: too many of your files wait for review, or this week’s maximum is used up. Try again when Adobe has reviewed some, or next week",
   payout: "Adobe wants your payout information first — set it up in your Adobe Stock account, then start again",
 };
-
-/** Waits for a signed-in tab New; the user signs in themselves, in the window. */
-async function waitSignedIn(page, o) {
-  let away = 0;
-  let pressed = false;
-  let opened = Date.now();
-  const inside = await until(page.read, async (r) => {
-    if (r.signedIn) return true;
-    away += 1;
-    if (/^https?:/.test(r.origin)) o.site = new URL(r.origin).host;
-    if (away >= 3) o.tally.phase("sign-in");
-    if (r.signIn && !pressed) { pressed = true; await page.pressSignIn(); return false; }
-    // Signed in, but Adobe landed on another of its pages: go to the tab.
-    const elsewhere = r.onAdobe && !r.signIn && !r.path.includes("/uploads");
-    if (elsewhere && Date.now() - opened > o.reopenMs) { opened = Date.now(); await page.open(1); }
-    return false;
-  }, o.loginMs, o);
-  if (inside === null) throw new StopRun("auth", "nobody signed in to Adobe Stock in the browser window — sign in there once, then start again");
-}
 
 /** Loads page `n` and answers its calm reading: files shown and none still arriving, or truly empty. */
 async function openPage(page, n, o) {
@@ -120,26 +102,13 @@ async function runRounds(page, want, o) {
   }
 }
 
-/** A window closed during the sign-in: the site it showed tells the person (and us) how far it was. */
-function closedReason(steps, site) {
-  if (steps.includes("signed-in")) return "the browser window was closed";
-  return `the browser window was closed before you were signed in${site === undefined ? "" : ` — it last showed ${site}`}`;
-}
-
-function failureOf(err, steps, site) {
-  if (err instanceof StopRun) return { code: err.code, reason: err.message };
-  const text = String(err?.message ?? "");
-  if (/closed/i.test(text)) return { code: "browser", reason: closedReason(steps, site) };
-  return { code: "page", reason: `the Adobe page could not be driven: ${text.slice(0, 200)}` };
-}
-
 /**
  * Runs the whole job. `want` = { category, ai: "yes" | "no" | "keep",
  * stopBeforeSubmit }. Always answers with what was done, also when it stopped.
  */
 export async function runAdobeSubmit(page, want, options = {}) {
   const tally = createTally(options.onProgress);
-  const o = { ...DEFAULTS, ...options, tally, dropped: [] };
+  const o = { ...DEFAULTS, ...options, tally, phase: tally.phase, dropped: [] };
   const trial = want.stopBeforeSubmit === true;
   try {
     await runRounds(page, want, o);

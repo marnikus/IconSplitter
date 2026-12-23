@@ -2,6 +2,7 @@
 
 import { isRecord } from "../isrecord";
 import { isFolderPathText, normalizeRootPath } from "../rootpath";
+import { parseDeclinedMark, type DeclinedMark } from "./declined";
 import type { UploadFormatKey } from "./types";
 
 const FORMATS: readonly UploadFormatKey[] = ["raster", "svg", "eps", "zip"];
@@ -15,6 +16,8 @@ export interface StockUploadHistoryFile {
   format: UploadFormatKey;
   relPath: string | null;
   fullPath: string | null;
+  /** The stock did not accept this file (declined.ts); absent = nothing known. */
+  declined?: DeclinedMark;
 }
 
 export interface StockUploadBatch {
@@ -61,7 +64,8 @@ function parseFile(raw: unknown, rootPath: string): StockUploadHistoryFile | nul
   if (relPath === undefined) return null;
   const fullPath = fullStockFilePath(rootPath, relPath);
   if (raw.fullPath !== null && raw.fullPath !== fullPath) return null;
-  return { itemId: raw.itemId, fileName: raw.fileName, format: raw.format as UploadFormatKey, relPath, fullPath };
+  const declined = parseDeclinedMark(raw.declined);
+  return { itemId: raw.itemId, fileName: raw.fileName, format: raw.format as UploadFormatKey, relPath, fullPath, ...(declined === undefined ? {} : { declined }) };
 }
 
 function validCount(value: unknown): value is number {

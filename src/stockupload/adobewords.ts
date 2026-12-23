@@ -21,7 +21,7 @@ const PHASES: Record<string, string> = {
 };
 
 /** The two moments only the person can do; the small line of the bar is too short to say it. */
-const YOUR_TURN: Record<string, readonly [title: string, what: string]> = {
+export const YOUR_TURN: Record<string, readonly [title: string, what: string]> = {
   "sign-in": ["Your turn: sign in at Adobe", "Sign in to Adobe Stock in the browser window that opened. The run goes on by itself."],
   human: ["Your turn: Adobe’s human check", "Adobe asks whether you are a human: answer it in the browser window. The run goes on by itself."],
 };

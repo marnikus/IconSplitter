@@ -3,6 +3,7 @@
 // that can run them; `cdpAdobePage` is that for one real browser page.
 
 import { evaluate, navigate } from "../webdriver/cdp.mjs";
+import * as declined from "./declinedsteps.mjs";
 import * as dialog from "./dialogsteps.mjs";
 import * as steps from "./steps.mjs";
 
@@ -10,24 +11,30 @@ export const ADOBE_ORIGIN = "https://contributor.stock.adobe.com";
 /** Files on one page of tab New, and with it the most one Submit can send. */
 export const PAGE_SIZE = 100;
 
-/** The address of page `n` of tab New, in the language the page is already in. */
-export function newTabUrl(origin, path, n) {
+/** The address of page `n` of a tab ("uploads" = New), in the language the page is already in. */
+export function tabUrl(origin, path, tab, n) {
   const locale = /^\/([a-z]{2}(?:-[a-z]{2})?)(?:\/|$)/i.exec(String(path ?? ""))?.[1];
-  const base = `${origin}${locale === undefined ? "" : `/${locale}`}/uploads`;
-  return n > 1 ? `${base}?limit=${PAGE_SIZE}&page=${n}` : base;
+  const base = `${origin}${locale === undefined ? "" : `/${locale}`}/${tab}`;
+  return n > 1 || tab !== "uploads" ? `${base}?limit=${PAGE_SIZE}&page=${n}` : base;
 }
 
 /**
- * The robot's hands: `run(step, arg)` executes one in-page step, `open(n)` loads
- * page `n` of tab New. A reading says whether it is of Adobe Stock at all: the
+ * The robot's hands: `run(step, arg)` executes one in-page step, `open(n, tab)` loads
+ * page `n` of a tab. A reading says whether it is of Adobe Stock at all: the
  * sign-in happens on another site, which the robot must leave alone.
  */
 export function pageOf(run, open, origin) {
+  const reader = (step) => async () => {
+    const r = await run(step);
+    return r === null || r === undefined ? null : { ...r, onAdobe: r.origin === origin };
+  };
   return {
-    open,
-    async read() {
-      const r = await run(steps.readPage);
-      return r === null || r === undefined ? null : { ...r, onAdobe: r.origin === origin };
+    open: (n) => open(n, "uploads"),
+    read: reader(steps.readPage),
+    /** Tab "Not accepted": looking only. */
+    declined: {
+      open: (n) => open(n, "uploads/rejected"), read: reader(declined.readDeclined), pressSignIn: () => run(steps.pressSignIn),
+      pick: (index) => run(declined.pressDeclined, index), reason: () => run(declined.readReason),
     },
     pressSignIn: () => run(steps.pressSignIn),
     selectAll: () => run(steps.selectAll),
@@ -48,9 +55,12 @@ export function pageOf(run, open, origin) {
   };
 }
 
+/** What a step calls by name, shipped into the page along with it. */
+const SHIPPED = new Map([[steps.readPage, steps.READ_HELPERS], [declined.readDeclined, [steps.servedState]], [declined.readReason, [declined.heldFile]]]);
+
 /** One step as a self-contained page expression with its JSON argument. */
 export function stepSource(fn, arg) {
-  const helpers = fn === steps.readPage ? steps.READ_HELPERS.map((f) => f.toString()).join("\n") : "";
+  const helpers = (SHIPPED.get(fn) ?? []).map((f) => f.toString()).join("\n");
   return `(() => {\n${helpers}\nconst kit = (${steps.pageKit.toString()})();\nreturn (${fn.toString()})(kit${arg === undefined ? "" : `, ${JSON.stringify(arg)}`});\n})()`;
 }
 
@@ -71,10 +81,10 @@ export function cdpAdobePage(connection, sessionId, origin = ADOBE_ORIGIN) {
       throw err;
     }
   };
-  const open = async (n) => {
+  const open = async (n, tab) => {
     const at = await evaluate(connection, "location.origin + ' ' + location.pathname", sessionId).catch(() => "");
     const [here, path] = String(at).split(" ");
-    await navigate(connection, newTabUrl(origin, here === origin ? path : "", n), sessionId).catch((err) => {
+    await navigate(connection, tabUrl(origin, here === origin ? path : "", tab, n), sessionId).catch((err) => {
       if (connection.closed !== null || !BETWEEN_PAGES.test(String(err?.message))) throw err;
     });
   };

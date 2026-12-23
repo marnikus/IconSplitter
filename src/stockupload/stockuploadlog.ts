@@ -50,6 +50,22 @@ export function adobeFinishedSpec(input: { ok: boolean; submitted: number; left:
   };
 }
 
+/** ✕ Adobe declined started: how many images back. */
+export function declinedStartedSpec(input: { count: number }): StockUploadLogSpec {
+  return {
+    level: "info", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-started",
+    ids: { count: input.count }, detail: `Adobe Stock: checking the last ${input.count} image(s) of tab Not accepted`,
+  };
+}
+
+/** ✕ Adobe declined ended: counts only, never a file name. */
+export function declinedFinishedSpec(input: { ok: boolean; checked: number; found: number; detail: string }): StockUploadLogSpec {
+  return {
+    level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "adobe-run-finished",
+    ids: { checked: input.checked, found: input.found }, detail: `Adobe Stock: ${input.detail}`,
+  };
+}
+
 /** One file Getty (or the FTPS/SFTP site) took. */
 export function uploadedSpec(input: { target: string; file: string }): StockUploadLogSpec {
   return {

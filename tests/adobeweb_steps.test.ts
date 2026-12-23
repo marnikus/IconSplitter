@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import * as dialog from "../tools/bridge/adobeweb/dialogsteps.mjs";
 import * as steps from "../tools/bridge/adobeweb/steps.mjs";
-import { newTabUrl, stepSource } from "../tools/bridge/adobeweb/page.mjs";
+import { tabUrl, stepSource } from "../tools/bridge/adobeweb/page.mjs";
 
 const PASTED = readFileSync("tests/fixtures/adobeweb/new-tab.html", "utf8");
 const kit = () => steps.pageKit();
@@ -131,10 +131,10 @@ describe("the Submit pop-ups", () => {
   });
 });
 
-describe("newTabUrl", () => {
+describe("tabUrl", () => {
   it("keeps the page's language and asks for 100 files a page", () => {
-    expect(newTabUrl("https://a.b", "/uk/uploads", 1)).toBe("https://a.b/uk/uploads");
-    expect(newTabUrl("https://a.b", "/uploads", 3)).toBe("https://a.b/uploads?limit=100&page=3");
-    expect(newTabUrl("https://a.b", "", 1)).toBe("https://a.b/uploads");
+    expect(tabUrl("https://a.b", "/uk/uploads", "uploads", 1)).toBe("https://a.b/uk/uploads");
+    expect(tabUrl("https://a.b", "/uploads", "uploads", 3)).toBe("https://a.b/uploads?limit=100&page=3");
+    expect(tabUrl("https://a.b", "", "uploads", 1)).toBe("https://a.b/uploads");
   });
 });

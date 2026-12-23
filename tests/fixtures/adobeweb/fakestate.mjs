@@ -13,9 +13,31 @@ export function fakeFile(n, patch = {}) {
 
 export const fakeFiles = (count, patch = () => ({})) => Array.from({ length: count }, (_, i) => fakeFile(i + 1, patch(i + 1)));
 
+/** One file of tab "Not accepted", newest first: a number for the reason, its words in the page's language. */
+export function fakeDeclinedFile(n, patch = {}) {
+  return {
+    id: String(8000000000 + n), name: `${String(n).padStart(4, "0")}-icon_${n}_v1.eps`, title: `Icon ${n}`,
+    date: Date.UTC(2026, 11, 20) - n * 3_600_000, cause: 8, label: "Ähnlicher Inhalt", ...patch,
+  };
+}
+
+export const fakeDeclinedFiles = (count, patch = () => ({})) => Array.from({ length: count }, (_, i) => fakeDeclinedFile(i + 1, patch(i + 1)));
+
 export function createFakeState(files, flags = {}) {
   const state = {
-    files: files.map((f) => ({ ...f })), flags: { ...flags }, submits: [], loads: 0,
+    files: files.map((f) => ({ ...f })), flags: { ...flags }, submits: [], loads: 0, notAccepted: [], asked: [],
+    declined(page) {
+      if (state.flags.signedOutLoads > 0) { state.flags.signedOutLoads -= 1; return { signedOut: true }; }
+      if (state.flags.elsewhereLoads > 0) { state.flags.elsewhereLoads -= 1; return { elsewhere: true, files: [], total: 5 }; }
+      const shown = state.notAccepted.slice((page - 1) * PAGE, page * PAGE);
+      return { files: shown.map((f) => ({ id: f.id, name: f.name, title: f.title, date: f.date, noThumb: f.noThumb })), total: state.notAccepted.length };
+    },
+    /** Asked once per press; null = Adobe could not tell. */
+    reason(id) {
+      state.asked.push(id);
+      const file = state.notAccepted.find((f) => f.id === id);
+      return file === undefined || file.silent === true ? null : { cause: file.cause, label: file.label };
+    },
     load(page) {
       state.loads += 1;
       if (state.flags.signedOutLoads > 0) { state.flags.signedOutLoads -= 1; return { signedOut: true }; }
