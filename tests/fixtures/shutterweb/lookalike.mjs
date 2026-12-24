@@ -24,8 +24,8 @@ export const LOOK = `
 .tabs div{padding:18px 16px 0} .tabs .on{color:#000;font-weight:700;border-bottom:3px solid #000} .body{display:flex;align-items:stretch}
 .left{flex:1} .list{padding:14px 16px;min-height:calc(100vh - 525px)} .bar{display:flex;align-items:center;font-size:13px;height:40px} .bar .kind{border:1px solid #999;padding:9px 12px 9px 30px;height:36px}
 .pages{margin-left:auto;display:flex;align-items:center;gap:8px;color:#555} .pages button{width:40px;height:40px;border:0;background:#fafafa} .pages i{font-style:normal;border:1px solid #ccc;border-radius:3px;width:41px;height:36px;padding-top:9px;text-align:center;color:#000}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:2px solid #e3e3e3;border-radius:8px;cursor:pointer}
-.card.on{border-color:#0070f0} .pic{height:158px;margin:0 10px;background:#fff;overflow:hidden} .card input{position:absolute;left:12px;top:10px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:1px solid #e3e3e3;border-radius:8px;cursor:pointer}
+.card.on{border:2px solid #0070f0} .pic{aspect-ratio:272/158;margin:0 10px;background:#fff;overflow:hidden} .pic svg{width:100%;display:block} .young .pic svg{visibility:hidden} .card input{position:absolute;left:21px;top:21px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
 .tick{position:absolute;left:8px;top:8px;width:42px;height:42px;border-radius:50%;background:#e0e2e4;pointer-events:none} .on .tick{background:#0070f0}
 .name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000} .tags .ready{background:#26bd7e;color:#fff}
 .panel{width:808px;height:calc(100vh - 180px);background:#f5f5f5;padding:16px 10px 0 16px;position:sticky;top:0;display:flex;flex-direction:column} .fields{overflow-y:auto;min-height:0} .foot{flex:none} .panel.empty{display:block;text-align:center;padding-top:560px;color:#222} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
@@ -37,10 +37,11 @@ export const LOOK = `
 .foot .red{background:#fc3441;border:0} .foot .red:disabled{background:#ddd;color:#999} .dark{background:#0a121c;color:#fff;height:600px;padding:70px 200px}
 .menu{position:fixed;max-height:calc(100% - 96px);overflow:auto;background:#fff;box-shadow:0 3px 12px #0006;padding:8px 0;z-index:5} .menu div{height:36px;padding:9px 16px;font-size:15px;cursor:pointer} .veil{position:fixed;inset:0;background:#00000080;z-index:9;display:flex;align-items:center;justify-content:center} .ask{background:#fff;border-radius:6px;padding:24px;font-size:16px} .ask button{margin:20px 10px 0 0;width:90px;height:36px}`;
 
-/** A picture for a file: shapes that depend on its number, so that every file looks different. */
+/** A picture for a file: thin black lines around the middle, as the user's icons are. To a coarse look they are much alike. */
 const pictureHtml = (f) => {
   const n = Number(String(f.id).slice(-4)), at = (k, most) => (n * (k * 37 + 11) + k * 53) % most;
-  return `<svg width="270" height="158">${[1, 2, 3, 4].map((k) => `<rect x="${at(k, 210)}" y="${at(k + 5, 110)}" width="${30 + at(k + 9, 40)}" height="${20 + at(k + 3, 30)}" fill="hsl(${at(k, 360)} 80% ${30 + at(k + 2, 30)}%)"/>`).join("")}</svg>`;
+  const lines = [1, 2, 3, 4, 5].map((k) => `<path d="M${95 + at(k, 80)} ${30 + at(k + 5, 90)}q${at(k + 9, 50) - 25} ${at(k + 3, 50) - 25} ${at(k + 7, 60) - 30} ${at(k + 2, 40) - 20}"/>`).join("");
+  return `<svg viewBox="0 0 272 158" fill="none" stroke="#111" stroke-width="3"><circle cx="${125 + at(4, 20)}" cy="${70 + at(6, 16)}" r="${24 + at(8, 18)}"/>${lines}</svg>`;
 };
 const short = (name) => (name.length > 30 ? `${name.slice(0, 12)}...${name.slice(-12)}` : name);
 /** While files are ticked, every picture has a round mark in its corner: blue on the ticked ones. */
@@ -76,7 +77,7 @@ export function lookAlike(win, server) {
     const { files, images, of } = s.list;
     const pages = `<div class="pages"><button class="back">&lt;</button><i>${s.n}</i><button class="next" ${s.n >= of ? "disabled" : ""}>&gt;</button>of ${of}</div>`;
     doc.body.innerHTML = `<style>${LOOK}</style><div class="head">stand-in contributor<button class="red">Upload</button></div><div class="side"><div>Home</div><div>Earnings</div><div>Portfolio</div><div>Insights</div></div>
-<div class="main">${s.picked.size >= (flags.barFrom ?? 2) ? barHtml(s.picked.size, files.length) : topHtml}<div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (${s.list.pending ?? 0})</div><div>Recently reviewed (0)</div></div>
+<div class="main">${s.picked.size >= (flags.barFrom ?? 1) ? barHtml(s.picked.size, files.length) : topHtml}<div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (${s.list.pending ?? 0})</div><div>Recently reviewed (0)</div></div>
 <div class="body"><div class="left"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id), s.picked.size > 0)).join("")}</div></div><div class="dark">English</div></div><div class="panel"></div></div></div>`;
     one(".delete").addEventListener("click", () => { void server.note("Delete"); });
     one(".dark-bar .link")?.addEventListener("click", pickPage);
@@ -162,6 +163,8 @@ export function lookAlike(win, server) {
     draw(); // the frame first, the files a moment later
     await wait(flags.formMs ?? 60);
     s.list = got;
+    doc.body.classList.add("young");
+    setTimeout(() => { doc.body.classList.remove("young"); }, flags.pictureMs ?? 0);
     draw();
   };
   return { open: () => go(1), state: s };

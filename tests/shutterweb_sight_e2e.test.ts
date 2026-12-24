@@ -42,7 +42,7 @@ async function lookAndClick(site: ShutterState, want: Partial<ShutterWant>, coun
 describe.skipIf(!ready)("submitting by looking and clicking alone", () => {
   it("selects all, sets the category once, submits, and lets the person answer; no folder is open", async () => {
     const keywords = ["icon", "vector", "line", "web", "sign", "symbol", "design"];
-    const site = createShutterState(fakeUploads(6, (n) => ({ description: `Five words of file number ${n}`, keywords })), { ask: "Do you own these files?", personMs: 9000, pending: 58 });
+    const site = createShutterState(fakeUploads(6, (n) => ({ description: `Five words of file number ${n}`, keywords })), { ask: "Do you own these files?", personMs: 9000, pending: 58, pictureMs: 900 });
     expect(await lookAndClick(site, {}, true)).toMatchObject({
       counts: { ok: true, inReview: 64, inNew: 0 }, ok: true, submitted: 6, filled: 6, submits: 1, inNew: 0, stuck: [], asked: [{ text: expect.stringMatching(/Do you own these files/) }] });
     expect(site.submits.map((sent) => sent.map((f) => f.category))).toEqual([Array(6).fill("Signs/Symbols")]);

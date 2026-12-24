@@ -59,6 +59,16 @@ describe("the page as it is seen", () => {
     expect((await never.seen.read())!.cards).toMatchObject([{ name: CUT, unsure: true }]); // it stays unsure, and the run goes on
   });
 
+  it("looks again, at another size, when only the end of a file's name was read and no more of it is known", async () => {
+    const { seen, shown, looks } = robot(page([left(), card(410, 440, ".eps", { shade: 160 })], 2));
+    const bad = shown.pic, good = page([left(), right()], 2);
+    Object.defineProperty(shown, "pic", { get: () => (looks.at(-1) === SIZES[0] ? bad : good) });
+    expect((await seen.read())!.cards.map((c) => c.name)).toEqual([CUT, CUT]);
+    expect(looks).toEqual(SIZES.slice(0, 2));
+    const never = robot(bad);
+    expect((await never.seen.read())!.cards).toHaveLength(2); // no size helps: the run goes on all the same
+  });
+
   it("reads on in the size that helped", async () => {
     const good = page([left(true), form({ title: title(NAMES[0]), counter: "9/50 Keywords" })], 1), blurred = page([left(true)], 1);
     const { seen, shown, looks } = robot(good);

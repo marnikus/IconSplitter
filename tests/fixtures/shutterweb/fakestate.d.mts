@@ -10,8 +10,10 @@ export interface ShutterFlags {
   noCtrl?: boolean;
   /** Shift and a click choose one file only. */
   noShift?: boolean;
-  /** The bar with "Select page" shows from so many ticked files on (2), or never. */
+  /** The bar with "Select page" shows from so many ticked files on (1, as on the user's screenshot of 2026-12-24), or never. */
   barFrom?: number;
+  /** The page that only looks like it: so long after a load the pictures are still empty. */
+  pictureMs?: number;
   /** New files have no picture, and so no number, until a second one is ticked. */
   latePictures?: boolean;
   /** Saving several files takes so long for each, and the cards say so one after another; so many files leave the tab with each load. */

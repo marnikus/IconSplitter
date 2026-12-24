@@ -27,9 +27,9 @@ Then from the first page again, until nothing in the tab can go.
 
 ## Contract
 
-- **Files are ticked with the page's own "Select page"** (`look.tickPage`), in the dark bar that
-  shows once two are ticked; what is not meant is unticked after it. One by one only for
-  a few files, or without that button.
+- **Files are ticked with the page's own "Select page"** (`look.tickPage`): one file is ticked,
+  the dark bar shows, the button is pressed; which file is which does not matter.
+  What is not meant is unticked then. One by one only for a few files, or without the button.
 - **A file keeps its id for the run** (`page.createIds`): a new upload goes by its name until its
   picture, and with it its number, comes.
 - **Many files are saved, and leave the tab, in parts**: the run waits while more of them do, and
@@ -60,31 +60,31 @@ Then from the first page again, until nothing in the tab can go.
 ## Vision
 
 User, 2026-12-23: "add option … using only vision and mouse clicking. Do same steps". The rounds,
-checks and stops above are the same; only the page behind them is another one (`sight`).
+checks and stops above are the same; only the page behind them differs (`sight`).
 
 - **Seeing**: pictures of the robot's own window; the texts by the recognizer that is part of
   Windows 10/11 (English), the colours from the pixels. In memory only: nothing is sent
-  or kept. The browser is asked for the address and the size of the page. **No picture is taken of the sign-in page.**
+  or kept. The browser is asked for the address and the page's size. **No picture of the sign-in page.**
 - **Doing**: a mouse and a keyboard of that window. The user's own stay free; other windows
   may cover it; minimized it has no picture, so it is opened again.
-- "Select page" is read in the bar and clicked; not found, the first file and Shift on the
-  last; what that misses, one by one with Ctrl, else by the tick box.
+- Without "Select page": the first file and Shift on the last, then one by one with Ctrl or the tick box.
+- **A file is known by its place** in an unchanged list (`cards.byPlace`): its picture comes after its
+  name, and of a name sometimes only ".eps" is read, then once more (user's run, 2026-12-24).
 - **The full name comes from a click on the picture** (user: "to see full name … click on the
   image first"), only when a file needs texts: a card shows it cut. Look-alike letters (O 0, l 1) and lost signs
   are allowed, nothing else: `cone_03` is not `cone_01`. An unknown name is looked at twice.
-- **Every file must be recognized** before anything is done, else a missed one would count as
-  sent; the run then stops and says "recognized 4 of 5".
+- **Every file must be recognized** first, else a missed one would count as sent; the run then
+  stops and says "recognized 4 of 5".
 - Submit only while exactly the wanted files show the blue frame. Nothing above the tabs but
   "Select page", and nothing near "Delete", is ever pressed.
 - **The window stays a normal page** (user, 2026-12-24: "it zoom in a lot and no other
   controls here?"): never enlarged, only made as large as the screen when it is small.
-  Only for a list or form that does not fit, the page is laid out higher until the run ends or asks.
-- A file's places are measured from its coloured label, to the point: orange "Needs attention",
-  green "Ready to submit". Names are now and then read in part; a file taken for a new one could
-  not be ticked, or would count as sent.
+  Only for a list or form that does not fit, it is laid out higher until the run ends or asks.
+- A file's places are measured from its coloured label: orange "Needs attention",
+  green "Ready to submit".
 - What is not found is looked for in the next of three sizes. After a blind minute the run stops.
-- On the test page: 4 files in 17 seconds, 95 in 80 (by code 19). So many need a window with
-  five columns, as the user's; one of 1,800 points is too narrow.
+- On the test page: 95 files in 67 seconds (by code 11). So many need a window with
+  five columns, as the user's; 1,800 points are too narrow.
 
 ## Who does what
 

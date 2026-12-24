@@ -70,11 +70,11 @@ describe("“Select page”, not one by one (user, 2026-12-24: 95 files waited, 
   /** This stand-in saves its files one after another. */
   const PATIENT = { ...FAST, savedMs: 1_500 };
 
-  it.each([2, 1])("ticks 95 files with the page's own button, which shows from file %i on: four ticks in the whole run", async (barFrom) => {
+  it.each([[1, 2], [2, 4]])("ticks 95 files with the page's own button, which shows from file %i on: %i ticks in the whole run", async (barFrom, most) => {
     const { page, site, calls } = localShutter(fakeUploads(95, complete), { barFrom });
     expect(await runShutterSubmit(page, none, PATIENT)).toMatchObject({ ok: true, submitted: 95, filled: 95, submits: 1, stuck: [], inNew: 0 });
     expect(site.notes).toEqual(["Select page", "Select page"]); // for the category, and before Submit
-    expect(ticks(calls)).toBe(4);
+    expect(ticks(calls)).toBe(most);
   });
 
   it("unticks the few that are not meant", async () => {
@@ -82,7 +82,7 @@ describe("“Select page”, not one by one (user, 2026-12-24: 95 files waited, 
     const { page, site, calls } = localShutter(files);
     expect(await runShutterSubmit(page, none, PATIENT)).toMatchObject({ ok: true, submitted: 12, filled: 11, submits: 1 });
     expect(site.submits[0][6].category).toBe("Technology");
-    expect(ticks(calls)).toBe(5); // two and the one unticked, then two
+    expect(ticks(calls)).toBe(3); // one and the one unticked, then one
   });
 
   it("ticks them one by one when the page does not offer the button", async () => {

@@ -170,6 +170,19 @@ describe("the same file in the next picture", () => {
     expect(ids(book, [face("0001-pear_o...e_chair.eps", 255), face("0002-plum_o...e_floor.eps", 255)]).filter((id) => all.includes(id))).toEqual([]);
   });
 
+  it("keeps the files of a list by their places while their pictures come, however little was read of a name (user, 2026-12-24: “.eps”)", () => {
+    const names = ["0001-Simple_...wl_holds.eps", "0001-steamin...up_03_v1.eps", "0001-two-whe...ks_02_v1.eps"], book = createCardBook(knownNames([]));
+    const all = ids(book, names.map((name) => face(name, 255)));
+    const now = book.recognize([face(names[0], 20), face(names[1], 90), face(".eps", 160)]);
+    expect(now.map((c) => c.id)).toEqual(all);
+    expect(now[2]).toMatchObject({ name: names[2], half: false }); // the better reading is kept
+    expect(ids(book, [face(names[0], 20), face(names[1], 90), face(names[2], 160)])).toEqual(all);
+    expect(ids(book, [face(names[0], 20), face("0007-stearn n..-.eps", 91), face(names[2], 160)])).toEqual(all); // even its number was misread
+    expect(ids(book, [face(names[0], 20), face("0007-another...e_01_v1.eps", 130), face(names[2], 160)])[1]).not.toBe(all[1]); // another file came
+    expect(ids(book, [face(names[1], 90), face(names[2], 160)])).toEqual(all.slice(1)); // the first one was sent
+    expect(book.recognize([face(".eps", 230), face(names[1], 90)])[0]).toMatchObject({ half: true }); // nothing better is known
+  });
+
   it("goes by the name between two files whose pictures are all but the same", () => {
     const book = createCardBook(knownNames([]));
     const [first, second] = ids(book, [face("0015-slim-fe...re_02_v1.eps", 100), face("0010-slim-fe...re_01_v1.eps", 101)]);

@@ -37,7 +37,7 @@ export function fakeShutter(win, server) {
 
   const draw = () => {
     const { files, images, of } = s.list;
-    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main>${s.picked.size >= (flags.barFrom ?? 2) ? barHtml(s.picked.size, files.length) : ""}<button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button><button role="tab" aria-selected="false" data-testid="tab-pending">Pending (${s.list.pending ?? 0})</button>
+    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main>${s.picked.size >= (flags.barFrom ?? 1) ? barHtml(s.picked.size, files.length) : ""}<button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button><button role="tab" aria-selected="false" data-testid="tab-pending">Pending (${s.list.pending ?? 0})</button>
 <div data-testid="asset-grid-not_submitted"><a><button type="button" data-testid="media-type-photo-button"><h6>Images (${images})</h6></button></a>${pagesHtml(s.n, of)}${files.map((f) => cardHtml(f, s.picked.has(f.id), s.pictured)).join("")}${pagesHtml(s.n, of)}</div>
 <footer><input data-testid="select_language" value="${flags.lang ?? "en"}"></footer><aside></aside>${s.notice === "" ? "" : `<div class="MuiSnackbar-root">${esc(s.notice)}</div>`}</main>`;
     doc.querySelectorAll('[data-testid="asset-card"]').forEach((card, k) => {

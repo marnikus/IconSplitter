@@ -38,7 +38,7 @@ function pageMark(pic, next) {
 function watch(tab, names, origin) {
   const { eyes, hands, stage } = tab;
   const known = knownNames(names), book = createCardBook(known);
-  const s = { pic: null, seen: null, reading: null, n: 1, mark: null, turning: false, before: [], tried: null, size: null, short: null, way: 0, half: 0, grown: null, blind: null, gone: 0, lost: 0, corner: false, titles: new Set() };
+  const s = { pic: null, seen: null, reading: null, n: 1, mark: null, turning: false, before: [], tried: null, size: null, short: null, way: 0, half: 0, grown: null, blind: null, gone: 0, lost: 0, corner: false, titles: new Set(), halves: new Set() };
 
   const cardsIn = (seen) => {
     const cards = book.recognize(seen.cards);
@@ -80,6 +80,13 @@ function watch(tab, names, origin) {
     if (title === "" || title === SEVERAL || s.titles.has(title) || known.some((k) => plain(k.name) === title)) return false;
     if (isWhole(title)) s.titles.add(title);
     return true;
+  };
+
+  /** Of a file's name too little was read. It is looked at again once, at another size: among many files one is always read badly. */
+  const isHalf = (cards) => {
+    const news = cards.filter((c) => c.half && !s.halves.has(c.id));
+    for (const card of news) s.halves.add(card.id);
+    return news.length > 0;
   };
 
   /** The robot needs a page on which everything shows at once; the person, asked something, one of the window's size. */
@@ -127,10 +134,11 @@ function watch(tab, names, origin) {
   const read = async () => {
     let doubts = 0;
     for (let i = 0; i < LOOKS; i += 1) {
-      const reading = await lookOnce(), all = reading !== null && whole(reading), doubt = all && isStrange(reading.form?.title ?? "");
+      const reading = await lookOnce(), all = reading !== null && whole(reading);
+      const doubt = all && (isStrange(reading.form?.title ?? "") || isHalf(reading.cards));
       if (reading !== null) await missed(reading);
       if (doubt) { doubts += 1; s.way += 1; }
-      // A title that no size makes readable: the file keeps its cut name, and what needs the whole one is not done.
+      // A name that no size makes readable: the file keeps what was read, and what needs the whole one is not done.
       if (all && (!doubt || doubts > SIZES.length)) { s.blind = null; return reading; }
       s.blind ??= Date.now();
       if (s.lost >= GONE) throw giveUp();

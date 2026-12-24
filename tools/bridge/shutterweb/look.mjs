@@ -71,28 +71,36 @@ export async function openPage(page, n, o) {
   return shown;
 }
 
+const some = (r) => r.cards.length > 0;
+const all = (r) => some(r) && r.cards.every((c) => c.picked);
+/** So many files are ticked at most to make the page show its button "Select page". */
+const TICKS = 3;
+
 /**
  * All files of the page with its own button (user, 2026-12-24: "use select page … not one by one
- * slowly"). It is known to show with two files ticked; with one, on the user's screenshots, it did not.
+ * slowly"). It shows once a file is ticked. Which file is which does not matter here, so it is not asked.
  */
-async function tickPage(page, cards, o) {
-  for (const card of cards.slice(0, 2)) {
+async function tickPage(page, o) {
+  let shown = await look(page, some, o.fieldMs, o);
+  for (let i = 0; i < TICKS && shown !== null && !shown.selectPage; i += 1) {
+    const free = shown.cards.find((c) => !c.picked);
+    if (free === undefined) return;
     checkCancel(o);
-    if (!card.picked && !await tick(page, card.id, true, o)) return;
+    await page.toggle(free.id);
+    shown = await look(page, (r) => r.selectPage, o.barMs, o) ?? await look(page, some, o.fieldMs, o);
   }
-  if (await look(page, (r) => r.selectPage, o.barMs, o) === null) return;
+  if (!shown?.selectPage) return;
   await page.selectPage();
-  await look(page, (r) => r.cards.length > 0 && r.cards.every((c) => c.picked), o.fieldMs, o);
+  await look(page, all, o.fieldMs, o);
 }
 
 /** Ticks exactly these files: the whole page and then off what is not meant, or one by one where that is less. */
 export async function tickExactly(page, ids, o) {
-  const some = (r) => r.cards.length > 0;
   let shown = await look(page, some, o.fieldMs, o);
   const whole = shown?.cards.length === ids.length;
   const right = (r) => some(r) && r.cards.every((c) => c.picked === (whole || ids.includes(c.id)));
   if (shown !== null && !right(shown) && ids.length > shown.cards.length - ids.length + 2) {
-    await tickPage(page, shown.cards, o);
+    await tickPage(page, o);
     shown = await look(page, some, o.fieldMs, o);
   }
   // Vision, when that button was not recognized.
