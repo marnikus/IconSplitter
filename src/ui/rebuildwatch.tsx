@@ -13,6 +13,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { DEFAULT_BRIDGE_URL } from "../lib/upload/epsconv/bridgeconfig";
 import { runningCount, markRunning } from "../lib/runbusy";
+import { flushState } from "../state/dbstate";
 import {
   NOTICE_KEY, RELOAD_MARK_KEY, rememberNotice, reloadAllowed, servedBuildOf, servedNote, servedStampOf,
   stalledNote, takeNotice, reloadDecision, type BuildInfo,
@@ -21,8 +22,9 @@ import {
 const POLL_MS = 15_000;
 const NO_BUILD: BuildInfo = { commit: null, builtAt: null };
 
+/** What is not in the database yet goes there first; the page does not wait long: the rest is kept (state/unsent.ts). */
 function reloadPage(): void {
-  globalThis.location.reload();
+  void flushState(3000).then(() => globalThis.location.reload());
 }
 /** Long enough to read the line before the page swaps, short enough not to drag. */
 const RELOAD_DELAY_MS = 900;

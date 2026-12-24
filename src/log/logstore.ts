@@ -11,7 +11,7 @@ import {
   appendEntry, clampLogMax, createEntry, emptyLogPayload, parseLogPayload, serializeLog,
   type LogEntry, type LogPayload, type LogSpec,
 } from "../lib/log";
-import { readKey, writeKey } from "../state/safestorage";
+import { readKey, removeKey, writeKey } from "../state/safestorage";
 import { registerStorageCompactor } from "../state/storagebudget";
 
 export const LOG_KEY = "iconSplitter.log.v1";
@@ -83,7 +83,7 @@ function compactForStorage(): string | null {
   if (state.entries.length <= COMPACT_KEEP && readKey(LOG_KEY) === null) return null;
   cancelTimer();
   state = { ...state, entries: state.entries.slice(-COMPACT_KEEP) };
-  try { localStorage.removeItem(LOG_KEY); } catch { /* blocked storage */ }
+  removeKey(LOG_KEY);
   writeKey(LOG_KEY, serializeLog(state));
   notify();
   return `${LOG_KEY} (kept the newest ${COMPACT_KEEP} entries)`;

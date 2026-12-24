@@ -54,7 +54,10 @@ picker does not give a page a full path, so linking is a pasted path.
 4. The open tabs load again. A database with no template yet gets the app's
    templates and artboards; one with templates replaces the app's lists.
 
-This holds on Database. On Folders nothing is sent, so import before turning to a
+Since 2026-12-24 the app's own state (settings, presets, histories) moves too, on Folders as well, and the page
+loads again: [state database](state-database.md).
+
+For icons, templates and artboards this holds on Database. On Folders none are sent, so import before turning to a
 database that already has templates: its lists replace the app's (the folder's own
 JSON files stay). An answer that arrives after the app went back to Folders is
 dropped (builder, Upload tab and the check at start).
@@ -69,7 +72,7 @@ file out of synced folders (Google Drive, OneDrive); back-ups may go there.
 
 ## Not done
 
-- A second open browser tab learns of a switch only when it loads again — reload it after a switch.
+- A second open window does not follow a switch by itself: it stops saving and offers "Load again".
 - Copying items from one database into another.
 
 ## Tests

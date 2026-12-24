@@ -2,7 +2,10 @@
 // routes.mjs): each file is opened once and kept open; a failed open is not
 // kept, so the next request tries again; a file the app moved away from is
 // closed, which also folds its write-ahead log back into the one file.
+import { forgetBackups } from "./autobackup.mjs";
+import { closeCaches } from "./cache.mjs";
 import { openLibrary } from "./db.mjs";
+import { forgetLeases } from "./lease.mjs";
 
 const opened = new Map();
 
@@ -24,4 +27,7 @@ export async function closeLibrary(file) {
 /** Tests, and a helper that hands over: every open file is closed. */
 export async function closeLibraries() {
   await Promise.all([...opened.keys()].map(closeLibrary));
+  await closeCaches();
+  forgetBackups();
+  forgetLeases();
 }

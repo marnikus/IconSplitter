@@ -8,6 +8,10 @@ Owner: `src/svgBuilder/artboardstore.ts`, `src/svgBuilder/templatestore.ts`,
 (`parseArtboards`), `src/svgBuilder/useBuilderBoot.ts` (`restoreLists`). Tests:
 `tests/svg_builder_list_storage.test.ts`, `tests/svg_builder_list_restore_ui.test.tsx`.
 
+**Since 2026-12-24** both lists are in the library database like everything the app saves
+([state database](state-database.md)); it has no 5 MB limit, so the second copy below is made only by an app
+that still runs without a database.
+
 ## The problem (2026-12-08, user)
 
 "Just registered the new artboard, but after restart it is gone and I should

@@ -16,6 +16,9 @@
 // net — it works whatever wrote the change, and after a restart.
 
 export const JOURNAL_KEEP = 2000;
+/** Saves of one store within this time are one line (`trackMerged`), and only its newest lines stay: they are large. */
+const MERGE_MS = 10 * 60_000;
+const MERGED_KEEP = 10;
 
 export const JOURNAL_TABLE = `
 CREATE TABLE IF NOT EXISTS changes (
@@ -45,6 +48,20 @@ export function createJournal(db) {
       }
       if (logged) prune.run(JOURNAL_KEEP);
       return out;
+    },
+    /** Like `track`, for a store saved again and again: a line of the last minutes grows instead of a new one each time. */
+    trackMerged(kind, ids, snapshot, write) {
+      const before = new Map(ids.map((id) => [id, snapshot(id)]));
+      write();
+      for (const id of ids) {
+        const was = before.get(id), now = snapshot(id);
+        const a = was === null ? null : JSON.stringify(was), b = now === null ? null : JSON.stringify(now);
+        if (a === b) continue;
+        const last = db.prepare("SELECT seq, at FROM changes WHERE kind = ? AND id = ? ORDER BY seq DESC LIMIT 1").get(kind, id);
+        if (last !== undefined && Date.now() - Date.parse(last.at) < MERGE_MS) db.prepare("UPDATE changes SET after_json = ? WHERE seq = ?").run(b, last.seq);
+        else add.run(new Date().toISOString(), kind, id, a, b);
+        db.prepare("DELETE FROM changes WHERE kind = ? AND id = ? AND seq NOT IN (SELECT seq FROM changes WHERE kind = ? AND id = ? ORDER BY seq DESC LIMIT ?)").run(kind, id, kind, id, MERGED_KEEP);
+      }
     },
     list({ limit = 200 } = {}) {
       const n = Math.max(1, Math.min(Number.isInteger(limit) ? limit : 200, JOURNAL_KEEP * 2));

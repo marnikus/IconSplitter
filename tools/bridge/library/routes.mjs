@@ -18,6 +18,11 @@
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
 //   POST /library/documents/put   { items: [{ key, text }] }  → { ok, saved, path } (one of the app's own stores, whole; path: the database)
 //   POST /library/documents/get   { keys }                    → { ok, documents: { key: text }, path }
+//   POST /library/state/get       { since? }                  → { ok, path, rev, docs: { key: { text, rev, at } } }   (state.mjs: all the app saves)
+//   POST /library/state/put       { items: [{ key, text, base? }], path? } → { ok, path, before, rev, saved: { key: rev }, conflicts }
+//   POST /library/state/aside     { note, items }             → { ok, kept }       (another browser's older copy, never read again)
+//   POST /library/state/lease     { name, id, ms?, release? } → { ok, mine }       (lease.mjs: one window does the automatic work)
+//   POST /library/cache/{get,put} { store, key, text? }, /library/cache/{list,remove} { store, prefix }   (cache.mjs: can be made again)
 //   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
 //   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
@@ -28,6 +33,9 @@
 
 import os from "node:os";
 import path from "node:path";
+import { backUpToday } from "./autobackup.mjs";
+import { cacheAnswer } from "./cache.mjs";
+import { lease } from "./lease.mjs";
 import { closeLibraries, libraryAt } from "./opened.mjs";
 
 export { closeLibraries };
@@ -42,7 +50,16 @@ export function defaultLibraryFile() {
 
 const list = (v) => (Array.isArray(v) ? v : []);
 
+/** A page that still works for the database used before must not write into this one. */
+function sameDatabase(lib, asked) {
+  if (typeof asked === "string" && asked !== lib.path) throw Object.assign(new Error("the app moved to another database — reload this page"), { status: 409 });
+}
+
 const POSTS = {
+  "/library/state/get": (lib, b) => ({ path: lib.path, ...lib.state.get(Number.isInteger(b.since) ? b.since : 0) }),
+  "/library/state/put": (lib, b) => { sameDatabase(lib, b.path); return { path: lib.path, ...lib.state.put(list(b.items)) }; },
+  "/library/state/aside": (lib, b) => ({ kept: lib.state.aside(b.note ?? "", list(b.items)) }),
+  "/library/state/lease": (_lib, b) => lease(b),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
@@ -101,9 +118,21 @@ async function handleDatabases(req, res, url, io) {
   }
 }
 
+async function handleCache(req, res, url, io) {
+  const body = await bodyOf(req, io);
+  if (body.error !== undefined) return io.json(res, body.error[0], { reason: body.error[1] });
+  try {
+    const out = req.method === "POST" ? await cacheAnswer(url, body.value, io.databases.folder) : null;
+    return out === null ? io.json(res, 404, { reason: "not found" }) : io.json(res, 200, { ok: true, ...out });
+  } catch (err) {
+    return io.json(res, 503, { reason: err instanceof Error ? err.message : "the previews cannot be kept" });
+  }
+}
+
 /** `io`: the server's `readBody` and `json`, and its `databases` (or one fixed database `file`). */
 export async function handleLibrary(req, res, url, io) {
   if (io.databases !== undefined && url.startsWith("/library/databases")) return handleDatabases(req, res, url, io);
+  if (io.databases !== undefined && url.startsWith("/library/cache/")) return handleCache(req, res, url, io);
   const current = () => io.databases?.current() ?? io.file;
   const file = current();
   const missing = io.databases?.missing() ?? null;
@@ -118,9 +147,12 @@ export async function handleLibrary(req, res, url, io) {
   if (body.error !== undefined) return io.json(res, body.error[0], { reason: body.error[1] });
   // the database was switched while this request was read: it belongs to neither
   if (current() !== file) return io.json(res, 409, { reason: "the database was switched meanwhile — try again" });
+  let sent;
   try {
-    return io.json(res, 200, { ok: true, ...work(got.lib, body.value) });
+    sent = io.json(res, 200, { ok: true, ...work(got.lib, body.value) });
   } catch (err) {
-    return io.json(res, 400, { reason: err instanceof Error ? err.message : "the library refused the request" });
+    return io.json(res, err?.status ?? 400, { reason: err instanceof Error ? err.message : "the library refused the request" });
   }
+  if (url === "/library/state/get") backUpToday(got.lib); // after the answer: the app's start does not wait for it
+  return sent;
 }

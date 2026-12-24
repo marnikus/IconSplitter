@@ -5,6 +5,8 @@
 // journal is deliberately dumb (begin/end/pending/clear); the caller decides
 // what "pending" means after a restart.
 
+import { appStorage } from "../state/safestorage";
+
 export interface JournalEntry {
   rowId: string;
   startedAt: number;
@@ -39,10 +41,10 @@ export interface StorageLike {
 export const JOURNAL_KEY = "iconSplitter.upload.journal.v1";
 
 /**
- * The localStorage-backed journal. Entries survive a restart, which is the
+ * The stored journal (state/safestorage.ts). Entries survive a restart, which is the
  * point: a still-open entry after a restart is an interrupted request.
  */
-export function createStoredJournal(storage: StorageLike = localStorage, key = JOURNAL_KEY): MetadataJournal {
+export function createStoredJournal(storage: StorageLike = appStorage, key = JOURNAL_KEY): MetadataJournal {
   const read = (): JournalEntry[] => {
     try {
       const raw = JSON.parse(storage.getItem(key) ?? "[]");

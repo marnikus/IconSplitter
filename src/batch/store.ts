@@ -1,11 +1,12 @@
 // store.ts — persistence for the batch feature (spec §3; RULE 13).
-// Owns: preset list + last-used name in localStorage, and directory handles
+// Owns: preset list + last-used name (state/safestorage.ts), and directory handles
 // in IndexedDB (structured-cloneable, survive restarts, permission re-requested
 // on use). JSON is validated on read; corrupt payloads fall back to defaults.
 
 import { parsePresetList, serializePresetList, type Preset } from "../lib/presets";
 import type { DirHandleLike } from "../lib/fs";
 import { packRoot, unpackRoot } from "../lib/combinedroot";
+import { readKey, writeKey } from "../state/safestorage";
 
 const PRESETS_KEY = "iconSplitter.presets.v1";
 const LAST_KEY = "iconSplitter.lastPreset.v1";
@@ -21,20 +22,20 @@ export const LISTS_STORE = "builderLists";
 export const SCANS_STORE = "scanSnapshots";
 
 export function loadPresets(): Preset[] {
-  const text = localStorage.getItem(PRESETS_KEY);
+  const text = readKey(PRESETS_KEY);
   return text ? parsePresetList(text) : [];
 }
 
 export function savePresets(list: Preset[]): void {
-  localStorage.setItem(PRESETS_KEY, serializePresetList(list));
+  writeKey(PRESETS_KEY, serializePresetList(list));
 }
 
 export function loadLastName(): string | null {
-  return localStorage.getItem(LAST_KEY);
+  return readKey(LAST_KEY);
 }
 
 export function saveLastName(name: string): void {
-  localStorage.setItem(LAST_KEY, name);
+  writeKey(LAST_KEY, name);
 }
 
 export interface StoredHandles {

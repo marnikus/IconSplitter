@@ -5,6 +5,7 @@
 // cut preview by itself on every image opened there (2026-11-30). Stored on
 // this device, validated on read (RULE 13).
 
+import { readKey, writeKey } from "../../state/safestorage";
 import { useSyncExternalStore } from "react";
 import { normalizeHex } from "../../lib/svgbackground";
 
@@ -43,14 +44,14 @@ const listeners = new Set<() => void>();
 
 export function getCutSettings(): CutSettings {
   if (current === null) {
-    try { current = parseCutSettings(JSON.parse(localStorage.getItem(CUT_SETTINGS_KEY) ?? "{}")); } catch { current = CUT_DEFAULTS; }
+    try { current = parseCutSettings(JSON.parse(readKey(CUT_SETTINGS_KEY) ?? "{}")); } catch { current = CUT_DEFAULTS; }
   }
   return current;
 }
 
 export function setCutSettings(patch: Partial<CutSettings>): void {
   current = parseCutSettings({ ...getCutSettings(), ...patch });
-  try { localStorage.setItem(CUT_SETTINGS_KEY, JSON.stringify(current)); } catch { /* kept for this session */ }
+  writeKey(CUT_SETTINGS_KEY, JSON.stringify(current));
   for (const fn of [...listeners]) fn();
 }
 

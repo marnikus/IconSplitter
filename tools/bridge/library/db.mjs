@@ -13,11 +13,12 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
+import { createState, STATE_TABLES } from "./state.mjs";
 
-export const LIBRARY_SCHEMA = 4;
+export const LIBRARY_SCHEMA = 5;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
-const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"]];
+const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"]];
 
 const TABLES = `
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
@@ -35,7 +36,6 @@ CREATE TABLE IF NOT EXISTS artboards (
   id TEXT PRIMARY KEY, template_id TEXT NOT NULL, name TEXT NOT NULL, folder TEXT, exported_at TEXT, upload_name TEXT,
   json TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE INDEX IF NOT EXISTS artboards_by_template ON artboards (template_id);
-CREATE TABLE IF NOT EXISTS documents (key TEXT PRIMARY KEY, text TEXT NOT NULL, updated_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS packages (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, export_dir TEXT NOT NULL, stem TEXT NOT NULL,
   record_json TEXT NOT NULL, svg TEXT NOT NULL, eps_b64 TEXT, sheet_json TEXT, updated_at TEXT NOT NULL);
@@ -252,44 +252,12 @@ function packageFiles(db, id) {
   return r === undefined ? null : { svg: r.svg, epsBase64: r.eps_b64 };
 }
 
-/** One of the app's own stores kept whole (upload history, site statuses): its storage key and its JSON text. */
-function checkDocument(raw) {
-  if (raw === null || typeof raw !== "object" || typeof raw.key !== "string" || !/^iconSplitter\.[A-Za-z0-9.]{1,120}$/.test(raw.key)) throw new Error("a document needs one of the app's own store keys");
-  if (typeof raw.text !== "string") throw new Error(`document ${raw.key}: its text is missing`);
-  try { JSON.parse(raw.text); } catch { throw new Error(`document ${raw.key}: its text is not valid JSON`); }
-  return raw;
-}
-
-const snapDocument = (db, key) => {
-  const r = db.prepare("SELECT key, text FROM documents WHERE key = ?").get(key);
-  return r === undefined ? null : { key: r.key, text: r.text };
-};
-
-function putDocuments(db, journal, items, remove = []) {
-  const list = items.map(checkDocument);
-  const now = new Date().toISOString();
-  const put = db.prepare("INSERT INTO documents (key, text, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO UPDATE SET text = excluded.text, updated_at = excluded.updated_at");
-  const drop = db.prepare("DELETE FROM documents WHERE key = ?");
-  return inOneStep(db, () => journal.track("document", [...list.map((d) => d.key), ...strings(remove)], (key) => snapDocument(db, key), () => {
-    for (const d of list) put.run(d.key, d.text, now);
-    for (const key of strings(remove)) drop.run(key);
-    return list.length;
-  }));
-}
-
-function getDocuments(db, keys) {
-  const get = db.prepare("SELECT text FROM documents WHERE key = ?");
-  const out = {};
-  for (const key of strings(keys)) { const r = get.get(key); if (r !== undefined) out[key] = r.text; }
-  return out;
-}
-
 /** Puts a journal entry's "before" back through the ordinary writers — so the revert is journaled too (it can be reverted). */
-function revertChange(db, journal, seq) {
+function revertChange(db, { journal, state }, seq) {
   const e = journal.entry(seq);
   if (e === null) return { ok: false, reason: "that change is not in the journal (any more)" };
   if (e.kind === "icon") { if (e.before === null) removeIcons(db, journal, [e.id]); else putIcons(db, journal, [e.before]); }
-  else if (e.kind === "document") putDocuments(db, journal, e.before === null ? [] : [e.before], e.before === null ? [e.id] : []);
+  else if (e.kind === "document") state.putDocuments(e.before === null ? [] : [e.before], e.before === null ? [e.id] : []);
   else if (e.kind === "package") putPackages(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
   else if (e.kind === "template") putTemplates(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
   else putArtboards(db, journal, e.before === null ? { remove: [e.id] } : { items: [e.before] });
@@ -302,9 +270,9 @@ const listTemplates = (db) => db.prepare("SELECT id, name, folder, json FROM tem
 const listArtboards = (db) => db.prepare("SELECT id, template_id, name, folder, exported_at, upload_name, json FROM artboards ORDER BY rowid").all()
   .map((r) => ({ id: r.id, templateId: r.template_id, name: r.name, folder: r.folder, exportedAt: r.exported_at, uploadName: r.upload_name, json: JSON.parse(r.json) }));
 
-function status(db, file) {
+function status(db, file, state) {
   const count = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
-  return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages") } };
+  return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages"), settings: state.count() } };
 }
 
 /** `{ ok: true, lib }`, or `{ ok: false, reason }` when this Node has no SQLite or the file cannot be opened. */
@@ -316,17 +284,19 @@ export async function openLibrary(file) {
     const db = new sqlite.DatabaseSync(file);
     db.exec("PRAGMA journal_mode = WAL");
     db.exec(TABLES);
+    db.exec(STATE_TABLES);
     db.exec(JOURNAL_TABLE);
     for (const [table, column, type] of ADDED_COLUMNS) {
       if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
     }
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
     const journal = createJournal(db);
+    const state = createState(db, journal, (work) => inOneStep(db, work));
     return { ok: true, lib: {
-      putDocuments: (items) => putDocuments(db, journal, items), getDocuments: (keys) => getDocuments(db, keys),
+      state, putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
       putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id),
-      removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, journal, seq),
-      path: file, status: () => status(db, file), close: () => db.close(),
+      removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, { journal, state }, seq),
+      path: file, status: () => status(db, file, state), close: () => db.close(),
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
       backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
       putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),

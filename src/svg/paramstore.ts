@@ -6,6 +6,7 @@
 
 import { isRecord } from "../lib/isrecord";
 import type { SamplingParams } from "../lib/modelcaps";
+import { readKey, writeKey } from "../state/safestorage";
 
 const KEY = "iconSplitter.svg.modelParams.v1";
 
@@ -13,7 +14,7 @@ const KEY = "iconSplitter.svg.modelParams.v1";
 export type ParamMap = Record<string, SamplingParams>;
 
 export function loadParamMap(): ParamMap {
-  const text = localStorage.getItem(KEY);
+  const text = readKey(KEY);
   if (!text) return {};
   try {
     const raw: unknown = JSON.parse(text);
@@ -29,7 +30,7 @@ export function loadParamMap(): ParamMap {
 }
 
 export function saveParamMap(map: ParamMap): void {
-  localStorage.setItem(KEY, JSON.stringify({ v: 1, byModel: map }));
+  writeKey(KEY, JSON.stringify({ v: 1, byModel: map }));
 }
 
 /** What was stored for one model, or undefined when it was never saved. */

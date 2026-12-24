@@ -5,6 +5,7 @@
 
 import { parseGeminiConfig, serializeGeminiConfig, type GeminiConfig } from "../lib/upload/gemini";
 import { parseBridgeConfig, serializeBridgeConfig, type BridgeConfig } from "../lib/upload/epsconv/bridgeconfig";
+import { rememberHelper } from "../state/dbattach";
 import { readKey, writeKey } from "../state/safestorage";
 
 const KEY = "iconSplitter.upload.gemini.v1";
@@ -37,4 +38,5 @@ export function loadBridgeConfig(): BridgeConfig {
 
 export function saveBridgeConfig(config: BridgeConfig): void {
   writeKey(BRIDGE_KEY, serializeBridgeConfig(config));
+  rememberHelper(config.url); // the app's state is there: the next start asks at this address first
 }

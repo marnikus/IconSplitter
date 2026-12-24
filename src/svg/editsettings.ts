@@ -3,6 +3,7 @@
 // Ctrl-hover anchor dots, and the click tolerance for picking a shape.
 // Stored on this device, validated on read (RULE 13).
 
+import { readKey, writeKey } from "../state/safestorage";
 import { useSyncExternalStore } from "react";
 import { HIT_PX } from "../lib/pathedit/gesture";
 import { DEFAULT_PREVIEW_BACKGROUND, normalizeHex, parsePreviewBackground, type PreviewBackground } from "../lib/svgbackground";
@@ -52,7 +53,7 @@ function readBg(raw: unknown): PreviewBackground {
 
 function read(): EditSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown; layers?: unknown; autosave?: unknown; controlColor?: unknown };
+    const raw = JSON.parse(readKey(EDIT_SETTINGS_KEY) ?? "{}") as { anchorPx?: unknown; pickPx?: unknown; bg?: unknown; layers?: unknown; autosave?: unknown; controlColor?: unknown };
     return { anchorPx: clampAnchorPx(raw.anchorPx), pickPx: clampPickPx(raw.pickPx), bg: readBg(raw.bg), layers: raw.layers !== false, autosave: raw.autosave === true, controlColor: hexOr(raw.controlColor, CONTROL_COLOR_DEFAULT) };
   } catch {
     return DEFAULTS;
@@ -77,7 +78,7 @@ export function setEditSettings(patch: Partial<EditSettings>): void {
     autosave: patch.autosave ?? now.autosave,
     controlColor: hexOr(patch.controlColor, now.controlColor),
   };
-  try { localStorage.setItem(EDIT_SETTINGS_KEY, JSON.stringify(current)); } catch { /* kept for this session */ }
+  writeKey(EDIT_SETTINGS_KEY, JSON.stringify(current));
   for (const fn of [...listeners]) fn();
 }
 

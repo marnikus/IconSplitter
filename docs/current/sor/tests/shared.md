@@ -2,6 +2,9 @@
 
 Focused test inventory; [all tests](../TESTS.md).
 
+* `state_database.test.ts`, `state_database_ui.test.tsx`, `state_database_switch.test.ts`,
+  `state_no_browser_storage.test.ts`, `bridge_library_state.test.ts`, `bridge_preview_cache.test.ts` —
+  [saved state in the database](../state-database.md)
 * `log_lib.test.ts` — the log's pure core: the entry shape, key/data-URL
   redaction on write, the cap clamp (0/12→50, 250→200, 600→500, 99999→1000),
   the ring buffer, `formatEntry`/`formatLogText` and a damaged or foreign stored

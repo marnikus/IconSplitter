@@ -1,9 +1,10 @@
 // batchmerges.ts — per-item split decisions (row merges) persisted per preset
 // (RULE 13): `{"<preset>": {"<relPath lowercase>": 0…0.15 | null}}` in
-// localStorage `iconSplitter.batch.merges.v1`. One corrupt entry costs that
+// the saved state `iconSplitter.batch.merges.v1`. One corrupt entry costs that
 // entry, never the store; a read never throws; the split process and the
 // preview read the SAME map (I-67).
 
+import { readKey, writeKey } from "../state/safestorage";
 import { isRecord } from "./isrecord";
 
 export const MERGES_KEY = "iconSplitter.batch.merges.v1";
@@ -48,7 +49,7 @@ function parseMergeStore(raw: unknown): Record<string, MergeMap> {
 
 function readStore(): Record<string, MergeMap> {
   try {
-    const text = localStorage.getItem(MERGES_KEY);
+    const text = readKey(MERGES_KEY);
     return text ? parseMergeStore(JSON.parse(text)) : {};
   } catch {
     return {}; // corrupt or blocked storage costs the decisions, never the page (RULE 13)
@@ -72,7 +73,7 @@ export function saveRowMerges(presetName: string, map: MergeMap): void {
     }
     all[presetName] = capped;
     const recent = Object.entries(all).slice(-MAX_MERGE_PRESETS); // newest preset last
-    localStorage.setItem(MERGES_KEY, JSON.stringify(Object.fromEntries(recent)));
+    writeKey(MERGES_KEY, JSON.stringify(Object.fromEntries(recent)));
   } catch {
     // A refused write keeps the in-memory map authoritative for this session.
   }
@@ -83,7 +84,7 @@ export function deleteRowMerges(presetName: string): void {
   try {
     const all = readStore();
     delete all[presetName];
-    localStorage.setItem(MERGES_KEY, JSON.stringify(all));
+    writeKey(MERGES_KEY, JSON.stringify(all));
   } catch {
     // Nothing readable to clean.
   }

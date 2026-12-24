@@ -1,13 +1,12 @@
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+// main.tsx — first the saved state (settings, presets, histories: the library
+// database, docs/current/sor/state-database.md), then the app. The `await` stands
+// at the top on purpose, and the app is imported after it: in the one-file build
+// everything below it waits, in the dev server the import does.
 import "./index.css";
-import Workbench from "./ui/Workbench";
-import { bootStores } from "./state/boot";
+import { holdKeyStorage } from "./state/safestorage";
+import { openStorage } from "./ui/storagegate";
 
-bootStores(); // restore the last session before anything renders
-
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <Workbench />
-  </StrictMode>
-);
+const root = document.getElementById("root")!;
+holdKeyStorage();
+await openStorage(root);
+void import("./start").then(({ startApp }) => startApp(root));

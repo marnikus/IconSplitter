@@ -104,7 +104,7 @@ Undo/redo now uses **ONE** chronological timeline (`src/state/HistoryProvider.ts
 
 ## RULE 13 — Never persist state you cannot read back
 
-State is persisted today: the session snapshot and global undo timeline use localStorage (`src/state/sessionstore.ts`, `src/state/historystore.ts`); preferences and presets have their own stores, and folder handles use IndexedDB. Validate on read (version, shape, numeric sanity), **REJECT** corrupt or foreign payloads and fall back to safe defaults — never crash the app on startup. A bad payload must cost one ignored load, never a bricked app. Keep writes atomic where the API allows.
+State is persisted today in the library database ([state database](../sor/state-database.md)), always through `src/state/safestorage.ts`; folder handles and secrets use IndexedDB. Validate on read (version, shape, numeric sanity), **REJECT** corrupt or foreign payloads and fall back to safe defaults — never crash the app on startup. A bad payload must cost one ignored load, never a bricked app. Keep writes atomic where the API allows.
 
 <a id="rule-24"></a>
 

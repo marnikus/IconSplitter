@@ -53,7 +53,7 @@ export async function inspect(file) {
     const schema = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value ?? 0);
     if (schema > LIBRARY_SCHEMA) return { ok: false, reason: `${path.basename(file)} was made by a newer version of the app — update the app first` };
     const count = (t) => (tables.has(t) ? db.prepare(`SELECT count(*) AS n FROM ${t}`).get().n : 0);
-    return { ok: true, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages") } };
+    return { ok: true, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages"), settings: count("documents") } };
   } catch (err) {
     return /not a database/i.test(String(err?.message)) ? notOurs : { ok: false, reason: `${path.basename(file)} could not be read: ${err instanceof Error ? err.message : "unknown error"}` };
   } finally {
@@ -136,6 +136,8 @@ export function createDatabases({ defaultFile, settings, pinnedFile = null }) {
   };
   return {
     current,
+    /** Where the helper keeps its own files (the cache of previews). */
+    folder: path.dirname(settings),
     /** Why the current file must not be opened (it would be made anew, empty), or null. */
     missing: () => (isFile(current()) || same(now, defaultFile) || now === pinnedFile ? null
       : `the database file is not there: ${now} — connect its drive, or choose another one with ⚙ Databases`),

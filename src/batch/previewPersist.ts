@@ -1,8 +1,11 @@
-// previewPersist.ts — stored split previews for Batch (RULE 13): one IndexedDB
-// record per rendered preview, keyed "<rootName>::<relPath>", validated on read.
+// previewPersist.ts — stored split previews for Batch (RULE 13): one record per
+// rendered preview, keyed "<rootName>::<relPath>", validated on read. With the
+// database the helper keeps them (state/previewcache.ts, 2026-12-24), else IndexedDB.
 // A corrupt or foreign record costs one ignored entry, never a broken restore.
 
 import type { Box } from "../lib/detect";
+import { cachedAll, clearCached, putCached } from "../state/previewcache";
+import { currentDatabase } from "../state/dbstate";
 import { idbPut, idbGetAll, idbGetAllKeys, idbDelete, idbClear, PREVIEW_STORE } from "./store";
 
 /** What one rendered preview persists (a `done` entry; errors are not stored). */
@@ -24,7 +27,8 @@ export function storedKey(rootName: string, relPath: string): string {
 }
 
 export function saveStoredPreview(rootName: string, entry: Omit<StoredPreview, "at">): void {
-  void idbPut(PREVIEW_STORE, storedKey(rootName, entry.relPath), { ...entry, rootName, at: Date.now() });
+  const key = storedKey(rootName, entry.relPath), record = { ...entry, rootName, at: Date.now() };
+  void (currentDatabase() === null ? idbPut(PREVIEW_STORE, key, record) : putCached(PREVIEW_STORE, key, record));
 }
 
 /** One checked field: a finite non-negative count. */
@@ -58,6 +62,10 @@ function matchesRoot(key: string, entry: StoredPreview, rootName: string): boole
 
 /** Every valid stored preview of one root; a failed read is an empty map. */
 export async function loadStoredPreviews(rootName: string): Promise<Map<string, StoredPreview>> {
+  if (currentDatabase() !== null) {
+    const records = (await cachedAll(PREVIEW_STORE, rootName === "" ? "" : `${rootName}::`)).filter(isStoredPreview);
+    return new Map(records.map((r) => [r.relPath, r]));
+  }
   try {
     const [keys, vals] = await Promise.all([idbGetAllKeys(PREVIEW_STORE), idbGetAll<unknown>(PREVIEW_STORE)]);
     const out = new Map<string, StoredPreview>();
@@ -76,6 +84,7 @@ export async function loadStoredPreviews(rootName: string): Promise<Map<string, 
 
 /** Removes this root's records (all of them when no root name is known). */
 export async function clearStoredPreviews(rootName?: string): Promise<void> {
+  if (currentDatabase() !== null) return clearCached(PREVIEW_STORE, rootName ? `${rootName}::` : "");
   try {
     if (!rootName) {
       await idbClear(PREVIEW_STORE);

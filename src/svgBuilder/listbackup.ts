@@ -10,9 +10,13 @@
 // stored. At start `restoreNewerLists` compares the two: a database copy with a
 // newer stamp is the truth and replaces what localStorage brought back. One read
 // at start, one list in memory, as before.
+//
+// Since 2026-12-24 the lists are in the library database like everything the app
+// saves (state/dbstate.ts), which has no such limit: then there is no second copy.
 import { idbGet, idbPut, LISTS_STORE } from "../batch/store";
 import { parseArtboards, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { parseTemplates, type SheetTemplate } from "../lib/svgBuilder/templates";
+import { currentDatabase } from "../state/dbstate";
 import { readKey, writeKey } from "../state/safestorage";
 
 export type ListName = "artboards" | "templates";
@@ -38,6 +42,7 @@ const stampOf = (list: ListName): number => { const n = stamps()[list]; return t
  * that copy was written. Answers whether the DATABASE kept it.
  */
 export function backupList(list: ListName, json: string, stored: boolean): Promise<boolean> {
+  if (currentDatabase() !== null) return Promise.resolve(stored);
   last = Math.max(last + 1, Date.now(), stampOf(list) + 1);
   const stamp = last;
   if (stored) writeKey(LIST_STAMPS_KEY, JSON.stringify({ ...stamps(), [list]: stamp }));
@@ -62,6 +67,7 @@ const parsed = (json: string): unknown => { try { return JSON.parse(json) as unk
  * refused) — null when localStorage is current. `current` is what the app loaded; a list that is not newer stays.
  */
 export async function restoreNewerLists(current: { templates: readonly SheetTemplate[]; artboards: readonly FinalArtboard[] }): Promise<{ templates: SheetTemplate[]; artboards: FinalArtboard[] } | null> {
+  if (currentDatabase() !== null) return null;
   const [t, a] = await Promise.all([newer("templates"), newer("artboards")]);
   if (t === null && a === null) return null;
   const templates = t === null ? [...current.templates] : parseTemplates(parsed(t));

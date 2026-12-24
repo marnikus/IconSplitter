@@ -9,6 +9,7 @@
 // organisation's approved models. A failure keeps the previous cache — the
 // built-in family rules in lib/modelcaps are the fallback of the fallback.
 
+import { readKey, writeKey } from "../state/safestorage";
 import { chatModelsUrl } from "../lib/svgconfig";
 import { isRecord } from "../lib/isrecord";
 import { redact } from "../lib/svgsecret";
@@ -48,7 +49,7 @@ function numOrNull(value: unknown): number | null {
 }
 
 export function loadCatalog(): CatalogCache | null {
-  const text = localStorage.getItem(KEY);
+  const text = readKey(KEY);
   if (!text) return null;
   try {
     const raw: unknown = JSON.parse(text);
@@ -61,7 +62,7 @@ export function loadCatalog(): CatalogCache | null {
 }
 
 export function saveCatalog(models: readonly CatalogModel[]): void {
-  localStorage.setItem(KEY, JSON.stringify({ v: 1, fetchedAt: Date.now(), models }));
+  writeKey(KEY, JSON.stringify({ v: 1, fetchedAt: Date.now(), models }));
 }
 
 export function catalogAge(cache: CatalogCache | null, now = Date.now()): number {

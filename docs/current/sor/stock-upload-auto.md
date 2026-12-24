@@ -51,7 +51,8 @@ presets are here for each stock."
   the bars of runs; Settings opens over the tab that is shown. With none on, one line stands in
   the Upload tab. Turned off by itself, it stays on top with the reason until ✕.
 - **One window works**: of several open app windows the one that holds the browser lock
-  `iconSplitter.autoUpload`; all show the same clock and can turn it off.
+  `iconSplitter.autoUpload` and, of several browsers, the helper's lease ([state database](state-database.md));
+  all show the same clock and can turn it off.
 - **A few lost files hold nothing back** (user, 2026-12-23): files that could not be uploaded, or
   that the stock never took in, are a warning in the line; the rest is submitted. Only when none
   has arrived after 6 looks does the upload count as failed.
@@ -70,7 +71,7 @@ presets are here for each stock."
 ## Who does what
 
 - `automodel.ts` (settings, state, what comes next; pure) · `autodraft.ts` (what is typed, and
-  what Save makes of it; pure) · `autostore.ts` (one record per stock in the browser, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
+  what Save makes of it; pure) · `autostore.ts` (one record per stock, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
   forecast) · `useAutoUpload.ts` (every second, the lock) · `autowords.ts` ·
   `StockAutoStrip` (the lines) · `StockAutoDialog` (the window) · `StockAutoSettings` (one stock's part).
 - `ui/Workbench.tsx` mounts the Upload tab at the start while it is on, whatever tab is shown.

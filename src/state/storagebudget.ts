@@ -6,7 +6,7 @@
 // keeps only its newest entries — deleting its key would just be refilled from
 // memory). The undo timeline and user data are never touched. A blocked or
 // unreadable storage is reported as such, never as "full".
-import { hasKey, readKey, removeKey, writeKeyChecked } from "./safestorage";
+import { hasKey, readKey, removeKey, storedKeys, writeKeyChecked } from "./safestorage";
 
 /** Rebuilt by the next scan when gone. */
 export const EVICTABLE_KEYS: readonly string[] = [
@@ -46,15 +46,7 @@ function roomSteps(key: string): Compactor[] {
 
 /** The largest stored keys (chars ≈ bytes / 2), for an honest "storage is full" report. */
 export function largestKeys(top = 6): { key: string; chars: number }[] {
-  const out: { key: string; chars: number }[] = [];
-  try {
-    for (let i = 0; i < localStorage.length; i++) {
-      const key = localStorage.key(i);
-      if (key !== null) out.push({ key, chars: key.length + (readKey(key) ?? "").length });
-    }
-  } catch {
-    return [];
-  }
+  const out = storedKeys().map((key) => ({ key, chars: key.length + (readKey(key) ?? "").length }));
   return out.sort((a, b) => b.chars - a.chars).slice(0, top);
 }
 

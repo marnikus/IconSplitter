@@ -1758,6 +1758,12 @@
 .library-mode .svg-btn:nth-child(2) { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .library-mode-note { margin-left: 8px; max-width: 420px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--v2-muted); font-size: 11px; }
 .library-mode-note.is-error { color: var(--v2-red); }
+.storage-status { display: inline-flex; align-items: center; gap: 6px; max-width: 520px; color: var(--v2-muted); font-size: 11px; }
+.storage-status > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.storage-status.is-error { color: var(--v2-red); }
+.storage-gate { max-width: 620px; margin: 18vh auto 0; padding: 24px 28px; display: grid; gap: 10px; justify-items: start; color: #e2e8f0; font: 14px/1.5 system-ui, sans-serif; }
+.storage-gate h1 { font-size: 20px; font-weight: 600; }
+.storage-gate p { color: #94a3b8; overflow-wrap: anywhere; }
 /* The database history window (2026-12-18, ui/LibraryHistoryDialog). */
 .library-history-open { margin-left: 6px; }
 .library-history { width: min(860px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px; }

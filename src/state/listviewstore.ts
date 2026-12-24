@@ -3,6 +3,7 @@
 // tab that keeps its view this way; each tab parses its own entry (RULE 13:
 // anything unknown falls back to the default, a damaged entry is ignored).
 
+import { readKey, writeKey } from "./safestorage";
 import { useEffect, useRef } from "react";
 
 export const LIST_VIEW_KEYS = {
@@ -16,14 +17,14 @@ export const LIST_VIEW_KEYS = {
 /** The stored entry through the tab's own parser; the parser's defaults when there is none. */
 export function loadListView<T>(key: string, parse: (raw: unknown) => T): T {
   try {
-    return parse(JSON.parse(localStorage.getItem(key) ?? "null"));
+    return parse(JSON.parse(readKey(key) ?? "null"));
   } catch {
     return parse(null);
   }
 }
 
 export function saveListView(key: string, value: unknown): void {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* kept for this session only */ }
+  writeKey(key, JSON.stringify(value));
 }
 
 /** Writes the view whenever it really changes. */

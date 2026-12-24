@@ -5,6 +5,7 @@
 // the image variants, so choosing one, generating, versions and review all run
 // through the SAME row machinery as the base line-stroke style. The style picked
 // in the pinned bar swaps every row that has it for its style row.
+import { readKey, writeKey } from "../state/safestorage";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { probePath, withDirCache } from "../lib/fs";
@@ -28,7 +29,7 @@ export interface StylePrefs { styles: string[]; active: string | null; showAll: 
 
 function readPrefs(): StylePrefs {
   try {
-    const raw = JSON.parse(localStorage.getItem(STYLES_KEY) ?? "{}") as Partial<StylePrefs>;
+    const raw = JSON.parse(readKey(STYLES_KEY) ?? "{}") as Partial<StylePrefs>;
     const styles = Array.isArray(raw.styles) ? raw.styles.filter((s): s is string => typeof s === "string" && styleOfFolder(`_${s}`) !== null) : [];
     const active = typeof raw.active === "string" && styles.includes(raw.active) ? raw.active : null;
     return { styles, active, showAll: raw.showAll === true };
@@ -39,7 +40,7 @@ let prefs = readPrefs();
 const listeners = new Set<() => void>();
 export function setStylePrefs(next: StylePrefs): void {
   prefs = next;
-  try { localStorage.setItem(STYLES_KEY, JSON.stringify(next)); } catch { /* private mode */ }
+  writeKey(STYLES_KEY, JSON.stringify(next));
   for (const l of listeners) l();
 }
 export const stylePrefs = (): StylePrefs => prefs;

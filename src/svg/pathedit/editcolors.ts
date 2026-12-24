@@ -2,6 +2,7 @@
 // (2026-11-27): the current colour, the second colour and the saved swatches
 // (lib/pathedit/palette). Read once, validated (RULE 13), written on change.
 
+import { readKey, writeKey } from "../../state/safestorage";
 import { useSyncExternalStore } from "react";
 import { DEFAULT_PALETTE, parsePalette, type Palette } from "../../lib/pathedit/palette";
 
@@ -12,7 +13,7 @@ const listeners = new Set<() => void>();
 
 function read(): Palette {
   try {
-    return parsePalette(JSON.parse(localStorage.getItem(EDIT_COLORS_KEY) ?? "null"));
+    return parsePalette(JSON.parse(readKey(EDIT_COLORS_KEY) ?? "null"));
   } catch {
     return DEFAULT_PALETTE;
   }
@@ -28,7 +29,7 @@ export function changePalette(change: (p: Palette) => Palette): void {
   const next = change(getPalette());
   if (next === current) return;
   current = next;
-  try { localStorage.setItem(EDIT_COLORS_KEY, JSON.stringify(next)); } catch { /* kept for this session */ }
+  writeKey(EDIT_COLORS_KEY, JSON.stringify(next));
   for (const fn of [...listeners]) fn();
 }
 

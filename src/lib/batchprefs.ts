@@ -1,6 +1,7 @@
 // batchprefs.ts — persistence for Batch folders zoom + filters (RULE 13)
-// Stores thumb height (48-800 via lib/zoom) + filter + sort in localStorage.
+// Stores thumb height (48-800 via lib/zoom) + filter + sort in the saved state.
 
+import { readKey, writeKey } from "../state/safestorage";
 import { clampZoom, ZOOM_DEFAULT } from "./zoom";
 import { ALL_BATCH_FILTER, parseBatchFilter, type BatchFilter } from "./batchfilter";
 import { DEFAULT_BATCH_SORT, parseBatchSort, type BatchSort } from "./batchsort";
@@ -22,7 +23,7 @@ export const DEFAULT_BATCH_PREFS: BatchPrefs = {
 
 export function loadBatchPrefs(): BatchPrefs {
   try {
-    const raw = localStorage.getItem(BATCH_PREFS_KEY);
+    const raw = readKey(BATCH_PREFS_KEY);
     if (!raw) return DEFAULT_BATCH_PREFS;
     return parseBatchPrefs(JSON.parse(raw));
   } catch {
@@ -31,9 +32,7 @@ export function loadBatchPrefs(): BatchPrefs {
 }
 
 export function saveBatchPrefs(p: BatchPrefs): void {
-  try {
-    localStorage.setItem(BATCH_PREFS_KEY, JSON.stringify(p));
-  } catch { /* unreadable prefs fall back to defaults */ }
+  writeKey(BATCH_PREFS_KEY, JSON.stringify(p));
 }
 
 export function parseBatchPrefs(raw: unknown): BatchPrefs {

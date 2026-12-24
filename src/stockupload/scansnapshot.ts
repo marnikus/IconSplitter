@@ -2,7 +2,8 @@
 // (2026-12-16, user: "load of 1280 is about 15 s — make it close to 1-2 sec").
 // In the browser every folder / file call costs about a millisecond, and a scan
 // of 1 280 packages needs thousands of them: a reload cannot be quick by
-// scanning. So each finished scan is stored (IndexedDB, per folder) and, at the
+// scanning. So each finished scan is stored (by the helper, state/previewcache.ts; else
+// IndexedDB; per folder) and, at the
 // next start, shown the moment the remembered folder is known — before the
 // folder is read at all. The real scan still runs and has the last word.
 //   * kept per folder: its name and the names of its combined member folders;
@@ -10,6 +11,8 @@
 //     item drops the whole snapshot — the scan then simply fills the list;
 //   * never trusted for more than showing: nothing is written from it.
 import { idbGet, idbPut, SCANS_STORE } from "../batch/store";
+import { currentDatabase } from "../state/dbstate";
+import { cachedOne, putCached } from "../state/previewcache";
 import { orNull } from "../lib/bounded";
 import { membersOf } from "../lib/combinedroot";
 import type { DirHandleLike } from "../lib/fs";
@@ -31,6 +34,7 @@ export function snapshotKeyOf(root: DirHandleLike): string {
 
 export async function saveScanSnapshot(root: DirHandleLike, discovery: StockDiscovery): Promise<boolean> {
   const value: Stored = { v: 1, root: root.name, savedAt: new Date().toISOString(), discovery };
+  if (currentDatabase() !== null) return putCached(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root), value);
   try { return await idbPut(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root), value); } catch { return false; }
 }
 
@@ -57,7 +61,8 @@ function discoveryOf(raw: unknown): StockDiscovery | null {
 
 /** The kept scan of this folder, or null — none, another folder's, damaged, or a store that does not answer. */
 export async function loadScanSnapshot(root: DirHandleLike): Promise<StockDiscovery | null> {
-  const stored = await orNull(idbGet<unknown>(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root)), LOAD_MS);
+  const key = snapshotKeyOf(root);
+  const stored = await orNull(currentDatabase() === null ? idbGet<unknown>(SCAN_SNAPSHOT_STORE, key) : cachedOne(SCAN_SNAPSHOT_STORE, key), LOAD_MS);
   if (!isRecord(stored) || stored.v !== 1 || stored.root !== root.name) return null;
   return discoveryOf(stored.discovery);
 }

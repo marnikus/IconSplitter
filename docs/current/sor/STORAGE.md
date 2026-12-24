@@ -2,6 +2,10 @@
 
 Jump to a domain; validate everything read from storage (RULE 13). Image-edit keys carry metadata only, never image bytes or prompts.
 
+**Since 2026-12-24 every `iconSplitter.*` store is in the library database, not in the browser**
+([state database](state-database.md)): read "localStorage `iconSplitter.…`" below and on the detail
+pages as "the store `iconSplitter.…`". IndexedDB keeps only folder permissions, captured paths and secrets.
+
 **Detail pages:** [Generate SVG and image edits](storage/svg.md) · [SVG to upload](storage/upload.md) · [SVG builder](storage/svg-builder.md).
 
 ## Batch and sheets

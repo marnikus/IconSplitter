@@ -12,6 +12,7 @@
 // still open. A corrupt payload reads as empty (RULE 13) — losing the note can
 // never break the tab.
 
+import { readKey, removeKey, writeKey } from "../state/safestorage";
 import { isRecord } from "../lib/isrecord";
 
 const KEY = "iconSplitter.svg.inflight.v1";
@@ -68,7 +69,7 @@ export function endRequest(batchId: string, runId?: string): void {
 /** Forgets every note — used after the user dismisses the recovery banner. */
 export function clearInflight(): void {
   try {
-    window.localStorage.removeItem(KEY);
+    removeKey(KEY);
   } catch {
     /* storage unavailable: nothing was persisted to begin with */
   }
@@ -91,7 +92,7 @@ interface Stored {
 
 function read(): Stored {
   try {
-    const raw = window.localStorage.getItem(KEY);
+    const raw = readKey(KEY);
     const parsed: unknown = raw === null ? null : JSON.parse(raw);
     if (!isRecord(parsed) || parsed.v !== VERSION || !Array.isArray(parsed.requests)) return { requests: [] };
     return { requests: parsed.requests.filter(isRequest) };
@@ -102,8 +103,8 @@ function read(): Stored {
 
 function write(requests: InflightRequest[]): void {
   try {
-    if (requests.length === 0) return window.localStorage.removeItem(KEY);
-    window.localStorage.setItem(KEY, JSON.stringify({ v: VERSION, requests }));
+    if (requests.length === 0) return removeKey(KEY);
+    writeKey(KEY, JSON.stringify({ v: VERSION, requests }));
   } catch {
     /* storage full or blocked: the run continues, only the note is lost */
   }

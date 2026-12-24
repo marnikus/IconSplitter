@@ -4,10 +4,11 @@
 // separately"). A stock picker, that stock's factories (StockFactoryCard) and,
 // while one is made or changed, its editor (StockFactoryEditor). Nothing here
 // uploads: ▶ Run hands the shown plan to factoryrun.ts. The window also says
-// where the factories are kept — this browser, and the library database.
+// where the factories are kept: in the library database (state/dbstate.ts).
 
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { syncLibraryStore } from "../library/docsync";
+import { currentDatabase } from "../state/dbstate";
 import type { StockFtpPreset } from "../lib/stockupload/types";
 import { useHistoryActions } from "../state/HistoryProvider";
 import { removeUploadFactory, saveUploadFactory } from "./factoryactions";
@@ -33,8 +34,8 @@ function useDatabaseCopy(state: FactoryState): { text: string; err: boolean } | 
     let alive = true;
     void syncLibraryStore(STOCK_FACTORIES_KEY).then((got) => {
       if (!alive) return;
-      setWhere(got.ok ? { text: `In this browser and in the database${got.value.path === "" ? "" : ` (${got.value.path})`}`, err: false }
-        : { text: `In this browser only — not in the database: ${got.reason}`, err: true });
+      setWhere(got.ok ? { text: `${currentDatabase() === null ? "In this browser and in" : "Saved in"} the database${got.value.path === "" ? "" : ` (${got.value.path})`}`, err: false }
+        : { text: currentDatabase() === null ? `In this browser only — not in the database: ${got.reason}` : `Not saved in the database yet: ${got.reason}`, err: true });
     });
     return () => { alive = false; };
   }, [state]);

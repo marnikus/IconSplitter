@@ -62,6 +62,10 @@ App-level, rendered by `ui/Workbench` above every panel (`ui/HistoryBar.tsx`):
 | `hist-open` | button | `History (<n>)`; toggles the History window (`aria-expanded`) |
 | `hist-error` | span `role="alert"` | shown when an undo/redo could not be applied |
 
+Beside it, [the saved state](../sor/state-database.md) (2026-12-24): `storage-status` (`data-state` = `saved`,
+`waiting`, `moved`, `browser`, `memory`) with `storage-status-reload`; before the app, only while the database does
+not answer: `storage-gate` (`-title`, `-where`, `-how`, `-why`) and its button `storage-gate-without`.
+
 The History window (`ui/HistoryPanel.tsx`), opened by `hist-open`:
 
 | testid | element | notes |
