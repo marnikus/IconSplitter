@@ -1,5 +1,6 @@
 // routes.mjs — loopback routes of the Shutterstock run (2026-12-23):
 //   POST /shutter-web/start   { category, files: [{ name, description, keywords }], stopBeforeSubmit, vision }  → { runId } at once
+//   POST /shutter-web/counts   { vision }  → { runId }: files in Pending and in Not submitted (looks only)
 //   GET  /shutter-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /shutter-web/cancel { runId } · /shutter-web/show · /shutter-web/close
 // The log of the helper never sees a name or a word of it (../webdriver/runroutes.mjs).
@@ -30,6 +31,16 @@ function fileOf(raw) {
   return { name: raw.name, description: raw.description.trim(), keywords };
 }
 
+const BLIND = "vision needs Windows 10 or 11: its own text recognition reads the page";
+
+/** The look of ⏱ Auto upload: nothing but how to look. */
+export function parseCounts(text) {
+  const raw = parsedBody(text);
+  if (raw === null) return { ok: false, reason: "the request body is not a JSON object" };
+  if (raw.vision === true && !canRead()) return { ok: false, reason: BLIND };
+  return { ok: true, want: { job: "shutter-counts", vision: raw.vision === true } };
+}
+
 /** What a request may ask for, or why it is refused. */
 export function parseStart(text) {
   const raw = parsedBody(text);
@@ -39,8 +50,8 @@ export function parseStart(text) {
   if (!Array.isArray(raw.files) || raw.files.length > MAX_FILES) return { ok: false, reason: "the list of the texts is missing" };
   const files = raw.files.map(fileOf);
   if (files.includes(null)) return { ok: false, reason: "a file of the list has no title" };
-  if (raw.vision === true && !canRead()) return { ok: false, reason: "vision needs Windows 10 or 11: its own text recognition reads the page" };
+  if (raw.vision === true && !canRead()) return { ok: false, reason: BLIND };
   return { ok: true, want: { category: raw.category, files, stopBeforeSubmit: raw.stopBeforeSubmit === true, vision: raw.vision === true } };
 }
 
-export const handleShutterWeb = runRoutes(runs, "/shutter-web/", { start: parseStart }, MAX_BODY);
+export const handleShutterWeb = runRoutes(runs, "/shutter-web/", { start: parseStart, counts: parseCounts }, MAX_BODY);

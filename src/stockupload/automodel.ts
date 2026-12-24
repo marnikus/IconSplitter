@@ -1,15 +1,25 @@
-// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock (2026-12-23, docs/current/sor/
+// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock and, since 2026-12-24, Shutterstock (docs/current/sor/
 // stock-upload-auto.md; user: "check every x h the tab In review; below x files run
 // the factory … after 1h check the tab New … submit all … then keep checking").
 // What comes next, and when, after each look, upload and submit. Pure; the doing is
-// in autodriver.ts. Two rules keep it safe: nothing is uploaded on a number that was
+// in autodriver.ts. Every stock has its own settings and its own circle. Two rules keep it safe: nothing is uploaded on a number that was
 // not read, and nothing more is uploaded before the last upload was submitted.
 
 import { isRecord } from "../lib/isrecord";
 import { files } from "./adobewords";
 import type { FactoryEnd } from "./factoryrun";
+import { ADOBE_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
 
-export interface AutoSettings { factoryId: string; /** Runs of the factory per upload. */ times: number; /** Upload when fewer files are in review. */ below: number; everyH: number; waitH: number }
+/** The stocks it works for, by their id in the app's list of stocks. */
+export type AutoStockId = "adobe-stock" | "shutterstock";
+export const AUTO_STOCKS: readonly AutoStockId[] = ["adobe-stock", "shutterstock"];
+export const autoSiteOf = (stock: AutoStockId): RunSite => (stock === "shutterstock" ? SHUTTER_SITE : ADOBE_SITE);
+
+export interface AutoSettings {
+  /** The only folder its icons and texts come from; "" = whichever is open. */
+  folder: string;
+   factoryId: string; /** Runs of the factory per upload. */ times: number; /** Upload when fewer files are in review. */ below: number; everyH: number; waitH: number;
+}
 /** `uploading` is stored before the first file goes, so a page closed meanwhile never uploads twice. */
 export type AutoStep = "check" | "upload" | "uploading" | "arrive" | "submit";
 export interface AutoNote { at: number; text: string; err: boolean }
@@ -18,17 +28,17 @@ export interface AutoState {
   since: number;
   step: AutoStep;
   nextAt: number;
-  /** Files in tab New before the upload, and files uploaded. */
+  /** Files not submitted yet (Adobe: tab New) before the upload, and files uploaded. */
   before: number; sent: number;
-  /** Looks for the uploaded files so far, and files in New at the last one. */
+  /** Looks for the uploaded files so far, and files not submitted yet at the last one. */
   looks: number; seen: number;
   /** Uploads and submits that failed in a row. */
   fails: number;
   last: AutoNote | null;
 }
-export interface AutoDoc { settings: AutoSettings; state: AutoState }
+export interface AutoDoc { stock: AutoStockId; settings: AutoSettings; state: AutoState }
 export type AutoCounts = { ok: true; inReview: number; inNew: number; blocked: string | null } | { ok: false; code: string; reason: string };
-export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed in New. */ left: number }
+export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const AGAIN_MS = 10 * MIN, GRACE_MS = MIN;
@@ -36,7 +46,7 @@ const MAX_LOOKS = 6, MAX_FAILS = 3;
 export const MAX_BELOW = 10_000, MAX_TIMES = 20;
 const MIN_HOURS = 0.25, MAX_HOURS = 168;
 
-export const DEFAULT_AUTO: AutoSettings = { factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1 };
+export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1 };
 export const AUTO_OFF: AutoState = { since: 0, step: "check", nextAt: 0, before: 0, sent: 0, looks: 0, seen: 0, fails: 0, last: null };
 const STEPS: readonly AutoStep[] = ["check", "upload", "uploading", "arrive", "submit"];
 
@@ -56,6 +66,7 @@ export function parseHours(text: string): number | null {
 function parseSettings(raw: unknown): AutoSettings {
   if (!isRecord(raw)) return DEFAULT_AUTO;
   return {
+    folder: typeof raw.folder === "string" ? raw.folder : "",
     factoryId: typeof raw.factoryId === "string" ? raw.factoryId : "",
     times: whole(raw.times, MAX_TIMES) ? raw.times : DEFAULT_AUTO.times, below: whole(raw.below, MAX_BELOW) ? raw.below : DEFAULT_AUTO.below,
     everyH: hours(raw.everyH) ? raw.everyH : DEFAULT_AUTO.everyH, waitH: hours(raw.waitH) ? raw.waitH : DEFAULT_AUTO.waitH,
@@ -77,21 +88,28 @@ function parseState(raw: unknown): AutoState {
   return { since: n.since, step, nextAt: n.nextAt, before: n.before, sent: n.sent, looks: n.looks, seen: typeof raw.seen === "number" ? raw.seen : 0, fails: n.fails, last: parseNote(raw.last) };
 }
 
-export function parseAuto(stored: string | null): AutoDoc {
+export function parseAuto(stock: AutoStockId, stored: string | null): AutoDoc {
   let raw: unknown;
   try { raw = JSON.parse(stored ?? "null"); } catch { raw = null; }
-  return isRecord(raw) && raw.v === 1 ? { settings: parseSettings(raw.settings), state: parseState(raw.state) } : { settings: DEFAULT_AUTO, state: AUTO_OFF };
+  return isRecord(raw) && raw.v === 1 ? { stock, settings: parseSettings(raw.settings), state: parseState(raw.state) } : { stock, settings: DEFAULT_AUTO, state: AUTO_OFF };
 }
+
+export const isOn = ({ state }: AutoDoc): boolean => state.since > 0;
+
+/** Another folder is open (`open`, "" = none) than the one its icons come from: it waits, nothing is sent from there. */
+export const folderAway = ({ settings }: AutoDoc, open: string): boolean => settings.folder !== "" && settings.folder !== open;
 
 export const turnedOn = (now: number): AutoState => ({ ...AUTO_OFF, since: now, nextAt: now });
 export const turnedOff = (now: number, text: string, err = false): AutoState => ({ ...AUTO_OFF, last: { at: now, text, err } });
 
-/** Other settings while it is on: the running wait starts again with the new time. */
+const sameSettings = (a: AutoSettings, b: AutoSettings): boolean => (Object.keys(DEFAULT_AUTO) as Array<keyof AutoSettings>).every((key) => a[key] === b[key]);
+
+/** Other settings while it is on: the running wait starts again with the new time. The same settings change nothing. */
 export function withSettings(doc: AutoDoc, settings: AutoSettings, now: number): AutoDoc {
   const { state } = doc;
-  if (state.since === 0) return { settings, state };
+  if (!isOn(doc) || sameSettings(doc.settings, settings)) return { ...doc, settings };
   const wait = state.step === "check" ? settings.everyH : state.step === "arrive" ? settings.waitH : null;
-  return { settings, state: wait === null ? state : { ...state, nextAt: now + wait * HOUR } };
+  return { ...doc, settings, state: wait === null ? state : { ...state, nextAt: now + wait * HOUR } };
 }
 
 /** After a reload: a minute before anything overdue is done, and an upload that was cut off is never repeated. */
@@ -116,44 +134,45 @@ function failed({ state, settings }: AutoDoc, step: AutoStep, text: string, now:
   return { ...state, step, nextAt: now + settings.everyH * HOUR, fails, last: { at: now, text, err: true } };
 }
 
-/** Adobe could not be read: look again soon. While files are awaited, this look counts as one that did not find them. */
-function unread(state: AutoState, reason: string, now: number): AutoState {
+/** The stock could not be read: look again soon. While files are awaited, this look counts as one that did not find them. */
+function unread({ stock, state }: AutoDoc, reason: string, now: number): AutoState {
   const looks = state.step === "arrive" ? Math.min(state.looks + 1, MAX_LOOKS - 1) : 0;
-  return { ...state, looks, nextAt: now + AGAIN_MS, last: { at: now, text: `Could not look at Adobe Stock: ${reason}`, err: true } };
+  return { ...state, looks, nextAt: now + AGAIN_MS, last: { at: now, text: `Could not look at ${autoSiteOf(stock).name}: ${reason}`, err: true } };
 }
 
 type Counted = Extract<AutoCounts, { ok: true }>;
 
-function afterReview({ state, settings }: AutoDoc, got: Counted, now: number): AutoState {
+function afterReview({ stock, state, settings }: AutoDoc, got: Counted, now: number): AutoState {
   const later = (text: string, err = false): AutoState => ({ ...state, nextAt: now + settings.everyH * HOUR, last: { at: now, text, err } });
-  const here = `${files(got.inReview)} in review`;
-  if (got.blocked === "payout") return later("Adobe wants your payout information first — nothing added", true);
-  if (got.blocked !== null) return later(`${here}. Adobe takes no more files now (its limit) — nothing added`);
+  const here = `${files(got.inReview)} in review`, { short } = autoSiteOf(stock);
+  if (got.blocked === "payout") return later(`${short} wants your payout information first — nothing added`, true);
+  if (got.blocked !== null) return later(`${here}. ${short} takes no more files now (its limit) — nothing added`);
   if (got.inReview >= settings.below) return { ...later(`${here} — enough, nothing added`), fails: 0 };
   return { ...state, step: "upload", nextAt: now, before: got.inNew, last: { at: now, text: `${here} — fewer than ${settings.below}, uploading`, err: false } };
 }
 
 /**
- * Are the uploaded files in tab New? Adobe needs time to take them in — but a few it
+ * Have the uploaded files arrived? The stock needs time to take them in — but a few it
  * never takes hold nothing back: once no more come between two looks, the rest goes.
  */
 function afterArrival(doc: AutoDoc, got: Counted, now: number): AutoState {
-  const { state } = doc, looks = state.looks + 1;
+  const { state } = doc, looks = state.looks + 1, { tab } = autoSiteOf(doc.stock);
   const missing = state.before + state.sent - got.inNew;
   const none = got.inNew <= state.before, still = looks > 1 && got.inNew <= state.seen;
   if (missing > 0 && looks < MAX_LOOKS && (none || !still)) {
-    const text = `${files(got.inNew)} in tab New, ${missing} still missing — looks again in 10 minutes`;
+    const text = `${files(got.inNew)} in ${tab}, ${missing} still missing — looks again in 10 minutes`;
     return { ...state, looks, seen: got.inNew, nextAt: now + AGAIN_MS, last: { at: now, text, err: false } };
   }
-  if (missing > 0 && none) return failed(doc, "check", `None of the ${files(state.sent)} uploaded is in tab New: not arrived, or already submitted by hand`, now);
-  const text = `${files(got.inNew)} in tab New${missing > 0 ? ` — ${missing} of the ${state.sent} uploaded files did not arrive (Adobe’s page of failed uploads says why)` : ""} — submitting`;
+  if (missing > 0 && none) return failed(doc, "check", `None of the ${files(state.sent)} uploaded is in ${tab}: not arrived, or already submitted by hand`, now);
+  const why = doc.stock === "adobe-stock" ? " (Adobe’s page of failed uploads says why)" : "";
+  const text = `${files(got.inNew)} in ${tab}${missing > 0 ? ` — ${missing} of the ${state.sent} uploaded files did not arrive${why}` : ""} — submitting`;
   return { ...state, step: "submit", nextAt: now, last: { at: now, text, err: missing > 0 } };
 }
 
 export function afterCounts(doc: AutoDoc, got: AutoCounts, now: number): AutoState {
   if (!got.ok && got.code === "cancelled") return turnedOff(now, CANCELLED);
-  if (!got.ok && NOBODY.has(got.code)) return failed(doc, doc.state.step, `Adobe waited for you: ${got.reason}`, now);
-  if (!got.ok) return unread(doc.state, got.reason, now);
+  if (!got.ok && NOBODY.has(got.code)) return failed(doc, doc.state.step, `${autoSiteOf(doc.stock).short} waited for you: ${got.reason}`, now);
+  if (!got.ok) return unread(doc, got.reason, now);
   return doc.state.step === "arrive" ? afterArrival(doc, got, now) : afterReview(doc, got, now);
 }
 
@@ -165,13 +184,13 @@ export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoSta
 }
 
 export function afterSubmit(doc: AutoDoc, end: AutoSubmitEnd, now: number): AutoState {
-  const { state, settings } = doc;
+  const { state, settings } = doc, { short, tab } = autoSiteOf(doc.stock);
   if (end.code === "cancelled") return turnedOff(now, `${CANCELLED}. ${files(end.submitted)} had been sent to review`);
-  const stayed = end.left > 0 ? ` · ${end.left} stayed in tab New` : "";
+  const stayed = end.left > 0 ? ` · ${end.left} stayed in ${tab}` : "";
   const later = { ...state, nextAt: now + settings.everyH * HOUR };
-  if (!end.ok && end.code === "limit") return { ...later, last: { at: now, text: `Adobe’s limit is reached: ${files(end.submitted)} sent to review${stayed} — tries again later`, err: false } };
-  if (!end.ok) return failed({ settings, state: end.submitted > 0 ? { ...state, fails: 0 } : state }, "submit", `Not everything was submitted (${files(end.submitted)} sent): ${end.reason}`, now);
-  if (end.submitted === 0 && end.left > 0) return failed(doc, "check", `No file in tab New could be submitted${stayed}`, now);
-  const text = end.submitted === 0 ? "Tab New was empty — nothing to submit" : `${files(end.submitted)} sent to review${stayed}`;
+  if (!end.ok && end.code === "limit") return { ...later, last: { at: now, text: `${short}’s limit is reached: ${files(end.submitted)} sent to review${stayed} — tries again later`, err: false } };
+  if (!end.ok) return failed({ ...doc, state: end.submitted > 0 ? { ...state, fails: 0 } : state }, "submit", `Not everything was submitted (${files(end.submitted)} sent): ${end.reason}`, now);
+  if (end.submitted === 0 && end.left > 0) return failed(doc, "check", `No file in ${tab} could be submitted${stayed}`, now);
+  const text = end.submitted === 0 ? `${upper(tab)} was empty — nothing to submit` : `${files(end.submitted)} sent to review${stayed}`;
   return { ...later, step: "check", fails: 0, last: { at: now, text, err: end.left > 0 } };
 }

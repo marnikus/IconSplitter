@@ -6372,3 +6372,4 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-12-23 — Shutterstock submit: select all, one category, Submit; no open folder needed; on stand-ins only; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Shutterstock submit by vision: the page no longer zooms and grows without end (user's run); filmed in a visible window, on stand-ins; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-24 — Shutterstock submit by vision: ready files (green label) are found and ticked, the window stays a normal page; checked on the user's screenshots and filmed on stand-ins; gate, tsc, eslint and tests recorded in the commit.
+- 2026-12-24 — Auto upload also for Shutterstock: a checkbox per stock on top of the window, own settings and clock each, one step at a time, Shutterstock tied to its folder; on stand-ins only; gate, tsc, eslint and tests recorded in the commit.

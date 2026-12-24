@@ -85,8 +85,8 @@ export function declinedFinishedSpec(input: { ok: boolean; checked: number; foun
 }
 
 /** ⏱ Auto upload: what its last step found or did, as its line says it. */
-export function autoUploadSpec(input: { err: boolean; text: string }): StockUploadLogSpec {
-  return { level: input.err ? "warn" : "info", feature: STOCKUPLOAD_FEATURE, action: "auto-upload", detail: `Auto upload: ${input.text}` };
+export function autoUploadSpec(input: { stock: string; err: boolean; text: string }): StockUploadLogSpec {
+  return { level: input.err ? "warn" : "info", feature: STOCKUPLOAD_FEATURE, action: "auto-upload", detail: `Auto upload · ${input.stock}: ${input.text}` };
 }
 
 /** One file Getty (or the FTPS/SFTP site) took. */

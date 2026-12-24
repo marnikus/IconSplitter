@@ -240,7 +240,7 @@ it("asks for the full name of a cut card only when its texts may be in the open 
   const clicks: string[] = [];
   const one = () => picked.length === 1;
   const reading = (): ShutterReading => ({
-    origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "",
+    origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, pending: 0, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "",
     cards: Object.keys(names).map((id) => ({ id, name: CUT, unsure: true, picked: picked.includes(id), attention: !done.has(id) })),
     form: picked.length === 0 ? null : {
       title: one() ? names[picked[0]] : "Multipleitemsselected", description: "A title of five words", category: "Objects", imageType: "illustration", commercial: true,

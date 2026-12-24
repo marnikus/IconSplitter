@@ -3,7 +3,7 @@
 [Upload owner](stock-upload.md) · [files over FTPS](stock-upload-shutterstock.md) · twin: [Adobe submit](stock-upload-adobe-web.md) · handles: [selectors](../selectors/stock-upload-shutterstock-web.md) · [helper](bridge-helper.md) · [router](../README.md)
 
 User: "let try the factory upload first, then will create a submission part and then
-automation." This page is the submission part; automation is not built. It works the page in
+automation." This page is the submission part; [Auto upload](stock-upload-auto.md) starts it by itself. It works the page in
 one of two ways, chosen in the window and kept: by the page's code, or by [vision](#vision).
 
 User, 2026-12-23, once the uploads worked: "now only is need open my profile and then on page …
@@ -46,8 +46,8 @@ Then from the first page again, until nothing in the tab can go.
 - **It stops** when the page is not as expected: three files in a row that could not be
   filled in before any could, a category the page does not offer (it names those it does),
   another page language, a dead Submit.
-- **What comes after Submit is not known.** Its words and buttons are kept in the result
-  (`asked`) and shown in the end window, so a later version can answer it.
+- **After Submit nothing was asked** in the first real run. What may be asked is kept in the
+  result (`asked`) and shown in the end window.
 - **Honest count**: sent means gone after a fresh load. A file that came back is not sent
   twice in one run. Nothing is deleted.
 
@@ -93,19 +93,16 @@ recognition process of opened web page." The rounds, checks and stops above are 
   to the front), `runroutes`, `stockwindow` and `tabs` (each stock its own tab), `session`,
   `waits`, `tally`, `pagesteps`.
 - App: `shutterstock.ts` (texts and categories), `StockShutterDialog.tsx`,
-  `shuttersettings.ts` (category and way, kept). Bar, warning, end window and the kept run are
-  Adobe's (`adoberun.ts`); the words of each stock are in `runsites.ts`. One robot at a time
-  in the app, so [Auto upload](stock-upload-auto.md) waits for this run too.
+  `StockShutterAnswers.tsx` and `shuttersettings.ts` (category and way, kept). Bar, warning, end window and the kept run are
+  Adobe's (`adoberun.ts`); the words of each stock are in `runsites.ts`. One robot at a time in the app.
 - `POST /shutter-web/start` `{category, files: [{name, description, keywords}],
-  stopBeforeSubmit, vision}`; `progress`, `cancel`, `show`, `close` as `/adobe-web/`.
+  stopBeforeSubmit, vision}`; `counts` `{vision}` (numbers of the tabs, `counts.mjs`); `progress`, `cancel`, `show`, `close` as `/adobe-web/`.
   `SHUTTER_WEB_BROWSER`, `_CDP`, `_PROFILE`, `_HEADLESS=1`; `_ORIGIN` loopback only (tests).
 
 ## Known limits
 
-- **Nothing was ever submitted on Shutterstock itself.** Two vision runs saw the real tab;
-  the second found all 4 files but not its own ticks (the green label was unknown). Built from one page the user pasted (two files,
-  2026-12-23). Guessed until the first test run: that Save on several files keeps a category
-  for all, how the keyword field splits a list, and all that follows Submit.
+- **Live: one real submit, 4 of 4 files** (user, 2026-12-24). Built from one page the user pasted
+  (2026-12-23). Still guessed: how the keyword field splits a list, and a question after Submit.
 - Vision is measured on three screenshots of the user (a list, two forms) and run on a page
   that looks like them. Guessed: the look of the form for several files (its
   words are from the pasted page), of an open list and of a pop-up; what Shift and Ctrl do.
@@ -117,7 +114,7 @@ recognition process of opened web page." The rounds, checks and stops above are 
 ## Tests
 
 `shutterweb_steps` (each press, on the pasted page), `_flow` (every step and stop, on a
-stand-in), `_run` (one run, request, profile), `_e2e` (real helper and headless browser);
+stand-in), `_run` (one run, request, profile), `_counts`, `_e2e` (real helper and headless browser);
 vision: `shutterweb_seen` (recognition), `_sight` (clicks and refusals), `_sight_e2e` (Chrome and
 Windows' recognizer on `lookalike.mjs`), `webdriver_sight` (tiles, pixels, mouse, reader);
 try such a change in a **visible** window too: a hidden one never flickers;

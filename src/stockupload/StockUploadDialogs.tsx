@@ -28,12 +28,13 @@ function gettyTargetIds(plan: StockUploadPlan): ReadonlySet<string> {
 }
 
 /** The tab's windows that need nothing but the tab itself. */
-function OwnWindow({ g, kind }: { g: StockUploadApi; kind: string | undefined }) {
+function OwnWindow({ g }: { g: StockUploadApi }) {
+  const { dialog } = g.model, kind = dialog?.kind;
   if (kind === "uploadHistory") return <StockUploadHistoryDialog g={g} />;
   if (kind === "rejectedUploads") return <StockRejectedUploadsDialog g={g} />;
   if (kind === "adobe") return <StockAdobeDialog g={g} />;
   if (kind === "shutterstock") return <StockShutterDialog g={g} />;
-  if (kind === "auto") return <StockAutoDialog g={g} />;
+  if (dialog?.kind === "auto") return <StockAutoDialog g={g} stock={dialog.stock} />;
   if (kind === "declined") return <StockDeclinedDialog g={g} />;
   return kind === "factory" ? <StockFactoryDialog g={g} /> : null;
 }
@@ -46,7 +47,7 @@ export default function StockUploadDialogs({ g }: { g: StockUploadApi }) {
       <StockRemovalProgress />
       <StockAdobeProgress g={g} />
       <UploadRenameProgress source="stockUpload" />
-      <OwnWindow g={g} kind={d?.kind} />
+      <OwnWindow g={g} />
       {d?.kind === "rowBadges" && (
         <UploadRowBadgeSettings
           state={g.rowBadges}

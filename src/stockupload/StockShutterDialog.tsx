@@ -5,38 +5,32 @@
 // keywords help a file that has none on Shutterstock.
 
 import { useMemo, useState } from "react";
-import { SHUTTER_CATEGORIES, shutterFilesOf } from "../lib/stockupload/shutterstock";
+import { shutterFilesOf } from "../lib/stockupload/shutterstock";
 import { useProcessSlot } from "../ui/useProcessSlot";
 import { adobeSlot, beginShutterRun } from "./adoberun";
-import { loadShutterSettings, saveShutterSettings, type ShutterSettings } from "./shuttersettings";
+import { shutterCombines } from "./shuttersettings";
+import { ShutterAnswers, useShutterAnswers } from "./StockShutterAnswers";
 import type { StockUploadApi } from "./useStockUpload";
-
-/** The stock's own "title + description" choice, as for an upload to it. */
-function combines(g: StockUploadApi): boolean {
-  const id = g.presetState.presets.find((p) => p.template === "shutterstock")?.id ?? "";
-  return g.presetState.targetOptions?.[id]?.combineTitleDescription ?? g.model.prefs.combineTitleDescription;
-}
 
 function useShutterWindow(g: StockUploadApi) {
   const run = useProcessSlot(adobeSlot);
-  const [settings, setSettings] = useState(loadShutterSettings);
+  const answers = useShutterAnswers();
   const [trial, setTrial] = useState(false);
   const [asking, setAsking] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
-  const combine = combines(g);
+  const combine = shutterCombines(g);
   const files = useMemo(() => shutterFilesOf(g.items, combine), [g.items, combine]);
   const why = run !== null && run.end === null ? "A run is working — see the bar at the top."
     : g.model.uploading ? "An upload is still sending files — start when it has ended." : null;
   const start = async () => {
     if (why !== null || asking) return;
     setAsking(true);
-    const refused = await beginShutterRun(g.model.prefs.bridgeUrl, { ...settings, files, stopBeforeSubmit: trial });
+    const refused = await beginShutterRun(g.model.prefs.bridgeUrl, { ...answers.settings, files, stopBeforeSubmit: trial });
     setProblem(refused);
     setAsking(false);
     if (refused === null) g.closeDialog(); // the bar under this window tells what to do next: sign in
   };
-  const choose = (patch: Partial<ShutterSettings>) => { const next = { ...settings, ...patch }; setSettings(next); saveShutterSettings(next); };
-  return { ...settings, choose, trial, setTrial, asking, problem, files, why, start };
+  return { answers, trial, setTrial, asking, problem, files, why, start };
 }
 type ShutterWindow = ReturnType<typeof useShutterWindow>;
 
@@ -61,33 +55,10 @@ function Steps() {
   );
 }
 
-/** Two ways to do the same steps (user, 2026-12-23: "add this as second option … vision submission"). */
-function How({ w }: { w: ShutterWindow }) {
-  const way = (vision: boolean, id: string, name: string, text: string) => (
-    <label className="stock-adobe-choice">
-      <input type="radio" name="stock-shutter-how" data-testid={`stock-shutter-how-${id}`} checked={w.vision === vision} onChange={() => w.choose({ vision })} />
-      <span><b>{name}</b> {text}</span>
-    </label>
-  );
-  return (
-    <fieldset className="stock-shutter-how" data-testid="stock-shutter-how">
-      <legend className="svg-label">How the robot works the page</legend>
-      {way(false, "code", "Page code:", "finds the fields and buttons in the page’s code. Fast.")}
-      {way(true, "vision", "Vision:", "looks at the page like you do: recognizes the texts and clicks with its own mouse; yours stays free. The recognition is done by Windows on this computer. Slower. Other windows may cover it.")}
-    </fieldset>
-  );
-}
-
 function Answers({ w }: { w: ShutterWindow }) {
   return (
     <>
-      <label className="svg-field stock-adobe-category">
-        <span className="svg-label">Category for files without one</span>
-        <select className="svg-input" data-testid="stock-shutter-category" value={w.category} onChange={(e) => w.choose({ category: e.target.value })}>
-          {SHUTTER_CATEGORIES.map((name) => <option key={name} value={name}>{name}</option>)}
-        </select>
-      </label>
-      <How w={w} />
+      <ShutterAnswers {...w.answers} />
       <label className="stock-adobe-choice">
         <input type="checkbox" data-testid="stock-shutter-trial" checked={w.trial} onChange={(e) => w.setTrial(e.target.checked)} />
         <span><b>Test run:</b> do not press Submit. The category of the first page’s files is really set and saved on Shutterstock, then a window here tells whether every step worked. Nothing is sent.</span>

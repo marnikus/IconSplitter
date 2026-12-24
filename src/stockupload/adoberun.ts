@@ -1,11 +1,11 @@
 // adoberun.ts — a run on a stock's website as the app sees it (2026-12-22: Adobe Stock;
-// since 2026-12-23 also the check of tab "Not accepted", the look of ⏱ Auto upload, and
+// since 2026-12-23 also the check of tab "Not accepted", the looks of ⏱ Auto upload, and
 // ✔ Shutterstock submit; one at a time): it is started
 // in the local helper, which goes on by itself; this side only asks how far it is.
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import {
-  cancelAdobeRun, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
+  cancelAdobeRun, isCount, isShutterJob, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
 } from "../lib/stockupload/adobewebclient";
 import type { DeclinedMatch } from "../lib/stockupload/declined";
 import type { ShutterWant } from "../lib/stockupload/shutterstock";
@@ -48,8 +48,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 /** The run whose bar is still open. `ended` is kept, so a reload never takes a finished run for a lost one. */
 interface StoredRun { runId: string; ended: boolean; auto: boolean; job: AdobeJob }
 
-/** Kept to know whom to ask after a reload; which of its jobs an Adobe run is, the helper tells. */
-const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" ? raw : "submit");
+/** Kept to know which stock's run to ask for after a reload; which of its jobs it is, the helper tells. */
+const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" || raw === "shutter-counts" ? raw : "submit");
 
 function storedRun(): StoredRun | null {
   try {
@@ -73,7 +73,7 @@ const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefi
 function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
   const job = shownJob();
   if (job !== "declined") {
-    const spec = job === "shutterstock" ? shutterFinishedSpec : adobeFinishedSpec;
+    const spec = isShutterJob(job) ? shutterFinishedSpec : adobeFinishedSpec;
     return spec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end, siteOf(job)) });
   }
   return declinedFinishedSpec({ ok: end.ok, checked: end.check?.checked ?? 0, found: matched?.found ?? 0, detail: declinedDetail({ end, matched }) });
@@ -84,7 +84,7 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   const matched = matchedOf(end), run = adobeSlot.value;
   if (run === null) return;
   publish({ end, matched, open: !run.auto, ...(live ? { live } : {}) });
-  if (run.job === "counts") { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
+  if (isCount(run.job)) { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
   storeRun({ runId: run.runId, ended: true, auto: run.auto, job: run.job });
   log(finishedSpec(end, matched));
 }
@@ -177,9 +177,17 @@ async function quietly(bridgeUrl: string, job: AdobeJob, ask: () => Promise<Adob
 
 export const countAdobeTabs = (bridgeUrl: string): Promise<AdobeEnd> => quietly(bridgeUrl, "counts", () => startAdobeCounts(bridgeUrl));
 
+export const countShutterTabs = (bridgeUrl: string, vision: boolean): Promise<AdobeEnd> =>
+  quietly(bridgeUrl, "shutter-counts", () => startShutterCounts(bridgeUrl, vision));
+
 export function submitAdobeQuietly(bridgeUrl: string, want: AdobeWant): Promise<AdobeEnd> {
   log(adobeStartedSpec({ trial: false }));
   return quietly(bridgeUrl, "submit", () => startAdobeRun(bridgeUrl, want));
+}
+
+export function submitShutterQuietly(bridgeUrl: string, want: ShutterWant): Promise<AdobeEnd> {
+  log(shutterStartedSpec({ trial: false, vision: want.vision }));
+  return quietly(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want));
 }
 
 /** A run that had ended before, as it is shown again. */
@@ -191,7 +199,7 @@ async function showEnded(bridgeUrl: string, { runId, job }: StoredRun): Promise<
   const got = await lookAtAdobeRun(bridgeUrl, runId, job);
   if (adobeSlot.value !== null || storedRun()?.runId !== runId) return; // another run is shown by now
   const run = got.ok ? got.run : null;
-  if (run === null || run.end === null || run.job === "counts") { removeKey(ADOBE_RUN_KEY); return; }
+  if (run === null || run.end === null || isCount(run.job)) { removeKey(ADOBE_RUN_KEY); return; }
   publishProcess(adobeSlot, endedProcess(run, run.end));
 }
 

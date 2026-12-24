@@ -18,7 +18,7 @@ import { serveFakeShutter } from "./fixtures/shutterweb/fakehttp";
 const ready = canRead() && findBrowser(process.env, SHUTTER_NAMING).found;
 
 /** One run on the page that only looks like Shutterstock's; the folder of its own Chrome goes away with it. */
-async function lookAndClick(site: ShutterState, want: Partial<ShutterWant>) {
+async function lookAndClick(site: ShutterState, want: Partial<ShutterWant>, count = false) {
   const { origin, server } = await serveFakeShutter(site, true);
   const profile = mkdtempSync(path.join(tmpdir(), "shutter-sight-"));
   const env = { ...process.env, SHUTTER_WEB_ORIGIN: origin, SHUTTER_WEB_PROFILE: profile, SHUTTER_WEB_HEADLESS: "1" };
@@ -26,7 +26,11 @@ async function lookAndClick(site: ShutterState, want: Partial<ShutterWant>) {
   try {
     const run = runs.start({ category: "Signs/Symbols", files: [], vision: true, ...want });
     if (!run.ok) throw new Error(run.reason);
-    return await run.finished;
+    const done = await run.finished;
+    if (!count) return done;
+    const look = runs.start({ job: "shutter-counts", vision: true }); // as Auto upload does an hour later
+    if (!look.ok) throw new Error(look.reason);
+    return { ...done, counts: await look.finished };
   } finally {
     runs.close();
     server.close();
@@ -38,8 +42,9 @@ async function lookAndClick(site: ShutterState, want: Partial<ShutterWant>) {
 describe.skipIf(!ready)("submitting by looking and clicking alone", () => {
   it("selects all, sets the category once, submits, and lets the person answer; no folder is open", async () => {
     const keywords = ["icon", "vector", "line", "web", "sign", "symbol", "design"];
-    const site = createShutterState(fakeUploads(6, (n) => ({ description: `Five words of file number ${n}`, keywords })), { ask: "Do you own these files?", personMs: 4000 });
-    expect(await lookAndClick(site, {})).toMatchObject({ ok: true, submitted: 6, filled: 6, submits: 1, inNew: 0, stuck: [], asked: [{ text: expect.stringMatching(/Do you own these files/) }] });
+    const site = createShutterState(fakeUploads(6, (n) => ({ description: `Five words of file number ${n}`, keywords })), { ask: "Do you own these files?", personMs: 9000, pending: 58 });
+    expect(await lookAndClick(site, {}, true)).toMatchObject({
+      counts: { ok: true, inReview: 64, inNew: 0 }, ok: true, submitted: 6, filled: 6, submits: 1, inNew: 0, stuck: [], asked: [{ text: expect.stringMatching(/Do you own these files/) }] });
     expect(site.submits.map((sent) => sent.map((f) => f.category))).toEqual([Array(6).fill("Signs/Symbols")]);
     expect(site.saves).toBe(6); // one save each: “Delete” would have been another
   }, 110_000);

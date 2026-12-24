@@ -95,6 +95,13 @@ describe.skipIf(!findBrowser(process.env, SHUTTER_NAMING).found)("the Shuttersto
     expect(result).toMatchObject({ ok: true, submitted: 1, asked: [{ text: "Do you own these files?" }] });
   }, 30_000);
 
+  it("only counts for Auto upload: files in review and files waiting, nothing pressed", async () => {
+    reset(fakeUploads(3), { pending: 212 });
+    const { body } = await post("counts", { vision: false });
+    expect(await until(body.runId, (view) => view.state === "ended")).toMatchObject({ job: "shutter-counts", result: { ok: true, inReview: 212, inNew: 3, blocked: null } });
+    expect(site.submits).toEqual([]);
+  }, 30_000);
+
   it("waits for the sign-in, refuses a second run meanwhile, and stops on Cancel", async () => {
     reset(fakeUploads(1), { signedOutLoads: 99 });
     const want = { category: "Objects", files: textsFor(site.files) };

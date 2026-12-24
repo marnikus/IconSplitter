@@ -84,7 +84,7 @@ export function readPage(kit) {
     signedIn: kit.byT("tab-not_submitted") !== null, home: kit.byT("UserIcon") !== null,
     onTab: kit.byT("asset-grid-not_submitted") !== null && kit.byT("tab-not_submitted")?.getAttribute("aria-selected") === "true",
     lang: kit.byT("select_language")?.value ?? null,
-    images: kit.countIn(kit.byT("media-type-photo-button")),
+    images: kit.countIn(kit.byT("media-type-photo-button")), pending: kit.countIn(kit.byT("tab-pending")),
     page: { n: Number(kit.textOf(kit.q(":scope > div", pages ?? document.createElement("i")))) || 1, of: Number(/\d+/.exec(kit.textOf(kit.byT("pagination-countTotal")))?.[0] ?? 1) },
     cards: kit.cards().map((card) => ({
       id: kit.idOf(card), name: kit.nameOf(card), picked: card.getAttribute("aria-checked") === "true", attention: /needs attention/i.test(kit.textOf(card)),

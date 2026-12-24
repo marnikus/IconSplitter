@@ -30,9 +30,9 @@ export function painted(rects: Rect[], texts: Text[], [width, height] = [2530, 1
 }
 
 /** The frame of the page: menu, tabs, counts, pages, and the two things that are never pressed. */
-export const FRAME = (images: number, of = 1): Text[] => [
+export const FRAME = (images: number, of = 1, pending = "O"): Text[] => [
   [13, 104, 29, 8, "Home"], [6, 220, 42, 9, "Portfolio"], [8, 279, 39, 10, "Insights"], [2317, 96, 153, 15, "Select Ready to Submit"], [2487, 96, 41, 12, "Delete"],
-  [96, 149, 106, 14, `Not submitted (${images})`], [235, 149, 66, 14, "Pending (O)"], [110, 206, 62, 14, `Images (${images})`], [219, 206, 58, 13, "Videos (O)"], [1677, 206, 20, 10, `of ${of}`],
+  [96, 149, 106, 14, `Not submitted (${images})`], [235, 149, 66, 14, `Pending (${pending})`], [110, 206, 62, 14, `Images (${images})`], [219, 206, 58, 13, "Videos (O)"], [1677, 206, 20, 10, `of ${of}`],
 ];
 
 /** One file of the list, as on the screenshots: its texts begin at `x`, its name stands at `y`. */

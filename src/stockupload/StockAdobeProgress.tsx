@@ -1,5 +1,5 @@
 // StockAdobeProgress.tsx — the bar of a run on a stock's website (Adobe: submit, or the
-// check of tab Not accepted; Shutterstock: submit): what it does now, Cancel, and at the end the result, whose
+// check of tab Not accepted; Shutterstock: submit; both: the look of ⏱ Auto upload): what it does now, Cancel, and at the end the result, whose
 // window (StockAdobeResult, StockDeclinedResult) opens by itself.
 // It stays while other tabs are open. After a page reload it finds the run again
 // once the Upload tab is opened (the tab mounts on its first visit).
@@ -20,7 +20,7 @@ import StockAdobeResult from "./StockAdobeResult";
 import { siteOf } from "./runsites";
 import type { StockUploadApi } from "./useStockUpload";
 
-const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf };
+const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf };
 
 /** The window at the end of a run, while it is open. */
 function ResultWindow({ p }: { p: AdobeProcess }) {

@@ -234,12 +234,12 @@ export function seePage(pic) {
   const tab = pieces.find((p) => like(p.text, "not submitted", 3)), images = pieces.find((p) => p.x < pic.width / 2 && p.text.split(" ").some((word) => like(word, "images", 1)));
   const menu = pieces.filter((p) => p.x < 90 && /^(?:home|ea\w{1,3}ings|portf\w+|insights)$/i.test(p.text)).length;
   const dialog = dialogOf(pic, pieces);
-  if (tab === undefined) return { onTab: false, top: 0, menu: menu >= 2, cut: null, pieces, dialog, images: null, of: 1, next: null, cards: [], form: null };
+  if (tab === undefined) return { onTab: false, top: 0, menu: menu >= 2, cut: null, pieces, dialog, images: null, pending: null, of: 1, next: null, cards: [], form: null };
   const top = tab.y + tab.h + 8, cut = panelEdge(pic, Math.round(tab.y + 40));
-  const form = formOf(pic, pieces, top);
+  const form = formOf(pic, pieces, top), review = pieces.find((p) => Math.abs(p.y - tab.y) < 12 && like(p.text, "pending", 1));
   const of = pieces.find((p) => /^[o0]f\s*\S+$/i.test(p.text) && p.y > top);
   return {
-    onTab: true, top, menu: true, cut, pieces, dialog, images: imagesOf(pieces, tab, images), of: digits(of?.text.slice(2) ?? "") ?? 1,
+    onTab: true, top, menu: true, cut, pieces, dialog, images: imagesOf(pieces, tab, images), pending: bracket(review), of: digits(of?.text.slice(2) ?? "") ?? 1,
     next: of === undefined ? null : { x: Math.round(of.x - 27), y: Math.round(of.y + of.h / 2) },
     cards: cardsOf(pic, pieces, top + 90, cut ?? (form === null ? pic.width : form.left - 20)), form,
   };

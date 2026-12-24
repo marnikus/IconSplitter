@@ -7,7 +7,7 @@ export interface ShutterForm {
   canSubmit: boolean; count: number | null; errors: string;
 }
 export interface ShutterReading {
-  origin: string; path: string; onSite: boolean; signedIn: boolean; home: boolean; signIn: false; onTab: boolean; lang: string | null; images: number | null;
+  origin: string; path: string; onSite: boolean; signedIn: boolean; home: boolean; signIn: false; onTab: boolean; lang: string | null; images: number | null; /** Files in review: the number of tab Pending. */ pending: number | null;
   page: { n: number; of: number }; cards: ShutterCard[]; form: ShutterForm | null; dialog: AskedDialog | null; notice: string;
 }
 type Press<A extends unknown[] = []> = (...args: A) => Promise<unknown>;
@@ -16,7 +16,7 @@ export interface ShutterPage {
   nextPage: Press; toggle: Press<[string]>; setDescription: Press<[string, string]>; typeKeywords: Press<[string, string]>; enterKeywords: Press;
   openChoices: Press<["category1" | "imageType"]>; pick: Press<[string]>; closeChoices: Press; commercial: Press; save: Press; submit: Press<[string[]]>;
   /** Only a page that is looked at: one click for "this file alone", its ways to tick, why files are missing. */
-  only?: Press<[string]>; all?: Press; tries?: number; why?(): string | null; rest?(): Promise<void>;
+  only?: Press<[string]>; all?: Press; tries?: number; why?(): string | null; /** Reads the next picture in another size. */ again?(): void; rest?(): Promise<void>;
   bySight?(names: string[]): ShutterPage;
 }
 export type StepRunner = (step: (kit: any, arg?: any) => unknown, arg?: unknown) => Promise<any>;

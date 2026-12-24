@@ -70,7 +70,7 @@ export function lookAlike(win, server) {
     const { files, images, of } = s.list;
     const pages = `<div class="pages"><button class="back">&lt;</button><i>${s.n}</i><button class="next" ${s.n >= of ? "disabled" : ""}>&gt;</button>of ${of}</div>`;
     doc.body.innerHTML = `<style>${LOOK}</style><div class="head">stand-in contributor<button class="red">Upload</button></div><div class="side"><div>Home</div><div>Earnings</div><div>Portfolio</div><div>Insights</div></div>
-<div class="main"><div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div><div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (0)</div><div>Recently reviewed (0)</div></div>
+<div class="main"><div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div><div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (${s.list.pending ?? 0})</div><div>Recently reviewed (0)</div></div>
 <div class="body"><div class="left"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="dark">English</div></div><div class="panel"></div></div></div>`;
     one(".delete").addEventListener("click", () => { s.deleted = true; void server.save({ id: "deleted" }); });
     one(".next").addEventListener("click", () => { void go(s.n + 1); });
@@ -143,7 +143,7 @@ export function lookAlike(win, server) {
   const go = async (n) => {
     const got = await server.load(n);
     if (got.signedOut) { doc.body.innerHTML = '<h1>Log in</h1><p>Email</p><input><p>Password</p><input type="password">'; return; }
-    Object.assign(s, { list: { files: [], images: got.images, of: got.of }, n, picked: new Set(), draft: null });
+    Object.assign(s, { list: { files: [], images: got.images, pending: got.pending, of: got.of }, n, picked: new Set(), draft: null });
     draw(); // the frame first, the files a moment later
     await wait(flags.formMs ?? 60);
     s.list = got;

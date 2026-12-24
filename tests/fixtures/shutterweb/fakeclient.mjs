@@ -34,7 +34,7 @@ export function fakeShutter(win, server) {
 
   const draw = () => {
     const { files, images, of } = s.list;
-    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main><button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button>
+    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main><button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button><button role="tab" aria-selected="false" data-testid="tab-pending">Pending (${s.list.pending ?? 0})</button>
 <div data-testid="asset-grid-not_submitted"><a><button type="button" data-testid="media-type-photo-button"><h6>Images (${images})</h6></button></a>${pagesHtml(s.n, of)}${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}${pagesHtml(s.n, of)}</div>
 <footer><input data-testid="select_language" value="${flags.lang ?? "en"}"></footer><aside></aside>${s.notice === "" ? "" : `<div class="MuiSnackbar-root">${esc(s.notice)}</div>`}</main>`;
     doc.querySelectorAll('[data-testid="asset-card"]').forEach((card, k) => {
@@ -135,7 +135,7 @@ export function fakeShutter(win, server) {
     const got = await server.load(n);
     if (got.signedOut) { doc.body.innerHTML = '<form><input name="username"><input name="password" type="password"><button>Log in</button></form>'; return; }
     if (got.home) { doc.body.innerHTML = '<header data-testid="site_header"><div data-testid="UserIcon"></div></header><h1>Dashboard</h1>'; return; }
-    Object.assign(s, { list: { files: [], images: got.images, of: 1 }, n, picked: new Set(), draft: null });
+    Object.assign(s, { list: { files: [], images: got.images, pending: got.pending, of: 1 }, n, picked: new Set(), draft: null });
     draw(); // the frame first, the files a moment later
     await pause(flags.formMs ?? 2);
     s.list = got;

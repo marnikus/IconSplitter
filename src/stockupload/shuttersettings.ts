@@ -4,6 +4,7 @@
 import { isRecord } from "../lib/isrecord";
 import { SHUTTER_CATEGORIES, SHUTTER_DEFAULT } from "../lib/stockupload/shutterstock";
 import { readKey, writeKey } from "../state/safestorage";
+import type { StockUploadApi } from "./useStockUpload";
 
 export const SHUTTER_SETTINGS_KEY = "iconSplitter.stockUpload.shutterSubmit.v1";
 
@@ -19,4 +20,10 @@ export function loadShutterSettings(): ShutterSettings {
 
 export function saveShutterSettings({ category, vision }: ShutterSettings): void {
   writeKey(SHUTTER_SETTINGS_KEY, JSON.stringify({ v: 1, category, vision }));
+}
+
+/** The stock's own "title + description" choice, as for an upload to it. */
+export function shutterCombines(g: StockUploadApi): boolean {
+  const id = g.presetState.presets.find((p) => p.template === "shutterstock")?.id ?? "";
+  return g.presetState.targetOptions?.[id]?.combineTitleDescription ?? g.model.prefs.combineTitleDescription;
 }

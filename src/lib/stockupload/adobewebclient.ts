@@ -1,6 +1,6 @@
 // adobewebclient.ts — the loopback helper's /adobe-web and /shutter-web routes (2026-12-22):
-// start a run on a stock's website (Adobe: submit tab New, read why files were declined, or
-// count the files in review; Shutterstock: submit), look at it, cancel it. Only the answers
+// start a run on a stock's website (Adobe: submit tab New, or read why files were declined;
+// Shutterstock: submit; both: count the files in review), look at it, cancel it. Only the answers
 // of the window travel, for Shutterstock with the icons' titles and keywords; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
@@ -39,9 +39,13 @@ export interface AdobeEnd {
   /** Only the look at In review and New has it. */
   counts?: AdobeCounts;
 }
-/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; or submitting on Shutterstock. */
-export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock";
-/** Files in the two tabs, null = not read; `blocked` = why this account may not submit now. */
+/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted. */
+export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts";
+const JOBS: readonly AdobeJob[] = ["submit", "declined", "counts", "shutterstock", "shutter-counts"];
+export const isShutterJob = (job: AdobeJob): boolean => job === "shutterstock" || job === "shutter-counts";
+/** The short look of ⏱ Auto upload. */
+export const isCount = (job: AdobeJob): boolean => job === "counts" || job === "shutter-counts";
+/** Files in review and files not submitted yet, null = not read; `blocked` = why this account may not submit now. */
 export interface AdobeCounts { inReview: number | null; inNew: number | null; blocked: string | null }
 /** Tab Not accepted: files looked at, Adobe's own total, files without an answer. */
 export interface DeclinedCheck { checked: number; total: number | null; unread: number; files: DeclinedFile[] }
@@ -98,13 +102,13 @@ function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
-    ...(job === "declined" ? { check: checkOf(raw) } : {}), ...(job === "counts" ? { counts: countsOf(raw) } : {}),
+    ...(job === "declined" ? { check: checkOf(raw) } : {}), ...(isCount(job) ? { counts: countsOf(raw) } : {}),
     ...(job === "shutterstock" ? shutterOf(raw) : {}),
   };
 }
 
 /** Each stock's run has its own routes in the helper. */
-const baseOf = (job: AdobeJob): string => (job === "shutterstock" ? "shutter-web" : "adobe-web");
+const baseOf = (job: AdobeJob): string => (isShutterJob(job) ? "shutter-web" : "adobe-web");
 
 async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
   try {
@@ -126,6 +130,8 @@ export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<Ad
 
 /** Reads how many files are in review and in tab New. */
 export const startAdobeCounts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/counts", {});
+/** The same at Shutterstock: tabs Pending and Not submitted. */
+export const startShutterCounts = (bridgeUrl: string, vision: boolean): Promise<AdobeStart> => start(bridgeUrl, "shutter-web/counts", { vision });
 
 /** Starts a run. One already working (another tab started it) is named, so it can be followed. */
 async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {
@@ -143,7 +149,7 @@ export async function lookAtAdobeRun(bridgeUrl: string, runId: string, of: Adobe
   if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
-  const job: AdobeJob = run.job === "declined" || run.job === "counts" || run.job === "shutterstock" ? run.job : "submit";
+  const job: AdobeJob = JOBS.find((known) => known === run.job) ?? "submit";
   return { ok: true, run: { runId: text(run.runId), job, ended: run.state === "ended", live: liveOf(run.progress), end: endOf(run.result, job) } };
 }
 

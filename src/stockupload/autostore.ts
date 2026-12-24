@@ -1,32 +1,43 @@
-// autostore.ts — the settings of ⏱ Auto upload and how far it is, kept in this
-// browser: a reload goes on with the same clock. Every open window of the app shows
-// the same state; only one of them does the work (useAutoUpload.ts).
+// autostore.ts — the settings of ⏱ Auto upload and how far it is, one record per
+// stock, kept in this browser: a reload goes on with the same clock. Every open window
+// of the app shows the same state; only one of them does the work (useAutoUpload.ts).
 
 import { readKey, removeKey, writeKey } from "../state/safestorage";
-import { AUTO_OFF, DEFAULT_AUTO, parseAuto, type AutoDoc, type AutoState } from "./automodel";
+import { AUTO_STOCKS, isOn, parseAuto, type AutoDoc, type AutoState, type AutoStockId } from "./automodel";
 
-export const AUTO_UPLOAD_KEY = "iconSplitter.stockUpload.autoUpload.v1";
+/** Adobe's is the record of 2026-12-23, when it was the only stock. */
+export const AUTO_UPLOAD_KEYS: Record<AutoStockId, string> = {
+  "adobe-stock": "iconSplitter.stockUpload.autoUpload.v1",
+  shutterstock: "iconSplitter.stockUpload.autoUpload.shutterstock.v1",
+};
 
-let current: AutoDoc = parseAuto(readKey(AUTO_UPLOAD_KEY));
+const stored = (stock: AutoStockId): AutoDoc => parseAuto(stock, readKey(AUTO_UPLOAD_KEYS[stock]));
+
+let current: readonly AutoDoc[] = AUTO_STOCKS.map(stored);
 const listeners = new Set<() => void>();
-const tell = () => { for (const listener of [...listeners]) listener(); };
 
-export const getAuto = (): AutoDoc => current;
-export const autoUploadIsOn = (): boolean => current.state.since > 0;
-
-export function setAuto(next: AutoDoc): void {
-  current = next;
-  writeKey(AUTO_UPLOAD_KEY, JSON.stringify({ v: 1, ...next }));
-  tell();
+function show(docs: readonly AutoDoc[]): void {
+  current = docs;
+  for (const listener of [...listeners]) listener();
 }
 
-export const setAutoState = (state: AutoState): void => setAuto({ ...current, state });
+/** All stocks, in their order; the same array until something changes. */
+export const autoDocs = (): readonly AutoDoc[] => current;
+export const getAuto = (stock: AutoStockId): AutoDoc => current.find((doc) => doc.stock === stock)!;
+export const autoUploadIsOn = (): boolean => current.some(isOn);
 
-/** Another window of the app changed it. */
+export function setAuto(next: AutoDoc): void {
+  const { stock, settings, state } = next;
+  writeKey(AUTO_UPLOAD_KEYS[stock], JSON.stringify({ v: 1, settings, state }));
+  show(current.map((doc) => (doc.stock === stock ? next : doc)));
+}
+
+export const setAutoState = (stock: AutoStockId, state: AutoState): void => setAuto({ ...getAuto(stock), state });
+
+/** Another window of the app changed one of them. */
 function onStorage(e: StorageEvent): void {
-  if (e.key !== AUTO_UPLOAD_KEY) return;
-  current = parseAuto(readKey(AUTO_UPLOAD_KEY));
-  tell();
+  const stock = AUTO_STOCKS.find((s) => AUTO_UPLOAD_KEYS[s] === e.key);
+  if (stock !== undefined) show(current.map((doc) => (doc.stock === stock ? stored(stock) : doc)));
 }
 
 export function subscribeAuto(listener: () => void): () => void {
@@ -38,9 +49,8 @@ export function subscribeAuto(listener: () => void): () => void {
   };
 }
 
-/** For tests; `stored` false forgets only this page's memory, as a reload does. */
-export function resetAuto(stored = true): void {
-  if (stored) removeKey(AUTO_UPLOAD_KEY);
-  current = stored ? { settings: DEFAULT_AUTO, state: AUTO_OFF } : parseAuto(readKey(AUTO_UPLOAD_KEY));
-  tell();
+/** For tests; `forget` false forgets only this page's memory, as a reload does. */
+export function resetAuto(forget = true): void {
+  if (forget) for (const stock of AUTO_STOCKS) removeKey(AUTO_UPLOAD_KEYS[stock]);
+  show(AUTO_STOCKS.map(stored));
 }

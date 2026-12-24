@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from "react";
 import { autoTick } from "./autodriver";
 import { resumed } from "./automodel";
-import { getAuto, setAutoState } from "./autostore";
+import { autoDocs, setAutoState } from "./autostore";
 import type { StockUploadApi } from "./useStockUpload";
 
 const AUTO_LOCK = "iconSplitter.autoUpload";
@@ -37,8 +37,10 @@ export function useAutoUpload(g: StockUploadApi): boolean {
   const mine = useAutoLock();
   useEffect(() => {
     if (!mine) return undefined;
-    const { state } = getAuto(), next = resumed(getAuto(), Date.now());
-    if (next !== state) setAutoState(next);
+    for (const doc of autoDocs()) {
+      const next = resumed(doc, Date.now());
+      if (next !== doc.state) setAutoState(doc.stock, next);
+    }
     const timer = setInterval(() => { void autoTick(ref.current); }, TICK_MS);
     return () => clearInterval(timer);
   }, [mine]);

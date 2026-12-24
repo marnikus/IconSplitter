@@ -1852,6 +1852,14 @@
 .stock-auto-field .svg-input { width: 76px; margin: 0 4px; display: inline-block; }
 .stock-auto-factory { width: auto; max-width: 280px; display: inline-block; }
 .stock-auto-forecast { color: var(--v2-green); }
+/* The window: a checkbox per stock on top, the settings of the clicked one under them. */
+.stock-auto-stocks { display: flex; flex-wrap: wrap; gap: 8px; }
+.stock-auto-stock { display: inline-flex; align-items: center; padding-left: 12px; border: 1px solid var(--v2-line-strong); border-radius: 8px; background: var(--v2-surface-2); }
+.stock-auto-stock.is-shown { border-color: var(--v2-green); }
+.stock-auto-stock input { width: 16px; height: 16px; cursor: pointer; }
+.stock-auto-stock button { padding: 9px 16px 9px 10px; border: 0; background: none; color: var(--v2-muted); font: inherit; font-weight: 600; cursor: pointer; }
+.stock-auto-stock.is-shown button { color: var(--v2-text); }
+.stock-auto-settings { display: grid; gap: 12px; }
 .stock-declined-limit { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .stock-declined-limit .svg-input { width: 90px; }
 .stock-adobe-numbers .stock-declined-number strong, .stock-history-declined { color: var(--v2-red); }

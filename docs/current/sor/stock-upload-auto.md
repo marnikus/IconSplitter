@@ -1,6 +1,6 @@
-# Upload — ⏱ Auto upload: keeps enough files in review at Adobe Stock (2026-12-23)
+# Upload — ⏱ Auto upload: keeps enough files in review at Adobe Stock and Shutterstock (2026-12-23)
 
-[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · [Shutterstock submit](stock-upload-shutterstock-web.md) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
 
 User: "connect automatically to Adobe Stock every x h and check the tab In review. If
 it is below x files (below 50) run the factory (Adobe v1) x times … after 1h check the
@@ -8,40 +8,57 @@ tab New and confirm the recent upload … do Adobe submit of all images in New �
 keep checking … popup setting, clock runs … information what number of files will be
 added soon, turn on of the feature in upload section. Full automation."
 
-## The circle
+User, 2026-12-24: "make automatic upload part for Shutterstock same as for Adobe. Make
+checkboxes for each stock on top of this dialog … as user clicks on the stock, the individual
+presets are here for each stock."
+
+## The circle (each stock has its own)
 
 | Step (`AutoStep`) | What is done | Then |
 |---|---|---|
-| `check` | reads the size of **In review** and **New** | fewer than N in review → `upload`; else again in X hours |
-| `upload`, `uploading` | the chosen factory, its lines repeated as often as asked, as ONE plan | W hours later `arrive` |
-| `arrive` | are the uploaded files in **New**? | all there → `submit`; else again in 10 min; no more came since → `submit` with a warning |
-| `submit` | the whole [Adobe submit](stock-upload-adobe-web.md) run | `check` in X hours |
+| `check` | reads how many files are in review (Adobe: **In review**, Shutterstock: **Pending**) and not submitted yet (**New**, **Not submitted**) | fewer than N in review → `upload`; else again in X hours |
+| `upload`, `uploading` | the stock's chosen factory, its lines repeated as often as asked, as ONE plan | W hours later `arrive` |
+| `arrive` | are the uploaded files in **New** / **Not submitted**? | all there → `submit`; else again in 10 min; no more came since → `submit` with a warning |
+| `submit` | the whole [Adobe submit](stock-upload-adobe-web.md) or [Shutterstock submit](stock-upload-shutterstock-web.md) run | `check` in X hours |
 
 ## Contract
 
+- **One window, a checkbox per stock on top** = on or off; a click on a stock shows its own
+  settings. Nothing changes before Save (▶ Turn on), and nothing is ticked beforehand. A stock
+  whose settings stay the same keeps its clock.
+- **One step at a time for all stocks together** (one robot, one upload): of those that are
+  due, the one that waits longest.
+- **Shutterstock belongs to one folder**, the one open when it is turned on, or the one chosen
+  in the window. The user keeps the icons for it in a folder of their own, and their texts are
+  typed in from there; with another folder open it does nothing and its line says which one it
+  waits for. Adobe Stock takes whatever is listed.
+- **No question about AI for Shutterstock**, no filter and no reminder: what goes there is the
+  user's choice of folder and factory (user, 2026-12-23 and 24).
 - **Turning it on is the confirmation** ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)) for
   every upload and submit that follows: the window shows the rules, what one upload would
-  add now, the answers and Adobe's statements. Category and "Created with AI" are the ones
-  of Adobe submit. Nothing is asked of Adobe while it is off.
+  add now, the stock's answers and Adobe's statements. The answers are the ones of the stock's
+  submit window (Shutterstock: category, page code or vision). Nothing is asked of a stock
+  that is off.
 - **Never on a guess**: a tab size that was not read is no number; nothing is uploaded, it
-  looks again in 10 minutes.
+  looks again in 10 minutes. By vision a number counts only when two sizes of the picture
+  give the same.
 - **Never two uploads without a submit between them.** A submit that failed is tried again
   after X hours, and nothing is added before.
 - **Never twice after a reload**: `uploading` is stored before the first file goes. A page
   closed meanwhile does not repeat the upload; what arrived is submitted. Overdue steps
   wait one minute after a reload, so there is time to turn it off.
-- **While it is on, its line is pinned on top of the app, on every tab** (user, 2026-12-23), above
-  the bars of runs; Settings opens over the tab that is shown. Off, the line stands in the Upload
-  tab. Turned off by itself, it stays on top with the reason until ✕.
+- **While a stock is on, its line is pinned on top of the app, on every tab** (user, 2026-12-23), above
+  the bars of runs; Settings opens over the tab that is shown. With none on, one line stands in
+  the Upload tab. Turned off by itself, it stays on top with the reason until ✕.
 - **One window works**: of several open app windows the one that holds the browser lock
   `iconSplitter.autoUpload`; all show the same clock and can turn it off.
 - **A few lost files hold nothing back** (user, 2026-12-23): files that could not be uploaded, or
-  that Adobe never took in, are a warning in the line; the rest is submitted. Only when none
-  is in New after 6 looks does the upload count as failed.
-- **It calls the user** when Adobe wants a sign-in or its human check: see
+  that the stock never took in, are a warning in the line; the rest is submitted. Only when none
+  has arrived after 6 looks does the upload count as failed.
+- **It calls the user** when a stock wants a sign-in or asks something: see
   [Adobe submit](stock-upload-adobe-web.md). Nobody there for 30 minutes = one failure, tried
   again after X hours.
-- **It gives way** to an upload, a scan or an Adobe run of the user, and leaves an open
+- **It gives way** to an upload, a scan or a run of the user, and leaves an open
   window of the user open.
 - **It turns itself off** after 3 uploads or submits that failed in a row (a refused sign-in
   must not be tried all night; files that never arrive must not use up the icons), and when
@@ -52,13 +69,15 @@ added soon, turn on of the feature in upload section. Full automation."
 
 ## Who does what
 
-- `automodel.ts` (settings, state, what comes next; pure) · `autostore.ts` (kept in the
-  browser, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
+- `automodel.ts` (settings, state, what comes next; pure) · `autodraft.ts` (what is typed, and
+  what Save makes of it; pure) · `autostore.ts` (one record per stock in the browser, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
   forecast) · `useAutoUpload.ts` (every second, the lock) · `autowords.ts` ·
-  `StockAutoStrip` (the line) · `StockAutoDialog` (the window).
+  `StockAutoStrip` (the lines) · `StockAutoDialog` (the window) · `StockAutoSettings` (one stock's part).
 - `ui/Workbench.tsx` mounts the Upload tab at the start while it is on, whatever tab is shown.
-- Helper: `POST /adobe-web/counts` → `counts.mjs` opens both tabs and presses nothing. It is a
-  run like the others (`job: "counts"`), one at a time; `adoberun.ts` runs it quietly.
+- Helper: `POST /adobe-web/counts` → `adobeweb/counts.mjs` opens both tabs; `POST
+  /shutter-web/counts` `{vision}` → `shutterweb/counts.mjs` reads both numbers from the page Not
+  submitted. They press nothing and are runs like the others (`job: "counts"`, `"shutter-counts"`),
+  one at a time; `adoberun.ts` runs them quietly.
 
 ## Known limits
 
@@ -68,12 +87,14 @@ added soon, turn on of the feature in upload section. Full automation."
   warning come all the same, and its button tries again. The sound needs one click in the
   page after a reload (the browser's rule) and is off with the app's sounds.
 - When Chrome asks again for the folder after a restart, uploads fail until the user allows it.
-- The whole circle is proven on a local stand-in. Live: the submit and the reading of tab Not
-  accepted are; the sizes of In review and New, and a circle of hours, are **not yet**.
+- The whole circle is proven on local stand-ins. Live (2026-12-24): the submits of both stocks
+  and the counting at Adobe are; the counting at Shutterstock and a circle of hours are **not yet**.
+- A folder is known by its name: two folders of the same name are one.
 - The terms note of [Adobe submit](stock-upload-adobe-web.md#known-limits) weighs more here.
 
 ## Tests
 
-`adobeweb_counts`, `adobeweb_e2e` (the look, in a real browser), `stockupload_auto` (what
-follows what, storage, words), `stockupload_auto_ui` (window, line, the circle, failures,
-reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).
+`adobeweb_counts`, `shutterweb_counts`, `adobeweb_e2e`, `shutterweb_e2e`, `shutterweb_sight_e2e` (the
+look, also in a real browser), `stockupload_auto` (what follows what, storage, words),
+`stockupload_auto_draft` (typed settings, Save), `stockupload_auto_ui` (window, lines, both circles,
+one at a time, folder, failures, reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).

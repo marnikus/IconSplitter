@@ -2,7 +2,7 @@
 // names, tabs, steps, and what only the person can do there. The bar (adobewords.ts), the
 // warning and the end window (adoberesult.ts) are the same for all of them.
 
-import type { AdobeJob, AdobeLive } from "../lib/stockupload/adobewebclient";
+import { isShutterJob, type AdobeJob, type AdobeLive } from "../lib/stockupload/adobewebclient";
 
 export type YourTurn = readonly [title: string, what: string];
 /** `skip` = what it means when the stock did not need the step; `only` = the kind of run that has it. */
@@ -81,7 +81,7 @@ export const SHUTTER_SITE: RunSite = {
   ],
 };
 
-export const siteOf = (job: AdobeJob): RunSite => (job === "shutterstock" ? SHUTTER_SITE : ADOBE_SITE);
+export const siteOf = (job: AdobeJob): RunSite => (isShutterJob(job) ? SHUTTER_SITE : ADOBE_SITE);
 
 /** What the person must do now; null while the run works. A question the app does not know is quoted. */
 export function yourTurn(site: RunSite, live: AdobeLive | null): YourTurn | null {

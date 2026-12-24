@@ -49,7 +49,7 @@ describe("the Upload tab", () => {
     await settle(0);
     expect(q("stock-upload-shell")).toBeNull();
     act(() => ui.unmount());
-    setAuto({ settings: DEFAULT_AUTO, state: turnedOn(Date.now()) });
+    setAuto({ stock: "adobe-stock", settings: DEFAULT_AUTO, state: turnedOn(Date.now()) });
     ui = createRoot(host);
     await act(async () => { ui.render(<Workbench />); });
     await settle(0);

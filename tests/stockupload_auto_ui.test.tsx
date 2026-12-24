@@ -13,6 +13,7 @@ import { resetAutoTick } from "../src/stockupload/autodriver";
 import { autoUploadIsOn, getAuto, resetAuto } from "../src/stockupload/autostore";
 import { putStockFactory, resetStockFactories } from "../src/stockupload/factorystore";
 import type { FactoryEnd } from "../src/stockupload/factoryrun";
+import type { AutoStockId } from "../src/stockupload/automodel";
 import { ALL_STOCK_FILTER } from "../src/stockupload/rowlist";
 import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import StockAutoDialog from "../src/stockupload/StockAutoDialog";
@@ -29,6 +30,8 @@ let looks: Array<Record<string, unknown>>;
 let submitEnd: Record<string, unknown>;
 let upload: ReturnType<typeof vi.fn>;
 let uploading = false;
+let folder = "ws";
+let shutterLooks: Array<Record<string, unknown>>;
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const text = (id: string) => byId(id)?.textContent ?? "";
 const press = async (id: string) => { await act(async () => { byId(id)!.click(); }); };
@@ -37,19 +40,19 @@ const type = async (id: string, value: string) => {
   const el = byId(id) as HTMLInputElement;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
 };
-const started = (what: string) => calls.filter((c) => c.path === `/adobe-web/${what}`).length;
+const started = (what: string, of = "adobe") => calls.filter((c) => c.path === `/${of}-web/${what}`).length;
 const ITEMS = packages("line", 6, { eps: true, jpg: false });
 const ROW_BADGES = badgesOn({});
 
 function Tab() {
-  const [dialog, setDialog] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<string | null>(null), [stock, setStock] = useState<AutoStockId | undefined>();
   const g = {
-    model: { uploading, busy: null, rootName: "ws", discovery: { items: ITEMS }, prefs: { bridgeUrl: "http://127.0.0.1:47391", combineTitleDescription: false } },
+    model: { uploading, busy: null, rootName: folder, discovery: { items: ITEMS }, prefs: { bridgeUrl: "http://127.0.0.1:47391", combineTitleDescription: false } },
     items: ITEMS, presetState: DEFAULT_STOCK_STATE, rowBadges: ROW_BADGES, autoUpload: upload,
-    openAuto: () => setDialog("auto"), openFactories: () => setDialog("factory"), closeDialog: () => setDialog(null),
+    openAuto: (of?: AutoStockId) => { setStock(of); setDialog("auto"); }, openFactories: () => setDialog("factory"), closeDialog: () => setDialog(null),
   } as unknown as StockUploadApi;
   const mine = useAutoUpload(g);
-  return <><StockAutoStrip g={g} mine={mine} />{dialog === "auto" && <StockAutoDialog g={g} />}<StockAdobeProgress g={g} /></>;
+  return <><StockAutoStrip g={g} mine={mine} />{dialog === "auto" && <StockAutoDialog g={g} stock={stock} />}<StockAdobeProgress g={g} /></>;
 }
 const open = async () => { await act(async () => { root.render(<Tab />); }); };
 const reload = async () => {
@@ -58,7 +61,13 @@ const reload = async () => {
   root = createRoot(host);
   await open();
 };
-const turnOn = async () => { await open(); await press("stock-auto-open"); await press("stock-auto-start"); };
+const turnOn = async (...stocks: AutoStockId[]) => {
+  await open();
+  await press("stock-auto-open");
+  for (const stock of stocks.length === 0 ? ["adobe-stock"] : stocks) await press(`stock-auto-use-${stock}`);
+  await press("stock-auto-start");
+};
+const lineOf = (stock: AutoStockId) => document.querySelector(`[data-testid="stock-auto"][data-stock="${stock}"]`)?.textContent ?? "";
 
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
@@ -67,6 +76,8 @@ beforeEach(() => {
   putStockFactory({ id: "f1", stockId: "adobe-stock", name: "Adobe v1", updatedAt: "", lines: [{ id: "l1", count: 2, filter: { ...ALL_STOCK_FILTER } }] });
   putStockFactory({ id: "f2", stockId: "shutterstock", name: "Other stock", updatedAt: "", lines: [{ id: "l2", count: 1, filter: { ...ALL_STOCK_FILTER } }] });
   uploading = false;
+  folder = "ws";
+  shutterLooks = [{ inReview: 9, inNew: 0, blocked: null }];
   calls = [];
   looks = [{ inReview: 12, inNew: 0, blocked: null }];
   submitEnd = { ok: true, submitted: 2, stuck: [], inNew: 0 };
@@ -75,6 +86,13 @@ beforeEach(() => {
     const path = String(url).replace("http://127.0.0.1:47391", "");
     calls.push({ path, body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
     const say = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    if (path === "/shutter-web/counts") return say({ ok: true, runId: `sc${started("counts", "shutter")}` });
+    if (path === "/shutter-web/start") return say({ ok: true, runId: `ss${started("start", "shutter")}` });
+    if (path.startsWith("/shutter-web/progress")) {
+      const id = /runId=(\w+)/.exec(path)![1], looked = id.startsWith("sc");
+      const got = looked ? { ok: true, ...(shutterLooks.length > 1 ? shutterLooks.shift() : shutterLooks[0]) } : { ...submitEnd, asked: [] };
+      return say({ ok: true, run: { runId: id, job: looked ? "shutter-counts" : "shutterstock", state: "ended", progress: null, result: got } });
+    }
     if (path === "/adobe-web/counts") return say({ ok: true, runId: `c${started("counts")}` });
     if (path === "/adobe-web/start") return say({ ok: true, runId: `s${started("start")}` });
     const runId = /runId=(\w+)/.exec(path)![1];
@@ -104,6 +122,8 @@ describe("turning it on", () => {
   it("shows in one window what will be done, what would go now and Adobe's statements, before anything is sent", async () => {
     await open();
     await press("stock-auto-open");
+    expect([byId("stock-auto-start")!.hasAttribute("disabled"), text("stock-auto-why")]).toEqual([true, "Tick a stock on top to turn it on."]);
+    await press("stock-auto-use-adobe-stock");
     expect((byId("stock-auto-below") as HTMLInputElement).value).toBe("50");
     expect([...byId("stock-auto-factory")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Adobe v1"]); // only Adobe's
     expect(text("stock-auto-forecast")).toContain("2 files");
@@ -115,18 +135,20 @@ describe("turning it on", () => {
     await press("stock-auto-start");
     expect(byId("stock-auto-dialog")).toBeNull();
     expect(text("stock-auto-state")).toBe("On");
-    expect(getAuto().settings).toMatchObject({ factoryId: "f1", times: 3, below: 50, everyH: 1, waitH: 1 });
+    expect(getAuto("adobe-stock").settings).toMatchObject({ factoryId: "f1", times: 3, below: 50, everyH: 1, waitH: 1 });
   });
 
   it("cannot be turned on with a missing number or without a factory", async () => {
     await open();
     await press("stock-auto-open");
+    await press("stock-auto-use-adobe-stock");
     await type("stock-auto-every", "");
     expect(byId("stock-auto-start")!.hasAttribute("disabled")).toBe(true);
     expect(text("stock-auto-why")).toMatch(/hours/);
     await press("stock-auto-close");
     await act(async () => { resetStockFactories(); });
     await press("stock-auto-open");
+    await press("stock-auto-use-adobe-stock");
     expect(text("stock-auto-why")).toMatch(/factory/i);
     expect(byId("stock-auto-start")!.hasAttribute("disabled")).toBe(true);
   });
@@ -203,6 +225,116 @@ describe("the circle", () => {
   });
 });
 
+describe("a stock's own settings", () => {
+  const box = (stock: AutoStockId) => byId(`stock-auto-use-${stock}`) as HTMLInputElement;
+
+  it("a click on a stock shows its settings and turns nothing on; its checkbox does", async () => {
+    await open();
+    await press("stock-auto-open");
+    expect(byId("stock-auto-settings")!.dataset.stock).toBe("adobe-stock");
+    await type("stock-auto-below", "64");
+    await press("stock-auto-show-shutterstock");
+    expect([byId("stock-auto-settings")!.dataset.stock, box("adobe-stock").checked, box("shutterstock").checked]).toEqual(["shutterstock", false, false]);
+    expect((byId("stock-auto-below") as HTMLInputElement).value).toBe("50"); // not Adobe's
+    expect([...byId("stock-auto-factory")!.querySelectorAll("option")].map((o) => o.textContent)).toEqual(["Other stock"]);
+    expect(text("stock-auto-settings")).toMatch(/tab Pending.*tab Not submitted/);
+    await press("stock-auto-show-adobe-stock");
+    expect((byId("stock-auto-below") as HTMLInputElement).value).toBe("64"); // what was typed stays
+  });
+
+  it("Shutterstock has its category and the two ways to work the page, and nothing about AI", async () => {
+    await open();
+    await press("stock-auto-open");
+    await press("stock-auto-use-shutterstock");
+    expect((byId("stock-auto-folder") as HTMLSelectElement).value).toBe("ws");
+    expect([byId("stock-shutter-category"), byId("stock-shutter-how-vision")].every((el) => el !== null)).toBe(true);
+    expect([byId("stock-adobe-ai"), byId("stock-adobe-terms")]).toEqual([null, null]);
+    expect(text("stock-auto-dialog")).not.toMatch(/\bAI\b/);
+    await press("stock-auto-start");
+    expect([getAuto("shutterstock").state.since > 0, getAuto("adobe-stock").state.since]).toEqual([true, 0]);
+    expect(getAuto("shutterstock").settings).toMatchObject({ folder: "ws", factoryId: "f2" });
+  });
+
+  it("the second stock is added and taken away without touching the clock of the first", async () => {
+    looks = [{ inReview: 90, inNew: 0, blocked: null }];
+    await turnOn();
+    await wait(5000);
+    const { nextAt } = getAuto("adobe-stock").state;
+    await press("stock-auto-open");
+    await press("stock-auto-use-shutterstock");
+    await press("stock-auto-start");
+    expect([getAuto("adobe-stock").state.nextAt, autoUploadIsOn(), lineOf("shutterstock")]).toEqual([nextAt, true, expect.stringContaining("Shutterstock")]);
+    await press("stock-auto-open");
+    await press("stock-auto-use-shutterstock");
+    await press("stock-auto-start");
+    expect([getAuto("adobe-stock").state.nextAt, getAuto("shutterstock").state.since, lineOf("shutterstock")]).toEqual([nextAt, 0, ""]);
+  });
+});
+
+describe("Shutterstock's circle", () => {
+  it("looks, uploads its own factory, waits, submits with category and texts, and looks again", async () => {
+    localStorage.setItem("iconSplitter.stockUpload.shutterSubmit.v1", JSON.stringify({ v: 1, category: "Technology", vision: true }));
+    shutterLooks = [{ inReview: 9, inNew: 0, blocked: null }, { inReview: 9, inNew: 2, blocked: null }, { inReview: 70, inNew: 0, blocked: null }];
+    await turnOn("shutterstock");
+    await wait(5000);
+    expect(calls.find((c) => c.path === "/shutter-web/counts")?.body).toEqual({ vision: true });
+    expect(upload.mock.calls.map(([factory]) => factory.name)).toEqual(["Other stock"]);
+    expect(lineOf("shutterstock")).toContain("once they are in tab Not submitted");
+    await wait(HOUR + 5000);
+    const body = calls.find((c) => c.path === "/shutter-web/start")!.body as Record<string, unknown>;
+    expect(body).toMatchObject({ category: "Technology", vision: true, stopBeforeSubmit: false });
+    expect((body.files as unknown[]).length).toBeGreaterThan(0);
+    expect(lineOf("shutterstock")).toContain("2 files sent to review");
+    expect(byId("stock-adobe-result")).toBeNull();
+    await wait(HOUR);
+    expect(lineOf("shutterstock")).toContain("70 files in review — enough");
+    expect([upload.mock.calls.length, started("counts"), started("start")]).toEqual([1, 0, 0]); // nothing at Adobe
+    expect(JSON.stringify(getLogState())).toContain("Auto upload · Shutterstock: 70 files in review");
+  });
+
+  it("with another folder open it sends nothing and says what it waits for; Adobe goes on", async () => {
+    await turnOn("shutterstock", "adobe-stock");
+    folder = "other icons";
+    await open();
+    await wait(10_000);
+    expect([started("counts", "shutter"), started("counts")]).toEqual([0, 1]);
+    expect(upload.mock.calls.map(([factory]) => factory.name)).toEqual(["Adobe v1"]);
+    expect(lineOf("shutterstock")).toContain("Waits for the folder “ws”");
+    folder = "ws";
+    await open();
+    await wait(5000);
+    expect(started("counts", "shutter")).toBe(1);
+  });
+
+  it("both stocks: one step at a time, both get done", async () => {
+    let atWork = 0, most = 0;
+    upload.mockImplementation(async (): Promise<FactoryEnd> => {
+      most = Math.max(most, atWork += 1);
+      await new Promise((done) => { setTimeout(done, 20_000); });
+      atWork -= 1;
+      return { files: 2, failed: 0, cancelled: false, reason: null };
+    });
+    await turnOn("adobe-stock", "shutterstock");
+    await wait(6500);
+    expect(lineOf("shutterstock")).toMatch(/Its turn comes next/);
+    await wait(60_000);
+    expect([most, upload.mock.calls.map(([factory]) => factory.name).sort()]).toEqual([1, ["Adobe v1", "Other stock"]]);
+    expect([getAuto("adobe-stock").state.step, getAuto("shutterstock").state.step]).toEqual(["arrive", "arrive"]);
+  });
+
+  it("turned off while its step runs, it ends quietly", async () => {
+    upload.mockImplementation(async () => { await new Promise((done) => { setTimeout(done, 5000); }); return { files: 1, failed: 1, cancelled: false, reason: "disk full" }; });
+    await turnOn("shutterstock");
+    await wait(4000);
+    await press("stock-auto-open");
+    await press("stock-auto-use-shutterstock");
+    await press("stock-auto-start");
+    await wait(8000);
+    expect(getAuto("shutterstock").state).toMatchObject({ since: 0, last: { err: false, text: expect.stringMatching(/disk full/) } });
+    expect(lineOf("shutterstock")).toBe("");
+  });
+});
+
 describe("a reload", () => {
   it("goes on where it was, a minute later, and never repeats the upload", async () => {
     await turnOn();
@@ -219,7 +351,7 @@ describe("a reload", () => {
 
   it("another window of the app sees the change and does nothing itself", async () => {
     await open();
-    localStorage.setItem("iconSplitter.stockUpload.autoUpload.v1", JSON.stringify({ v: 1, settings: getAuto().settings, state: { since: Date.now(), step: "check", nextAt: Date.now() + HOUR, before: 0, sent: 0, looks: 0, fails: 0, last: null } }));
+    localStorage.setItem("iconSplitter.stockUpload.autoUpload.v1", JSON.stringify({ v: 1, settings: getAuto("adobe-stock").settings, state: { since: Date.now(), step: "check", nextAt: Date.now() + HOUR, before: 0, sent: 0, looks: 0, fails: 0, last: null } }));
     await act(async () => { window.dispatchEvent(Object.assign(new Event("storage"), { key: "iconSplitter.stockUpload.autoUpload.v1" })); });
     expect(text("stock-auto-state")).toBe("On");
   });

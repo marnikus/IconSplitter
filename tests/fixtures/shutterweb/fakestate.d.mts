@@ -21,6 +21,8 @@ export interface ShutterFlags {
   /** How fast the "person" of the browser test answers it. */
   personMs?: number;
   refuse?: string[]; notice?: string;
+  /** Files in review before the test sends any. */
+  pending?: number;
 }
 export interface ShutterState {
   files: FakeUpload[]; flags: ShutterFlags; submits: FakeUpload[][]; saves: number; loads: number;

@@ -19,7 +19,7 @@ const BLIND_MS = 60_000;
 const GONE = 3;
 const HINT = " — start again with “Page code”, which needs no pictures";
 /** What is known of a page that is not looked at. */
-const NOTHING = Object.freeze({ onTab: false, top: 0, menu: false, pieces: [], dialog: null, images: null, of: 1, next: null, cards: [], form: null });
+const NOTHING = Object.freeze({ onTab: false, top: 0, menu: false, pieces: [], dialog: null, images: null, pending: null, of: 1, next: null, cards: [], form: null });
 const plain = (text) => text.replace(/\s/g, "");
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -61,7 +61,7 @@ function watch(tab, names, origin) {
   };
   const readingOf = (pic, seen, url) => ({
     origin: url.origin, path: url.pathname, onSite: url.origin === origin, signIn: false, signedIn: seen.onTab, home: !seen.onTab && seen.menu,
-    onTab: seen.onTab, lang: null, images: seen.images, page: pageIn(pic, seen), cards: seen.onTab ? cardsIn(seen) : [], form: formIn(seen.form),
+    onTab: seen.onTab, lang: null, images: seen.images, pending: seen.pending, page: pageIn(pic, seen), cards: seen.onTab ? cardsIn(seen) : [], form: formIn(seen.form),
     dialog: seen.dialog, notice: "",
   });
   /** Every file must be found: a missed one would be taken for a sent one. Full pages hold equally many. */
@@ -160,7 +160,7 @@ export function sightPage(tab, names, origin) {
   const fresh = () => s.seen.pieces.filter((p) => !s.before.some((b) => b.text === p.text && Math.abs(b.x - p.x) < 8 && Math.abs(b.y - p.y) < 8));
 
   return {
-    read, tries: 2, why: () => (s.short === null ? null : `${s.short}${HINT}`),
+    read, tries: 2, again: () => { s.way += 1; }, why: () => (s.short === null ? null : `${s.short}${HINT}`),
     open: async () => { await tab.go(); Object.assign(s, { pic: null, grown: null, reading: null, seen: null, n: 1, mark: null, turning: false, tried: null }); },
     nextPage: async () => { s.turning = await press(s.seen?.next); return s.turning; },
     /** A click on the picture chooses this file alone and shows its form, with the full name. */

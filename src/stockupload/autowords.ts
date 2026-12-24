@@ -1,10 +1,10 @@
 // autowords.ts — ⏱ Auto upload in words: the clock, what comes next and what it may
-// add, and the bar while it looks at Adobe. Pure.
+// add, and the bar while it looks at a stock. Pure.
 
 import type { AdobeProcess } from "./adoberun";
 import { files, type AdobeBar } from "./adobewords";
-import { ADOBE_SITE } from "./runsites";
-import type { AutoDoc } from "./automodel";
+import { siteOf } from "./runsites";
+import { autoSiteOf, type AutoDoc, type AutoSettings } from "./automodel";
 
 /** What the factory would send now. */
 export interface AutoForecast { name: string; icons: number; files: number; /** Why nothing can go. */ problem: string | null }
@@ -26,26 +26,39 @@ function addWords(below: number, forecast: AutoForecast | null): string {
 
 export interface AutoLine { clock: string; what: string; then: string }
 
-const uploadedWords = (n: number): string => `${files(n)} ${n === 1 ? "was" : "were"} uploaded; once they are in tab New, everything there is submitted`;
+const uploadedWords = (n: number, tab: string): string => `${files(n)} ${n === 1 ? "was" : "were"} uploaded; once they are in ${tab}, everything there is submitted`;
 
-/** The line of the Upload tab: a clock, what it runs to, and what happens then. */
-export function autoLine({ state, settings }: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
-  const clock = state.nextAt > now ? autoClock(state.nextAt - now) : "";
+/** Why it does not go on although it is on: its folder is not open (`folder`), or another stock's step runs (`turn`). */
+export type AutoHold = "folder" | "turn" | null;
+
+function heldLine({ folder }: AutoSettings, hold: Exclude<AutoHold, null>): AutoLine {
+  if (hold === "turn") return { clock: "", what: "Its turn comes next", then: "another stock is at work now" };
+  return { clock: "", what: `Waits for the folder “${folder}”`, then: "it goes on when that folder is open in the Upload tab" };
+}
+
+function nextLine({ stock, state, settings }: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
+  const clock = state.nextAt > now ? autoClock(state.nextAt - now) : "", { name, short, tab } = autoSiteOf(stock);
   const at = (later: string, today: string, then: string): AutoLine => ({ clock, what: clock === "" ? today : later, then });
   switch (state.step) {
-    case "check": return at("Next look at Adobe Stock", "Looking at Adobe Stock now", addWords(settings.below, forecast));
+    case "check": return at(`Next look at ${name}`, `Looking at ${name} now`, addWords(settings.below, forecast));
     case "upload": return { clock: "", what: "Uploads as soon as nothing else runs", then: addWords(settings.below, forecast) };
     case "uploading": return { clock: "", what: "Uploading now", then: "see the bar at the top" };
-    case "arrive": return at("Next: Adobe submit", "Adobe submit now", uploadedWords(state.sent));
-    case "submit": return at("Next: Adobe submit", "Adobe submit now", "everything in tab New is submitted; until then nothing is added");
+    case "arrive": return at(`Next: ${short} submit`, `${short} submit now`, uploadedWords(state.sent, tab));
+    case "submit": return at(`Next: ${short} submit`, `${short} submit now`, `everything in ${tab} is submitted; until then nothing is added`);
   }
 }
 
-const PHASES: Record<string, string> = { review: "Reading how many files are in review", new: "Reading how many files are in tab New" };
+/** The line of a stock: a clock, what it runs to, and what happens then. While its clock runs, another stock's step holds nothing up. */
+export function autoLine(doc: AutoDoc, forecast: AutoForecast | null, now: number, hold: AutoHold = null): AutoLine {
+  const held = hold === "folder" || (hold === "turn" && doc.state.nextAt <= now);
+  return held ? heldLine(doc.settings, hold) : nextLine(doc, forecast, now);
+}
 
-/** The bar of the short look at Adobe's two tabs. */
+const PHASES: Record<string, string> = { review: "Reading how many files are in review", new: "Reading how many files are in tab New", loading: "Reading the numbers of its tabs" };
+
+/** The bar of the short look at a stock's two tabs. */
 export function countsBarOf(p: AdobeProcess): AdobeBar {
-  const phase = p.live?.phase ?? "opening";
-  const [title, say] = ADOBE_SITE.turn[phase] ?? ["Auto upload · looking at Adobe Stock", null];
+  const phase = p.live?.phase ?? "opening", site = siteOf(p.job);
+  const [title, say] = site.turn[phase] ?? [`Auto upload · looking at ${site.name}`, null];
   return { title, detail: PHASES[phase] ?? "Opening the browser", done: phase === "new" ? 1 : 0, total: 2, say };
 }

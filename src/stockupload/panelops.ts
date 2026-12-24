@@ -8,6 +8,7 @@ import type { IconMetadata } from "../lib/upload/meta";
 import { pickFolderFor } from "../ui/pickroot";
 import { retryCapture } from "../ui/rootcapture";
 import { saveExportedMetadata } from "./metaembed";
+import type { AutoStockId } from "./automodel";
 import type { StockDialog } from "./model";
 import type { StockUploadPrefs } from "./prefsstore";
 import { ALL_STOCK_FILTER, initialMetaDraft, type StockListFilter, type StockMetaDraft, type StockUploadSort } from "./rowlist";
@@ -39,7 +40,8 @@ export interface StockPanelOps {
   openShutterSubmit: () => void;
   openDeclined: () => void;
   /** ⏱ Auto upload (2026-12-23): its window, and the factory run it starts by itself. */
-  openAuto: () => void;
+  /** ⏱ Auto upload, with this stock's settings shown. */
+  openAuto: (stock?: AutoStockId) => void;
   autoUpload: (factory: UploadFactory, plan: FactoryPlan) => Promise<FactoryEnd>;
   closeDialog: () => void;
   metaDraftOf: (item: ExportedItem) => StockMetaDraft;
@@ -143,7 +145,8 @@ function buildWindowOps(ref: { current: OpsCtx }): Pick<
   return {
     openRowBadges: show({ kind: "rowBadges" }), openUploadHistory: show({ kind: "uploadHistory" }),
     openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }),
-    openAdobeSubmit: show({ kind: "adobe" }), openShutterSubmit: show({ kind: "shutterstock" }), openDeclined: show({ kind: "declined" }), openAuto: show({ kind: "auto" }), closeDialog: show(null),
+    openAdobeSubmit: show({ kind: "adobe" }), openShutterSubmit: show({ kind: "shutterstock" }), openDeclined: show({ kind: "declined" }), closeDialog: show(null),
+    openAuto: (stock) => show({ kind: "auto", stock })(),
     runFactory: (factory, plan) => { void runFactory(ref.current, factory, plan); },
     autoUpload: (factory, plan) => runFactory(ref.current, factory, plan, true),
   };

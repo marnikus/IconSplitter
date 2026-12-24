@@ -26,7 +26,7 @@ export function createShutterState(files, flags = {}) {
       if ((flags.signedOutLoads ?? 0) >= site.loads) return { signedOut: true };
       if ((flags.homeLoads ?? 0) >= site.loads) return { home: true };
       const size = flags.pageSize ?? 100;
-      return { files: site.files.slice((n - 1) * size, n * size).map((f) => ({ ...f, attention: !isReady(f) || (flags.neverReady ?? []).includes(f.name) })), images: site.files.length, of: Math.max(1, Math.ceil(site.files.length / size)) };
+      return { files: site.files.slice((n - 1) * size, n * size).map((f) => ({ ...f, attention: !isReady(f) || (flags.neverReady ?? []).includes(f.name) })), images: site.files.length, pending: (flags.pending ?? 0) + site.submits.flat().length, of: Math.max(1, Math.ceil(site.files.length / size)) };
     },
     save(draft) {
       site.saves += 1;

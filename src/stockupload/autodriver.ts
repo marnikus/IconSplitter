@@ -1,40 +1,62 @@
-// autodriver.ts — ⏱ Auto upload does its next step when its time has come: look at
-// Adobe, run the factory, or submit tab New. One step at a time, never beside an
-// upload or an Adobe run of the user. What follows is decided by automodel.ts.
+// autodriver.ts — ⏱ Auto upload does the next step of a stock when its time has come:
+// look at its website, run its factory, or submit what arrived. One step at a time for all
+// stocks together, never beside an upload or a run of the user. What follows is decided by automodel.ts.
 
 import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
+import { shutterFilesOf } from "../lib/stockupload/shutterstock";
 import { log } from "../log/logstore";
 import { playWarningSound } from "../ui/completionSound";
-import { adobeRunning, countAdobeTabs, submitAdobeQuietly } from "./adoberun";
+import { adobeRunning, countAdobeTabs, countShutterTabs, submitAdobeQuietly, submitShutterQuietly } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
-import { afterCounts, afterSubmit, afterUpload, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep } from "./automodel";
-import { getAuto, setAuto, setAutoState } from "./autostore";
+import { afterCounts, afterSubmit, afterUpload, autoSiteOf, folderAway, isOn, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId } from "./automodel";
+import { autoDocs, getAuto, setAuto, setAutoState } from "./autostore";
+import { loadShutterSettings, shutterCombines } from "./shuttersettings";
 import { autoUploadSpec } from "./stockuploadlog";
 import type { StockUploadApi } from "./useStockUpload";
 
-let working = false;
+/** The stock whose step runs now. */
+let working: AutoStockId | null = null;
+export const autoWorking = (): AutoStockId | null => working;
 
-function countsOf(end: AdobeEnd): AutoCounts {
+/** The folder whose icons are listed now; "" = none, or not read yet. */
+export const openFolder = ({ model }: StockUploadApi): string => (model.discovery === null ? "" : model.rootName);
+
+/** What is asked of each stock's website. */
+interface AutoSide { count: (g: StockUploadApi) => Promise<AdobeEnd>; submit: (g: StockUploadApi) => Promise<AdobeEnd> }
+const SIDES: Record<AutoStockId, AutoSide> = {
+  "adobe-stock": {
+    count: (g) => countAdobeTabs(g.model.prefs.bridgeUrl),
+    submit: (g) => {
+      const { category, ai } = loadAdobeSettings();
+      return submitAdobeQuietly(g.model.prefs.bridgeUrl, { category, ai: ai ? "yes" : "keep", stopBeforeSubmit: false });
+    },
+  },
+  shutterstock: {
+    count: (g) => countShutterTabs(g.model.prefs.bridgeUrl, loadShutterSettings().vision),
+    submit: (g) => submitShutterQuietly(g.model.prefs.bridgeUrl, { ...loadShutterSettings(), files: shutterFilesOf(g.items, shutterCombines(g)), stopBeforeSubmit: false }),
+  },
+};
+
+function countsOf(end: AdobeEnd, stock: AutoStockId): AutoCounts {
   const { inReview, inNew, blocked } = end.counts ?? { inReview: null, inNew: null, blocked: null };
-  if (!end.ok || inReview === null || inNew === null) return { ok: false, code: end.code, reason: end.reason || "Adobe gave no numbers" };
+  if (!end.ok || inReview === null || inNew === null) return { ok: false, code: end.code, reason: end.reason || `${autoSiteOf(stock).short} gave no numbers` };
   return { ok: true, inReview, inNew, blocked };
 }
 
 async function look(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  return afterCounts(doc, countsOf(await countAdobeTabs(g.model.prefs.bridgeUrl)), Date.now());
+  return afterCounts(doc, countsOf(await SIDES[doc.stock].count(g), doc.stock), Date.now());
 }
 
 async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  const planned = planAutoUpload(g, doc.settings);
+  const planned = planAutoUpload(g, { stock: doc.stock, ...doc.settings });
   if ("problem" in planned) return afterUpload(doc, { files: 0, failed: 0, cancelled: false, reason: planned.problem }, Date.now());
-  setAutoState({ ...doc.state, step: "uploading" }); // stored first: a page closed now must not upload again
+  setAutoState(doc.stock, { ...doc.state, step: "uploading" }); // stored first: a page closed now must not upload again
   return afterUpload(doc, await g.autoUpload(planned.factory, planned.plan), Date.now());
 }
 
 async function submit(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  const { category, ai } = loadAdobeSettings();
-  const end = await submitAdobeQuietly(g.model.prefs.bridgeUrl, { category, ai: ai ? "yes" : "keep", stopBeforeSubmit: false });
+  const end = await SIDES[doc.stock].submit(g);
   return afterSubmit(doc, { ok: end.ok, code: end.code, reason: end.reason, submitted: end.submitted, left: end.inNew ?? end.stuck.length }, Date.now());
 }
 
@@ -45,35 +67,43 @@ const DO: Record<AutoStep, (g: StockUploadApi, doc: AutoDoc) => Promise<AutoStat
 
 /** The app itself failed in this step. Files may have gone up by then: those are awaited, never sent again. */
 function broken(doc: AutoDoc, reason: string): AutoState {
-  const now = Date.now(), { step } = doc.state;
+  const now = Date.now(), { step } = doc.state, today = getAuto(doc.stock);
   if (step === "check" || step === "arrive") return afterCounts(doc, { ok: false, code: "app", reason }, now);
   if (step === "submit") return afterSubmit(doc, { ok: false, code: "app", reason, submitted: 0, left: 0 }, now);
-  if (getAuto().state.step === "uploading") return { ...resumed(getAuto(), now), last: { at: now, text: `The upload stopped: ${reason}`, err: true } };
+  if (today.state.step === "uploading") return { ...resumed(today, now), last: { at: now, text: `The upload stopped: ${reason}`, err: true } };
   return afterUpload(doc, { files: 0, failed: 0, cancelled: false, reason }, now);
 }
 
-/** The step's outcome — unless it was turned off, or off and on, meanwhile: then only what happened is kept. */
+/** The step's outcome — unless the user turned it off, or off and on, meanwhile: then only what happened is told, without a warning. */
 function keep(doc: AutoDoc, next: AutoState): void {
-  const now = getAuto();
-  setAuto({ ...now, state: now.state.since === doc.state.since ? next : { ...now.state, last: next.last } });
+  const now = getAuto(doc.stock);
+  const told = next.last === null ? null : { ...next.last, err: false };
+  setAuto({ ...now, state: now.state.since === doc.state.since ? next : { ...now.state, last: told } });
   if (next.since === 0 && next.last?.err === true) playWarningSound(); // it turned itself off
-  if (next.last !== null) log(autoUploadSpec({ err: next.last.err, text: next.last.text }));
+  if (next.last !== null) log(autoUploadSpec({ stock: autoSiteOf(doc.stock).name, err: next.last.err, text: next.last.text }));
 }
 
 const busy = (g: StockUploadApi): boolean => g.model.uploading || g.model.busy !== null || adobeRunning();
 
+/** Whose step comes now: of the stocks that are on, due, and have their folder open, the one that waits longest. */
+function nextDue(g: StockUploadApi): AutoDoc | undefined {
+  const now = Date.now(), open = openFolder(g);
+  return autoDocs().filter((doc) => isOn(doc) && doc.state.nextAt <= now && !folderAway(doc, open)).sort((a, b) => a.state.nextAt - b.state.nextAt)[0];
+}
+
 export async function autoTick(g: StockUploadApi): Promise<void> {
-  const doc = getAuto();
-  if (doc.state.since === 0 || working || busy(g) || Date.now() < doc.state.nextAt) return;
-  working = true;
+  if (working !== null || busy(g)) return;
+  const doc = nextDue(g);
+  if (doc === undefined) return;
+  working = doc.stock;
   try {
     keep(doc, await DO[doc.state.step](g, doc));
   } catch (error) {
     keep(doc, broken(doc, error instanceof Error ? error.message : String(error)));
   } finally {
-    working = false;
+    working = null;
   }
 }
 
 /** For tests: forgets a step in flight, as a reload does. */
-export function resetAutoTick(): void { working = false; }
+export function resetAutoTick(): void { working = null; }
