@@ -9,7 +9,7 @@ import { playWarningSound } from "../ui/completionSound";
 import { adobeRunning, countAdobeTabs, countShutterTabs, submitAdobeQuietly, submitShutterQuietly } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
-import { afterCounts, afterSubmit, afterUpload, autoSiteOf, folderAway, isOn, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId } from "./automodel";
+import { afterCounts, afterSubmit, afterUpload, autoSiteOf, dueAt, folderAway, isOn, lookAgain, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId } from "./automodel";
 import { autoDocs, getAuto, setAuto, setAutoState } from "./autostore";
 import { loadShutterSettings, shutterCombines } from "./shuttersettings";
 import { autoUploadSpec } from "./stockuploadlog";
@@ -49,6 +49,8 @@ async function look(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
 }
 
 async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
+  const again = lookAgain(doc, Date.now());
+  if (again !== null) return again;
   const planned = planAutoUpload(g, { stock: doc.stock, ...doc.settings });
   if ("problem" in planned) return afterUpload(doc, { files: 0, failed: 0, cancelled: false, reason: planned.problem }, Date.now());
   setAutoState(doc.stock, { ...doc.state, step: "uploading" }); // stored first: a page closed now must not upload again
@@ -88,7 +90,7 @@ const busy = (g: StockUploadApi): boolean => g.model.uploading || g.model.busy !
 /** Whose step comes now: of the stocks that are on, due, and have their folder open, the one that waits longest. */
 function nextDue(g: StockUploadApi): AutoDoc | undefined {
   const now = Date.now(), open = openFolder(g);
-  return autoDocs().filter((doc) => isOn(doc) && doc.state.nextAt <= now && !folderAway(doc, open)).sort((a, b) => a.state.nextAt - b.state.nextAt)[0];
+  return autoDocs().filter((doc) => isOn(doc) && dueAt(doc, now) <= now && !folderAway(doc, open)).sort((a, b) => a.state.nextAt - b.state.nextAt)[0];
 }
 
 export async function autoTick(g: StockUploadApi): Promise<void> {

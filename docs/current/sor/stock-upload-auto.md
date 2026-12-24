@@ -39,6 +39,12 @@ presets are here for each stock."
   add now, the stock's answers and Adobe's statements. The answers are the ones of the stock's
   submit window (Shutterstock: category, page code or vision). Nothing is asked of a stock
   that is off.
+- **Only at its times**, if the user sets them (2026-12-24: "uploading only if it is 21:00 Monday –
+  Thursday 23:59"; `autotimes.ts`, per stock): one stretch from day and time to day and time, or, by
+  choice, only between the two times on each of those days. This computer's clock; the last minute
+  counts. Outside them `check` and `upload` wait (nothing is even looked at) and "Do it now" is off;
+  what was uploaded is still looked for and submitted. A number in review older than an hour is
+  read again before an upload.
 - **Never on a guess**: a tab size that was not read is no number; nothing is uploaded, it
   looks again in 10 minutes. By vision a number counts only when two sizes of the picture
   give the same.
@@ -72,7 +78,7 @@ presets are here for each stock."
 
 - `automodel.ts` (settings, state, what comes next; pure) · `autodraft.ts` (what is typed, and
   what Save makes of it; pure) · `autostore.ts` (one record per stock, other windows) · `autodriver.ts` (does one step) · `autoplan.ts` (the plan and the
-  forecast) · `useAutoUpload.ts` (every second, the lock) · `autowords.ts` ·
+  forecast) · `autotimes.ts` (when it may upload) · `useAutoUpload.ts` (every second, the lock) · `autowords.ts` ·
   `StockAutoStrip` (the lines) · `StockAutoDialog` (the window) · `StockAutoSettings` (one stock's part).
 - `ui/Workbench.tsx` mounts the Upload tab at the start while it is on, whatever tab is shown.
 - Helper: `POST /adobe-web/counts` → `adobeweb/counts.mjs` opens both tabs; `POST
@@ -96,6 +102,6 @@ presets are here for each stock."
 ## Tests
 
 `adobeweb_counts`, `shutterweb_counts`, `adobeweb_e2e`, `shutterweb_e2e`, `shutterweb_sight_e2e` (the
-look, also in a real browser), `stockupload_auto` (what follows what, storage, words),
+look, also in a real browser), `stockupload_auto` (what follows what, storage, words), `stockupload_auto_times`, `stockupload_auto_lease`,
 `stockupload_auto_draft` (typed settings, Save), `stockupload_auto_ui` (window, lines, both circles,
 one at a time, folder, failures, reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).

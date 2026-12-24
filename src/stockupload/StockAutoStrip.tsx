@@ -5,7 +5,7 @@
 import { useEffect, useLayoutEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { autoWorking, openFolder } from "./autodriver";
-import { autoSiteOf, folderAway, isOn, turnedOff, type AutoDoc, type AutoStockId } from "./automodel";
+import { autoSiteOf, folderAway, isOn, outsideTimes, turnedOff, type AutoDoc, type AutoStockId } from "./automodel";
 import { useAutoForecast } from "./autoplan";
 import { autoDocs, getAuto, setAutoState, subscribeAuto } from "./autostore";
 import { autoLine, type AutoHold } from "./autowords";
@@ -61,7 +61,7 @@ const TurnOn = ({ g, stock }: { g: StockUploadApi; stock?: AutoStockId }) => (
 );
 
 function Actions({ g, doc, close }: { g: StockUploadApi; doc: AutoDoc; close: () => void }) {
-  const { stock } = doc;
+  const { stock } = doc, outside = outsideTimes(doc, useNow());
   if (!isOn(doc)) return (
     <>
       <TurnOn g={g} stock={stock} />
@@ -70,7 +70,8 @@ function Actions({ g, doc, close }: { g: StockUploadApi; doc: AutoDoc; close: ()
   );
   return (
     <>
-      <button type="button" className="svg-btn tiny" data-testid="stock-auto-now" title="Do the next step now, without waiting for the clock"
+      <button type="button" className="svg-btn tiny" data-testid="stock-auto-now" disabled={outside}
+        title={outside ? "Not now: its times are set in ⚙ Settings" : "Do the next step now, without waiting for the clock"}
         onClick={() => setAutoState(stock, { ...getAuto(stock).state, nextAt: Date.now() })}>Do it now</button>
       <button type="button" className="svg-btn tiny" data-testid="stock-auto-open" onClick={() => g.openAuto(stock)}>⚙ Settings</button>
       <button type="button" className="svg-btn tiny danger" data-testid="stock-auto-stop" title="Nothing more is started; what runs now ends by itself, or press Cancel in its bar"

@@ -7,6 +7,7 @@
 
 import { isRecord } from "../lib/isrecord";
 import { files } from "./adobewords";
+import { isOpen, opensAt, parseTimes, type AutoTimes } from "./autotimes";
 import type { FactoryEnd } from "./factoryrun";
 import { ADOBE_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
 
@@ -19,6 +20,8 @@ export interface AutoSettings {
   /** The only folder its icons and texts come from; "" = whichever is open. */
   folder: string;
    factoryId: string; /** Runs of the factory per upload. */ times: number; /** Upload when fewer files are in review. */ below: number; everyH: number; waitH: number;
+  /** The only time it may upload; null = any time. */
+  window: AutoTimes | null;
 }
 /** `uploading` is stored before the first file goes, so a page closed meanwhile never uploads twice. */
 export type AutoStep = "check" | "upload" | "uploading" | "arrive" | "submit";
@@ -46,7 +49,7 @@ const MAX_LOOKS = 6, MAX_FAILS = 3;
 export const MAX_BELOW = 10_000, MAX_TIMES = 20;
 const MIN_HOURS = 0.25, MAX_HOURS = 168;
 
-export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1 };
+export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1, window: null };
 export const AUTO_OFF: AutoState = { since: 0, step: "check", nextAt: 0, before: 0, sent: 0, looks: 0, seen: 0, fails: 0, last: null };
 const STEPS: readonly AutoStep[] = ["check", "upload", "uploading", "arrive", "submit"];
 
@@ -69,7 +72,7 @@ function parseSettings(raw: unknown): AutoSettings {
     folder: typeof raw.folder === "string" ? raw.folder : "",
     factoryId: typeof raw.factoryId === "string" ? raw.factoryId : "",
     times: whole(raw.times, MAX_TIMES) ? raw.times : DEFAULT_AUTO.times, below: whole(raw.below, MAX_BELOW) ? raw.below : DEFAULT_AUTO.below,
-    everyH: hours(raw.everyH) ? raw.everyH : DEFAULT_AUTO.everyH, waitH: hours(raw.waitH) ? raw.waitH : DEFAULT_AUTO.waitH,
+    everyH: hours(raw.everyH) ? raw.everyH : DEFAULT_AUTO.everyH, waitH: hours(raw.waitH) ? raw.waitH : DEFAULT_AUTO.waitH, window: parseTimes(raw.window),
   };
 }
 
@@ -99,10 +102,27 @@ export const isOn = ({ state }: AutoDoc): boolean => state.since > 0;
 /** Another folder is open (`open`, "" = none) than the one its icons come from: it waits, nothing is sent from there. */
 export const folderAway = ({ settings }: AutoDoc, open: string): boolean => settings.folder !== "" && settings.folder !== open;
 
+/** Outside its times it adds nothing, so it does not look for room either; what was uploaded is still submitted. */
+export function outsideTimes({ state, settings }: AutoDoc, now: number): boolean {
+  return (state.step === "check" || state.step === "upload") && settings.window !== null && !isOpen(settings.window, now);
+}
+/** When its next step comes. */
+export function dueAt(doc: AutoDoc, now: number): number {
+  const { state: { nextAt }, settings } = doc, then = Math.max(nextAt, now);
+  return settings.window !== null && outsideTimes(doc, then) ? opensAt(settings.window, then) : nextAt;
+}
+
+const STALE_MS = HOUR;
+/** The number in review was read before a long wait (its times ended, another stock was at work): it is read again first. */
+export function lookAgain({ state }: AutoDoc, now: number): AutoState | null {
+  if (state.last === null || now - state.last.at < STALE_MS) return null;
+  return { ...state, step: "check", nextAt: now, last: { at: now, text: "Waited since the last look — looking again before it uploads", err: false } };
+}
+
 export const turnedOn = (now: number): AutoState => ({ ...AUTO_OFF, since: now, nextAt: now });
 export const turnedOff = (now: number, text: string, err = false): AutoState => ({ ...AUTO_OFF, last: { at: now, text, err } });
 
-const sameSettings = (a: AutoSettings, b: AutoSettings): boolean => (Object.keys(DEFAULT_AUTO) as Array<keyof AutoSettings>).every((key) => a[key] === b[key]);
+const sameSettings = (a: AutoSettings, b: AutoSettings): boolean => (Object.keys(DEFAULT_AUTO) as Array<keyof AutoSettings>).every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 
 /** Other settings while it is on: the running wait starts again with the new time. The same settings change nothing. */
 export function withSettings(doc: AutoDoc, settings: AutoSettings, now: number): AutoDoc {

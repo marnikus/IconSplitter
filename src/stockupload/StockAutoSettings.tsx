@@ -10,6 +10,7 @@ import { useAutoForecast } from "./autoplan";
 import { icons } from "./autowords";
 import type { UploadFactory } from "./factorymodel";
 import { AdobeAnswers, AdobeTerms, useAdobeAnswers } from "./StockAdobeAnswers";
+import StockAutoTimes from "./StockAutoTimes";
 import { ShutterAnswers, useShutterAnswers } from "./StockShutterAnswers";
 import type { StockUploadApi } from "./useStockUpload";
 
@@ -102,6 +103,7 @@ export default function StockAutoSettings(p: StockSettingsProps) {
   return (
     <section className="stock-auto-settings" aria-label={`Settings for ${name}`} data-testid="stock-auto-settings" data-stock={stock}>
       <Rules p={p} />
+      <StockAutoTimes draft={p.draft} edit={p.edit} />
       <Forecast p={p} />
       <p className="svg-note">Keep this page and the helper running; other tabs of the app may be used. {short}’s sign-in and {asks} still need you: the bar at the top says so, and nothing is sent until then. After 3 failures in a row it turns itself off.</p>
       {stock === "adobe-stock" ? <AdobeConsent /> : <ShutterConsent />}

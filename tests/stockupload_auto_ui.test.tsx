@@ -225,6 +225,26 @@ describe("the circle", () => {
   });
 });
 
+describe("its times", () => {
+  it("outside them it neither looks nor uploads; at the beginning it does", async () => {
+    vi.setSystemTime(new Date(2027, 0, 8, 12, 0)); // a Friday
+    await open();
+    await press("stock-auto-open");
+    await press("stock-auto-limited");
+    expect([(byId("stock-auto-from-day") as HTMLSelectElement).value, (byId("stock-auto-to-time") as HTMLInputElement).value]).toEqual(["1", "23:59"]);
+    await press("stock-auto-use-adobe-stock");
+    await press("stock-auto-start");
+    await wait(10 * HOUR);
+    expect(started("counts")).toBe(0);
+    expect(text("stock-auto-line")).toContain("Uploads only Monday 21:00 – Thursday 23:59");
+    expect((byId("stock-auto-now") as HTMLButtonElement).disabled).toBe(true);
+    vi.setSystemTime(new Date(2027, 0, 11, 20, 59));
+    await wait(2 * MIN);
+    expect(started("counts")).toBe(1);
+    expect(upload).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("a stock's own settings", () => {
   const box = (stock: AutoStockId) => byId(`stock-auto-use-${stock}`) as HTMLInputElement;
 

@@ -11,6 +11,7 @@ Behavior: [Auto upload](../sor/stock-upload-auto.md) · [Adobe submit selectors]
 - `stock-auto-stocks` — on top: `stock-auto-use-<stock>` (checkbox: on / off), `stock-auto-show-<stock>` (shows its settings, `aria-pressed`).
 - `stock-auto-settings` (`data-stock`) — the settings of the shown stock; `stock-auto-settings-last` — what happened there last.
 - `stock-auto-every`, `stock-auto-below`, `stock-auto-factory` (native select, this stock's factories only), `stock-auto-folder` (native select, Shutterstock only: its folder or the open one), `stock-auto-times`, `stock-auto-wait`.
+- `stock-auto-hours` — when it may upload: `stock-auto-limited` (checkbox), `stock-auto-from-day`, `-from-time`, `-to-day`, `-to-time`, `stock-auto-daily` (`whole` / `daily`); outside these times `stock-auto-now` is disabled.
 - `stock-auto-forecast` — what one upload would add now; `stock-auto-why` — why it cannot be turned on; `stock-auto-factories` — opens the Factory window; `stock-auto-start` — Turn on / Save.
 - `stock-adobe-category`, `stock-adobe-ai`, `stock-adobe-terms` — shared with Adobe submit (`StockAdobeAnswers.tsx`); `stock-shutter-category`, `stock-shutter-how`, `-how-code`, `-how-vision` — shared with Shutterstock submit (`StockShutterAnswers.tsx`); `stock-auto-shutter-terms`.
 - The bars are `stock-upload-progress-*` (upload) and `stock-adobe-progress-*` (look and submit).

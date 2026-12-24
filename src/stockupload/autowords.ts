@@ -4,7 +4,8 @@
 import type { AdobeProcess } from "./adoberun";
 import { files, type AdobeBar } from "./adobewords";
 import { siteOf } from "./runsites";
-import { autoSiteOf, type AutoDoc, type AutoSettings } from "./automodel";
+import { autoSiteOf, dueAt, outsideTimes, type AutoDoc, type AutoSettings } from "./automodel";
+import { timesWords } from "./autotimes";
 
 /** What the factory would send now. */
 export interface AutoForecast { name: string; icons: number; files: number; /** Why nothing can go. */ problem: string | null }
@@ -36,8 +37,16 @@ function heldLine({ folder }: AutoSettings, hold: Exclude<AutoHold, null>): Auto
   return { clock: "", what: `Waits for the folder “${folder}”`, then: "it goes on when that folder is open in the Upload tab" };
 }
 
-function nextLine({ stock, state, settings }: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
-  const clock = state.nextAt > now ? autoClock(state.nextAt - now) : "", { name, short, tab } = autoSiteOf(stock);
+/** Outside its times: what they are, and the clock to the look when they begin. */
+function closedLine(doc: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
+  const { stock, settings } = doc, times = settings.window === null ? "" : `Uploads only ${timesWords(settings.window)}. `;
+  return { clock: autoClock(dueAt(doc, now) - now), what: `${times}Next look at ${autoSiteOf(stock).name}`, then: addWords(settings.below, forecast) };
+}
+
+function nextLine(doc: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
+  if (outsideTimes(doc, now)) return closedLine(doc, forecast, now);
+  const { stock, state, settings } = doc, due = dueAt(doc, now);
+  const clock = due > now ? autoClock(due - now) : "", { name, short, tab } = autoSiteOf(stock);
   const at = (later: string, today: string, then: string): AutoLine => ({ clock, what: clock === "" ? today : later, then });
   switch (state.step) {
     case "check": return at(`Next look at ${name}`, `Looking at ${name} now`, addWords(settings.below, forecast));
@@ -50,7 +59,7 @@ function nextLine({ stock, state, settings }: AutoDoc, forecast: AutoForecast | 
 
 /** The line of a stock: a clock, what it runs to, and what happens then. While its clock runs, another stock's step holds nothing up. */
 export function autoLine(doc: AutoDoc, forecast: AutoForecast | null, now: number, hold: AutoHold = null): AutoLine {
-  const held = hold === "folder" || (hold === "turn" && doc.state.nextAt <= now);
+  const held = hold === "folder" || (hold === "turn" && dueAt(doc, now) <= now);
   return held ? heldLine(doc.settings, hold) : nextLine(doc, forecast, now);
 }
 

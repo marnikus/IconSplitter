@@ -1857,6 +1857,8 @@
 .stock-auto-rules { margin: 0; padding-left: 20px; list-style: decimal; display: grid; gap: 10px; line-height: 2; }
 .stock-auto-field .svg-input { width: 76px; margin: 0 4px; display: inline-block; }
 .stock-auto-factory { width: auto; max-width: 280px; display: inline-block; }
+.stock-auto-hours { display: grid; gap: 6px; line-height: 2; }
+.stock-auto-hours .stock-auto-day, .stock-auto-hours .stock-auto-time { width: auto; margin: 0 4px; display: inline-block; color-scheme: dark; }
 .stock-auto-forecast { color: var(--v2-green); }
 /* The window: a checkbox per stock on top, the settings of the clicked one under them. */
 .stock-auto-stocks { display: flex; flex-wrap: wrap; gap: 8px; }

@@ -3,11 +3,16 @@
 // Save makes of it. Pure.
 
 import { autoSiteOf, isOn, MAX_BELOW, MAX_TIMES, parseHours, parseWhole, turnedOff, turnedOn, withSettings, type AutoDoc, type AutoSettings, type AutoStockId } from "./automodel";
+import { DEFAULT_TIMES, parseTimes, type AutoTimes } from "./autotimes";
 import type { UploadFactory } from "./factorymodel";
 
 /** The numbers as they are typed. */
 export type AutoField = "every" | "below" | "times" | "wait";
-export interface AutoDraft extends Record<AutoField, string> { on: boolean; factoryId: string; folder: string }
+export interface AutoDraft extends Record<AutoField, string> {
+  on: boolean; factoryId: string; folder: string;
+  /** Upload only at these times (`window` as typed). */
+  limited: boolean; window: AutoTimes;
+}
 
 /**
  * Shutterstock works for one folder: the user keeps their hand-made icons in it, and an icon's
@@ -17,9 +22,9 @@ export const hasFolder = (stock: AutoStockId): boolean => stock === "shutterstoc
 
 /** `open` = the folder that is open now. Turned on anew, it takes that one; while it is on, it keeps its own. */
 export function draftOf(doc: AutoDoc, open: string): AutoDraft {
-  const { everyH, below, times, waitH, factoryId, folder } = doc.settings, on = isOn(doc);
+  const { everyH, below, times, waitH, factoryId, folder, window: only } = doc.settings, on = isOn(doc);
   return {
-    on, every: String(everyH), below: String(below), times: String(times), wait: String(waitH), factoryId,
+    on, every: String(everyH), below: String(below), times: String(times), wait: String(waitH), factoryId, limited: only !== null, window: only ?? DEFAULT_TIMES,
     folder: !hasFolder(doc.stock) ? "" : on ? folder : open || folder,
   };
 }
@@ -29,17 +34,26 @@ export function factoryOf(draft: AutoDraft, factories: readonly UploadFactory[])
   return (draft.factoryId === "" ? factories[0] : factories.find((f) => f.id === draft.factoryId))?.id ?? "";
 }
 
+type Typed = Pick<AutoSettings, "everyH" | "waitH" | "below" | "times" | "window">;
+/** The numbers and times as typed, or which one cannot be used. */
+function typedOf(name: string, draft: AutoDraft): Typed | string {
+  const everyH = parseHours(draft.every), waitH = parseHours(draft.wait), below = parseWhole(draft.below, MAX_BELOW), times = parseWhole(draft.times, MAX_TIMES);
+  const only = draft.limited ? parseTimes(draft.window) : null;
+  if (everyH === null || waitH === null) return `${name}: write the hours, 0.25 (15 minutes) to 168.`;
+  if (below === null) return `${name}: write how many files should be in review, 1 to ${MAX_BELOW}.`;
+  if (times === null) return `${name}: write how many times to run the factory, 1 to ${MAX_TIMES}.`;
+  if (draft.limited && only === null) return `${name}: write both times between which it may upload.`;
+  return { everyH, waitH, below, times, window: only };
+}
+
 /** The typed settings of a stock, or what is wrong with them. `factories` = its own. */
 export function settingsOf(stock: AutoStockId, draft: AutoDraft, factories: readonly UploadFactory[]): AutoSettings | string {
-  const everyH = parseHours(draft.every), waitH = parseHours(draft.wait), below = parseWhole(draft.below, MAX_BELOW), times = parseWhole(draft.times, MAX_TIMES);
   const factoryId = factoryOf(draft, factories), { name } = autoSiteOf(stock);
   if (factories.length === 0) return `Make a factory for ${name} first (🏭 Factory).`;
   if (factoryId === "") return `The factory chosen for ${name} is gone: choose another one.`;
   if (hasFolder(stock) && draft.folder === "") return `Open the folder with the icons for ${name} first.`;
-  if (everyH === null || waitH === null) return `${name}: write the hours, 0.25 (15 minutes) to 168.`;
-  if (below === null) return `${name}: write how many files should be in review, 1 to ${MAX_BELOW}.`;
-  if (times === null) return `${name}: write how many times to run the factory, 1 to ${MAX_TIMES}.`;
-  return { folder: draft.folder, factoryId, everyH, waitH, below, times };
+  const typed = typedOf(name, draft);
+  return typeof typed === "string" ? typed : { folder: draft.folder, factoryId, ...typed };
 }
 
 /** What Save makes of a stock: turned on, turned off, or going on with other settings. */
