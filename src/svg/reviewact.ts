@@ -13,6 +13,7 @@ import { withReview, type PairMeta } from "../lib/pairmeta";
 import { REVIEW_LABEL, type ReviewStatus } from "../lib/svgmodel";
 import { nextPendingBelow } from "../lib/reviewselect";
 import { getAppState, patchSvg } from "../state/appstore";
+import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import { saveMetaAt } from "../selection/pairstore";
 import { shownVersion } from "./rowmodel";
 import { announceSvgReviews, bindSvgReviewApplier, writeReviewsToFiles, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
@@ -142,9 +143,12 @@ function canDecide(row: SvgRow | undefined, decision: ReviewStatus): row is SvgR
   return row !== undefined && (!SVG_JUDGED.has(decision) || shownVersion(row) !== null);
 }
 
-/** One history record per row: which source, and the item status it had. */
+/**
+ * One history record per row: which source, the item status it had, and its pair file. The place matters for a style
+ * row: the source index knows base rows only, so its approval never reached the library database (2026-12-24).
+ */
 function recOf(row: SvgRow, review: ReviewStatus): SvgReviewRec {
-  return { id: row.source.id, review };
+  return { id: row.source.id, review, at: { handleKey: SVG_HANDLE_KEY, metaPath: row.source.metaPath } };
 }
 
 /** Writes one pair file per source; a failed write never blocks the others. */

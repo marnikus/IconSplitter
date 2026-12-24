@@ -121,8 +121,10 @@ describe("a decision", () => {
     expect(rows[0].review).toBe("declined");
     expect(rows[0].meta?.versions.every((v) => v.review === "declined")).toBe(true);
     expect(pushed).toHaveLength(1);
-    expect(pushed[0].after).toEqual({ recs: [{ id: source.id, review: "declined" }] });
-    expect(pushed[0].before).toEqual({ recs: [{ id: source.id, review: "pending" }] });
+    // the record names its pair file: a style row is not in the source index (2026-12-24)
+    const at = { handleKey: "__svg__", metaPath: source.metaPath };
+    expect(pushed[0].after).toEqual({ recs: [{ id: source.id, review: "declined", at }] });
+    expect(pushed[0].before).toEqual({ recs: [{ id: source.id, review: "pending", at }] });
   });
 
   it("preserves a just-saved version when a review closure still holds the older row", async () => {

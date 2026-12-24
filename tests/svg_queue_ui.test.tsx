@@ -705,6 +705,7 @@ describe("parallel admission, immutable inputs and row handoff", () => {
     const t = transport({ mode: "silent" });
     const models: string[] = [];
     vi.stubGlobal("fetch", (url: string, init: RequestInit) => {
+      if (url.includes("/library/")) return Promise.reject(new TypeError("Failed to fetch")); // the rows' database note; no helper here
       models.push((JSON.parse(String(init.body)) as { model: string }).model);
       return t.fetch(url, init);
     });

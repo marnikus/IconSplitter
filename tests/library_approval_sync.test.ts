@@ -107,6 +107,26 @@ describe("decisions followed into the database", () => {
     expect(calls.some((c) => c.path === "/library/icons/put")).toBe(false);
   });
 
+  it("many at once: each folder is read once, icons are sent in groups, and the rows hear of every group", async () => {
+    setLibraryMode("database");
+    const lib = library(Array.from({ length: 60 }, (_, i) => `icon${i}`)), day = lib.root.children.get("day") as FakeDir;
+    // icon0's folder holds a second pair
+    const both = day.children.get("icon0") as FakeDir;
+    const twin = pairFile("day/icon0", "twin_AI.png", { versions: [svgVersion("day/icon0/twin_AI.svg", { version: 1, review: "approved" })] }), text = serializePairMeta(twin);
+    for (const f of [new FakeFile("twin_AI.png", 20, 3100, "ai"), new FakeFile("twin_AI.svg", SVG.length, 3400, SVG), new FakeFile("twin_AI.svg.json", text.length, 3500, text)]) both.children.set(f.name, f);
+    const recs = [...Array.from({ length: 60 }, (_, i) => ({ id: lib.id(`icon${i}`), review: "approved" as const, at: { handleKey: "x", metaPath: lib.metaPath(`icon${i}`) } })), { id: twin.id, review: "approved" as const, at: { handleKey: "x", metaPath: "day/icon0/twin_AI.svg.json" } }];
+    const told = vi.fn(), off = onLibraryChanged(told);
+    lib.listed.length = 0;
+    const out = await syncReviewsToLibrary(recs, { placeOf: async (rec) => ({ root: lib.root, metaPath: rec.at!.metaPath }) });
+    off();
+    expect(out).toMatchObject({ saved: 61, notReady: 0, failed: null });
+    expect(lib.listed.filter((n) => n === "icon0").length).toBeLessThanOrEqual(lib.listed.filter((n) => n === "icon1").length); // two icons, one reading
+    const sent = calls.filter((c) => c.path === "/library/icons/put").map((c) => (c.body.icons as unknown[]).length);
+    expect(sent.reduce((a, b) => a + b, 0)).toBe(61);
+    expect(Math.max(...sent)).toBeLessThanOrEqual(50);
+    expect(told).toHaveBeenCalledTimes(sent.length);
+  });
+
   it("on Folders nothing is sent", async () => {
     const lib = library(["apple"]);
     const out = await syncReviewsToLibrary([{ id: lib.id("apple"), review: "approved" }], { placeOf: placeIn(lib) });

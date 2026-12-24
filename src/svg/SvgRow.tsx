@@ -22,6 +22,7 @@ import { shownVersion, targetPathOf } from "./rowmodel";
 import { DecisionActions, FileActions } from "./SvgRowActions";
 import { statusLabel, styleLabel } from "./rowlabels";
 import SvgThumbs from "./SvgThumbs";
+import DbNoteLine from "./DbNoteLine";
 import { PROBLEM_LABEL, type SvgSource } from "./sources";
 import type { Placement, SvgOperation, SvgRow } from "./types";
 import LazyPreview from "../ui/LazyPreview";
@@ -161,6 +162,7 @@ function ReviewCell({ row }: { row: SvgRow }) {
   return (
     <div className="svg-cell" data-testid={`svg-review-${row.source.id}`}>
       <span className={`svg-badge ${row.review}`}>{statusLabel(row.review)}</span>
+      <DbNoteLine row={row} />
     </div>
   );
 }

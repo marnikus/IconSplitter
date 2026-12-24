@@ -10,6 +10,7 @@
 //   POST /library/databases/backup {}                    → { ok, file }
 //   POST /library/icons/put       { icons: [...] }            → { ok, saved }
 //   POST /library/icons/list      {}                          → { ok, icons: [summary…] }   (no SVG code)
+//   POST /library/icons/saved     {}                          → { ok, icons: { id: [version, "size:time", saved at] } }
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
 //   POST /library/icons/docs      { id }                      → { ok, docs }
 //   POST /library/icons/indexes   {}                          → { ok, indexes: { id: index document } }
@@ -67,6 +68,7 @@ const POSTS = {
   "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
+  "/library/icons/saved": (lib) => ({ icons: lib.savedIcons() }),
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/indexes": (lib) => ({ indexes: lib.iconIndexes() }),

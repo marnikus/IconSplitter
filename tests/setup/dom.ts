@@ -45,6 +45,7 @@ afterEach(async () => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
     if (HELPER_ONLY.test(url)) return new Response(JSON.stringify({ ok: false, reason: "tests never open or search real folders" }), { status: 200 });
     const target = new URL(url, globalThis.location.href);
+    if (LOOPBACK.has(target.hostname) && target.port === "47391") throw new TypeError("fetch failed"); // the helper the user works with: never from a test
     if (target.origin !== globalThis.location.origin && !LOOPBACK.has(target.hostname)) {
       if (target.hostname === "router.requesty.ai" && target.pathname.endsWith("/models") && (init?.method ?? "GET") === "GET") return new Response(JSON.stringify({ data: [] }), { status: 200 });
       return new Response(JSON.stringify({ error: "external requests are disabled in tests" }), { status: 503 });

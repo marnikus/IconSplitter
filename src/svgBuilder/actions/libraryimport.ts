@@ -14,6 +14,7 @@ import { importBatches, libraryArtboardOf, libraryIconOf, libraryTemplateOf } fr
 import type { BuilderIconAsset } from "../../lib/svgBuilder/types";
 import { exportDirOf } from "../../lib/upload/export";
 import { loadBridgeConfig } from "../../upload/configstore";
+import { announceLibraryChanged } from "../../library/approvalsync";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type Get = () => BuilderActionContext;
@@ -79,6 +80,7 @@ async function importToLibrary(get: Get): Promise<void> {
   let tally: Tally;
   markRunning("library-import", true); // no reload and no other database meanwhile (library/switchdb.ts)
   try { tally = await sendIcons(ctx, root, { base, load }); } finally { load.end(); markRunning("library-import", false); }
+  announceLibraryChanged(); // the rows of Generate SVG say what is in the database
   if (tally.stopped !== null) return get().say(`Import stopped after ${count(tally.saved, "icon")} — ${tally.stopped}`, true);
   const refused = await sendSheets(get(), base);
   if (refused !== null) return get().say(`${count(tally.saved, "icon")} saved, but the templates and artboards were not — ${refused}`, true);

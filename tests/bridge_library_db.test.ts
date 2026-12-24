@@ -55,6 +55,17 @@ describe("the library database", () => {
     expect(l.status().counts).toMatchObject({ icons: 2, usage: 1 });
   });
 
+  it("says briefly which icons it has, for the note on Generate SVG's rows", async () => {
+    const l = await lib();
+    l.putIcons([icon("apple", { version: 4, fingerprint: "88:1798" }), icon("bread")]);
+    const got = l.savedIcons();
+    expect(Object.keys(got)).toEqual(["apple", "bread"]);
+    expect(got.apple.slice(0, 2)).toEqual([4, "88:1798"]);
+    expect(Number.isNaN(Date.parse(got.apple[2]))).toBe(false);
+    l.removeIcons(["bread"]);
+    expect(Object.keys(l.savedIcons())).toEqual(["apple"]);
+  });
+
   it("a second save of the same icon replaces it (a newer approved version), and survives closing the file", async () => {
     const file = tempFile();
     const first = await lib(file);

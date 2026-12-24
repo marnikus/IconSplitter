@@ -92,18 +92,23 @@ interface Place { root: DirHandleLike; relPath: string; rebuild: PairMeta | null
 
 /** Where a decision's pair file is: its folder and path (the library database follows approvals from there, 2026-12-18). */
 export async function reviewPlaceOf(rec: SvgReviewRec): Promise<{ root: DirHandleLike; metaPath: string } | null> {
+  if (isAt(rec.at)) { // the place itself: no need of the index, which is long
+    const root = await storedRoot(rec.at.handleKey);
+    return root === null ? null : { root, metaPath: rec.at.metaPath };
+  }
   const place = await placeOf(rec);
   return place === null ? null : { root: place.root, metaPath: place.relPath };
 }
 
 /** The record's own place first; else Generate SVG's folder through the source index. */
 async function placeOf(rec: SvgReviewRec): Promise<Place | null> {
+  const entry = loadSourceIndex().get(rec.id);
   if (isAt(rec.at)) {
     const root = await storedRoot(rec.at.handleKey);
-    return root === null ? null : { root, relPath: rec.at.metaPath, rebuild: null };
+    const rebuild = rec.at.handleKey === SVG_HANDLE_KEY && entry !== undefined ? metaFromIndex(entry, rec) : null;
+    return root === null ? null : { root, relPath: rec.at.metaPath, rebuild };
   }
   const root = await storedRoot(SVG_HANDLE_KEY);
-  const entry = loadSourceIndex().get(rec.id);
   if (root === null || entry === undefined) return null;
   const relPath = metaPathOfEntry(entry);
   return relPath === "" ? null : { root, relPath, rebuild: metaFromIndex(entry, rec) };

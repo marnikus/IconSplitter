@@ -15,6 +15,7 @@ import { bootTabRoot, rememberTabRoot, rescanTabRoot } from "../state/tabroot";
 import { discoverApprovedSources, type Discovery, type SvgSource } from "./sources";
 import { auditText, exclusionSummary } from "./sourcelist";
 import { scanKey } from "./scankey";
+import { setScannedStamps } from "./svgstamps";
 import { metaPathFor } from "../lib/pairmeta";
 import { STYLE_ID_SEP, styleRowId } from "../lib/svgstyles";
 import { clearDecisionsSinceScan } from "../selection/offline";
@@ -64,6 +65,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
     if (styles.length > 0) await loadStyleMetas(root, found, styles);
     const loaded = loadRows(found);
     if (!scanMayCommit(refs, ticket.id)) return; // a newer scan took over
+    setScannedStamps(found.fileIndex); // also when nothing else changed: an SVG edited in another program
     const key = scanKey(root.name, found, loaded.rows);
     if (key === refs.scanKey.current) return; // same folder, same snapshot: nothing to do
     commit({ refs, setters: s, discovery: found, loaded, key });

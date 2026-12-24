@@ -53,11 +53,21 @@ function lruSet(map: Map<string, string | null>, key: string, val: string | null
 /** Shown as soon as it is read. */
 const AT_ONCE: Gather = (give) => give();
 
+/** Told of every written SVG file (svg/svgstamps.ts). */
+const fileListeners = new Set<() => void>();
+export function onSvgFileChange(fn: () => void): () => void {
+  fileListeners.add(fn);
+  return () => { fileListeners.delete(fn); };
+}
+/** How often this file was written since the page opened. */
+export const svgFileRevision = (relPath: string): number => revisions.get(relPath) ?? 0;
+
 /** Tells only the preview(s) showing `relPath` to read the file again. */
 export function bumpSvgFile(relPath: string): void {
   revisions.set(relPath, (revisions.get(relPath) ?? 0) + 1);
   const subs = listenersByPath.get(relPath);
   if (subs !== undefined) subs.forEach((fn) => fn());
+  fileListeners.forEach((fn) => fn());
 }
 
 function usePathRevision(relPath: string): number {

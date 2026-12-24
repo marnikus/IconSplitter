@@ -153,6 +153,11 @@ function iconRow(r, usage) {
   });
 }
 
+/** Which icons are here, briefly: id → [version, "size:time" of the SVG file it was saved from, when]. */
+function savedIcons(db) {
+  return Object.fromEntries(db.prepare("SELECT id, version, fingerprint, updated_at FROM icons ORDER BY id").all().map((r) => [r.id, [r.version, r.fingerprint, r.updated_at]]));
+}
+
 /** Every icon's similarity index document, by icon id (icons without one are left out). */
 function iconIndexes(db) {
   const out = {};
@@ -300,7 +305,7 @@ export async function openLibrary(file) {
       path: file, status: () => status(db, file, state), close: () => { files.close(); db.close(); },
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
       backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
-      putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
+      putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), savedIcons: () => savedIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),
       putTemplates: (body) => putTemplates(db, journal, body), listTemplates: () => listTemplates(db),
       putArtboards: (body) => putArtboards(db, journal, body), listArtboards: () => listArtboards(db),
     } };

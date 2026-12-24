@@ -1,0 +1,78 @@
+// @vitest-environment happy-dom
+// library_db_notes.test.ts — is a row's icon in the library database, not in it, or changed since it was saved
+// (2026-12-24, src/library/dbnotes.ts; user: "it should say clear in row … if it in DB now or it not. Or it was updated
+// and need to be resaved"). Decided by the SVG file's size and time; only when they differ are the texts compared.
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { dbNoteOf, noteRows, refreshSaved, resetDbNotes, type NoteIo, type ShownSvg } from "../src/library/dbnotes";
+
+let db: Record<string, { version: number; fingerprint: string; svg: string }> = {};
+let answer = 200, asked: string[] = [];
+beforeEach(() => {
+  localStorage.clear(); resetDbNotes(); db = {}; answer = 200; asked = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    const at = new URL(url).pathname, body = JSON.parse(String(init?.body ?? "{}")) as { ids?: string[] };
+    asked.push(at);
+    if (answer !== 200) return new Response(JSON.stringify({ ok: false, reason: "no" }), { status: answer });
+    if (at === "/library/icons/saved") return new Response(JSON.stringify({ ok: true, icons: Object.fromEntries(Object.entries(db).map(([id, i]) => [id, [i.version, i.fingerprint, "2026-12-24T19:42:03.780Z"]])) }));
+    return new Response(JSON.stringify({ ok: true, svgs: Object.fromEntries((body.ids ?? []).flatMap((id) => (db[id] ? [[id, db[id].svg]] : []))) }));
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); });
+
+const files: Record<string, { stamp: string; text: string }> = {};
+const reads: string[] = [];
+const io: NoteIo = { stampOf: async (p) => files[p]?.stamp ?? null, textOf: async (p) => { reads.push(p); return files[p]?.text ?? null; } };
+const row = (id: string, over: Partial<ShownSvg> = {}): ShownSvg => ({ id, path: `${id}.svg`, stamp: "10:100", ...over });
+const states = (...ids: string[]) => ids.map((id) => dbNoteOf(id)?.state ?? null);
+
+describe("what a row says about the database", () => {
+  it("in it, not in it, or changed: the same file needs no reading", async () => {
+    reads.length = 0;
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" }, bread: { version: 3, fingerprint: "9:90", svg: "B3" } };
+    files["bread.svg"] = { stamp: "10:100", text: "B4" };
+    await refreshSaved();
+    await noteRows([row("apple"), row("bread"), row("cake"), row("dough", { path: "" })], io);
+    expect(states("apple", "bread", "cake", "dough")).toEqual(["in", "changed", "out", "out"]);
+    expect(dbNoteOf("bread")).toMatchObject({ version: 3, at: "2026-12-24T19:42:03.780Z" });
+    expect(reads).toEqual(["bread.svg"]);
+  });
+  it("another time with the same text is not a change (a copied folder, an edit undone); it is compared once", async () => {
+    reads.length = 0;
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" } };
+    files["apple.svg"] = { stamp: "10:777", text: "A" };
+    await refreshSaved();
+    await noteRows([row("apple", { stamp: "10:777" })], io);
+    await noteRows([row("apple", { stamp: "10:777" })], io);
+    expect(states("apple")).toEqual(["in"]);
+    expect(reads).toEqual(["apple.svg"]);
+  });
+  it("a file with no known stamp (made or edited since the scan) is looked at", async () => {
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" }, bread: { version: 1, fingerprint: "10:100", svg: "A" } };
+    files["apple.svg"] = { stamp: "10:100", text: "A" }; files["bread.svg"] = { stamp: "12:900", text: "other" };
+    await refreshSaved();
+    await noteRows([row("apple", { stamp: null }), row("bread", { stamp: null })], io);
+    expect(states("apple", "bread")).toEqual(["in", "changed"]);
+  });
+  it("a row in the database that shows no SVG any more has changed", async () => {
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" } };
+    await refreshSaved();
+    await noteRows([row("apple", { path: "", stamp: null })], io);
+    expect(states("apple")).toEqual(["changed"]);
+  });
+  it("nothing is said while the database does not answer, or the helper is an older one", async () => {
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" } };
+    await refreshSaved(); await noteRows([row("apple")], io);
+    expect(states("apple")).toEqual(["in"]);
+    answer = 404;
+    await refreshSaved(); await noteRows([row("apple")], io);
+    expect(states("apple")).toEqual([null]);
+  });
+  it("many different files are asked for in groups, not one by one", async () => {
+    db = Object.fromEntries(Array.from({ length: 120 }, (_, i) => [`i${i}`, { version: 1, fingerprint: "1:1", svg: "S" }]));
+    for (let i = 0; i < 120; i++) files[`i${i}.svg`] = { stamp: "10:100", text: i % 2 === 0 ? "S" : "T" };
+    await refreshSaved(); asked = [];
+    await noteRows(Array.from({ length: 120 }, (_, i) => row(`i${i}`)), io);
+    expect(states("i0", "i1", "i119")).toEqual(["in", "changed", "changed"]);
+    expect(asked.length).toBeLessThanOrEqual(3);
+  });
+});

@@ -50,7 +50,7 @@ the new columns when it is opened (`ADDED_COLUMNS`); its rows are kept. Planned 
 
 `GET /library/status` → `{ available, path, schema, counts }` or `{ available:
 false, reason }` (no SQLite in this Node, file cannot be opened).
-`POST /library/icons/{put,list,svg,docs,indexes}`, `/library/templates/{put,list}`,
+`POST /library/icons/{put,list,saved,svg,docs,indexes}`, `/library/templates/{put,list}`,
 `/library/artboards/{put,list}` — `list` never carries SVG code; `put` of sheets
 takes `remove: [ids]`. Bad input is a 400 with the reason; 64 MB per request,
 so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
@@ -101,7 +101,7 @@ decision (a click in any tab, an Undo, a Redo) is followed in Database mode —
 **approved**: the item's icon is found by a scan of its own folder only
 (`lib/narrowroot.ts`, the same rules as a full scan) and saved whole;
 **anything else**: `POST /library/icons/remove`. The builder in Database mode
-reloads (`onLibraryChanged`). A refusal is logged with its reason. Test:
+reloads (`onLibraryChanged`). A refusal is logged with its reason; each row says [if it is in the database](library-db-note.md). Test:
 `library_approval_sync.test.ts`.
 
 ## Stages

@@ -66,6 +66,17 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
 
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
 export const listIcons = (base?: string) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", {}, base);
+/** One icon the database has: its version, "size:time" of the SVG file it was saved from, when it was saved. */
+export interface SavedIcon { version: number; fingerprint: string; at: string }
+const isSaved = (v: unknown): v is [number, string, string] => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "string" && typeof v[2] === "string";
+
+/** Which icons the database has, briefly (the note on Generate SVG's rows). */
+export async function savedIcons(base?: string): Promise<LibraryAnswer<Map<string, SavedIcon>>> {
+  const got = await ask<{ icons: unknown }>("/library/icons/saved", {}, base);
+  if (!got.ok) return got;
+  if (!isRecord(got.value.icons)) return { ok: false, reason: OLD };
+  return { ok: true, value: new Map(Object.entries(got.value.icons).flatMap(([id, v]) => (isSaved(v) ? [[id, { version: v[0], fingerprint: v[1], at: v[2] }] as const] : []))) };
+}
 export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", {}, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
