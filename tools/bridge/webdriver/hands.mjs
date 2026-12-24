@@ -5,9 +5,8 @@ const CTRL = 2;
 const SHIFT = 8;
 const KEYS = { Enter: { code: 13, text: "\r" }, Escape: { code: 27 }, Tab: { code: 9 }, Backspace: { code: 8 }, a: { code: 65, name: "KeyA" } };
 
-/** `zoom()` = how much larger than its own points the page is shown (stage.mjs). */
-export function createHands(connection, sessionId, zoom = () => 1) {
-  const mouse = (type, { x, y }, extra) => connection.send("Input.dispatchMouseEvent", { type, x: x * zoom(), y: y * zoom(), ...extra }, sessionId);
+export function createHands(connection, sessionId) {
+  const mouse = (type, { x, y }, extra) => connection.send("Input.dispatchMouseEvent", { type, x, y, ...extra }, sessionId);
   const press = async (key, modifiers = 0) => {
     const { code, name = key, text } = KEYS[key];
     const event = { key, code: name, windowsVirtualKeyCode: code, modifiers };
@@ -24,6 +23,8 @@ export function createHands(connection, sessionId, zoom = () => 1) {
     },
     /** Moves the pointer off everything: what lies under it may change its look. */
     away: () => mouse("mouseMoved", { x: 2, y: 2 }, {}),
+    /** Scrolls to the top of the page: the wheel turns over the list, left, not over a form with a scroll bar of its own. */
+    up: () => mouse("mouseWheel", { x: 400, y: 500 }, { deltaX: 0, deltaY: -20_000 }),
     /** Empties the field that has the focus and types into it. */
     async write(text) {
       await press("a", CTRL);

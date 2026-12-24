@@ -21,9 +21,9 @@ function robot(first: Picture, blindMs = 60_000) {
   const looks: Array<number | undefined> = [];
   const hands = {
     click: vi.fn(async ({ x, y }: { x: number; y: number }, o?: { ctrl?: boolean; shift?: boolean }) => { done.push(`${o?.ctrl ? "ctrl+" : ""}${o?.shift ? "shift+" : ""}click ${Math.round(x)},${Math.round(y)}`); }),
-    away: async () => null, press: async (key: string) => { done.push(key); }, write: async (text: string) => { done.push(`type ${text}`); },
+    away: async () => null, up: async () => { done.push("up"); }, press: async (key: string) => { done.push(key); }, write: async (text: string) => { done.push(`type ${text}`); },
   };
-  const stage = { fit: vi.fn(async () => false), grow: vi.fn(async () => false), normal: vi.fn(async () => false), zoom: () => 1 };
+  const stage = { fit: vi.fn(async () => false), grow: vi.fn(async () => false), normal: vi.fn(async () => false) };
   const eyes = { look: async (_cut?: number | null, sharp?: number) => { looks.push(sharp); return shown.pic; }, stop: vi.fn() };
   const seen: ShutterPage = sightPage({ eyes, hands, stage, address: async () => shown.url, go: async () => { done.push("go"); }, lookMs: 0, blindMs }, NAMES, "http://127.0.0.1:1");
   return { seen, shown, done, looks, stage };
@@ -87,6 +87,26 @@ describe("the page as it is seen", () => {
     shown.pic = page([], 3); // the frame of the page, its files not loaded yet
     await seen.read();
     expect(stage.grow).toHaveBeenCalledTimes(2);
+  });
+
+  it("makes the page higher when the form of a chosen file does not fit, once, and only after every size was tried", async () => {
+    const half = form({ title: title(NAMES[0]), counter: "9/50 Keywords" });
+    const { seen, shown, stage } = robot(page([left(true), { ...half, texts: half.texts.filter(([, y]) => y < 860 || y > 1200) }], 1)); // the last fields are further down
+    for (let i = 0; i < SIZES.length; i += 1) await seen.read();
+    expect(stage.grow).not.toHaveBeenCalled();
+    for (let i = 0; i < 9; i += 1) await seen.read();
+    expect(stage.grow).toHaveBeenCalledTimes(1);
+    shown.pic = page([left(true), half], 1);
+    expect((await seen.read())!.form).toMatchObject({ imageType: "illustration" });
+  });
+
+  it("scrolls back up when the tabs are out of sight: the window is a normal one, and the person may have scrolled it", async () => {
+    const { seen, shown, done } = robot(page([left()], 1));
+    await seen.read();
+    expect(done).toEqual([]);
+    shown.pic = painted([], []);
+    await seen.read();
+    expect(done).toEqual(["up"]);
   });
 
   it("does not look for ever at a page it cannot make out: it stops and says what it saw", async () => {

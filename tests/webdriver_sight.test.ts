@@ -163,9 +163,6 @@ describe("the hands", () => {
     await hands.click({ x: 10, y: 20 }, { ctrl: true });
     expect(calls.map(([, p]) => [p.type, p.x, p.y, p.modifiers])).toEqual([["mouseMoved", 10, 20, 2], ["mousePressed", 10, 20, 2], ["mouseReleased", 10, 20, 2]]);
     calls.length = 0;
-    await createHands({ send: async (_method, params) => { calls.push([params!.x, params!.y]); } }, "s", () => 2).click({ x: 10, y: 20 });
-    expect(calls).toEqual([[20, 40], [20, 40], [20, 40]]); // the page is shown twice as large
-    calls.length = 0;
     await hands.write("five words");
     await hands.press("Enter");
     expect(calls.map(([m, p]) => p.key ? `${p.type} ${p.key}${p.modifiers ? "+ctrl" : ""}` : `${m} ${p.text}`)).toEqual([
@@ -174,55 +171,61 @@ describe("the hands", () => {
   });
 });
 
+describe("the mouse wheel", () => {
+  it("scrolls to the top of the page, over the list and not over the form", async () => {
+    const send = vi.fn(async () => ({}));
+    await createHands({ send }, "s").up();
+    expect(send.mock.calls).toEqual([["Input.dispatchMouseEvent", { type: "mouseWheel", x: 400, y: 500, deltaX: 0, deltaY: -20_000 }, "s"]]);
+  });
+});
+
 describe("the size of the page", () => {
-  /** `page(window's height)` = how high the page then is. */
-  const browser = (page: (high: number) => number) => {
-    let high = 1258;
-    const sizes: any[] = [], zooms: any[] = [];
+  /** `view` = the window as it is, `screen` = as large as it can be, `page(height)` = how high the page then is. */
+  const browser = (view: number[], screen = view, page = (high: number) => high + 255) => { // Shutterstock's: a footer hangs below a list as high as the window
+    let size = view;
+    const done: any[] = [];
     const stage = createStage({ send: async (method, params) => {
-      if (method === "Page.getLayoutMetrics") return { cssContentSize: { height: page(high) }, cssVisualViewport: { clientWidth: 1300 } };
-      if (method.endsWith("setDeviceMetricsOverride")) zooms.push([params!.deviceScaleFactor, params!.scale]);
-      high = method.endsWith("clearDeviceMetricsOverride") ? 1258 : params!.height as number;
-      sizes.push(high === 1258 ? "window" : [params!.width, high]);
+      if (method === "Page.getLayoutMetrics") return { cssContentSize: { height: page(size[1]) }, cssVisualViewport: { clientWidth: size[0], clientHeight: size[1] } };
+      if (method === "Browser.getWindowForTarget") return { windowId: 7, bounds: { windowState: "normal" } };
+      if (method === "Browser.setWindowBounds") { size = screen; done.push((params!.bounds as any).windowState); return {}; }
+      if (method.endsWith("clearDeviceMetricsOverride")) { size = screen; done.push("window"); return {}; }
+      size = [params!.width as number, params!.height as number];
+      done.push([...size, params!.deviceScaleFactor, params!.scale]);
       return {};
     } }, "s");
-    return { stage, sizes, zooms };
+    return { stage, done };
   };
 
-  it("is set once, also for a page that is always higher than its window", async () => {
-    const { stage, sizes } = browser((high) => high + 255); // Shutterstock's: a footer hangs below a list as high as the window
+  it("is left alone in a window the page fits in: it stays the normal page the person knows", async () => {
+    // User, 2026-12-24: "it zoom in a lot and no other controls here? why it not a full working web".
+    const { stage, done } = browser([2545, 1271]);
+    expect([await stage.fit(), await stage.fit(), await stage.normal()]).toEqual([false, false, false]);
+    expect(done).toEqual([]);
+  });
+
+  it("makes a small window as large as the screen, once", async () => {
+    const { stage, done } = browser([1200, 800], [2545, 1271]);
     expect([await stage.fit(), await stage.fit(), await stage.fit()]).toEqual([true, false, false]);
-    expect(sizes).toEqual([[2500, 2000]]);
+    expect(done).toEqual(["maximized"]);
+  });
+
+  it("gives the page the room it needs where the screen is too small, never enlarged", async () => {
+    const { stage, done } = browser([1200, 800], [1350, 1200]);
+    expect([await stage.fit(), await stage.fit(), await stage.fit()]).toEqual([true, true, false]);
+    expect(done).toEqual(["maximized", [1800, 1200, 0, undefined]]);
   });
 
   it("grows only when asked, to the page's own height and to a limit, and is given back to the person", async () => {
     let high = 900;
-    const { stage, sizes } = browser(() => high);
-    expect(await stage.grow()).toBe(false); // the window is still the person's
+    const { stage, done } = browser([2545, 1271], undefined, () => high);
     await stage.fit();
-    expect(await stage.grow()).toBe(false); // everything is on the picture already
+    expect(await stage.grow()).toBe(true); // a form may be longer than its own part of the page
+    expect(await stage.grow()).toBe(false);
     high = 5000;
     expect([await stage.fit(), await stage.grow(), await stage.grow()]).toEqual([false, true, false]);
     high = 90_000;
     expect([await stage.grow(), await stage.grow()]).toEqual([true, false]);
     expect([await stage.normal(), await stage.normal()]).toEqual([true, false]);
-    expect(sizes).toEqual([[2500, 2000], [2500, 5040], [2500, 6400], "window"]);
-  });
-
-  it("is drawn twice as sharp and shown so: a picture then moves nothing, and the mouse is told", async () => {
-    for (const [display, shown] of [[1, 2], [1.25, 1.6]]) {
-      const { stage, zooms } = browser(() => 900);
-      expect(stage.zoom()).toBe(1);
-      await stage.fit(display);
-      expect([zooms, stage.zoom()]).toEqual([[[2, shown]], shown]);
-      await stage.normal();
-      expect(stage.zoom()).toBe(1);
-    }
-  });
-
-  it("starts as high as a page that is long already", async () => {
-    const { stage, sizes } = browser(() => 4100);
-    await stage.fit();
-    expect(sizes).toEqual([[2500, 4140]]);
+    expect(done).toEqual([[2545, 2000, 0, undefined], [2545, 5040, 0, undefined], [2545, 6400, 0, undefined], "window"]);
   });
 });

@@ -1,7 +1,7 @@
 // seen.mjs — Shutterstock's page "Not submitted" as it is SEEN: from a picture (words with
 // their places, colours: ../webdriver/eyes.mjs) to files, form and pop-up, with the
 // places to click. Pure. Measured on the user's own screenshots (2026-12-23): a blue frame
-// is a ticked file, an orange label "Needs attention", blue letters the chosen Usage, a
+// is a ticked file, an orange label "Needs attention", a green one "Ready to submit", blue letters the chosen Usage, a
 // red Submit one that can be pressed, a dimmed page an open pop-up. The page's own words are
 // few and known: one is taken for what it is also with a letter or two misread (`like`).
 
@@ -9,6 +9,7 @@ import { distance, fold } from "./names.mjs";
 
 const BLUE = ([r, g, b]) => r < 90 && g > 80 && g < 160 && b > 200;
 const ORANGE = ([r, g, b]) => r > 225 && g > 140 && g < 205 && b < 70;
+const COLOURED = (rgb) => Math.max(...rgb) - Math.min(...rgb) > 60;
 const RED = ([r, g, b]) => r > 200 && g < 110 && b < 120;
 const light = ([r, g, b]) => (r + g + b) / 3;
 
@@ -55,14 +56,14 @@ function count(pic, { x, y, w, h }, is) {
   return n;
 }
 
-/** The orange label left of a file's kind ("Illustration"): its left edge, null when there is none. */
-function orangeEdge(pic, tag) {
-  // Letters stand on the label, so a column of it counts when any of its points is orange.
-  const orange = (x) => count(pic, { x, y: tag.y - 3, w: 1, h: tag.h + 6 }, ORANGE) > 0;
+/** The coloured label left of a file's kind ("Illustration"), whatever it says: its left edge, null when there is none. */
+function labelEdge(pic, tag) {
+  // Letters stand on the label, so a column of it counts when any of its points has its colour.
+  const label = (x) => count(pic, { x, y: tag.y - 3, w: 1, h: tag.h + 6 }, COLOURED) > 0;
   let x = Math.round(tag.x) - 3;
-  while (x > tag.x - 24 && !orange(x)) x -= 1;
-  if (!orange(x)) return null;
-  while (orange(x - 1)) x -= 1;
+  while (x > tag.x - 24 && !label(x)) x -= 1;
+  if (!label(x)) return null;
+  while (label(x - 1)) x -= 1;
   return x;
 }
 
@@ -102,7 +103,7 @@ function cardsOf(pic, pieces, top, right) {
     const last = p.text.split(" ").at(-1);
     if (!isKind(last)) return [];
     const tag = { ...p, x: p.x + p.w * (1 - last.length / p.text.length) };
-    return [{ left: orangeEdge(pic, tag) ?? tag.x - 4, y: tag.y - KIND_BELOW, row: tag.y - KIND_BELOW, x: tag.x }];
+    return [{ left: labelEdge(pic, tag) ?? tag.x - 4, y: tag.y - KIND_BELOW, row: tag.y - KIND_BELOW, x: tag.x }];
   });
   const near = (a, p) => Math.abs(a.row - p.y) < 14 && p.x > a.left - 12 && p.x < a.left + NAME_WIDE;
   const names = inGrid.filter((p) => FILE.test(p.text) && p.text.length > 8 && !kinds.some((k) => near(k, p))).map((p) => ({ left: p.x, y: p.y, row: p.y, x: p.x }));

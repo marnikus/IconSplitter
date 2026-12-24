@@ -58,29 +58,28 @@ recognition process of opened web page." The rounds, checks and stops above are 
 (`flow`, `bulk`, `fill`, `send`, `look`); only the page behind them is another one (`sight`).
 
 - **Seeing**: pictures of the robot's own window; the texts by the recognizer that is part of
-  Windows 10/11 (English), the colours from the pixels. In memory only: nothing is
-  sent or kept. Beside the picture the browser is asked
-  for the address and the size of the page. **No picture is taken of the sign-in page.**
+  Windows 10/11 (English), the colours from the pixels. In memory only: nothing is sent
+  or kept. The browser is asked for the address and the size of the page. **No picture is taken of the sign-in page.**
 - **Doing**: a mouse and a keyboard of that window. The user's own stay free; other windows
   may cover it; minimized it has no picture, so it is opened again.
 - All files are chosen with a click on the first and Shift on the last, as the page's own tip
   says; what that misses, one by one with Ctrl, else by the tick box.
 - **The full name comes from a click on the picture** (user: "to see full name … click on the
-  image first"), only when a file needs texts: a card shows it cut. Look-alike letters (O 0, l 1) and lost signs are allowed
-  for, nothing else: `cone_03` is not `cone_01`. A name it does not know is looked at twice.
+  image first"), only when a file needs texts: a card shows it cut. Look-alike letters (O 0, l 1) and lost signs
+  are allowed, nothing else: `cone_03` is not `cone_01`. An unknown name is looked at twice.
 - **Every file must be recognized** before anything is done, else a missed one would count as
   sent; the run then stops and says "recognized 4 of 5".
 - Submit only while exactly the wanted files show the blue frame. Nothing above the
   tabs, where "Delete" stands, or near that word is ever pressed.
-- **The page stands still** (user, 2026-12-23: "flickering like if zoom in out … and it
-  looped"). It gets the robot's size once, high enough that nothing is scrolled and twice as
-  large, and the window's size again when the user must answer. A picture is always the whole
-  view as shown: for a part of it, or for a sharper one, a visible window zooms each time. It
-  grows only when files are cut off: this page is always higher than its window (the footer
-  hangs below), so following its height never ends.
+- **The window stays a normal page** (user, 2026-12-24: "it zoom in a lot and no other
+  controls here?"): never enlarged, only made as large as the screen when it is small.
+  Only for a list or form that does not fit, the page is laid out higher until the run ends or
+  asks; it is always higher than its window (the footer), so its height is not followed.
+- A picture is always the whole view: for a part of it a visible window zooms each time.
+- A file's places are measured from its label: orange "Needs attention", green "Ready to submit".
 - What is not found is looked for in the next of three sizes; labels may be a letter or two
-  off, names may not. After a minute without making the page out the run stops and says why.
-- On the test page: 5 files in 30 seconds, 100 files in 90; a file that needs texts about 15 more.
+  off, names may not. After a blind minute the run stops and says why.
+- On the test page: 4 files in 17 seconds, 100 in 58; one that needs texts 15 more.
 
 ## Who does what
 
@@ -103,8 +102,8 @@ recognition process of opened web page." The rounds, checks and stops above are 
 
 ## Known limits
 
-- **Nothing was ever submitted on Shutterstock itself.** One vision run saw the real tab and
-  got stuck there (above). Built from one page the user pasted (two files,
+- **Nothing was ever submitted on Shutterstock itself.** Two vision runs saw the real tab;
+  the second found all 4 files but not its own ticks (the green label was unknown). Built from one page the user pasted (two files,
   2026-12-23). Guessed until the first test run: that Save on several files keeps a category
   for all, how the keyword field splits a list, and all that follows Submit.
 - Vision is measured on three screenshots of the user (a list, two forms) and run on a page

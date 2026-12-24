@@ -36,9 +36,9 @@ function pageMark(pic, next) {
 
 /** The seeing half: `read()` → what the page shows now; `s` = the last picture and what was recognized on it. */
 function watch(tab, names, origin) {
-  const { eyes, stage } = tab;
+  const { eyes, hands, stage } = tab;
   const known = knownNames(names), book = createCardBook(known);
-  const s = { pic: null, seen: null, reading: null, n: 1, mark: null, turning: false, before: [], tried: null, size: null, short: null, way: 0, grown: null, blind: null, gone: 0, lost: 0, corner: false, titles: new Set() };
+  const s = { pic: null, seen: null, reading: null, n: 1, mark: null, turning: false, before: [], tried: null, size: null, short: null, way: 0, half: 0, grown: null, blind: null, gone: 0, lost: 0, corner: false, titles: new Set() };
 
   const cardsIn = (seen) => {
     const cards = book.recognize(seen.cards);
@@ -82,11 +82,12 @@ function watch(tab, names, origin) {
     return true;
   };
 
-  /** The person needs a page of the window's size; the robot one on which everything shows at once. */
-  const resized = async ({ onTab, dialog }, pic) => {
+  /** The robot needs a page on which everything shows at once; the person, asked something, one of the window's size. */
+  const resized = async ({ onTab, dialog }) => {
     if (dialog !== null) return stage.normal();
     s.gone = onTab ? 0 : s.gone + 1;
-    if (onTab) return stage.fit(pic.ratio);
+    if (onTab) return stage.fit();
+    await hands.up(); // it is the person's window too: they may have scrolled it
     if (s.gone < GONE || !await stage.normal()) return false;
     s.lost += 1;
     return true;
@@ -110,20 +111,24 @@ function watch(tab, names, origin) {
     const pic = await eyes.look(s.seen?.cut ?? null, SIZES[s.way % SIZES.length]);
     if (pic === s.pic && s.seen?.onTab && s.reading?.path === url.pathname) return s.reading;
     const seen = seePage(pic);
-    if (await resized(seen, pic)) return null;
+    if (await resized(seen)) return null;
     Object.assign(s, { pic, seen, reading: readingOf(pic, seen, url) });
     return s.reading;
   };
   /** Something should be on the picture and was not read: the recognizer gets the next one in another size, and keeps the one that helps. */
-  const missed = ({ onTab, dialog, cards, images }) => {
+  const missed = async ({ onTab, dialog, cards, images }) => {
     const form = s.seen?.form?.places.category1 !== undefined;
-    if (dialog === null && (!onTab || images === null || (s.short !== null && cards.length > 0) || (!form && cards.some((c) => c.picked)))) s.way += 1;
+    const half = dialog === null && !form && cards.some((c) => c.picked);
+    s.half = half ? s.half + 1 : 0;
+    if (half || (dialog === null && (!onTab || images === null || (s.short !== null && cards.length > 0)))) s.way += 1;
+    // No size shows the whole form: its end is further down.
+    return s.half === SIZES.length + 1 ? stage.grow() : false;
   };
   const read = async () => {
     let doubts = 0;
     for (let i = 0; i < LOOKS; i += 1) {
       const reading = await lookOnce(), all = reading !== null && whole(reading), doubt = all && isStrange(reading.form?.title ?? "");
-      if (reading !== null) missed(reading);
+      if (reading !== null) await missed(reading);
       if (doubt) { doubts += 1; s.way += 1; }
       // A title that no size makes readable: the file keeps its cut name, and what needs the whole one is not done.
       if (all && (!doubt || doubts > SIZES.length)) { s.blind = null; return reading; }

@@ -6371,3 +6371,4 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - 2026-12-23 — Shutterstock submit by vision: pictures, Windows' text recognition, mouse and keyboard, on a look-alike page only; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Shutterstock submit: select all, one category, Submit; no open folder needed; on stand-ins only; gate, tsc, eslint and tests recorded in the commit.
 - 2026-12-23 — Shutterstock submit by vision: the page no longer zooms and grows without end (user's run); filmed in a visible window, on stand-ins; gate, tsc, eslint and tests recorded in the commit.
+- 2026-12-24 — Shutterstock submit by vision: ready files (green label) are found and ticked, the window stays a normal page; checked on the user's screenshots and filmed on stand-ins; gate, tsc, eslint and tests recorded in the commit.

@@ -9,7 +9,7 @@ import type { Rgb } from "../../../tools/bridge/webdriver/png.mjs";
 export type Rect = [x: number, y: number, w: number, h: number, colour: Rgb];
 export type Text = [x: number, y: number, w: number, h: number, text: string];
 
-export const BLUE: Rgb = [0, 112, 240], ORANGE: Rgb = [255, 176, 0], RED: Rgb = [252, 52, 65], GREY: Rgb = [245, 245, 245], LINE: Rgb = [142, 142, 142];
+export const BLUE: Rgb = [0, 112, 240], ORANGE: Rgb = [255, 176, 0], GREEN: Rgb = [38, 189, 126], RED: Rgb = [252, 52, 65], GREY: Rgb = [245, 245, 245], LINE: Rgb = [142, 142, 142];
 
 /** A line of the recognizer: its words lie side by side, as wide as their letters. */
 export function lineAt([x, y, w, h, text]: Text): SeenLine {
@@ -41,9 +41,9 @@ export function card(x: number, y: number, name: string, { picked = false, atten
   return {
     rects: [
       [x - 10, y - 171, 2, 218, edge], [x + 300, y - 171, 2, 218, edge], [x - 10, y - 171, 312, 2, edge], [x - 10, y + 45, 312, 2, edge],
-      [x + 40 + (shade % 90), y - 120, 90, 60, [shade, shade, shade]], ...(attention ? [[x, y + 18, 86, 20, ORANGE] as Rect] : []),
+      [x + 40 + (shade % 90), y - 120, 90, 60, [shade, shade, shade]], [x, y + 18, attention ? 86 : 87, 20, attention ? ORANGE : GREEN],
     ],
-    texts: [[x + 1, y, 189, 15, name], attention ? [x + 4, y + 23, 145, 10, "Needs attention Illustration"] : [x + 8, y + 23, 51, 10, "Illustration"]],
+    texts: [[x + 1, y, 189, 15, name], ...(attention ? [[x + 4, y + 23, 145, 10, "Needs attention Illustration"] as Text] : [[x + 5, y + 23, 79, 11, "Ready to submit"] as Text, [x + 96, y + 23, 51, 10, "Illustration"] as Text])],
   };
 }
 

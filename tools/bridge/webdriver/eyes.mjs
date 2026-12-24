@@ -9,8 +9,8 @@ import { createReader } from "./ocr.mjs";
 import { decodePng } from "./png.mjs";
 
 /**
- * Text of 11 pixels is too small for the recognizer: it gets the page this much larger. The first is what the browser draws
- * by itself (stage.mjs). At each size it now and then misses a word or half a name, but not the same one: measured.
+ * Text of 11 pixels is too small for the recognizer: it gets the page this much larger. At each size it
+ * now and then misses a word or half a name, but not the same one: measured.
  */
 export const SIZES = Object.freeze([2, 1.6, 2.4]);
 /** On a high picture the recognizer loses words: it gets the page in tiles, which overlap by more than a line. */

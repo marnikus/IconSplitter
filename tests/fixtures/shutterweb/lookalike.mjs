@@ -25,15 +25,15 @@ export const LOOK = `
 .pages{margin-left:auto;display:flex;align-items:center;gap:8px;color:#555} .pages button{width:40px;height:40px;border:0;background:#fafafa} .pages i{font-style:normal;border:1px solid #ccc;border-radius:3px;width:41px;height:36px;padding-top:9px;text-align:center;color:#000}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:2px solid #e3e3e3;border-radius:8px;cursor:pointer}
 .card.on{border-color:#0070f0} .pic{height:158px;margin:0 10px;background:#fff;overflow:hidden} .card input{position:absolute;left:12px;top:10px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
-.name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000}
-.panel{width:808px;height:calc(100vh - 180px);min-height:1070px;background:#f5f5f5;padding:16px 10px 0 16px;position:sticky;top:0;display:flex;flex-direction:column} .panel.empty{display:block;text-align:center;padding-top:560px;color:#222} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
+.name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000} .tags .ready{background:#26bd7e;color:#fff}
+.panel{width:808px;height:calc(100vh - 180px);background:#f5f5f5;padding:16px 10px 0 16px;position:sticky;top:0;display:flex;flex-direction:column} .fields{overflow-y:auto;min-height:0} .foot{flex:none} .panel.empty{display:block;text-align:center;padding-top:560px;color:#222} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
 .field{position:relative;border-bottom:1px solid #8e8e8e;margin-top:16px;padding-top:18px;min-height:41px} .field label{position:absolute;left:0;top:18px;font-size:15px;color:#666;pointer-events:none} .field.full label{top:0;font-size:11px}
 .field textarea,.field input{border:0;background:none;width:100%;font:15px Roboto,Arial,sans-serif;outline:0;resize:none;padding:0;height:20px;display:block} .field .value{height:20px;font-size:15px} .field .arrow{position:absolute;right:6px;top:22px;border:5px solid transparent;border-top-color:#555}
 .hint{display:flex;justify-content:space-between;font-size:13px;margin-top:5px} .hint i{font-style:normal;font-size:11px} .hint em{font-style:normal;color:#aaa} .chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
 .chips span{border:1px solid #ccc;border-radius:3px;padding:7px 9px;font-size:13px} .chips b{font-weight:400;margin-left:9px} .sub{font-weight:700;font-size:15px;margin:12px 0} .usage{display:flex;gap:14px;margin-top:8px}
 .usage button{flex:1;height:43px;border:1px solid #ccc;border-radius:4px;background:#fff;font-size:13px} .usage .on{border:2px solid #0070f0;color:#0070f0} .foot{display:flex;gap:8px;background:#fff;margin:auto -10px 0 -16px;padding:20px} .foot button{flex:1;height:40px;border-radius:20px;border:1px solid #333;background:#fff;font-size:13px;font-weight:700}
 .foot .red{background:#fc3441;border:0} .foot .red:disabled{background:#ddd;color:#999} .dark{background:#0a121c;color:#fff;height:600px;padding:70px 200px}
-.menu{position:absolute;background:#fff;box-shadow:0 3px 12px #0006;padding:8px 0;z-index:5} .menu div{height:36px;padding:9px 16px;font-size:15px;cursor:pointer} .veil{position:fixed;inset:0;background:#00000080;z-index:9;display:flex;align-items:center;justify-content:center} .ask{background:#fff;border-radius:6px;padding:24px;font-size:16px} .ask button{margin:20px 10px 0 0;width:90px;height:36px}`;
+.menu{position:fixed;max-height:calc(100% - 96px);overflow:auto;background:#fff;box-shadow:0 3px 12px #0006;padding:8px 0;z-index:5} .menu div{height:36px;padding:9px 16px;font-size:15px;cursor:pointer} .veil{position:fixed;inset:0;background:#00000080;z-index:9;display:flex;align-items:center;justify-content:center} .ask{background:#fff;border-radius:6px;padding:24px;font-size:16px} .ask button{margin:20px 10px 0 0;width:90px;height:36px}`;
 
 /** A picture for a file: shapes that depend on its number, so that every file looks different. */
 const pictureHtml = (f) => {
@@ -41,7 +41,7 @@ const pictureHtml = (f) => {
   return `<svg width="270" height="158">${[1, 2, 3, 4].map((k) => `<rect x="${at(k, 210)}" y="${at(k + 5, 110)}" width="${30 + at(k + 9, 40)}" height="${20 + at(k + 3, 30)}" fill="hsl(${at(k, 360)} 80% ${30 + at(k + 2, 30)}%)"/>`).join("")}</svg>`;
 };
 const short = (name) => (name.length > 30 ? `${name.slice(0, 12)}...${name.slice(-12)}` : name);
-const cardHtml = (f, on) => `<div class="card ${on ? "on" : ""}"><input type="checkbox" ${on ? "checked" : ""}><div class="pic">${pictureHtml(f)}</div><div class="name">${esc(short(f.name))}</div><div class="tags">${f.attention ? '<span class="need">Needs attention</span>' : ""}<span>Illustration</span></div></div>`;
+const cardHtml = (f, on) => `<div class="card ${on ? "on" : ""}"><input type="checkbox" ${on ? "checked" : ""}><div class="pic">${pictureHtml(f)}</div><div class="name">${esc(short(f.name))}</div><div class="tags">${f.attention ? '<span class="need">Needs attention</span>' : '<span class="ready">Ready to submit</span>'}<span>Illustration</span></div></div>`;
 const listField = (key, label, value) => `<div class="field ${value === "" ? "" : "full"}" data-list="${key}"><label>${label}</label><div class="value">${esc(value)}</div><div class="arrow"></div></div>`;
 const big = (text) => (text === "" ? "" : text[0].toUpperCase() + text.slice(1));
 
@@ -98,7 +98,7 @@ export function lookAlike(win, server) {
     box.classList.toggle("empty", !many && s.draft === null);
     if (!many && s.draft === null) { box.innerHTML = "Select an item to add details"; return; }
     const n = many ? ` (${s.picked.size})` : "";
-    box.innerHTML = `${many ? manyHtml(s.picked.size, s.bulk) : formHtml(s.draft)}<div class="foot"><button class="save">Save${n}</button><button class="red send" ${flags.deadSubmit ? "disabled" : ""}>Submit${n}</button></div>`;
+    box.innerHTML = `<div class="fields">${many ? manyHtml(s.picked.size, s.bulk) : formHtml(s.draft)}</div><div class="foot"><button class="save">Save${n}</button><button class="red send" ${flags.deadSubmit ? "disabled" : ""}>Submit${n}</button></div>`;
     one(".send").addEventListener("click", ask);
     one(".save").addEventListener("click", () => { void save(); });
     doc.querySelectorAll("[data-list]").forEach((field) => field.addEventListener("mousedown", () => { openList(field); }));
@@ -118,8 +118,9 @@ export function lookAlike(win, server) {
     const key = field.dataset.list, box = field.getBoundingClientRect(), menu = doc.createElement("div");
     menu.className = "menu";
     menu.innerHTML = (key === "imageType" ? ["Photo", "Illustration"] : CATEGORIES).map((name) => `<div>${name}</div>`).join("");
-    menu.style.cssText = `left:${box.left + win.scrollX}px;top:${box.top + win.scrollY}px;width:${box.width}px`;
     doc.body.append(menu);
+    // It opens over its field and moves up until all of it is in the window.
+    menu.style.cssText = `left:${box.left}px;width:${box.width}px;top:${Math.max(16, Math.min(box.top, win.innerHeight - 16 - menu.offsetHeight))}px`;
     menu.addEventListener("click", (e) => { if (s.picked.size > 1) { if (key === "category") s.bulk = e.target.textContent; } else if (key !== "second") s.draft[key] = key === "imageType" ? e.target.textContent.toLowerCase() : e.target.textContent; menu.remove(); drawPanel(); });
   };
 

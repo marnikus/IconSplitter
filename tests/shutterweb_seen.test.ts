@@ -25,6 +25,16 @@ describe("the list of files", () => {
     expect(corner).toMatchObject({ x: 96, y: 282 }); // where the tick box is
   });
 
+  it("finds a ready file by its green label, with its own name, its frame and its tick box", () => {
+    // User, 2026-12-24: files that were ready were clicked, but never seen as chosen: all places lay a label's width too far right.
+    const seen = seePage(page([card(97, 476, "0001-milk-an...ce_04_v1.eps", { attention: false }), card(400, 476, "0001-Casual_...everyday.eps", { attention: false, picked: true })], 2));
+    expect(seen.cards.map((c) => [c.text, c.attention, c.picked])).toEqual([["0001-milk-an...ce_04_v1.eps", false, false], ["0001-Casual_...everyday.eps", false, true]]);
+    expect(seen.cards.map((c) => [c.place.x, c.corner.x])).toEqual([[232, 103], [535, 406]]);
+    const label = card(97, 476, "0001-milk-an...ce_04_v1.eps", { attention: false });
+    label.texts.splice(1, 2, [102, 499, 142, 11, "Ready to submit Illustration"]); // read as one
+    expect(seePage(page([label], 1)).cards).toMatchObject([{ text: "0001-milk-an...ce_04_v1.eps", place: { x: 232 } }]);
+  });
+
   it("finds a file whose name, or whose kind, was not read", () => {
     const [nameless, kindless] = [card(90, 442, "a.eps"), card(410, 442, "0001-Fresh_h...tuce_and.eps")];
     const seen = seePage(page([{ ...nameless, texts: nameless.texts.slice(1) }, { ...kindless, texts: kindless.texts.slice(0, 1) }], 2));
