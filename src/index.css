@@ -1877,6 +1877,7 @@
 .stock-history-numbers { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0; padding: 7px 16px; border-bottom: 1px solid var(--v2-line); font-size: 10px; }
 .stock-adobe-say { display: block; font-size: 12px; white-space: normal; color: var(--v2-warning, #ffd479); }
 /* The result window lies on the page itself: it brings its own text colour, and stands above every tab's header. */
+.svg-backdrop.library-layer { z-index: 1000; } /* opened from the top bar on any tab: over a tab's own sticky header */
 .svg-backdrop.stock-attention-layer, .svg-backdrop.stock-adobe-result-layer { z-index: 1000; color: var(--v2-text); }
 .stock-adobe-result-layer .svg-modal:focus { outline: none; }
 .stock-adobe-body h3 { margin: 0 0 6px; font-size: 12px; font-weight: 600; }

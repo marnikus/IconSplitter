@@ -23,6 +23,8 @@
 //   POST /library/state/aside     { note, items }             → { ok, kept }       (another browser's older copy, never read again)
 //   POST /library/state/lease     { name, id, ms?, release? } → { ok, mine }       (lease.mjs: one window does the automatic work)
 //   POST /library/cache/{get,put} { store, key, text? }, /library/cache/{list,remove} { store, prefix }   (cache.mjs: can be made again)
+//   POST /library/files/keep      { root }                    → { ok, root }       (the app works in this folder: filesync.mjs)
+//   POST /library/files/status {}, /library/files/restore { root } → { ok, roots: [{ root, files, missing, gone, checkedAt, note }], restored? }
 //   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
 //   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
@@ -60,6 +62,9 @@ const POSTS = {
   "/library/state/put": (lib, b) => { sameDatabase(lib, b.path); return { path: lib.path, ...lib.state.put(list(b.items)) }; },
   "/library/state/aside": (lib, b) => ({ kept: lib.state.aside(b.note ?? "", list(b.items)) }),
   "/library/state/lease": (_lib, b) => lease(b),
+  "/library/files/keep": (lib, b) => ({ root: lib.folders.keep(b.root) }),
+  "/library/files/status": (lib) => ({ roots: lib.files.status() }),
+  "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),

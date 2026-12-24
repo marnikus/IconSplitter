@@ -7,6 +7,7 @@
 // ours, is corrupt and reads as no memory at all — never a guess.
 
 import { ROOTPATHS_STORE, idbDelete, idbGet, idbPut } from "../batch/store";
+import { keepFolder } from "../state/keptfolders";
 import type { DirHandleLike } from "./fs";
 import { NO_ROOT_PATH, isFolderPathText, normalizeRootPath, type RootPathInfo } from "./rootpath";
 
@@ -41,6 +42,7 @@ async function persistNow(handle: DirHandleLike, info: RootPathInfo): Promise<vo
   const path = normalizeRootPath(info.path);
   if (path !== "" && isFolderPathText(path) && info.how !== null) {
     records.push({ handle, path, how: info.how });
+    keepFolder(path); // the JSON files in it go into the database too
   }
   await idbPut(ROOTPATHS_STORE, KEY, records.slice(-KEEP));
 }
@@ -48,7 +50,10 @@ async function persistNow(handle: DirHandleLike, info: RootPathInfo): Promise<vo
 /** The path captured FOR this very folder — the newest record — or `{ "", null }` (never a name's). */
 export async function lookupRootPath(handle: DirHandleLike): Promise<RootPathInfo> {
   for (const record of (await loadRecords()).reverse()) {
-    if (await isSameFolder(record.handle, handle)) return valid(record);
+    if (!await isSameFolder(record.handle, handle)) continue;
+    const info = valid(record);
+    keepFolder(info.path);
+    return info;
   }
   return NO_ROOT_PATH;
 }

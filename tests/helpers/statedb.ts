@@ -11,12 +11,16 @@ import { closeLibraries, handleLibrary } from "../../tools/bridge/library/routes
 
 export interface StateHelper {
   down: boolean; old: boolean;
+  /** Where its database is. */
+  dir: string;
   /** Every request that arrived: its route and body. */
   calls: Array<{ url: string; body: Record<string, unknown> }>;
   fetch: (input: string, init?: RequestInit) => Promise<Response>;
   /** The database's text of a store ("" = removed); undefined = never saved. */
   text: (key: string) => Promise<string | undefined>;
   post: (url: string, body?: unknown) => Promise<Record<string, unknown>>;
+  /** The helper ends; the next request finds it started anew. */
+  restart: () => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -30,7 +34,7 @@ export function startStateHelper(): StateHelper {
     return out;
   };
   const helper: StateHelper = {
-    down: false, old: false, calls: [],
+    down: false, old: false, dir, calls: [],
     fetch: async (input, init) => {
       const url = new URL(input).pathname, raw = typeof init?.body === "string" ? init.body : "";
       if (helper.down) throw new TypeError("Failed to fetch");
@@ -40,7 +44,8 @@ export function startStateHelper(): StateHelper {
     },
     text: async (key) => ((await helper.post("/library/state/get")).docs as Record<string, { text: string }>)[key]?.text,
     post: async (url, body = {}) => await (await answer("POST", url, JSON.stringify(body))).json() as Record<string, unknown>,
-    close: async () => { await closeLibraries(); rmSync(dir, { recursive: true, force: true }); },
+    restart: async () => { await closeLibraries(); },
+    close: async () => { await closeLibraries(); rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); },
   };
   vi.stubGlobal("fetch", helper.fetch);
   return helper;

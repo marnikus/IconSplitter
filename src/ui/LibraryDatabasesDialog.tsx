@@ -11,6 +11,7 @@ import { switchDatabase } from "../library/switchdb";
 import type { LibraryAnswer } from "../lib/library/client";
 import { backupDatabase, createDatabaseFile, forgetDatabaseFile, linkDatabaseFile, listDatabases, type LibraryDatabase, type LibraryDatabases } from "../lib/library/databases";
 import { loadBridgeConfig } from "../upload/configstore";
+import LibraryFilesSection from "./LibraryFilesSection";
 import { openInExplorer } from "./locate";
 
 type Note = { text: string; err: boolean } | null;
@@ -87,7 +88,7 @@ function FillHelp() {
       <li><b>Upload</b>: Open folder, wait for the scan, then <b>🗄 Import packages to database</b> — exported packages.</li>
       <li>Switch to <b>🗄 Database</b>. New approvals and exports are then saved to it by themselves.</li>
     </ol>
-    <p>The app works without a database too: stay on 📁 Folders. Keep a database out of Google Drive, OneDrive or other synced folders — the sync can lock or damage it; put back-ups there instead.</p>
+    <p>Settings, presets, templates and histories are saved in the database in use by themselves, on 📁 Folders too; the switch only says where the icons come from. Keep a database out of Google Drive, OneDrive or other synced folders — the sync can lock or damage it; put back-ups there instead.</p>
   </details>;
 }
 
@@ -118,6 +119,7 @@ function DatabaseList({ list, api }: { list: LibraryDatabases; api: Api }) {
   const inUse = list.databases.find((d) => d.current);
   return <>
     {inUse !== undefined && <CurrentDatabase d={inUse} pinned={list.pinned} api={api} />}
+    <LibraryFilesSection />
     <FillHelp />
     <PathForm id="link-path" button="Link" label="Link a database" hint="Paste its full path — in Explorer: Shift + right-click the file, Copy as path" busy={api.busy} onSubmit={api.link} />
     <PathForm id="new-name" button="Create" label="New database" hint={`A name (it goes to ${list.folder}) or a full path ending in .sqlite`} busy={api.busy} onSubmit={api.create} />
@@ -129,7 +131,7 @@ function DatabaseList({ list, api }: { list: LibraryDatabases; api: Api }) {
 
 export default function LibraryDatabasesDialog({ onClose }: { onClose: () => void }) {
   const api = useDatabases();
-  return <div className="svg-backdrop" data-testid="library-databases" onClick={onClose}>
+  return <div className="svg-backdrop library-layer" data-testid="library-databases" onClick={onClose}>
     <section className="svg-modal library-history" role="dialog" aria-modal="true" aria-label="Databases" onClick={(e) => e.stopPropagation()}>
       <header className="svg-modal-head"><h2>Databases</h2>
         <button type="button" className="svg-btn tiny" data-testid="library-databases-close" onClick={onClose}>Close</button></header>

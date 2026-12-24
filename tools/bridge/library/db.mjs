@@ -12,6 +12,7 @@
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { openFiles } from "./files.mjs";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
@@ -291,12 +292,12 @@ export async function openLibrary(file) {
     }
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
     const journal = createJournal(db);
-    const state = createState(db, journal, (work) => inOneStep(db, work));
+    const state = createState(db, journal, (work) => inOneStep(db, work)), files = openFiles(sqlite, file);
     return { ok: true, lib: {
-      state, putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
+      state, files, putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
       putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id),
       removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, { journal, state }, seq),
-      path: file, status: () => status(db, file, state), close: () => db.close(),
+      path: file, status: () => status(db, file, state), close: () => { files.close(); db.close(); },
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
       backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
       putIcons: (list) => putIcons(db, journal, list), listIcons: () => listIcons(db), iconSvgs: (ids) => iconSvgs(db, ids), iconDocs: (id) => iconDocs(db, id), iconIndexes: () => iconIndexes(db),

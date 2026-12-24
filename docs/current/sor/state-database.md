@@ -1,6 +1,6 @@
 # Everything the app saves is in the database (2026-12-24)
 
-Parent: [library database](library-db.md) · [storage map](STORAGE.md) · [choosing a database](library-db-manage.md)
+Parent: [library database](library-db.md) · [JSON files](state-files.md) · [storage map](STORAGE.md) · [choosing a database](library-db-manage.md)
 
 User: *"everything we save we save in database now. Nothing in the browser … all
 settings, all history, all changes on pages, all save states and templates"* — after
@@ -12,6 +12,7 @@ a browser gives an app about 5 MB, and the upload history alone was 1.4 MB.
 - Table `documents` of the library database in use holds **every** store of the app
   (`iconSplitter.*`, `batch-prefs-v1`): one row per store, its text whole. On 📁 Folders
   too — the switch only says where the ICONS are read from.
+- The JSON files the app writes into the user's folders are kept too: [JSON files](state-files.md).
 - Where another page of these docs says "localStorage `iconSplitter.…`", read "the store
   `iconSplitter.…`": key, text and validation (RULE 13) are unchanged, only its home is new.
 - `src/state/safestorage.ts` is the ONE way in (`readKey`, `writeKey`, `writeKeyChecked`,
@@ -79,12 +80,10 @@ Schema 5 adds `documents.rev` and `aside`; an older helper refuses a newer file.
 ## Not done
 
 - A window not looked at learns of another BROWSER's change only at the next look.
-- JSON files the app writes into the user's folders (pair files, sheets, exports) stay there: they
-  belong to those files.
 
 ## Tests
 
 `state_database` (move, waiting, joins, two windows), `state_database_ui` (start page, sign, previews),
 `state_database_switch`, `state_no_browser_storage`, `stockupload_auto_lease`,
-`bridge_library_state`, `bridge_preview_cache` — the helper's real code and real SQLite
+`bridge_library_state`, `bridge_preview_cache`; for the JSON files `bridge_library_files`, `library_files_section` — the helper's real code and real SQLite
 (`tests/helpers/statedb.ts`).

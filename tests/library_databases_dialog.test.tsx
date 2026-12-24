@@ -2,6 +2,8 @@
 // library_databases_dialog.test.tsx — ⚙ Databases (2026-12-22, ui/LibraryDatabasesDialog.tsx + library/switchdb.ts;
 // docs/current/sor/library-db-manage.md). User: "add path for database so user can link it, also say where to find it,
 // and how build new one and manage others". And what a switch must never lose: upload history and site statuses.
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -57,6 +59,12 @@ const type = async (id: string, value: string) => {
   });
 };
 const open = async () => { await act(async () => { ui.render(<LibraryModeSwitch />); }); await click("library-databases-open"); await waitUntil(() => q("library-db-current") !== null || q("library-db-note") !== null, "the window is filled"); };
+it("lies over a tab's own sticky header (layer 30), which covered its Close button (2026-12-24)", async () => {
+  await open();
+  expect(q("library-databases")!.className).toContain("library-layer");
+  const css = readFileSync(path.resolve(__dirname, "../src/index.css"), "utf8");
+  expect(Number(/\.svg-backdrop\.library-layer \{ z-index: (\d+)/.exec(css)?.[1])).toBeGreaterThan(30);
+});
 const batch = (id: string, at = "2026-12-18T10:00:00.000Z") => ({ id, stockId: "adobe", stockName: "Adobe Stock", uploadedAt: at, uploadedCount: 1, failedCount: 0, cancelled: false, rootPath: "F:\\x",
   files: [{ itemId: "item-1", fileName: "a.eps", format: "eps" as const, relPath: "p/export/a.eps", fullPath: "F:\\x\\p\\export\\a.eps" }] });
 const site = (uploadedAt: string, status: "uploaded" | "failed" = "uploaded") => ({ status, formats: ["eps" as const], uploadedAt, error: null });

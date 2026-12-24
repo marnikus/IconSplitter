@@ -56,7 +56,7 @@ function ChangeRow({ c, onRevert }: { c: LibraryChange; onRevert: (c: LibraryCha
 
 export default function LibraryHistoryDialog({ onClose }: { onClose: () => void }) {
   const { changes, note, revert } = useChanges();
-  return <div className="svg-backdrop" data-testid="library-history" onClick={onClose}>
+  return <div className="svg-backdrop library-layer" data-testid="library-history" onClick={onClose}>
     <section className="svg-modal library-history" role="dialog" aria-modal="true" aria-label="Database history" onClick={(e) => e.stopPropagation()}>
       <header className="svg-modal-head"><h2>Database history</h2>
         <button type="button" className="svg-btn tiny" data-testid="library-history-close" onClick={onClose}>Close</button></header>

@@ -5,6 +5,7 @@
 import { forgetBackups } from "./autobackup.mjs";
 import { closeCaches } from "./cache.mjs";
 import { openLibrary } from "./db.mjs";
+import { createFileSync } from "./filesync.mjs";
 import { forgetLeases } from "./lease.mjs";
 
 const opened = new Map();
@@ -12,7 +13,10 @@ const opened = new Map();
 export function libraryAt(file) {
   const kept = opened.get(file);
   if (kept !== undefined) return kept;
-  const pending = openLibrary(file).then((got) => { if (!got.ok) opened.delete(file); return got; });
+  const pending = openLibrary(file).then((got) => {
+    if (got.ok) got.lib.folders = createFileSync(got.lib.files); else opened.delete(file);
+    return got;
+  });
   opened.set(file, pending);
   return pending;
 }
@@ -21,7 +25,9 @@ export async function closeLibrary(file) {
   const pending = opened.get(file);
   opened.delete(file);
   const got = await pending;
-  if (got?.ok) got.lib.close();
+  if (!got?.ok) return;
+  got.lib.folders.close();
+  got.lib.close();
 }
 
 /** Tests, and a helper that hands over: every open file is closed. */
