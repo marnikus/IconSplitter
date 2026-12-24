@@ -5,7 +5,7 @@
 
 import { mainVersionOf } from "./previewtrash";
 import type { SvgRow } from "./types";
-import type { Variant } from "./VariantGrid";
+import type { Variant } from "./VariantTiles";
 
 /** Original + every done regeneration; [] when the row has nothing to choose between. */
 export function variantsOf(row: SvgRow): Variant[] {

@@ -7,7 +7,7 @@
 // in the pinned bar swaps every row that has it for its style row.
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import { probePath } from "../lib/fs";
+import { probePath, withDirCache } from "../lib/fs";
 import { mainImageOf } from "../lib/svgimgreg";
 import { metaPathForAi, newPairMeta, sideOf, type PairMeta } from "../lib/pairmeta";
 import { svgStem } from "../lib/svgfile";
@@ -15,6 +15,7 @@ import { baseRowId, styleFilesOf, styleOfFolder, styleRowId, variantVersions, ty
 import { isGoneSinceScan } from "../selection/offline";
 import { loadMetaAt, saveMetaAt } from "../selection/pairstore";
 import { getAppState, patchSvg } from "../state/appstore";
+import { eachFolder } from "./registerpool";
 import { beginRegister } from "./registerprogress";
 import type { SvgSource } from "./sources";
 import { toRow } from "./rowmodel";
@@ -22,7 +23,6 @@ import type { SvgRefs, SvgRow } from "./types";
 import type { Discovery } from "./sources";
 
 export const STYLES_KEY = "iconSplitter.svg.styles.v1";
-const STYLE_REGISTER_CONCURRENCY = 16;
 
 export interface StylePrefs { styles: string[]; active: string | null; showAll: boolean }
 
@@ -224,24 +224,20 @@ export async function registerStyles(c: StyleCtx, ids: readonly string[]): Promi
   const bases = [...new Set(ids.map(baseRowId))].flatMap((id) => c.discovery?.sources.find((s) => s.id === id) ?? []);
   if (bases.length === 0) return c.say("Select the items whose style folders should be registered", true);
   c.say(`Registering styles in ${bases.length} item folder(s)…`);
-  const bar = beginRegister(c.refs, "styles", bases.length);
-  const styles = new Set(prefs.styles), failures: string[] = [];
-  let rows = 0, next = 0;
-  try {
-    const worker = async () => {
-      while (next < bases.length && !bar.cancelled()) {
-        const done = await registerOne(bar, root, c.refs, bases[next++]);
-        if (done.added > 0) rows++;
-        done.styles.forEach((s) => styles.add(s));
-        failures.push(...done.failures);
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(STYLE_REGISTER_CONCURRENCY, bases.length) }, worker));
-  } catch (error) {
-    bar.fail();
-    throw error;
-  }
-  bar.finish(); setStylePrefs({ ...prefs, styles: [...styles].sort() });
+  const styles = new Set(prefs.styles), failures: string[] = [], known = withDirCache(root);
+  let rows = 0;
+  await eachFolder(beginRegister(c.refs, "styles", bases.length), bases, {
+    nameOf: (base) => base.name,
+    one: async (base) => {
+      const got = await registerRow(known, c.refs, base);
+      if (got.styles.length > 0) rows++;
+      got.styles.forEach((s) => styles.add(s));
+      failures.push(...got.failures);
+      return { registered: got.styles.length, skipped: got.failures.length };
+    },
+    failed: (base, error) => { failures.push(`${base.name}: ${errorMessage(error)}`); },
+  });
+  setStylePrefs({ ...prefs, styles: [...styles].sort() });
   if (c.discovery !== null) c.setRows(rowsForPrefs(c.discovery, c.refs));
   reportRegistration(c, { rows, total: bases.length, styles, failures });
 }
@@ -251,20 +247,6 @@ function reportRegistration(c: StyleCtx, { rows, total, styles, failures }: { ro
     : `Styles registered for ${rows} of ${total} item(s): ${[...styles].join(", ")}`;
   const detail = failures.length === 0 ? "" : `. Could not register styles in ${failures.length} folder(s): ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? "; …" : ""}`;
   c.say(summary + detail);
-}
-
-/** One item folder through the register bar: its styles, and how many landed. */
-async function registerOne(bar: ReturnType<typeof beginRegister>, root: DirHandleLike, refs: StyleCtx["refs"], base: SvgSource): Promise<{ added: number; styles: string[]; failures: string[] }> {
-  bar.reading(base.name);
-  try {
-    const got = await registerRow(root, refs, base);
-    bar.settled({ registered: got.styles.length, skipped: got.failures.length });
-    return { added: got.styles.length, styles: got.styles, failures: got.failures };
-  } catch (error) {
-    const failure = `${base.name}: ${errorMessage(error)}`;
-    bar.settled({ registered: 0, skipped: 1 });
-    return { added: 0, styles: [], failures: [failure] };
-  }
 }
 
 /** The pinned bar's style switch: every row that has it shows that style; the selection follows. */

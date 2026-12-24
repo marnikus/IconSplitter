@@ -1,13 +1,33 @@
-# AI-source variant grid
+# Variant tiles: AI sources and SVG versions
 
-Owner: `src/lib/variantgrid.ts` (geometry, pure), `src/svg/VariantGrid.tsx`
-(grid, tiles, hover popover), `src/svg/aivariants.ts` (a row's variants),
+Owner: `src/lib/variantgrid.ts` (geometry, pure), `src/svg/VariantTiles.tsx`
+(tiles, hover popover, keys — both kinds), `src/svg/VariantGrid.tsx` +
+`aivariants.ts` (AI-source images), `src/svg/SvgSide.tsx` (SVG versions),
 `src/ui/variantview.ts` + `src/ui/VariantViewSelect.tsx` (the switch).
 Tests: `tests/variant_grid_layout.test.ts`, `tests/variant_grid_popover.test.tsx`,
-`tests/svg_imgreg_ui.test.tsx` ("the AI-source variant grid"). Selectors: [ai-variant-grid](../selectors/ai-variant-grid.md).
+`tests/svg_imgreg_ui.test.tsx` ("the AI-source variant grid"),
+`tests/svg_version_grid.test.tsx`. Selectors: [ai-variant-grid](../selectors/ai-variant-grid.md).
 
 Added 2026-12-03 (user): pick an AI-source variant seeing every variant at
 once, instead of one big preview with `original` / `v1` … chips under it.
+
+## SVG versions (2026-12-24, user)
+
+"Select versions for SVG same as it works for AI sources, with previews and
+quick selecting, but still let user click and edit the icon as before." A row
+with two or more usable versions (generated and valid) shows them as the same
+tiles, in the SVG preview's own box. What differs from the AI side:
+
+- **The big tile stays the live preview** of the shown version, not a button:
+  double-click (or ✎ Edit) opens the edit mode, Ctrl + hover, Ctrl + scroll and
+  the tail highlights work, and no popover covers it. Its label is the button
+  that pins a version shown only by default. Opening the editor takes the focus
+  off the tiles, so their arrow keys stay out of it.
+- **A small tile** is that version's document, sanitized and drawn with the
+  preview stroke like the big one. A click [chooses it](version-acceptance.md#svg)
+  through `preferVersion`: it never approves the row.
+- **Background:** the tiles and the popover carry the chosen preview colour.
+- One usable version, or Chips, keeps the framed preview with chips under it.
 
 ## Where it applies
 
@@ -42,7 +62,8 @@ do not change.
   square cell is largest in the box. Tiles therefore follow the box's shape
   and never grow as the count grows.
 - **Labels:** each tile carries its label in the top-right corner
-  (`original`, `v1` …), clear of the slot's `AI source` tag.
+  (`original`, `v1` …), clear of the slot's `AI source` tag. On a small tile
+  under 48 px it shows on hover only, so it never hides the picture.
 - **Images:** shown with `object-fit: contain`.
 - **Box size:** the big tile's image reports its pixel size, which sets the
   box the same way the single preview did.
@@ -64,6 +85,8 @@ do not change.
   editable element are left alone. Stepping never accepts. Enter accepts the
   variant shown, and Escape closes the popover. The keys are stopped at the
   grid, so the list's own keys do not run.
+- **Double-click:** only its first click counts: the tiles change places on a
+  pick, so the second one would land on another tile.
 - **Click:** a click accepts that tile's variant through the same `onMain`
   owner as the chips, meaning the same pair-file write, toast and Undo. It
   [accepts the AI source](version-acceptance.md) without approving an SVG.
@@ -71,7 +94,6 @@ do not change.
 
 ## Known limits
 
-The popover position was not checked in a real browser.
-happy-dom has no layout, so the placement rule is tested in
-`lib/variantgrid` only. The preview corner (🗑, Paste) stays at the
+happy-dom has no layout, so the popover's placement rule is tested in
+`lib/variantgrid` only (seen right in Chrome, 2026-12-24). The preview corner (🗑, Paste) stays at the
 bottom-right above the grid and can cover part of the last small tile.

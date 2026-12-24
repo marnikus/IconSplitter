@@ -32,9 +32,13 @@ export function baseNameOf(relPath: string | null): string | null {
   return parts[parts.length - 1] ?? null;
 }
 
-/** The pairs that share this folder — only they can contest a file name. */
-export function siblingsOf(c: RegisterCtx, row: SvgRow): Naming[] {
-  return c.rows
-    .filter((r) => r.source.id !== row.source.id && r.source.dirPath === row.source.dirPath)
-    .map(namingOf);
+/** Per row, the pairs that share its folder — only they can contest a file name. Grouped once per pass. */
+export function siblingIndex(rows: readonly SvgRow[]): (row: SvgRow) => Naming[] {
+  const byDir = new Map<string, SvgRow[]>();
+  for (const row of rows) {
+    const there = byDir.get(row.source.dirPath);
+    if (there === undefined) byDir.set(row.source.dirPath, [row]);
+    else there.push(row);
+  }
+  return (row) => (byDir.get(row.source.dirPath) ?? []).filter((r) => r.source.id !== row.source.id).map(namingOf);
 }

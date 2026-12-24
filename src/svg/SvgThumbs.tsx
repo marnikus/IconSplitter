@@ -1,10 +1,9 @@
 // SvgThumbs.tsx — the two previews of one row (prompt §2/§16): the approved AI
 // image the generation starts from, and the SVG version the row shows beside it.
-// The AI side is an object URL cached per path for the session; the SVG side is
-// the saved document, rendered INLINE by SvgPreview — parsed, sanitized and
-// fitted there, never written back to disk — inside a FRAME whose background
-// colour is the user's choice (lib/svgbackground), a CSS background of the
-// wrapper, so the document itself is never modified.
+// The AI side is an object URL cached per path for the session; the SVG side
+// (SvgSide) is the saved document, rendered INLINE by SvgPreview — parsed,
+// sanitized and fitted there, never written back to disk — on the background
+// colour the user chose (lib/svgbackground), so the document is never modified.
 //
 // The pair is laid out by the shared PairedThumbs and sized by the shared zoom
 // rule (I-55), which is what makes this tab and Selection V2 zoom identically:
@@ -13,34 +12,26 @@
 // ONE cell per preview slot, in the slots' own order and width (2026-11-17):
 // the AI-source strip (AiSourceBar, 2026-10-19: in flight, version chips, last
 // failure) under the AI-source preview it switches, the SVG bar (Edit + the
-// SVG version chips, 2026-10-19, archive/2026-10-19-svg-version-chips — one
-// click shows that version, through the same preferVersion owner as the
-// Versions dialog) under the SVG preview, and an empty cell where a Base ·
+// SVG version chips) under the SVG preview, and an empty cell where a Base ·
 // Stroke preview has no versions of its own — a chip set can never land under
-// a preview it does not belong to, whatever the number of previews. Variant grid: useAiMedia.
+// a preview it does not belong to, whatever the number of previews. With the
+// Variants list on Grid the choices are tiles inside the preview instead of
+// chips: useAiMedia here, SvgSide for the SVG versions.
 
-import { aiCorner, Corner, mainVersionOf, svgCorner } from "./previewtrash";
+import { aiCorner, Corner, mainVersionOf } from "./previewtrash";
 import { memo, useCallback, useMemo, useState, type ReactNode } from "react";
-import { previewFrame, type PreviewBackground, type PreviewFrame } from "../lib/svgbackground";
+import type { PreviewBackground } from "../lib/svgbackground";
 import type { DirHandleLike } from "../lib/fs";
-import { buildSvgPreview, type SvgPreview } from "../lib/svgpreview";
-import { zoomBox, zoomBoxRatio } from "../lib/zoom";
+import { zoomBox } from "../lib/zoom";
 import PairedThumbs, { type PreviewSlot } from "../ui/PairedThumbs";
 import { lastImageFailure, mainImageOf } from "../lib/svgimgreg";
-import { useSvgText } from "./usesvgtext";
 import { useImageUrl } from "./useimageurl";
-import { previewTargetOf, shownVersion } from "./rowmodel";
-import SvgPreviewBox from "./SvgPreview";
-import { editBlocked, PairBars, svgBarOf } from "./svgeditslot";
-import { openSvgEditor } from "./pathedit/editmodalstore";
-import { SVG_STROKE_SHEET } from "./strokesheet";
+import { PairBars } from "./svgeditslot";
+import { useSvgSide } from "./SvgSide";
 import type { SvgRow } from "./types";
-import { useRowTailMarks } from "./tailcut/tailreview";
-import { useCutSettings } from "./tailcut/cutsettings";
 import { useVariantView } from "../ui/variantview";
 import VariantGrid from "./VariantGrid";
 import { selectedVariantKey, variantsOf } from "./aivariants";
-import type { TailMarks } from "./tailcut/tailmarks";
 
 export interface SvgThumbsProps {
   rootRef: { current: DirHandleLike | null };
@@ -64,25 +55,14 @@ function SvgThumbsView({ rootRef, rootToken, row, thumb, bg, aiActions, onPrefer
   // The AI side shows the MAIN image — the same file the SVG generation reads (RC8).
   const ai = useImageUrl(rootRef, mainImageOf(row.meta, row.source.relPath));
   const baseAi = useImageUrl(rootRef, row.baseAiPath ?? "");
-  const target = useMemo(() => previewTargetOf(row), [row]);
-  const svg = useSvgText(rootRef, rootToken, target?.svgPath ?? "");
-  const art = useMemo(() => (svg === null ? null : buildSvgPreview(svg)), [svg]);
   const id = row.source.id;
   const [aiNat, setAiNat] = useState<Dims | null>(null);
   const aiBox = zoomBox(thumb, aiNat);
-  const { review, marks } = useRowTailMarks(id, target?.svgPath ?? "", svg, useCutSettings());
-  const canEdit = useMemo(() => editBlocked(row, svg) === null, [row, svg]);
-  const onOpen = useMemo(() => (canEdit ? () => openSvgEditor(id) : undefined), [canEdit, id]);
-  const frame = useMemo(() => previewFrame(bg), [bg]);
-  const svgSide = svgSlot({ svg, art, thumb, id, stem: row.source.stem, version: target?.version ?? 0, frame, marks, onOpen, trash: svgCorner(target, id) });
   const { aiBar, media } = useAiMedia({ rootRef, row, aiActions, box: aiBox, onDims: setAiNat });
-  const svgBar = useMemo(
-    () => svgBarOf(row, svg, onPreferSvg === undefined ? null : <SvgVersionChips row={row} onPrefer={onPreferSvg} />, review),
-    [row, svg, onPreferSvg, review],
-  );
+  const svgSide = useSvgSide({ rootRef, rootToken, row, thumb, bg, onPreferSvg });
   const sides: PreviewSide[] = [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
     aiSide({ row, id, box: aiBox, url: ai, onDims: setAiNat, bar: aiBar, media }),
-    { slot: svgSide, bar: svgBar }];
+    svgSide];
   return (
     <div className="svg-pair-with-bar">
       <PairedThumbs slots={sides.map((s) => s.slot)} />
@@ -144,52 +124,6 @@ function aiSide({ row, id, box, url, onDims, bar, media }: AiSideArgs): PreviewS
         {url !== null && <Corner id={id} side="ai" trash={aiCorner(row.meta, id)} />}</> },
     bar,
   };
-}
-
-/** Everything the SVG side of a row is drawn from — nothing else is read. */
-interface SvgSlotArgs {
-  svg: string | null;
-  art: SvgPreview | null;
-  thumb: number;
-  id: string;
-  stem: string;
-  version: number;
-  frame: PreviewFrame;
-  /** Tail-cutter highlights while a review is open (preview only). */
-  marks?: TailMarks;
-  /** Double-click opens the SVG edit mode; absent when this row cannot be edited now. */
-  onOpen?: () => void;
-  /** The corner 🗑 for the shown version; absent when the preview has none. */
-  trash?: ReactNode;
-}
-
-/** The SVG side: the framed document, in the box its own ratio asks for. */
-function svgSlot({ svg, art, thumb, id, stem, version, frame, marks, onOpen, trash }: SvgSlotArgs): PreviewSlot {
-  const box = svgBox(art, thumb);
-  const className = `svg-preview-frame${frame.outline ? " contrast" : ""}`;
-  return {
-    tag: version > 0 ? `SVG v${version}` : "SVG",
-    testid: `svg-prev-frame-${id}`,
-    width: box.width,
-    height: box.height,
-    className,
-    background: frame.color,
-    attrs: { "data-bg": frame.color },
-    children: (
-      <div className="svg-open-edit" style={{ display: "contents" }} title={onOpen ? "Double-click to edit" : undefined}
-        onDoubleClick={(e) => { if (onOpen) { e.stopPropagation(); onOpen(); } }}>
-        <SvgPreviewBox code={svg} preview={art ?? undefined} box={box} testid={`svg-prev-${id}`} marks={marks}
-      label={`${stem} SVG v${version}`} version={version} strokeSheet={SVG_STROKE_SHEET} />
-        <Corner id={id} side="svg" trash={trash} />
-      </div>
-    ),
-  };
-}
-
-/** The vector's box: its own viewBox ratio at the zoom height, a square until
-    the document parses and an empty slot stays honest about it. */
-function svgBox(art: SvgPreview | null, thumb: number): { width: number; height: number } {
-  return zoomBoxRatio(thumb, art !== null && art.ok ? art.ratio : 1);
 }
 
 interface ThumbProps {
@@ -266,33 +200,3 @@ function VersionChips({ row, onMain }: { row: SvgRow; onMain: AiBarActions["onMa
   );
   return <>{chip("orig", "original", null)}{versions.map((v) => chip(String(v.version), `v${v.version}`, v.version))}</>;
 }
-
-/**
- * The SVG version chips under the SVG preview (2026-10-19): one per version
- * that can be shown (generated + valid), the shown one marked. A click is the
- * Versions dialog's "Use this version" in one step — same owner, same toast,
- * same pair-file write, and just like it a CHOICE: the row stays as approved or
- * unapproved as it was. One usable version has nothing to switch to: no chips.
- */
-function SvgVersionChips({ row, onPrefer }: { row: SvgRow; onPrefer: (id: string, version: number) => void }) {
-  const usable = (row.meta?.versions ?? []).filter((v) => v.status === "generated" && v.validation.ok);
-  if (usable.length < 1) return null; // the 🗑 lives on the preview corner, not here (2026-11-17)
-  const id = row.source.id;
-  const shown = shownVersion(row)?.version ?? null;
-  return (
-    <div className="svg-ai-bar" data-testid={`svg-ver-bar-${id}`}>
-      {usable.map(({ version }) => {
-        const on = version === shown;
-        // The stored choice, not the approval: choosing never approves the row.
-        const chosen = row.meta?.preferred === version;
-        return (
-          <button key={version} type="button" className={`svg-btn tiny${on ? " primary" : ""}`}
-            data-testid={`svg-ver-chip-${id}-${version}`} data-active={on ? "true" : "false"} aria-pressed={on}
-            title={chosen ? "This SVG version is the one the row shows and exports" : "Show this SVG version — choosing does not approve the row"}
-            onClick={(e) => { e.stopPropagation(); if (!chosen) onPrefer(id, version); }}>v{version}</button>
-        );
-      })}
-    </div>
-  );
-}
-

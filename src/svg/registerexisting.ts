@@ -15,9 +15,9 @@
 // alone; a busy source is refused; nothing on disk is ever renamed or deleted.
 // The record follows the folder (2026-12-03, user): a recorded SVG version whose
 // file is no longer there is taken out of the pair file (lib/svgimport planMissing).
+// The pass itself — lease, bar, many folders at once, one redraw — is registerpass.ts.
 
 import { useCallback, useRef } from "react";
-import type { DirHandleLike } from "../lib/fs";
 import { withReview, withVersion, type PairMeta } from "../lib/pairmeta";
 import { withPreferred } from "../lib/pairpreferred";
 import { parseSvg, validateSvg } from "../lib/svgvalidate";
@@ -25,13 +25,10 @@ import { countIcons } from "../lib/svgicons";
 import type { SvgVersion } from "../lib/svgmodel";
 import { importSummary, newestReadable, planImport, planMissing, planRepairs, withoutGone, type ImportTally, type RepairFile } from "../lib/svgimport";
 import { log } from "../log/logstore";
-import { saveMetaAt } from "../selection/pairstore";
 import { metaForSource } from "./sources";
-import { readSvgFile, svgFilesIn } from "./svgfiles";
-import { rebuiltRow } from "./styles";
-import { beginRegister } from "./registerprogress";
-import { reserveSources, SOURCE_BUSY } from "./jobstate";
-import { namingOf, siblingsOf, usableRow, type RegisterCtx } from "./registernames";
+import { readSvgFile } from "./svgfiles";
+import { namingOf, type RegisterCtx } from "./registernames";
+import { runRegisterPass, savePair, type RegisterPass } from "./registerpass";
 import type { SvgRow } from "./types";
 import type { Slice } from "./actions";
 
@@ -42,7 +39,6 @@ type ExistingFile = { name: string; version: number };
 
 /** What one folder contributed, so the caller can report it honestly. */
 interface FolderOutcome {
-  meta: PairMeta | null;
   registered: number;
   skipped: number;
   shown: number | null;
@@ -57,89 +53,67 @@ interface FolderOutcome {
  * one lease, one summary line — a failure in one folder never hides another's work.
  */
 export async function runRegisterFor(c: RegisterCtx, ids: string[]): Promise<void> {
-  const root = c.refs.root.current as DirHandleLike | null;
-  if (root === null) return c.say("No folder is open — nothing to look at", true);
-  const rows = ids.map((id) => c.rows.find((r) => r.source.id === id)).filter(usableRow);
-  if (rows.length === 0) return c.say("Select the items whose folder should be checked", true);
-  const release = reserveSources(c, rows.map((r) => r.source.id));
-  if (release === null) return c.say(SOURCE_BUSY, true);
-  try {
-    await runRegister(c, root, rows);
-  } finally {
-    release();
-  }
-}
-
-async function runRegister(c: RegisterCtx, root: DirHandleLike, rows: SvgRow[]): Promise<void> {
-  const tally: ImportTally = { registered: 0, skipped: 0, folders: rows.length, shown: null, others: [], removed: 0 };
-  if (rows.length === 1) tally.stem = rows[0].source.stem;
-  const bar = beginRegister(c.refs, "svg", rows.length);
-  try {
-    for (const row of rows) {
-      if (bar.cancelled()) break; // the bar's Cancel: stop before the next folder
-      bar.reading(row.source.name);
-      const out = await registerOne(c, root, row);
+  const tally = { registered: 0, skipped: 0, shown: null as number | null, others: [] as string[], removed: 0 };
+  await runRegisterPass(c, ids, {
+    kind: "svg",
+    one: async (pass, row) => {
+      const out = await registerOne(pass, row);
       tally.registered += out.registered;
       tally.skipped += out.skipped;
-      tally.removed = (tally.removed ?? 0) + out.removed;
-      tally.others = [...(tally.others ?? []), ...out.others];
+      tally.removed += out.removed;
+      for (const name of out.others) tally.others.push(name);
       if (out.shown !== null) tally.shown = Math.max(tally.shown ?? 0, out.shown);
-      bar.settled({ registered: out.registered, skipped: out.skipped });
-    }
-  } catch (error) {
-    bar.fail(); // a crashed pass ends its bar; it never spins forever
-    throw error;
-  }
-  bar.finish();
-  const line = importSummary(tally);
+      return out;
+    },
+    sum: (rows) => summaryOf({ ...tally, folders: rows.length, ...(rows.length === 1 ? { stem: rows[0].source.stem } : {}) }),
+  });
+}
+
+function summaryOf(tally: ImportTally): { text: string; err: boolean } {
   log({
     feature: "svg", action: "register-existing",
     detail: `${tally.registered} registered, ${tally.skipped} skipped, ${(tally.others ?? []).length} not this pair's in ${tally.folders} folder(s)`,
     data: { registered: tally.registered, skipped: tally.skipped, folders: tally.folders },
   });
-  c.say(line.text, line.err);
+  return importSummary(tally);
+}
+
+/** The SVG names in the pair's folder; null when the folder itself cannot be found (nothing can be judged gone). */
+async function svgNamesOf(pass: RegisterPass, row: SvgRow): Promise<string[] | null> {
+  const names = await pass.folders.namesIn(row.source.dirPath);
+  return names === null ? null : names.filter((n) => n.toLowerCase().endsWith(".svg"));
 }
 
 /** One pair's folder: drop records whose file is gone, plan from its file names, validate each document, write once. */
-async function registerOne(c: RegisterCtx, root: DirHandleLike, row: SvgRow): Promise<FolderOutcome> {
-  const known = c.refs.metas.get(row.source.id) ?? row.meta ?? metaForSource(row.source, null);
-  const listed = await svgFilesIn(root, row.source);
+async function registerOne(pass: RegisterPass, row: SvgRow): Promise<FolderOutcome> {
+  const known = pass.c.refs.metas.get(row.source.id) ?? row.meta ?? metaForSource(row.source, null);
+  const listed = await svgNamesOf(pass, row);
   const names = listed ?? [];
   const gone = listed === null ? [] : planMissing(row.source.dirPath, names, known.versions);
   const base = withoutGone(known, gone);
-  const plan = planImport(namingOf(row), names, base.versions, siblingsOf(c, row));
+  const plan = planImport(namingOf(row), names, base.versions, pass.siblingsOf(row));
   const repairs = planRepairs(namingOf(row), names, base.versions);
-  const done: SaveDone = { registered: 0, skipped: 0, others: plan.others, removed: gone.length };
-  const todo = [...plan.fresh, ...repairs];
-  const read = todo.length === 0 ? { records: [], skipped: 0 } : await readAll(root, row, base.review, todo);
-  if (read.records.length === 0) {
-    const kept = { ...done, skipped: read.skipped };
-    return gone.length === 0 ? { meta: known, shown: null, ...kept } : save(c, row, base, kept);
-  }
-  const meta = applyRecords(withoutRenumbered(base, repairs, read.records), read.records);
-  return save(c, row, meta, { ...done, registered: read.records.length, skipped: read.skipped });
+  const read = await readAll(pass, row, base.review, [...plan.fresh, ...repairs]);
+  const done: FolderOutcome = { registered: read.records.length, skipped: read.skipped, others: plan.others, removed: gone.length, shown: null };
+  if (read.records.length === 0) return gone.length === 0 ? done : save(pass, row, base, done);
+  return save(pass, row, applyRecords(withoutRenumbered(base, repairs, read.records), read.records), done);
 }
 
 /** The candidate files, each read and validated; unreadable ones are counted. */
 async function readAll(
-  root: DirHandleLike, row: SvgRow, review: SvgRow["review"], fresh: readonly ExistingFile[],
+  pass: RegisterPass, row: SvgRow, review: SvgRow["review"], fresh: readonly ExistingFile[],
 ): Promise<{ records: SvgVersion[]; skipped: number }> {
-  const records: SvgVersion[] = [];
-  let skipped = 0;
-  for (const file of fresh) {
-    const record = await recordOf(root, row, file, review);
-    if (record === null) skipped++;
-    else records.push(record);
-  }
-  return { records, skipped };
+  const read = await Promise.all(fresh.map((file) => recordOf(pass, row, file, review)));
+  const records = read.filter((r): r is SvgVersion => r !== null);
+  return { records, skipped: read.length - records.length };
 }
 
 /** One file's version record — the same shape a generation writes, marked as found. */
 async function recordOf(
-  root: DirHandleLike, row: SvgRow, file: ExistingFile, review: SvgRow["review"],
+  pass: RegisterPass, row: SvgRow, file: ExistingFile, review: SvgRow["review"],
 ): Promise<SvgVersion | null> {
   const svgPath = row.source.dirPath === "" ? file.name : `${row.source.dirPath}/${file.name}`;
-  const read = await readSvgFile(root, svgPath);
+  const read = await readSvgFile(pass.folders.root, svgPath);
   if (read === null) return null;
   const check = validateSvg(read.code);
   if (!check.ok) return null;
@@ -178,32 +152,9 @@ function applyRecords(base: PairMeta, records: readonly SvgVersion[]): PairMeta 
   return shown === null ? merged : withPreferred(merged, shown);
 }
 
-/** Writes the pair's own file; a refused write reports and changes no row. */
-async function save(c: RegisterCtx, row: SvgRow, meta: PairMeta, done: SaveDone): Promise<FolderOutcome> {
-  const root = c.refs.root.current as DirHandleLike | null;
-  const registered = done.registered;
-  const failed: FolderOutcome = { meta: row.meta, registered: 0, skipped: done.skipped, shown: null, others: done.others, removed: 0 };
-  if (root === null) {
-    c.say(`Could not save the SVG versions of ${row.source.name}`, true);
-    return failed;
-  }
-  try {
-    await saveMetaAt(root, row.source.metaPath, meta);
-  } catch {
-    c.say(`Could not save the SVG versions of ${row.source.name} — nothing changed`, true);
-    return failed;
-  }
-  c.refs.metas.set(row.source.id, meta);
-  c.setRowsFn((rows) => rows.map((r) => (r.source.id === row.source.id ? rebuiltRow(r, meta, false, (x) => c.refs.metas.get(x)) : r)));
-  return { meta, registered, skipped: done.skipped, shown: meta.preferred, others: done.others, removed: done.removed };
-}
-
-/** What the write reports: how many records were registered or repaired. */
-interface SaveDone {
-  registered: number;
-  skipped: number;
-  others: string[];
-  removed: number;
+/** Writes the pair's own file; a refused write is counted by the pass and changes no row. */
+async function save(pass: RegisterPass, row: SvgRow, meta: PairMeta, done: FolderOutcome): Promise<FolderOutcome> {
+  return await savePair(pass, row, meta) ? { ...done, shown: meta.preferred } : { ...done, registered: 0, removed: 0 };
 }
 
 /** The button's handler: reads the latest context, so one callback serves every render. */

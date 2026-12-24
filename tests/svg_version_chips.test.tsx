@@ -1,19 +1,22 @@
 // svg_version_chips.test.tsx — one-click SVG version chips under the SVG preview
 // (user request 2026-10-19; plan: docs/archive/2026-10-19-svg-version-chips).
-// The AI source's chips are the precedent. A chip is a second caller of the
+// Since 2026-12-24 these chips are the Variants list's "Chips" view (the default
+// is the tiles of svg_version_grid). The AI source's chips are the precedent. A chip is a second caller of the
 // ONE preferVersion owner the Versions dialog uses, so a click switches the
 // preview, the tag and Copy, and persists `preferred` in the pair file. The
 // dialog path stays (it is pinned here too).
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { parsePairMeta, serializePairMeta, type PairMeta } from "../src/lib/pairmeta";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { pairFile } from "./helpers/pairfile";
 import { discoverUploadSources } from "../src/upload/discovery";
+import { VARIANT_VIEW_KEY } from "../src/ui/variantview";
 import { svgVersion } from "./helpers/svgpair";
 import { FOG, click, installSvgPanelHooks, mount, q, settle, text, unmountPanel } from "./helpers/svgpanel";
 
 installSvgPanelHooks();
+beforeEach(() => { localStorage.setItem(VARIANT_VIEW_KEY, "chips"); });
 
 const doc = (fill: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M2 2h20v20H2z" fill="${fill}"/></svg>`;
 const DOCS = { 1: doc("#c22f2f"), 2: doc("#2f6dc2"), 4: doc("#2fc26d") } as const;

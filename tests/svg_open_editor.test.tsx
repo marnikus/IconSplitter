@@ -4,7 +4,6 @@
 // a focused button keeps doing what the button does.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
-import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { useSvgHotkeys, type SvgHotActions } from "../src/svg/SvgHotkeys";
 import { closeSvgEditor, getSvgEditorId } from "../src/svg/pathedit/editmodalstore";
@@ -59,10 +58,5 @@ describe("Enter on the active row", () => {
   });
 });
 
-describe("double-click on the SVG thumbnail", () => {
-  it("is wired on the row's SVG preview", () => {
-    const src = readFileSync("src/svg/SvgThumbs.tsx", "utf8");
-    expect(src).toContain("onDoubleClick");
-    expect(src).toContain("openSvgEditor(");
-  });
-});
+// The double-click itself is driven in a mounted panel: svg_version_grid (the
+// single preview and the big version tile).

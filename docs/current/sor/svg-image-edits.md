@@ -74,6 +74,8 @@ row kept showing the wrong artwork. **⤓ Register AI sources (N)**
   never moves the main pointer on its own; a re-found **failed** attempt still
   becomes usable and main, as before. The toast counts re-pointed records apart
   from freshly registered ones.
+- The pass runs on the [shared engine](version-acceptance.md#svgs-already-in-the-folder-are-registered-as-versions)
+  (2026-12-24): many folders at once, and only a PNG's first bytes are read.
 - One `saveMetaAt` per pair through the usual verified path; the SVG fields and
   the pair's review status are untouched; a busy pair is refused; nothing on disk
   is renamed or deleted.

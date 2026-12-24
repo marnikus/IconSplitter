@@ -79,6 +79,8 @@ existing SVGs (N)** in the bulk bar (`svg-register-existing`, 2026-11-01) closes
   so a silent no-op is impossible.
 - A pair another process holds (a run, an export) is refused with the usual busy message, and
   a failed write says so and changes no row. Nothing on disk is renamed or deleted.
+- All three register passes run on one engine (`registerpool.ts`, 2026-12-24): 16
+  folders at once, each listed once, one redraw; a folder that fails is named.
 - Both passes show the shared [process bar](process-progress.md) while they read and
   write (`register-svg-progress-*` / `register-images-progress-*`: percent, pairs done,
   the pair being read, then "N registered · K skipped"), finish green and stay until ✕,
@@ -86,7 +88,7 @@ existing SVGs (N)** in the bulk bar (`svg-register-existing`, 2026-11-01) closes
 
 Regressions: `svg_register_existing` (names, numbering, dedupe, the summary line),
 `svg_register_existing_ui` (one file, several versions, an approval kept, an invalid file
-skipped, a busy pair refused, and a real click in the panel).
+skipped, a busy pair refused, a real click), `svg_register_speed` (the engine).
 
 ## Safety and scope
 
@@ -96,10 +98,10 @@ Version choices remain off the undo timeline as before; existing explicit review
 
 ## Owners and verification
 
-- SVG acceptance: `src/svg/codeactions.ts`; chips/history: `SvgThumbs.tsx`, `VersionsDialog.tsx`.
+- SVG acceptance: `src/svg/codeactions.ts`; [tiles](ai-variant-grid.md)/chips/history: `SvgSide.tsx`, `VersionsDialog.tsx`.
 - AI acceptance: `src/svg/imagechoice.ts`, called by `imgactions.ts`; actual input rule: `src/lib/svgimgreg.ts::mainImageOf`.
 - Export identity: `src/upload/discovery.ts`.
-- Existing-SVG registration: `src/lib/svgimport.ts` (pure plan), `src/svg/registerexisting.ts` (read, validate, write), button in `SvgBulkBar.tsx`.
+- Existing-SVG registration: `src/lib/svgimport.ts` (pure plan), `src/svg/registerexisting.ts` (read, validate), `registerpass.ts` (lease, write), button in `SvgBulkBar.tsx`.
 - Existing-AI-source registration: `src/lib/imgimport.ts` (pure plan, shared name rules in `src/lib/foldernames.ts`), `src/svg/registerimages.ts` (list, prove PNG, write), button `svg-register-images` in `SvgBulkBar.tsx` ([contract](svg-image-edits.md#ai-sources-already-in-the-folder-are-registered)).
 - Regressions: `svg_version_chips`, `svg_versions_ui`, `svg_imagechoice`, `svg_imgreg_ui`, `svg_register_existing`, `svg_register_existing_ui`, `svg_register_images`, `svg_register_images_ui`, `upload_discovery` and `upload_runexport` tests. The real export pipeline checks that accepted older artwork, not a newer file beside it, is committed.
 

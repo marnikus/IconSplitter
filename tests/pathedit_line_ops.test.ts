@@ -62,7 +62,7 @@ describe("the tail cutter's highlights can be hidden", () => {
     expect(getTailMarksHidden()).toBe(true);
     setTailMarksHidden(false);
     expect(readFileSync("src/svg/tailcut/TailCutBar.tsx", "utf8")).toContain("svg-cut-hide");
-    expect(readFileSync("src/svg/SvgThumbs.tsx", "utf8")).toContain("useRowTailMarks(");
+    expect(readFileSync("src/svg/SvgSide.tsx", "utf8")).toContain("useRowTailMarks(");
     expect(readFileSync("src/svg/tailcut/tailreview.ts", "utf8")).toMatch(/useRowTailMarks[\s\S]*useTailMarksHidden\(\)/);
   });
 });

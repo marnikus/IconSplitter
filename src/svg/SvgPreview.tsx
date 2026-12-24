@@ -90,7 +90,7 @@ const MemoShadowSvg = memo(function ShadowSvg({ html, box, testid, label, versio
 }, sameShadow);
 
 /** Paints the sanitized document inside its own shadow root (RULE 20). */
-export function useShadowArt(html: string, host: { current: HTMLDivElement | null }, stroke: StrokeSheet | undefined): void {
+export function useShadowArt(html: string, host: { current: HTMLElement | null }, stroke: StrokeSheet | undefined): void {
   useEffect(() => {
     const node = host.current;
     if (node === null) return;

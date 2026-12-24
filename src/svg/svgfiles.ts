@@ -10,13 +10,8 @@ import type { SvgSource } from "./sources";
 
 /** Names of every SVG version currently on disk for this source. */
 export async function listSvgFiles(root: DirHandleLike, source: SvgSource): Promise<string[]> {
-  return (await svgFilesIn(root, source)) ?? [];
-}
-
-/** The SVG names in the pair's folder; null when the folder itself cannot be found (nothing can be judged gone). */
-export async function svgFilesIn(root: DirHandleLike, source: SvgSource): Promise<string[] | null> {
   const dir = await dirOf(root, source.dirPath);
-  if (!dir) return null;
+  if (!dir) return [];
   const names: string[] = [];
   for await (const [name] of dir.entries()) {
     if (name.toLowerCase().endsWith(".svg")) names.push(name);
