@@ -28,7 +28,7 @@ export default function SvgBuilderArtboard({ b, doc, zoom }: { b: BuilderApi; do
     root.innerHTML = `<style>:host{display:block}svg{display:block;width:100%;height:100%}[data-banner-text]{cursor:text}[data-banner-text]:hover{outline:1px dashed currentColor;outline-offset:3px}</style>${doc.svg}`;
     addHeroHitAreas(root); // the banner icon reacts over its whole icon + circle area (preview only)
   }, [doc.svg]);
-  return <div className="bld-artboard-wrap" ref={wrap} style={{ width: width * zoom, height: height * zoom }}>
+  return <div className="bld-artboard-wrap" data-stage-wrap="true" ref={wrap} style={{ width: width * zoom, height: height * zoom }}>
     <div className="bld-artboard" data-testid="builder-artboard" data-zoom={zoom} aria-label="Editable SVG sheet artboard — double-click the banner text to edit it"
       ref={board} style={{ width, height, transform: `scale(${zoom})` }}>
       <div className="bld-artboard-svg" ref={host} />

@@ -111,7 +111,7 @@ stay mounted without redundant storage, list, or DOM-parser passes:
 - `SvgRow` splits `RowPreview` (`thumb`, `bg`, `imgBusy`) from `RowDetails` so
   zoom and background changes skip row text/action subtrees; `MemoShadowSvg`
   skips shadow-DOM work on `bg` changes.
-- `lib/svgpreview.buildSvgPreview` uses a 512-entry LRU cache (`1` parse per
+- `lib/svgpreview.buildSvgPreview` uses a 4,096-entry LRU cache (`1` parse per
   unique SVG), `usesvgtext` scopes revisions by path and caches loaded text per
   `DirHandleLike`, `tailreview` subscribes per row id, and `useImageUrl` skips
   empty paths. Verified by `tests/svg_list_perf.test.tsx`.

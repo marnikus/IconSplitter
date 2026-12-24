@@ -26,6 +26,8 @@ import type { SvgCtx, SvgSetters } from "./actions";
 import type { Discovery } from "./sources";
 import type { CatalogModel } from "../lib/modelcaps";
 import type { RunProgress, SvgRefs, SvgRow } from "./types";
+import { sheetRows } from "./sheet/sheetrows";
+import { useSheetOpen } from "./sheet/sheetstore";
 import { useFolderMembership } from "./usefoldermembership";
 import type { DirHandleLike } from "../lib/fs";
 
@@ -194,16 +196,29 @@ function checkedVisibleFast(visibleIds: readonly string[], orderMap: ReadonlyMap
   return hits.map((h) => h.id);
 }
 
+/**
+ * What the list shows, and what is `visible` — the scope of every selection, key and count. They differ only while the
+ * small preview is open (2026-12-24): then a declined or SVG-less row, which it does not show, is not selected, walked
+ * to or marked either. A tick it got before stays, as with a filter; the sheet says how many (sheetrows.ts).
+ */
+function useShown(filtered: SvgRow[], queue: SvgModel["queue"]): Pick<SvgCtx, "listed" | "visible"> & { shown: SvgRow[] } {
+  const small = useSheetOpen();
+  const listed = useMemo(() => withQueued(filtered, queue), [filtered, queue]);
+  const shown = useMemo(() => (small ? sheetRows(filtered) : filtered), [small, filtered]);
+  const visible = useMemo(() => (small ? sheetRows(listed) : listed), [small, listed]);
+  return { listed, visible, shown };
+}
+
 /** The filtered/sorted view, its totals and the request count, derived only. */
-function useDerived(model: SvgModel, checked: string[], folderOf?: ReadonlyMap<string, number>): Pick<SvgCtx, "visible" | "totals" | "header" | "affected" | "requests"> {
+function useDerived(model: SvgModel, checked: string[], folderOf?: ReadonlyMap<string, number>): Pick<SvgCtx, "listed" | "visible" | "totals" | "header" | "affected" | "requests"> {
   const sortChecks = isSelectionSort(model.sort) ? checked : undefined;
   const filtered = useMemo(
     () => visibleRows(model.rows, model.filter, model.sort, { order: model.order, checked: sortChecks, dir: model.sortDir, folderOf }),
     [model.rows, model.filter, model.sort, model.sortDir, model.order, sortChecks, folderOf],
   );
-  const visible = useMemo(() => withQueued(filtered, model.queue), [filtered, model.queue]);
+  const { listed, visible, shown } = useShown(filtered, model.queue);
   const totals = useMemo(() => usageTotals(filtered.map(toListRow)), [filtered]);
-  const visibleIds = useMemo(() => filtered.map((r) => r.source.id), [filtered]);
+  const visibleIds = useMemo(() => shown.map((r) => r.source.id), [shown]);
   const orderMap = useMemo(() => new Map(visibleIds.map((id, idx) => [id, idx])), [visibleIds]);
   const affected = useMemo(() => checkedVisibleFast(visibleIds, orderMap, checked), [visibleIds, orderMap, checked]);
   const header = useMemo((): "none" | "some" | "all" => {
@@ -214,7 +229,7 @@ function useDerived(model: SvgModel, checked: string[], folderOf?: ReadonlyMap<s
     () => requestCount(checked.length, clampImagesPerRequest(model.config.imagesPerRequest)),
     [checked.length, model.config.imagesPerRequest],
   );
-  return useMemo(() => ({ visible, totals, header, affected, requests }), [visible, totals, header, affected, requests]);
+  return useMemo(() => ({ listed, visible, totals, header, affected, requests }), [listed, visible, totals, header, affected, requests]);
 }
 
 function newRefs(): SvgRefs {

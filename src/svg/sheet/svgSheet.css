@@ -1,0 +1,57 @@
+/* Generate SVG's small preview (2026-12-24, docs/current/sor/svg-small-preview.md). useSheetPlace.ts sets its place.
+   Layer 5: over the rows and their sticky head (2), under the pinned bar and its menus (6) and every dialog (20). */
+.svg-sheet { position: fixed; bottom: 0; z-index: 5; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
+  border: 1px solid var(--v2-line-strong); border-radius: 10px; background: #0d1425; box-shadow: 0 24px 80px rgb(0 0 0 / 45%); }
+/* the mark of useSheetPlace.ts: covered rows are not painted; "Back to top" would lie over the icons and push the bar down */
+.app-main[data-small-preview] .svg-rows { visibility: hidden; }
+.app-main[data-small-preview] ~ [data-testid="scroll-top-btn"] { display: none; }
+.svg-sheet-head, .svg-sheet-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 7px 12px; background: var(--v2-surface); }
+.svg-sheet-head { border-bottom: 1px solid var(--v2-line); }
+.svg-sheet-head h2 { margin: 0; font-size: 11px; font-weight: 800; letter-spacing: 0.08em; }
+.svg-sheet-foot { justify-content: space-between; border-top: 1px solid var(--v2-line); color: var(--v2-muted); font-size: 10px; }
+.svg-sheet-count { font-size: 11px; font-weight: 700; color: var(--v2-purple-2); }
+.svg-sheet-label { color: var(--v2-muted); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; }
+.svg-sheet-size, .svg-sheet-zoom { display: flex; align-items: center; gap: 4px; color: var(--v2-muted); font-size: 10px; }
+.svg-sheet-size .svg-btn.tiny { min-width: 28px; }
+.svg-sheet-size .svg-input { width: 62px; min-height: 26px; padding: 0 6px; }
+.svg-sheet-size .svg-sheet-label { margin: 0 2px 0 8px; }
+.svg-sheet-size > .svg-sheet-label:first-child { margin-left: 0; }
+.svg-sheet-size input[type="range"] { width: 84px; accent-color: var(--v2-purple); }
+.svg-sheet-zoom { margin-left: auto; }
+.svg-sheet-zoom-value { min-width: 44px; text-align: center; color: var(--v2-text); font-weight: 700; }
+
+/* the canvas: the SVG builder's dotted ground, seen when the sheet is zoomed out */
+.svg-sheet-canvas { contain: strict; position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; scrollbar-gutter: stable; overscroll-behavior: contain; display: flex;
+  background-color: var(--v2-bg); background-image: radial-gradient(var(--v2-line) 1px, transparent 1px); background-size: 18px 18px; }
+.svg-sheet-canvas.is-panning, .svg-sheet-canvas.is-panning * { cursor: grabbing !important; user-select: none; }
+.svg-sheet-page { position: relative; flex: 0 0 auto; margin: auto; }
+.svg-sheet-board { position: absolute; left: 0; top: 0; transform-origin: 0 0; user-select: none; }
+
+.svg-sheet-cell { position: absolute; cursor: pointer; }
+/* an icon coming in is laid out alone, not with the page */
+.svg-sheet-art { contain: strict; display: block; width: 100%; height: 100%; }
+/* the frame exists only on the icons that have one: a box more on each of 1,300 is painted every time */
+.svg-sheet-cell:is(:hover, .active, [aria-selected="true"])::before { content: ""; position: absolute; inset: -5px; border-radius: 5px; border: 1px solid rgb(124 131 255 / 55%); pointer-events: none; }
+.svg-sheet-cell[aria-selected="true"]::before { border-color: var(--v2-purple); background: rgb(124 92 255 / 16%); }
+.svg-sheet-cell.active::before { border: 2px solid var(--v2-purple); box-shadow: 0 0 0 1px #fff; }
+.svg-sheet-board.has-guides .svg-sheet-cell { outline: 1px dashed rgb(255 45 45 / 60%); outline-offset: 0; }
+.svg-sheet-cell[data-busy] .svg-sheet-art { opacity: 0.35; }
+.svg-sheet-failed { position: absolute; inset: 0; display: grid; place-items: center; border: 1px dashed #713249; color: var(--v2-red); font-weight: 800; font-size: 11px; }
+
+/* status: a dot at the icon's corner, in the colour of its badge */
+.svg-sheet-board.has-marks .svg-sheet-cell::after { content: ""; position: absolute; right: -5px; top: -5px; width: 6px; height: 6px; border-radius: 50%; background: #8a93a6; box-shadow: 0 0 0 1px #fff; pointer-events: none; }
+.svg-sheet-board.has-marks .svg-sheet-cell[data-review="approved"]::after { background: #21b573; }
+.svg-sheet-board.has-marks .svg-sheet-cell[data-review="needs-review"]::after { background: #f0b429; }
+.svg-sheet-board.has-marks .svg-sheet-cell[data-review="regen-overlaps"]::after { background: #ff7a1a; }
+.svg-sheet-board.has-marks .svg-sheet-cell[data-review="regen-geometry"]::after { background: #0fa8cf; }
+
+/* the tools beside an icon: the row's buttons on one or two lines */
+.svg-sheet-tools { position: absolute; z-index: 3; display: grid; gap: 6px; width: max-content; padding: 7px; border: 1px solid var(--v2-line-strong); border-radius: 8px;
+  background: #121521; color: var(--v2-text); box-shadow: 0 8px 24px #000a; cursor: default; }
+.svg-sheet-tools-head { display: flex; align-items: center; gap: 7px; font-size: 10px; }
+.svg-sheet-tools-head b { max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }
+.svg-sheet-tools-style { color: var(--v2-muted); white-space: nowrap; }
+.svg-sheet-tools-head .svg-badge { margin-left: auto; }
+.svg-sheet-tools .svg-decision-actions, .svg-sheet-tools .svg-file-actions { display: flex; flex-wrap: nowrap; align-items: center; gap: 5px; }
+.svg-sheet-tools .svg-decision-sep { flex: 0 0 auto; width: 1px; height: 20px; margin: 0 2px; background: var(--v2-line); }
+.svg-sheet-tools .svg-btn { white-space: nowrap; }

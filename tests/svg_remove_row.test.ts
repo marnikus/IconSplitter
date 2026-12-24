@@ -163,7 +163,9 @@ describe("the list follows written decisions", () => {
 describe("wired into the tab", () => {
   const src = (p: string) => readFileSync(p, "utf8");
   it("every row has a Remove button and the bulk bar a Remove selected", () => {
-    expect(src("src/svg/SvgRow.tsx")).toContain("svg-remove-${id}");
+    expect(src("src/svg/SvgRowActions.tsx")).toContain("${ids}-remove-${id}");
+    expect(src("src/svg/SvgRow.tsx")).toContain("<FileActions row={row} a={a} />");
+    expect(src("src/svg/SvgRowActions.tsx")).toMatch(/function FileActions\(\{[^}]*ids = "svg"/); // so the row's ids stay svg-…
     expect(src("src/svg/SvgBulkBar.tsx")).toContain('data-testid="svg-remove-selected"');
   });
   it("the panel listens to written decisions", () => {

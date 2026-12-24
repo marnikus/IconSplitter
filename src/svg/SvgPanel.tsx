@@ -27,6 +27,7 @@ import { useSelectShortcuts } from "../lib/selectshortcuts";
 import { useRunning } from "../ui/rebuildwatch";
 import { countInSet, indexSvgRows, type SvgCounts, type SvgRowIndex } from "./panelcounts";
 import SvgList from "./SvgList";
+import SvgSheet from "./sheet/SvgSheet";
 import type { Discovery, SourceProblem } from "./sources";
 import { exclusionSummary } from "./sourcelist";
 import { useBusyActivity } from "../ui/useBusyActivity";
@@ -63,6 +64,7 @@ export default function SvgPanel({ active = true }: { active?: boolean }) {
       <Controls g={g} root={rootRef.current} counts={rowIndex.counts} />
       <Banners g={g} corrupt={rowIndex.corrupt} />
       <Body g={g} rootRef={rootRef} rowIndex={rowIndex} />
+      <SvgSheet g={g} rootRef={rootRef} active={active} />
       <SvgStatus rootName={g.rootName} totals={g.totals} done={rowIndex.counts.generated}
         total={g.rows.length} provider={g.provider} keySet={g.keySet} running={g.running} />
       <PanelDialogs g={g} rootRef={rootRef} />
@@ -123,7 +125,7 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
           imageRunning={g.imgRunning.length + (g.imgReview?.cells.length ?? 0)}
           checkedIds={g.checked} styles={styles} download={download} {...cbs} />
       </div>
-      <SvgList g={g} rowIndex={rowIndex} actions={panelRowActions(g, rootRef)} />
+      <SvgList g={{ rows: g.rows, visible: g.listed }} rowIndex={rowIndex} actions={panelRowActions(g, rootRef)} />
       <SvgRuns refs={g.refs} onStop={g.cancelRun} />
       <RunRecord progress={g.progress} running={g.running} queue={g.queue} onCancel={g.skipCurrentRequest} onDrop={g.dropQueued} />
     </>

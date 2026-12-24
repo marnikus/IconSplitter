@@ -31,6 +31,12 @@ folders" / one option per folder, `svg-filter-folder-opt-folder:N`; see
 | `svg-needs-review-selected` / `svg-approve-selected` / `svg-decline-selected` | buttons | review the selection (needs-review = yellow, regenerated — new review); disabled at 0 |
 | `svg-download` | button | "⬇ Download (N)" (2026-12-05) — opens the popup `svg-download-dialog`: `svg-download-kind-svg` / `-kind-ai`, `svg-download-folder` + `svg-download-path`, `svg-download-go`; bar `svg-download-progress-*` ([contract](../sor/svg-download.md)) |
 | `svg-cancel-run` / `svg-batch-progress` | while running | cancellation + per-batch progress; the progress line carries the same ticking `svg-bulk-elapsed` as the strip |
+| `svg-sheet-toggle` | button | "▦ Small preview", `aria-pressed` — opens `svg-sheet` ([contract](../sor/svg-small-preview.md)) |
+
+Small preview: `svg-sheet-count`, `svg-sheet-hidden`, `svg-sheet-size` (px field) + `svg-sheet-size-{16…128}`, `svg-sheet-gap`, `svg-sheet-guides`, `svg-sheet-marks`,
+`svg-sheet-zoom` with `-out` / `-in` / `-1`, `svg-sheet-fit`, `svg-sheet-close`; `svg-sheet-canvas` → `svg-sheet-page` (`data-bg`) → `svg-sheet-board` →
+`svg-sheet-cell-{sourceId}` (`data-review`, `aria-selected`); `svg-sheet-empty`; `svg-sheet-look`. Tools of the pointed icon: `svg-sheet-tools`, with the row's ids under `svg-sheet-`
+(`svg-sheet-approve-{sourceId}`, `svg-sheet-code-{sourceId}`, …) and `svg-sheet-check-{sourceId}`.
 
 New lists start unchecked; gestures use global Undo ([RULE 25](../rules/BEHAVIOR.md#rule-25)). ↑/↓ move active; E/Q check/uncheck, Space toggles; A/D/W review the active valid SVG. Paid actions need confirmation. Image batch and Stop are [owned by AI-source image edits](svg-image-edits.md#image-regeneration-actions-and-row-feedback).
 

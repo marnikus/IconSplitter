@@ -12,7 +12,8 @@ interface Live { zoom: number; setZoom: (zoom: number) => void }
 
 /** Wheel travel a Shift-zoom collects before it takes one step (one mouse notch = 100). */
 const SNAP_TRAVEL = 50;
-const WRAP = ".bld-artboard-wrap";
+/** The scaled sheet inside the canvas: the builder's artboard, Generate SVG's small preview (2026-12-24). */
+const WRAP = "[data-stage-wrap]";
 
 export function useStageNavigation(box: { current: HTMLElement | null }, zoom: number, setZoom: (zoom: number) => void): void {
   const live = useRef<Live>({ zoom, setZoom });

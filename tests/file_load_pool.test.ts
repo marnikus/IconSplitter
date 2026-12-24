@@ -61,7 +61,7 @@ describe("pooledFileLoad — many small reads, one bar", () => {
 describe("the audited reads are wired", () => {
   const WIRED: Array<[file: string, call: RegExp, what: string]> = [
     ["src/selection/thumbs.ts", /trackPreviewRead\(/, "image thumbnails of Selection V2 / Generate SVG rows"],
-    ["src/svg/usesvgtext.ts", /trackPreviewRead\(readSvgText\(/, "SVG previews of Generate SVG / Upload / Stock rows"],
+    ["src/svg/usesvgtext.ts", /trackPreviewRead\(inTurn\(.*readSvgText\(/, "SVG previews of Generate SVG / Upload / Stock rows"],
     ["src/batch/useBatch.ts", /trackPreviewRead\(/, "Batch row thumbnails"],
     ["src/stockupload/StockUploadPreview.tsx", /trackPreviewRead\(readBytesAt\(/, "Stock Upload raster previews"],
     ["src/stockupload/StockUploadHistoryFiles.tsx", /trackPreviewRead\(loadHistoryPreviewUrl\(/, "upload history thumbnails"],

@@ -7,11 +7,20 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { readSvgText } from "./svgfiles";
 import { trackPreviewRead } from "../lib/previewload";
+import { createLimiter } from "../lib/limiter";
+import type { Gather } from "../lib/gather";
 
 const revisions = new Map<string, number>();
 const listenersByPath = new Map<string, Set<() => void>>();
 
-const TEXT_CACHE_MAX = 512;
+/** The small preview (svg/sheet) shows hundreds at once; an icon is 1–4 KB. */
+const TEXT_CACHE_MAX = 4096;
+/**
+ * So many files are read at a time, in the order they were asked for: hundreds at once give no picture before nearly
+ * all are read (the user's disk, 200 files: the first after 143 ms, 16 at a time after 10, the whole not slower).
+ * One scrolled away before its turn is not read at all.
+ */
+const inTurn = createLimiter(16);
 const exactByRoot = new WeakMap<DirHandleLike, Map<string, string | null>>();
 const latestByRoot = new WeakMap<DirHandleLike, Map<string, string | null>>();
 
@@ -40,6 +49,9 @@ function lruSet(map: Map<string, string | null>, key: string, val: string | null
   }
   map.set(key, val);
 }
+
+/** Shown as soon as it is read. */
+const AT_ONCE: Gather = (give) => give();
 
 /** Tells only the preview(s) showing `relPath` to read the file again. */
 export function bumpSvgFile(relPath: string): void {
@@ -82,30 +94,37 @@ function useLoadMissingSvg(
   rootRef: { current: DirHandleLike | null },
   key: { token: number; relPath: string; rev: number },
   onLoaded: (exactKey: string, text: string | null) => void,
+  gather: Gather,
 ): void {
   useEffect(() => {
     const r = rootRef.current;
     if (r === null || key.relPath === "") return;
     const exactKey = `${key.token}\0${key.relPath}\0${key.rev}`;
-    if (lruGet(getBucket(exactByRoot, r), exactKey) !== undefined) return;
+    // known by now, though not yet when this was drawn: an earlier read of the same file ended in between
+    const known = lruGet(getBucket(exactByRoot, r), exactKey);
+    if (known !== undefined) return onLoaded(exactKey, known);
     let cancelled = false;
-    void trackPreviewRead(readSvgText(r, key.relPath)).then((next) => {
+    const show = (text: string | null) => gather(() => { if (!cancelled) onLoaded(exactKey, text); });
+    void trackPreviewRead(inTurn(async () => (cancelled ? undefined : readSvgText(r, key.relPath)))).then((next) => {
+      if (next === undefined) return;
       lruSet(getBucket(exactByRoot, r), exactKey, next);
       lruSet(getBucket(latestByRoot, r), `${key.token}\0${key.relPath}`, next);
-      if (!cancelled) onLoaded(exactKey, next);
+      if (!cancelled) show(next);
     }, () => {
       lruSet(getBucket(exactByRoot, r), exactKey, null);
       lruSet(getBucket(latestByRoot, r), `${key.token}\0${key.relPath}`, null);
-      if (!cancelled) onLoaded(exactKey, null);
+      if (!cancelled) show(null);
     });
     return () => { cancelled = true; };
-  }, [rootRef, key.token, key.relPath, key.rev, onLoaded]);
+  }, [rootRef, key.token, key.relPath, key.rev, onLoaded, gather]);
 }
 
+/** `gather`: how a text just read is handed over — a sheet of hundreds takes them in groups (lib/gather). */
 export function useSvgText(
   rootRef: { current: DirHandleLike | null },
   rootToken: number,
   relPath: string,
+  gather: Gather = AT_ONCE,
 ): string | null {
   const rev = usePathRevision(relPath);
   const root = rootRef.current;
@@ -115,8 +134,8 @@ export function useSvgText(
     key: exactKey,
     text: readCachedFallback(root, rootToken, relPath, rev),
   }));
-  const onLoaded = useMemo(() => (k: string, text: string | null) => setState({ key: k, text }), []);
-  useLoadMissingSvg(rootRef, { token: rootToken, relPath, rev }, onLoaded);
+  const onLoaded = useMemo(() => (k: string, text: string | null) => setState((s) => (s.key === k && s.text === text ? s : { key: k, text })), []);
+  useLoadMissingSvg(rootRef, { token: rootToken, relPath, rev }, onLoaded, gather);
   if (relPath === "") return null;
   if (cachedExact !== undefined) return cachedExact;
   return state.key === exactKey ? state.text : readCachedFallback(root, rootToken, relPath, rev);

@@ -45,7 +45,7 @@ import type { Discovery } from "./sources";
 import { MAIN_PLAN, clampRegenPerRequest, regenPlanFromPreset, type RegenPlan } from "../lib/svgregen";
 export interface SvgCtx {
   m: SvgModel; dispatch: Dispatch<SvgAction>; refs: SvgRefs; hist: HistoryActions;
-  rows: SvgRow[]; visible: SvgRow[]; checked: string[]; activeId: string | null;
+  rows: SvgRow[]; listed: SvgRow[]; visible: SvgRow[]; checked: string[]; activeId: string | null;
   header: "none" | "some" | "all"; affected: string[]; totals: UsageTotals; requests: number;
   provider: string; say: (msg: string, err?: boolean) => void; loadAll: () => void; refreshKey: () => void;
   setRootName: (name: string) => void; setDiscovery: (d: Discovery | null) => void; setBusy: (b: string | null) => void;

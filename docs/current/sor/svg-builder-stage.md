@@ -4,7 +4,7 @@ Back to the [SVG builder contract](svg-builder.md).
 
 ## Figma-style navigation (2026-11-24)
 
-Owners: `src/lib/svgBuilder/stagezoom.ts` (pure math), `src/svgBuilder/useStageNavigation.ts` (native listeners on `builder-canvas`).
+Owners: `src/lib/svgBuilder/stagezoom.ts` (pure math), `src/svgBuilder/useStageNavigation.ts` (native listeners on `builder-canvas`; the zoomed page inside is the node with `data-stage-wrap`). Generate SVG's [small preview](svg-small-preview.md) uses the same hook.
 
 - **Ctrl/⌘ + wheel** (or a trackpad pinch) zooms smoothly around the cursor: the artboard point under the pointer stays under it (`anchoredScroll`). One wheel notch ≈ 22 %, symmetric in and out; small trackpad deltas never stall. The browser's own page zoom is prevented (a non-passive native listener — React's wheel handler is passive).
 - **Ctrl + Shift + wheel** steps through round percentages: 10 · 25 · 50 · 75 · 100 · 150 · 200 · 300 · 400 · 600 · 800 %. Windows reports a Shift-wheel in `deltaX`; both axes are read. A trackpad collects 50 px of travel per step.

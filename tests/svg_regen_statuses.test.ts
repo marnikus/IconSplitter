@@ -78,9 +78,11 @@ describe("wired into Generate SVG", () => {
   const src = (p: string) => readFileSync(p, "utf8");
   it("rows, the bulk bar and the filter offer both", () => {
     for (const s of NEW) {
-      expect(src("src/svg/SvgRow.tsx")).toContain(`svg-${s}-\${id}`);
+      expect(src("src/svg/SvgRowActions.tsx")).toContain(`\${ids}-${s}-\${id}`);
       expect(src("src/svg/SvgBulkBar.tsx")).toContain(`svg-${s}-selected`);
     }
+    expect(src("src/svg/SvgRow.tsx")).toContain("<DecisionActions row={row} imgBusy={imgBusy} a={a} />"); // shared with the small preview
+    expect(src("src/svg/SvgRowActions.tsx")).toMatch(/function DecisionActions\(\{[^}]*ids = "svg"/); // so the row's ids stay svg-…
     expect(src("src/svg/SvgListFilters.tsx")).toContain("REVIEW_LABEL");
     expect(src("src/index.css")).toContain(".svg-badge.regen-overlaps");
   });

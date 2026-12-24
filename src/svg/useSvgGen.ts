@@ -21,6 +21,8 @@ import { useInflightRecovery, type Recovery } from "./recovery";
 export type SvgGenApi = SvgModel & SvgActions & {
   supported: boolean;
   provider: string;
+  /** The rows of the list; `visible` is the same but for the small preview (svg/ctx.ts useShown). */
+  listed: SvgCtx["listed"];
   visible: SvgCtx["visible"];
   checked: string[];
   activeId: string | null;
@@ -45,9 +47,9 @@ export function useSvgGen(): SvgGenApi {
   useVersionRemoveBinding(ctx); // 🗑 on version chips (2026-11-16)
   usePasteOverwriteBinding(ctx); // Paste in a preview's corner (2026-11-17)
   const recovery = useInflightRecovery(model.rows, ctx.setRowsFn, actions.requestGenerate);
-  const { visible, checked, activeId, header, affected, totals, provider, requests, refs } = ctx;
+  const { listed, visible, checked, activeId, header, affected, totals, provider, requests, refs } = ctx;
   return {
-    ...model, ...actions, supported: fsSupported(), provider, visible,
+    ...model, ...actions, supported: fsSupported(), provider, listed, visible,
     checked, activeId, header, affected, totals, requests, refs, dispatch, recovery,
   };
 }

@@ -14,12 +14,13 @@ import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
 import { selectIntent, type SelectIntent } from "../lib/reviewselect";
 import { isRowGestureClick } from "../ui/rowgesture";
 import type { ReviewStatus } from "../lib/svgfile";
-import { isReview, NO_COST, REVIEW_LABEL } from "../lib/svgmodel";
-import { STYLE_ID_SEP } from "../lib/svgstyles";
+import { NO_COST } from "../lib/svgmodel";
 import type { PreviewBackground } from "../lib/svgbackground";
 import { costLabel, costNote, fmtTokens } from "../lib/svgusage";
 import type { DirHandleLike } from "../lib/fs";
-import { previewTargetOf, shownVersion, targetPathOf } from "./rowmodel";
+import { shownVersion, targetPathOf } from "./rowmodel";
+import { DecisionActions, FileActions } from "./SvgRowActions";
+import { statusLabel, styleLabel } from "./rowlabels";
 import SvgThumbs from "./SvgThumbs";
 import { PROBLEM_LABEL, type SvgSource } from "./sources";
 import type { Placement, SvgOperation, SvgRow } from "./types";
@@ -106,83 +107,6 @@ const RowDetails = memo(function RowDetails({ row, imgBusy, a }: { row: SvgRow; 
   </>;
 });
 
-/** Location / copy / code / history — all disabled until a version exists. */
-function FileActions({ row, a }: { row: SvgRow; a: SvgRowPresentation }) {
-  const id = row.source.id;
-  // The version Copy hands out is the version the preview shows — one owner.
-  const target = previewTargetOf(row);
-  const version = target?.version ?? 0;
-  const hasSvg = target !== null;
-  const click = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
-  return (
-    <div className="svg-file-actions">
-      <button type="button" className="svg-btn tiny" data-testid={`svg-location-${id}`}
-        onClick={click(() => a.openLocation(id))}>Location</button>
-      <button type="button" className="svg-btn tiny" data-testid={`svg-copy-${id}`} disabled={!hasSvg}
-        onClick={click(() => a.copyCode(id, version))}>Copy</button>
-      <button type="button" className="svg-btn tiny" data-testid={`svg-code-${id}`} disabled={!hasSvg}
-        onClick={click(() => a.showCode(id, version))}>Code</button>
-      <button type="button" className="svg-btn tiny" data-testid={`svg-history-${id}`} disabled={(row.meta?.versions.length ?? 0) === 0}
-        onClick={click(() => a.showHistory(id))}>Versions</button>
-      <button type="button" className="svg-btn tiny danger" data-testid={`svg-remove-${id}`} disabled={row.running || row.queued}
-        title={row.running || row.queued ? "Generating or queued — wait, or drop it from the queue first"
-          : "Remove from this list: marks the image declined in Selection V2 (Undo brings it back)"}
-        onClick={click(() => a.remove([id]))}>Remove</button>
-    </div>
-  );
-}
-
-/** The row's own generate/regenerate and its approve/decline/needs-review/regenerate marks. */
-function DecisionActions({ row, imgBusy, a }: { row: SvgRow; imgBusy: boolean; a: SvgRowPresentation }) {
-  const id = row.source.id;
-  const shown = shownVersion(row);
-  const click = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
-  return (
-    <div className="svg-decision-actions">
-      <button type="button" className="svg-btn tiny primary" data-testid={`svg-generate-${id}`}
-        onClick={click(() => a.generate([id], "front", row.newest ? "regenerate" : "generate"))}>{row.newest ? "Regenerate" : "Generate"}</button>
-      <button type="button" className="svg-btn tiny warning" data-testid={`svg-needs-review-${id}`} disabled={shown === null}
-        title="Regenerated — new review" onClick={click(() => a.decide([id], "needs-review"))}>⚠</button>
-      <button type="button" className="svg-btn tiny success" data-testid={`svg-approve-${id}`} disabled={shown === null}
-        onClick={click(() => a.decide([id], "approved"))}>✓</button>
-      <button type="button" className="svg-btn tiny danger" data-testid={`svg-decline-${id}`}
-        title="Decline this item (even before an SVG is generated)" onClick={click(() => a.decide([id], "declined"))}>✕</button>
-      <button type="button" className="svg-btn tiny" data-testid={`svg-review-reset-${id}`}
-        title="Reset to no decision (Pending)" onClick={click(() => a.decide([id], "pending"))}>↺</button>
-      <RegenStatusButtons id={id} disabled={shown === null} decide={a.decide} />
-      <span className="svg-decision-sep" aria-hidden="true" />
-      <ImageRegenButton id={id} running={imgBusy} onClick={click(() => a.requestImageRegen([id]))} />
-    </div>
-  );
-}
-
-/** The two "must be regenerated" marks (2026-11-06): overlapping shapes, wrong geometry. */
-function RegenStatusButtons({ id, disabled, decide }: { id: string; disabled: boolean; decide: SvgRowPresentation["decide"] }) {
-  const mark = (status: "regen-overlaps" | "regen-geometry") => (e: React.MouseEvent) => { e.stopPropagation(); decide([id], status); };
-  return (
-    <>
-      <button type="button" className="svg-btn tiny regen-overlaps" data-testid={`svg-regen-overlaps-${id}`} disabled={disabled}
-        title={`Mark: ${REVIEW_LABEL["regen-overlaps"]} (shapes overlap)`} onClick={mark("regen-overlaps")}>⧉</button>
-      <button type="button" className="svg-btn tiny regen-geometry" data-testid={`svg-regen-geometry-${id}`} disabled={disabled}
-        title={`Mark: ${REVIEW_LABEL["regen-geometry"]} (wrong shapes or proportions) — Ctrl+Shift+G on the active row`} onClick={mark("regen-geometry")}>△</button>
-    </>
-  );
-}
-
-/** The raster action under the vector ones; waits while this row's image is in flight (2026-10-19). */
-function ImageRegenButton({ id, running, onClick }: { id: string; running: boolean; onClick: (e: React.MouseEvent) => void }) {
-  return (
-    <button type="button" className="svg-btn tiny primary svg-img-regen" data-testid={`svg-row-image-regen-${id}`} disabled={running}
-      title={running ? "This AI source image is being regenerated" : "Regenerate this AI source image via the image connection"}
-      onClick={onClick}>{running ? "◍ Regenerating…" : "◍ Regenerate image"}</button>
-  );
-}
-
-function styleLabel(id: string): string {
-  const at = id.indexOf(STYLE_ID_SEP);
-  return at < 0 ? "Base · line stroke" : id.slice(at + STYLE_ID_SEP.length).replace(/_/g, " ");
-}
-
 function FileCell({ row }: { row: SvgRow }) {
   const target = targetPathOf(row); // the ONE file a row is about (I-56)
   return (
@@ -225,7 +149,7 @@ function StatusCell({ row }: { row: SvgRow }) {
   const badge = row.queued && !row.running ? "queued" : row.status;
   return (
     <div className="svg-cell" data-testid={`svg-status-${row.source.id}`}>
-      <span className={`svg-badge ${badge}`}>{badge === "queued" ? "Next attempt" : label(badge)}</span>
+      <span className={`svg-badge ${badge}`}>{badge === "queued" ? "Next attempt" : statusLabel(badge)}</span>
       {row.running && <span className="svg-progress-mini" aria-hidden="true"><span /></span>}
       {row.error !== null && <small className="svg-error" title={row.error}>{row.error}</small>}
     </div>
@@ -236,7 +160,7 @@ function StatusCell({ row }: { row: SvgRow }) {
 function ReviewCell({ row }: { row: SvgRow }) {
   return (
     <div className="svg-cell" data-testid={`svg-review-${row.source.id}`}>
-      <span className={`svg-badge ${row.review}`}>{label(row.review)}</span>
+      <span className={`svg-badge ${row.review}`}>{statusLabel(row.review)}</span>
     </div>
   );
 }
@@ -277,9 +201,4 @@ function ImageSpend({ row }: { row: SvgRow }) {
       <small title={main === null ? undefined : costNote(main.model, main.cost)}>{costLabel(main?.cost ?? NO_COST)}</small>
     </div>
   );
-}
-
-function label(value: string): string {
-  if (isReview(value) && value !== "pending") return REVIEW_LABEL[value];
-  return value.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
 }

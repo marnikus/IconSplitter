@@ -28,7 +28,7 @@ const URL_ATTRS = ["href", "xlink:href", "src"];
 const LOCAL_REF = /^(#|data:image\/)/i;
 const REMOTE_URL = /url\(\s*['"]?(?!#)/i;
 const WIDTH_HEIGHT = /^\s*(width|height)\s*:/i;
-const PREVIEW_CACHE_MAX = 512;
+const PREVIEW_CACHE_MAX = 4096;
 const previewCache = new Map<string, SvgPreview>();
 
 function cachedPreview(code: string, compute: () => SvgPreview): SvgPreview {

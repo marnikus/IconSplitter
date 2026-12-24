@@ -58,9 +58,9 @@ export function editBlocked(row: SvgRow, svg: string | null): string | null {
 }
 
 /** The small Edit control beside the SVG version. */
-function SvgEditButton({ id, why }: { id: string; why: string | null }) {
+export function SvgEditButton({ id, why, ids = "svg" }: { id: string; why: string | null; ids?: "svg" | "svg-sheet" }) {
   return (
-    <button type="button" className="svg-btn tiny" data-testid={`svg-edit-btn-${id}`} disabled={why !== null}
+    <button type="button" className="svg-btn tiny" data-testid={`${ids}-edit-btn-${id}`} disabled={why !== null}
       title={why ?? "Edit this SVG in full screen: anchors stay visible until Finish edit (one undo step) or Cancel"}
       onClick={(e) => { e.stopPropagation(); openSvgEditor(id); }}>✎ Edit</button>
   );

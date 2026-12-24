@@ -26,6 +26,7 @@ import PreviewBgPicker from "../ui/PreviewBgPicker";
 import GetDataButton from "../ui/GetDataButton";
 import type { DataRow } from "../lib/getdata";
 import VariantViewSelect from "../ui/VariantViewSelect";
+import SheetToggle from "./sheet/SheetToggle";
 
 export interface SvgBulkBarProps {
   header: "none" | "some" | "all";
@@ -129,6 +130,7 @@ function BulkRight({ p }: { p: SvgBulkBarProps }) {
         <output className="svg-zoom-value" data-testid="svg-thumb-value" htmlFor="svg-thumb">{zoomLabel(p.thumb)}</output>
       </div>
       <VariantViewSelect />
+      <SheetToggle />
       <span className="svg-divider" aria-hidden="true" />
       <Estimate p={p} />
       <BulkActions p={p} />

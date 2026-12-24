@@ -189,7 +189,8 @@ describe("Edit settings", () => {
 describe("wired into Generate SVG", () => {
   const src = (p: string) => readFileSync(p, "utf8");
   it("Edit beside the SVG version, Edit settings in the bar, the history knows svgEdit", () => {
-    expect(src("src/svg/svgeditslot.tsx")).toContain("svg-edit-btn-${id}");
+    expect(src("src/svg/svgeditslot.tsx")).toContain("${ids}-edit-btn-${id}");
+    expect(src("src/svg/svgeditslot.tsx")).toContain("<SvgEditButton id={row.source.id}");
     expect(src("src/svg/SvgSide.tsx")).toContain("svgBarOf(");
     expect(src("src/svg/SvgBulkBar.tsx")).toContain("<EditSettingsButton");
     expect(src("src/state/apply.ts")).toContain('case "svgEdit"');
