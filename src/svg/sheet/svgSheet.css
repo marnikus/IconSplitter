@@ -44,6 +44,7 @@
 .svg-sheet-board.has-marks .svg-sheet-cell[data-review="needs-review"]::after { background: #f0b429; }
 .svg-sheet-board.has-marks .svg-sheet-cell[data-review="regen-overlaps"]::after { background: #ff7a1a; }
 .svg-sheet-board.has-marks .svg-sheet-cell[data-review="regen-geometry"]::after { background: #0fa8cf; }
+.svg-sheet-board.has-marks .svg-sheet-cell[data-review="ai-polished"]::after { background: #d6409f; }
 
 /* the tools beside an icon: the row's buttons on one or two lines */
 .svg-sheet-tools { position: absolute; z-index: 3; display: grid; gap: 6px; width: max-content; padding: 7px; border: 1px solid var(--v2-line-strong); border-radius: 8px;

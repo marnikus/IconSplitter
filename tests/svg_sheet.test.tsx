@@ -204,7 +204,7 @@ describe("the tools beside an icon", () => {
     await hover("berry");
     const bar = q("svg-sheet-tools")!;
     expect(bar.textContent).toContain("berry");
-    for (const tool of ["generate", "needs-review", "approve", "decline", "review-reset", "regen-overlaps", "regen-geometry", "row-image-regen", "location", "copy", "code", "history", "remove", "edit-btn"]) {
+    for (const tool of ["generate", "needs-review", "ai-polished", "approve", "decline", "review-reset", "regen-overlaps", "regen-geometry", "row-image-regen", "location", "copy", "code", "history", "remove", "edit-btn"]) {
       expect(bar.querySelector(`[data-testid="svg-sheet-${tool}-${id("berry")}"]`), tool).not.toBeNull();
     }
     await act(async () => { q("svg-sheet-page")!.dispatchEvent(new MouseEvent("mouseout", { bubbles: true, relatedTarget: document.body })); });

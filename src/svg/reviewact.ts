@@ -87,7 +87,9 @@ export async function decideReview(s: ReviewCtx, ids: string[], decision: Review
 }
 
 /** Decisions that judge a drawn SVG; decline and reset judge the item itself (2026-11-17). */
-const SVG_JUDGED = new Set<ReviewStatus>(["approved", "needs-review", "regen-overlaps", "regen-geometry"]);
+const SVG_JUDGED = new Set<ReviewStatus>(["approved", "needs-review", "regen-overlaps", "regen-geometry", "ai-polished"]);
+/** The item still has to be looked at: marking one row stays on it. */
+const STILL_OPEN = new Set<ReviewStatus>(["pending", "needs-review", "ai-polished"]);
 
 async function saveReviewDecision(s: ReviewCtx, ids: string[], decision: ReviewStatus): Promise<void> {
   const rows = ids.map((id) => rowOf(s, id)).filter((r): r is SvgRow => canDecide(r, decision));
@@ -171,8 +173,8 @@ export type { SvgSource };
 
 /** Use the displayed order captured before writing; never navigate for bulk/reset. */
 function advanceSvgReview(s: ReviewCtx, ids: string[], decision: ReviewStatus): void {
-  // a real decision moves on to the next pending row; pending / needs-review stay
-  if (ids.length !== 1 || !s.visible || decision === "pending" || decision === "needs-review") return;
+  // a real decision moves on to the next pending row; pending and the re-review marks stay
+  if (ids.length !== 1 || !s.visible || STILL_OPEN.has(decision)) return;
   const next = nextPendingBelow(s.visible, ids[0], (r) => r.source.id, (r) => (s.refs.metas.get(r.source.id)?.review ?? r.review) === "pending" && shownVersion(r) !== null);
   if (next) patchSvg({ activeId: next });
 }

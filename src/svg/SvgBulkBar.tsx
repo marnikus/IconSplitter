@@ -11,6 +11,7 @@
 
 import { memo, type ReactNode } from "react";
 import type { PreviewBackground } from "../lib/svgbackground";
+import type { ReviewStatus } from "../lib/svgmodel";
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomLabel } from "../lib/zoom";
 import { costText, fmtTokens } from "../lib/svgusage";
 import Elapsed from "./Elapsed";
@@ -65,7 +66,7 @@ export interface SvgBulkBarProps {
   /** A run can also be preparing/skipping groups with no request on the wire yet. */
   imageActive?: boolean;
   onImageStop: () => void;
-  onDecide: (decision: "approved" | "declined" | "needs-review" | "regen-overlaps" | "regen-geometry") => void;
+  onDecide: (decision: Exclude<ReviewStatus, "pending">) => void;
   onCancel: () => void;
   /** Take SVGs already sitting in the selected folders into their pairs (2026-11-01). */
   onRegisterExisting: () => void;
@@ -155,16 +156,29 @@ function BulkActions({ p }: { p: SvgBulkBarProps }) {
         disabled={p.decidableCount === 0} onClick={() => p.onDecide("approved")}>✓ Approve selected</button>
       <button type="button" className="svg-btn danger" data-testid="svg-decline-selected"
         disabled={(p.declinableCount ?? p.decidableCount) === 0} onClick={() => p.onDecide("declined")}>✕ Decline selected</button>
-      <button type="button" className="svg-btn regen-overlaps" data-testid="svg-regen-overlaps-selected"
-        disabled={p.decidableCount === 0} onClick={() => p.onDecide("regen-overlaps")}
-        title="Mark the selected SVGs: regenerate — shapes overlap">⧉ Regen overlaps</button>
-      <button type="button" className="svg-btn regen-geometry" data-testid="svg-regen-geometry-selected"
-        disabled={p.decidableCount === 0} onClick={() => p.onDecide("regen-geometry")}
-        title="Mark the selected SVGs: regenerate — wrong geometry">△ Regen geometry</button>
+      <MarkButtons p={p} />
       <TailCutBar checked={p.checkedIds} onRun={p.onCutTails} onApprove={p.onApproveCuts} />
       <button type="button" className="svg-btn danger" data-testid="svg-remove-selected" disabled={p.checkedCount === 0}
         title="Remove the selected images from this list: they become declined in Selection V2 (Undo brings them back)"
         onClick={p.onRemove}>🗑 Remove selected</button>
+    </>
+  );
+}
+
+/** The marks for a selection: polished by an AI (look again), and the two "must be regenerated" ones. */
+function MarkButtons({ p }: { p: SvgBulkBarProps }) {
+  const off = p.decidableCount === 0;
+  return (
+    <>
+      <button type="button" className="svg-btn ai-polished" data-testid="svg-ai-polished-selected"
+        disabled={off} onClick={() => p.onDecide("ai-polished")}
+        title="Mark the selected SVGs: polished from AI — look at them again before approving">✨ Polished — re-review</button>
+      <button type="button" className="svg-btn regen-overlaps" data-testid="svg-regen-overlaps-selected"
+        disabled={off} onClick={() => p.onDecide("regen-overlaps")}
+        title="Mark the selected SVGs: regenerate — shapes overlap">⧉ Regen overlaps</button>
+      <button type="button" className="svg-btn regen-geometry" data-testid="svg-regen-geometry-selected"
+        disabled={off} onClick={() => p.onDecide("regen-geometry")}
+        title="Mark the selected SVGs: regenerate — wrong geometry">△ Regen geometry</button>
     </>
   );
 }

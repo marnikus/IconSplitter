@@ -230,7 +230,7 @@ function unknownTime(a: SvgListRow, b: SvgListRow, sort: SvgSort): number {
   return Number(x === null) - Number(y === null);
 }
 
-const REVIEW_RANK: Record<ReviewFilter, number> = { all: 0, pending: 1, approved: 2, declined: 3, "needs-review": 4, "regen-overlaps": 5, "regen-geometry": 6 };
+const REVIEW_RANK: Record<ReviewFilter, number> = { all: 0, pending: 1, approved: 2, declined: 3, "needs-review": 4, "regen-overlaps": 5, "regen-geometry": 6, "ai-polished": 7 };
 const GEN_RANK: Record<GenFilter, number> = { all: 0, "not-generated": 1, generating: 2, generated: 3, failed: 4, unknown: 5 };
 
 function rank(value: string): number {

@@ -49,6 +49,8 @@ export function DecisionActions({ row, imgBusy, a, ids = "svg" }: { row: SvgRow;
         onClick={click(() => a.generate([id], "front", row.newest ? "regenerate" : "generate"))}>{row.newest ? "Regenerate" : "Generate"}</button>
       <button type="button" className="svg-btn tiny warning" data-testid={`${ids}-needs-review-${id}`} disabled={shown === null}
         title="Regenerated — new review" onClick={click(() => a.decide([id], "needs-review"))}>⚠</button>
+      <button type="button" className="svg-btn tiny ai-polished" data-testid={`${ids}-ai-polished-${id}`} disabled={shown === null}
+        title={`Mark: ${REVIEW_LABEL["ai-polished"]} — an AI cleaned this SVG up, look at it again`} onClick={click(() => a.decide([id], "ai-polished"))}>✨</button>
       <button type="button" className="svg-btn tiny success" data-testid={`${ids}-approve-${id}`} disabled={shown === null}
         onClick={click(() => a.decide([id], "approved"))}>✓</button>
       <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-decline-${id}`}
