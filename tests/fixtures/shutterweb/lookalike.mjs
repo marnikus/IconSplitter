@@ -1,7 +1,7 @@
 // lookalike.mjs — the stand-in page for the vision run: it LOOKS like the page "Not
 // submitted" on the user's screenshots (2026-12-23: sizes, colours, places) and answers a
 // real mouse and keyboard only. It has no test ids and no roles, so nothing but a picture
-// tells what is where. `server` = { flags, load, save, submit } as in fakeclient.mjs.
+// tells what is where. `server` = { flags, load, save, submit, note } as in fakeclient.mjs.
 /* global setTimeout */
 
 const CATEGORIES = [
@@ -19,12 +19,14 @@ export const LOOK = `
 .red{background:#fc3441;color:#fff;border:0;border-radius:20px;font-weight:700;font-size:13px} .head .red{width:124px;height:40px}
 .side{position:absolute;left:0;top:51px;width:62px;font-size:11px;color:#555;text-align:center} .side div{margin-top:46px}
 .main{margin-left:63px;border-left:1px solid #bbb} .top{display:flex;justify-content:space-between;padding:26px 2px 0 16px;height:78px;color:#666}
-.top b{font-size:22px;color:#1b1f24} .top span{margin-left:16px;font-size:15px;cursor:pointer} .tabs{display:flex;height:50px;padding-left:16px;border-bottom:1px solid #ddd;font-size:13px;color:#666}
+.top b{font-size:22px;color:#1b1f24} .top span{margin-left:16px;font-size:15px;cursor:pointer} .dark-bar{position:relative;height:80px;background:#282c38;color:#fff} .dark-bar>*{position:absolute;top:32px;font-size:14px} .dark-bar .link{left:451px;color:#4bc0de;cursor:pointer} .dark-bar i{top:16px;width:48px;height:48px;background:#fff} .dark-bar .delete{right:24px;font-size:12px;cursor:pointer}
+.tabs{display:flex;height:50px;padding-left:16px;border-bottom:1px solid #ddd;font-size:13px;color:#666}
 .tabs div{padding:18px 16px 0} .tabs .on{color:#000;font-weight:700;border-bottom:3px solid #000} .body{display:flex;align-items:stretch}
 .left{flex:1} .list{padding:14px 16px;min-height:calc(100vh - 525px)} .bar{display:flex;align-items:center;font-size:13px;height:40px} .bar .kind{border:1px solid #999;padding:9px 12px 9px 30px;height:36px}
 .pages{margin-left:auto;display:flex;align-items:center;gap:8px;color:#555} .pages button{width:40px;height:40px;border:0;background:#fafafa} .pages i{font-style:normal;border:1px solid #ccc;border-radius:3px;width:41px;height:36px;padding-top:9px;text-align:center;color:#000}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,294px);gap:16px;margin-top:34px} .card{position:relative;height:218px;border:2px solid #e3e3e3;border-radius:8px;cursor:pointer}
 .card.on{border-color:#0070f0} .pic{height:158px;margin:0 10px;background:#fff;overflow:hidden} .card input{position:absolute;left:12px;top:10px;width:18px;height:18px;margin:0;opacity:0} .card:hover input{opacity:1}
+.tick{position:absolute;left:8px;top:8px;width:42px;height:42px;border-radius:50%;background:#e0e2e4;pointer-events:none} .on .tick{background:#0070f0}
 .name{margin:8px 0 0 8px;font-weight:700;font-size:15px;height:20px} .tags{margin-left:7px;font-size:11px;color:#000} .tags span{display:inline-block;padding:3px 4px;height:20px;margin-right:4px} .tags .need{background:#ffb000} .tags .ready{background:#26bd7e;color:#fff}
 .panel{width:808px;height:calc(100vh - 180px);background:#f5f5f5;padding:16px 10px 0 16px;position:sticky;top:0;display:flex;flex-direction:column} .fields{overflow-y:auto;min-height:0} .foot{flex:none} .panel.empty{display:block;text-align:center;padding-top:560px;color:#222} .title{font-size:18px;font-weight:700;line-height:35px;border-bottom:1px solid #ccc;padding-bottom:14px;word-break:break-all}
 .field{position:relative;border-bottom:1px solid #8e8e8e;margin-top:16px;padding-top:18px;min-height:41px} .field label{position:absolute;left:0;top:18px;font-size:15px;color:#666;pointer-events:none} .field.full label{top:0;font-size:11px}
@@ -41,7 +43,11 @@ const pictureHtml = (f) => {
   return `<svg width="270" height="158">${[1, 2, 3, 4].map((k) => `<rect x="${at(k, 210)}" y="${at(k + 5, 110)}" width="${30 + at(k + 9, 40)}" height="${20 + at(k + 3, 30)}" fill="hsl(${at(k, 360)} 80% ${30 + at(k + 2, 30)}%)"/>`).join("")}</svg>`;
 };
 const short = (name) => (name.length > 30 ? `${name.slice(0, 12)}...${name.slice(-12)}` : name);
-const cardHtml = (f, on) => `<div class="card ${on ? "on" : ""}"><input type="checkbox" ${on ? "checked" : ""}><div class="pic">${pictureHtml(f)}</div><div class="name">${esc(short(f.name))}</div><div class="tags">${f.attention ? '<span class="need">Needs attention</span>' : '<span class="ready">Ready to submit</span>'}<span>Illustration</span></div></div>`;
+/** While files are ticked, every picture has a round mark in its corner: blue on the ticked ones. */
+const cardHtml = (f, on, some) => `<div class="card ${on ? "on" : ""}"><input type="checkbox" ${on ? "checked" : ""}><div class="pic">${pictureHtml(f)}</div>${some ? '<div class="tick"></div>' : ""}<div class="name">${esc(short(f.name))}</div><div class="tags">${f.attention ? '<span class="need">Needs attention</span>' : '<span class="ready">Ready to submit</span>'}<span>Illustration</span></div></div>`;
+/** The bar that takes the place of the title row while files are ticked: sizes and colours of the user's screenshot (2026-12-24). */
+const barHtml = (n, of) => `<div class="dark-bar"><b style="left:99px;font-weight:400">✕</b><span style="left:214px">${n} selected out of ${of}</span><span class="link">${n === of ? "Deselect" : "Select"} page</span>${Array.from({ length: Math.min(n, 14) }, (_, k) => `<i style="left:${626 + k * 59}px"></i>`).join("")}<span style="right:90px;font-size:12px">Submit</span><span class="delete">Delete</span></div>`;
+const topHtml = '<div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div>';
 const listField = (key, label, value) => `<div class="field ${value === "" ? "" : "full"}" data-list="${key}"><label>${label}</label><div class="value">${esc(value)}</div><div class="arrow"></div></div>`;
 const big = (text) => (text === "" ? "" : text[0].toUpperCase() + text.slice(1));
 
@@ -70,12 +76,21 @@ export function lookAlike(win, server) {
     const { files, images, of } = s.list;
     const pages = `<div class="pages"><button class="back">&lt;</button><i>${s.n}</i><button class="next" ${s.n >= of ? "disabled" : ""}>&gt;</button>of ${of}</div>`;
     doc.body.innerHTML = `<style>${LOOK}</style><div class="head">stand-in contributor<button class="red">Upload</button></div><div class="side"><div>Home</div><div>Earnings</div><div>Portfolio</div><div>Insights</div></div>
-<div class="main"><div class="top"><b>Portfolio</b><p style="margin:0"><span>Select Ready to Submit</span><span class="delete">Delete</span></p></div><div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (${s.list.pending ?? 0})</div><div>Recently reviewed (0)</div></div>
-<div class="body"><div class="left"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}</div></div><div class="dark">English</div></div><div class="panel"></div></div></div>`;
-    one(".delete").addEventListener("click", () => { s.deleted = true; void server.save({ id: "deleted" }); });
+<div class="main">${s.picked.size >= (flags.barFrom ?? 2) ? barHtml(s.picked.size, files.length) : topHtml}<div class="tabs"><div class="on">Not submitted (${images})</div><div>Pending (${s.list.pending ?? 0})</div><div>Recently reviewed (0)</div></div>
+<div class="body"><div class="left"><div class="list"><div class="bar"><div class="kind">Images (${images})</div><div class="kind">Videos (0)</div>${pages}</div><div class="grid">${files.map((f) => cardHtml(f, s.picked.has(f.id), s.picked.size > 0)).join("")}</div></div><div class="dark">English</div></div><div class="panel"></div></div></div>`;
+    one(".delete").addEventListener("click", () => { void server.note("Delete"); });
+    one(".dark-bar .link")?.addEventListener("click", pickPage);
     one(".next").addEventListener("click", () => { void go(s.n + 1); });
     doc.querySelectorAll(".card").forEach((card, k) => card.addEventListener("click", (e) => { choose(files[k].id, e, k); }));
     drawPanel();
+  };
+
+  const pickPage = () => {
+    const all = s.picked.size === s.list.files.length;
+    void server.note(all ? "Deselect page" : "Select page");
+    s.picked = new Set(all ? [] : s.list.files.map((f) => f.id));
+    s.draft = null;
+    draw();
   };
 
   /** A click chooses one file, with Shift all from the last one, with Ctrl it adds or removes one; so does the tick box. */

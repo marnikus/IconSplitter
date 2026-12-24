@@ -20,6 +20,10 @@ export function pageKit() {
     ?? (boxOf(card)?.getAttribute("aria-label") ?? "").replace(/^select asset /, "");
   /** Shutterstock's number of the file, as its picture carries it; a file without a picture yet goes by its name. */
   const idOf = (card) => /pending_photos\/(\d+)\//.exec(q("img", card)?.getAttribute("src") ?? "")?.[1] ?? nameOf(card);
+  /** Goes a file by this id? One without a picture went by its name until its number came. */
+  const isCard = (card, id) => idOf(card) === id || nameOf(card) === id;
+  /** "Select page" in the bar that shows once files are ticked. Once all are, the same button says "Deselect page". */
+  const pageButton = () => all("button").find((el) => /^select page$/i.test(textOf(el)));
   const form = () => byT("editDialogForm");
   /** What stands over the form, without spaces: the file's name, or a sentence when several are ticked. */
   const heading = () => textOf(q('[data-testid="editInfo"] h3', form() ?? document)).replace(/\s/g, "");
@@ -40,7 +44,7 @@ export function pageKit() {
     }
   };
   const same = (a, b) => a.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "") === b.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-  return { all, q, byT, textOf, usable, countIn, cards, boxOf, nameOf, idOf, form, heading, isFor, words, setValue, key, same };
+  return { all, q, byT, textOf, usable, countIn, cards, boxOf, nameOf, idOf, isCard, pageButton, form, heading, isFor, words, setValue, key, same };
 }
 
 /** The form on the right: what the ticked file says; with several files only its buttons count. */
@@ -89,16 +93,24 @@ export function readPage(kit) {
     cards: kit.cards().map((card) => ({
       id: kit.idOf(card), name: kit.nameOf(card), picked: card.getAttribute("aria-checked") === "true", attention: /needs attention/i.test(kit.textOf(card)),
     })),
-    form: readForm(kit), dialog: readDialog(kit),
+    selectPage: kit.usable(kit.pageButton()), form: readForm(kit), dialog: readDialog(kit),
     notice: kit.all(".MuiSnackbar-root, .MuiAlert-root").map(kit.textOf).join(" · ").slice(0, 200),
   };
 }
 
 /** Ticks or unticks one file. */
 export function toggleCard(kit, id) {
-  const box = kit.boxOf(kit.cards().find((card) => kit.idOf(card) === id) ?? document.createElement("i"));
+  const box = kit.boxOf(kit.cards().find((card) => kit.isCard(card, id)) ?? document.createElement("i"));
   if (!kit.usable(box)) return false;
   box.click();
+  return true;
+}
+
+/** Ticks every file of the page at once. */
+export function pressSelectPage(kit) {
+  const button = kit.pageButton();
+  if (!kit.usable(button)) return false;
+  button.click();
   return true;
 }
 
@@ -176,9 +188,9 @@ export function pressSave(kit) {
 
 /** The one press that sends: refused unless exactly these files are ticked. */
 export function pressSubmit(kit, ids) {
-  const picked = kit.cards().filter((card) => card.getAttribute("aria-checked") === "true").map(kit.idOf);
+  const picked = kit.cards().filter((card) => card.getAttribute("aria-checked") === "true");
   const button = kit.byT("edit-dialog-submit-button");
-  if (picked.length !== ids.length || !ids.every((id) => picked.includes(id)) || !kit.usable(button)) return false;
+  if (picked.length !== ids.length || !ids.every((id) => picked.some((card) => kit.isCard(card, id))) || !kit.usable(button)) return false;
   button.click();
   return true;
 }

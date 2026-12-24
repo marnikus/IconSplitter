@@ -7,7 +7,7 @@ import { runShutterSubmit } from "../tools/bridge/shutterweb/flow.mjs";
 import type { ShutterPage, ShutterReading } from "../tools/bridge/shutterweb/page.mjs";
 import { sightPage } from "../tools/bridge/shutterweb/sight.mjs";
 import { SIZES, type Picture } from "../tools/bridge/webdriver/eyes.mjs";
-import { card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
+import { bar, card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
 
 const NAMES = ["Minimal_people_in_a_garden_teamwork.eps", "Minimal_people_with_a_boat_teamwork.eps"];
 const CUT = "0001-Minimal...teamwork.eps";
@@ -172,6 +172,19 @@ describe("what it does", () => {
     expect((await seen.read())!.form).toMatchObject({ category: "Objects" });
   });
 
+  it("presses “Select page”, the one thing above the tabs it may press, and only when it stands there", async () => {
+    const { seen, shown, done } = robot(page([left(true), right()], 2));
+    expect((await seen.read())!.selectPage).toBe(false);
+    expect(await seen.selectPage()).toBe(false);
+    shown.pic = page([left(true), right(), bar(1, 2)], 2);
+    expect((await seen.read())!.selectPage).toBe(true);
+    expect(await seen.selectPage()).toBe(true);
+    expect(done).toEqual(["click 549,92"]);
+    shown.pic = page([left(true), right(), bar(1, 2), { rects: [], texts: [[560, 100, 41, 12, "Delete"]] }], 2);
+    await seen.read();
+    await expect(seen.selectPage()).rejects.toThrow(/next to “Delete”/);
+  });
+
   it("ticks with Ctrl on the picture; when that does nothing, on the tick box, and from then on there", async () => {
     const { seen, done } = robot(page([left(), right()], 2));
     const [a, b] = (await seen.read())!.cards;
@@ -240,7 +253,7 @@ it("asks for the full name of a cut card only when its texts may be in the open 
   const clicks: string[] = [];
   const one = () => picked.length === 1;
   const reading = (): ShutterReading => ({
-    origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, pending: 0, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "",
+    origin: "", path: "", onSite: true, signedIn: true, home: false, signIn: false, onTab: true, lang: null, pending: 0, images: 2, page: { n: 1, of: 1 }, dialog: null, notice: "", selectPage: false,
     cards: Object.keys(names).map((id) => ({ id, name: CUT, unsure: true, picked: picked.includes(id), attention: !done.has(id) })),
     form: picked.length === 0 ? null : {
       title: one() ? names[picked[0]] : "Multipleitemsselected", description: "A title of five words", category: "Objects", imageType: "illustration", commercial: true,
@@ -251,7 +264,7 @@ it("asks for the full name of a cut card only when its texts may be in the open 
   const only = async (id: string) => { clicks.push(id); picked = [id]; return true; };
   const save = async () => { if (one()) done.add(picked[0]); return true; }; // for both at once it was not enough
   const fake: ShutterPage = {
-    open: async () => { picked = []; }, read: async () => reading(), only, save, toggle: async (id) => { picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]; }, submit: never, choices: never,
+    open: async () => { picked = []; }, read: async () => reading(), only, save, selectPage: never, toggle: async (id) => { picked = picked.includes(id) ? picked.filter((p) => p !== id) : [...picked, id]; }, submit: never, choices: never,
     nextPage: never, setDescription: never, typeKeywords: never, enterKeywords: never, openChoices: never, pick: never, closeChoices: never, commercial: never,
   };
   const timing = { pollMs: 1, tickMs: 1, calmReads: 1, fieldMs: 200, againMs: 50, loadMs: 200, loginMs: 200, savedMs: 20 };

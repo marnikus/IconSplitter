@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 import { createCardBook, type SeenFace } from "../tools/bridge/shutterweb/cards.mjs";
 import { knownNames, nameOfCard, nameOfTitle } from "../tools/bridge/shutterweb/names.mjs";
 import { seePage } from "../tools/bridge/shutterweb/seen.mjs";
-import { card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
+import { bar, card, form, page, painted, FRAME, type Text } from "./fixtures/shutterweb/painted";
 
 const TITLE: Text[] = [[1739, 207, 773, 19, "Simple_icon_of_a_group_talking_together_with_a_long_name_that_needs_two_"], [1739, 242, 178, 19, "lines_of_text.eps"]];
 const CHIPS: Text[] = [[2153, 612, 72, 12, "interface X"], [1748, 612, 154, 14, "accuracy X black X"], [1931, 612, 99, 11, "businessman X"], [2058, 612, 65, 11, "division X"]];
@@ -35,6 +35,22 @@ describe("the list of files", () => {
     expect(seePage(page([label], 1)).cards).toMatchObject([{ text: "0001-milk-an...ce_04_v1.eps", place: { x: 232 } }]);
   });
 
+  it("finds the same places and the same small picture however much of a file's name was read (the user's 95 files, 2026-12-24)", () => {
+    const whole = card(410, 440, "0011-block-o...se_01_v1.eps", { picked: true, shade: 130 }), other = card(410, 690, "0010-slim-fe...re_01_v1.eps");
+    const faces = [
+      whole, { ...whole, texts: [[455, 440, 140, 15, "block-o...se_01 _vl .eps"] as Text] }, // its kind was not read, nor the start of its name
+      { ...whole, texts: [[570, 444, 30, 11, ".eps"] as Text, ...whole.texts.slice(1)] }, { ...whole, texts: whole.texts.slice(1) },
+    ].map((part) => seePage(page([part, other], 2)).cards[0]);
+    for (const face of faces) expect({ ...face, text: "" }).toEqual({ ...faces[0], text: "" });
+    expect(faces[0]).toMatchObject({ picked: true, attention: true });
+  });
+
+  it("does not count the mark of a ticked file as a part of its picture", () => {
+    const [plain, ticked] = [false, true].map((picked) => seePage(page([card(410, 440, "0011-block-o...se_01_v1.eps", { picked })], 1)).cards[0]);
+    expect(ticked.print).toEqual(plain.print);
+    expect([plain.picked, ticked.picked]).toEqual([false, true]);
+  });
+
   it("finds a file whose name, or whose kind, was not read", () => {
     const [nameless, kindless] = [card(90, 442, "a.eps"), card(410, 442, "0001-Fresh_h...tuce_and.eps")];
     const seen = seePage(page([{ ...nameless, texts: nameless.texts.slice(1) }, { ...kindless, texts: kindless.texts.slice(0, 1) }], 2));
@@ -44,6 +60,15 @@ describe("the list of files", () => {
   it("reads counts whose digits look like letters, and the pages", () => {
     const seen = seePage(painted([], FRAME(3).map(([x, y, w, h, t]): Text => [x, y, w, h, t.replace("Images (3)", "mages (IO)").replace("of 1", "of 12")])));
     expect(seen).toMatchObject({ images: 10, of: 12, next: { x: 1650, y: 211 } });
+  });
+
+  it("finds “Select page” in the dark bar over the tabs, and takes nothing else for it", () => {
+    const files = [card(90, 440, "a_file_of_mine.eps", { picked: true }), card(410, 440, "b_file_of_mine.eps")];
+    const seen = seePage(page([...files, bar(1, 2)], 2));
+    expect(seen).toMatchObject({ onTab: true, images: 2, dialog: null, selectPage: { x: 549, y: 92 } });
+    expect(seen.cards.map((c) => c.picked)).toEqual([true, false]);
+    expect(seePage(page([...files, bar(2, 2, "Deselect page")], 2)).selectPage).toBeNull();
+    expect(seePage(page(files, 2)).selectPage).toBeNull(); // "Select Ready to Submit" is another thing
   });
 
   it("is not the tab while another page is shown", () => {
@@ -126,6 +151,30 @@ describe("the same file in the next picture", () => {
     expect(book.recognize([face("e_table.eps", 24, { attention: false })])).toMatchObject([{ id, unsure: true, attention: false }]);
     book.learn(id, "apple_on_white_table.eps");
     expect(book.recognize([face("0001-appIe_...e_table.eps", 20)])).toMatchObject([{ id, unsure: false, name: "apple_on_white_table.eps" }]);
+  });
+
+  it.each(["0018-chopsti.eps", ".eps", "0018-chopsti...en_02", "en_02_v1.eps", "0018-ch0psti...en_O2 _vl .eps"])("keeps a file whose name was read as “%s”: what is not found again would count as sent", (part) => {
+    const book = createCardBook(knownNames([]));
+    const [id] = ids(book, [face("0018-chopsti...en_02_v1.eps", 20)]);
+    expect(ids(book, [face(part, 20)])).toEqual([id]);
+    expect(ids(book, [face("0018-chopsti...en_02_v1.eps", 20)])).toEqual([id]);
+  });
+
+  it("keeps a file whose name was read as nonsense by its picture, also when a file before it looks the same", () => {
+    const drawn = (shade: number) => print(shade).map((v, k) => (k % 5 === 0 ? 255 : v));
+    const book = createCardBook(knownNames([]));
+    const [salt, rice, twin] = [face("0010-salt-sh...le_01_v1.eps", 0, { print: drawn(20) }), face("0005-rice-an...le_04_v1.eps", 0, { print: drawn(90) }), face("0019-crossed...fe_03_v1.eps", 0, { print: drawn(90) })];
+    const all = ids(book, [salt, rice, twin]);
+    expect(ids(book, [{ ...salt, text: "0010-salt-sh..0010-salt-sh....eps" }, { ...rice, text: "nce an..•-" + "zzzz.eps" }, twin])).toEqual(all);
+    // White squares say nothing: the pictures of these are still loading.
+    expect(ids(book, [face("0001-pear_o...e_chair.eps", 255), face("0002-plum_o...e_floor.eps", 255)]).filter((id) => all.includes(id))).toEqual([]);
+  });
+
+  it("goes by the name between two files whose pictures are all but the same", () => {
+    const book = createCardBook(knownNames([]));
+    const [first, second] = ids(book, [face("0015-slim-fe...re_02_v1.eps", 100), face("0010-slim-fe...re_01_v1.eps", 101)]);
+    expect(ids(book, [face("0010-slim-fe...re_01_v1.eps", 100)])).toEqual([second]);
+    expect(ids(book, [face("0010-slim-fe...re_01_v1.eps", 100), face("0015-slim-fe...re_02_v1.eps", 101)])).toEqual([second, first]);
   });
 
   it("does not take a new file for one that is gone", () => {

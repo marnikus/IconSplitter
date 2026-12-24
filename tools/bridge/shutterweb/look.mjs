@@ -8,7 +8,7 @@ import { waitSignedIn } from "../webdriver/session.mjs";
 
 export const DEFAULTS = Object.freeze({
   pollMs: 400, calmReads: 3, loginMs: PERSON_MS, humanMs: PERSON_MS, loadMs: 60_000, emptyMs: 6_000, reopenMs: 8_000, arriveMs: 15_000,
-  fieldMs: 30_000, wordMs: 2_500, againMs: 5_000, tickMs: 100, savedMs: 10_000, sendMs: 60_000, lagMs: 4_000, lagTries: 4, maxRounds: 500,
+  fieldMs: 30_000, wordMs: 2_500, againMs: 5_000, barMs: 2_500, tickMs: 100, savedMs: 10_000, sendMs: 60_000, lagMs: 4_000, lagTries: 4, maxRounds: 500,
 });
 
 /** After the sign-in Shutterstock shows its home page. Its pages build themselves: an empty one is no sign-in page yet. */
@@ -71,17 +71,37 @@ export async function openPage(page, n, o) {
   return shown;
 }
 
-/** Ticks exactly these files; `page.all` = a page on which all of them can be chosen in one go. */
+/**
+ * All files of the page with its own button (user, 2026-12-24: "use select page … not one by one
+ * slowly"). It is known to show with two files ticked; with one, on the user's screenshots, it did not.
+ */
+async function tickPage(page, cards, o) {
+  for (const card of cards.slice(0, 2)) {
+    checkCancel(o);
+    if (!card.picked && !await tick(page, card.id, true, o)) return;
+  }
+  if (await look(page, (r) => r.selectPage, o.barMs, o) === null) return;
+  await page.selectPage();
+  await look(page, (r) => r.cards.length > 0 && r.cards.every((c) => c.picked), o.fieldMs, o);
+}
+
+/** Ticks exactly these files: the whole page and then off what is not meant, or one by one where that is less. */
 export async function tickExactly(page, ids, o) {
-  const right = (r) => r.cards.length > 0 && r.cards.every((c) => c.picked === ids.includes(c.id));
   const some = (r) => r.cards.length > 0;
   let shown = await look(page, some, o.fieldMs, o);
-  if (page.all !== undefined && shown !== null && ids.length > 2 && shown.cards.length === ids.length && !right(shown) && await page.all()) {
+  const whole = shown?.cards.length === ids.length;
+  const right = (r) => some(r) && r.cards.every((c) => c.picked === (whole || ids.includes(c.id)));
+  if (shown !== null && !right(shown) && ids.length > shown.cards.length - ids.length + 2) {
+    await tickPage(page, shown.cards, o);
+    shown = await look(page, some, o.fieldMs, o);
+  }
+  // Vision, when that button was not recognized.
+  if (page.all !== undefined && shown !== null && ids.length > 2 && whole && !right(shown) && await page.all()) {
     shown = await look(page, right, o.againMs, o) ?? await look(page, some, o.fieldMs, o);
   }
   for (const card of shown?.cards ?? []) {
     checkCancel(o);
-    if (card.picked !== ids.includes(card.id) && !await tick(page, card.id, !card.picked, o)) throw new StopRun("page", "a file could not be ticked on the Shutterstock page");
+    if (card.picked !== (whole || ids.includes(card.id)) && !await tick(page, card.id, !card.picked, o)) throw new StopRun("page", `“${card.name}” could not be ticked on the Shutterstock page`);
   }
   if (await look(page, right, o.fieldMs, o) === null) throw new StopRun("page", "the files could not all be ticked");
 }

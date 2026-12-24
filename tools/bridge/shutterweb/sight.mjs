@@ -19,7 +19,7 @@ const BLIND_MS = 60_000;
 const GONE = 3;
 const HINT = " — start again with “Page code”, which needs no pictures";
 /** What is known of a page that is not looked at. */
-const NOTHING = Object.freeze({ onTab: false, top: 0, menu: false, pieces: [], dialog: null, images: null, pending: null, of: 1, next: null, cards: [], form: null });
+const NOTHING = Object.freeze({ onTab: false, top: 0, menu: false, pieces: [], dialog: null, images: null, pending: null, of: 1, next: null, selectPage: null, cards: [], form: null });
 const plain = (text) => text.replace(/\s/g, "");
 const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
@@ -62,7 +62,7 @@ function watch(tab, names, origin) {
   const readingOf = (pic, seen, url) => ({
     origin: url.origin, path: url.pathname, onSite: url.origin === origin, signIn: false, signedIn: seen.onTab, home: !seen.onTab && seen.menu,
     onTab: seen.onTab, lang: null, images: seen.images, pending: seen.pending, page: pageIn(pic, seen), cards: seen.onTab ? cardsIn(seen) : [], form: formIn(seen.form),
-    dialog: seen.dialog, notice: "",
+    selectPage: seen.selectPage !== null, dialog: seen.dialog, notice: "",
   });
   /** Every file must be found: a missed one would be taken for a sent one. Full pages hold equally many. */
   const whole = ({ onTab, dialog, images, page: { n, of }, cards: { length: found } }) => {
@@ -145,12 +145,12 @@ function watch(tab, names, origin) {
 /** `tab` = { eyes, hands, stage, address(), go(), lookMs?, blindMs? } of one browser tab; `names` = the app's file names. */
 export function sightPage(tab, names, origin) {
   const { eyes, hands, stage } = tab, { read, lookOnce, s } = watch(tab, names, origin);
-  /** The one way to click. "Delete" stands above the tabs: nothing there, and nothing near that word, is ever pressed. */
+  /** The one way to click. "Delete" stands above the tabs: nothing there but "Select page", and nothing near that word, is ever pressed. */
   const press = async (place, options) => {
     if (place === null || place === undefined) return false;
     const danger = s.seen.pieces.some((p) => distance(fold(p.text), fold("delete"), 2) <= 2 && Math.abs(p.x + p.w / 2 - place.x) < 60 && Math.abs(p.y - place.y) < 45);
     if (danger) throw new Error("the place to click is next to “Delete”");
-    if (place.y < s.seen.top) throw new Error("the place to click is above the list of files");
+    if (place.y < s.seen.top && place !== s.seen.selectPage) throw new Error("the place to click is above the list of files");
     await hands.click(place, options);
     await hands.away();
     return true;
@@ -163,6 +163,7 @@ export function sightPage(tab, names, origin) {
     read, tries: 2, again: () => { s.way += 1; }, why: () => (s.short === null ? null : `${s.short}${HINT}`),
     open: async () => { await tab.go(); Object.assign(s, { pic: null, grown: null, reading: null, seen: null, n: 1, mark: null, turning: false, tried: null }); },
     nextPage: async () => { s.turning = await press(s.seen?.next); return s.turning; },
+    selectPage: () => press(s.seen?.selectPage),
     /** A click on the picture chooses this file alone and shows its form, with the full name. */
     only: (id) => {
       const i = s.reading?.cards.findIndex((c) => c.id === id) ?? -1;

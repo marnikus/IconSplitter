@@ -1,15 +1,18 @@
 // fakeclient.mjs — the stand-in of Shutterstock's page "Not submitted", in any document
 // (happy-dom or a real Chrome). Built after the page the user pasted on 2026-12-23: the
 // same data-testid names and roles, choice lists that open on the mouse going down, a
-// form that shows its file a moment later. `server` = { flags, load, save, submit }.
+// form that shows its file a moment later. `server` = { flags, load, save, submit, note }.
 /* global setTimeout */
 
 const CATEGORIES = ["Abstract", "Animals/Wildlife", "Business/Finance", "Objects", "Signs/Symbols", "Technology"];
 const esc = (text) => String(text).replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
 
-const cardHtml = (f, picked) => `<div data-testid="asset-card" aria-checked="${picked}"><div><div data-testid="tooltip"><span data-testid="asset-checkbox"><input type="checkbox" ${picked ? "checked" : ""} aria-label="select asset ${esc(f.name)}"></span></div></div>
-<div><img src="https://cdn.shutterstock.test/shutterstock/pending_photos/${f.id}/thumb.jpg" alt="${esc(f.description)}" data-testid="card-media-${esc(f.name)}"></div>
+const cardHtml = (f, picked, pictured) => `<div data-testid="asset-card" aria-checked="${picked}"><div><div data-testid="tooltip"><span data-testid="asset-checkbox"><input type="checkbox" ${picked ? "checked" : ""} aria-label="select asset ${esc(f.name)}"></span></div></div>
+<div><img ${pictured ? `src="https://cdn.shutterstock.test/shutterstock/pending_photos/${f.id}/thumb.jpg"` : ""} alt="${esc(f.description)}" data-testid="card-media-${esc(f.name)}"></div>
 <div>${esc(f.name.slice(0, 9))}...</div><div>${f.attention ? "<p>Needs attention</p>" : ""}<p>Illustration</p></div></div>`;
+
+/** The bar over the list while files are ticked (user, 2026-12-24). Its "Delete" must never be pressed. */
+const barHtml = (n, of) => `<div id="bulk-editor"><button type="button" aria-label="Deselect all"></button><p>${n} selected out of ${of}</p><button type="button" data-testid="button"><p>${n === of ? "Deselect" : "Select"} page</p></button><ul><li><button type="button" data-testid="asset.submit-button"><p>Submit</p></button></li><li><button type="button" data-testid="asset.delete-button"><p>Delete</p></button></li></ul></div>`;
 
 const pagesHtml = (n, of) => `<div data-testid="table-pagination"><button type="button" data-testid="button" aria-label="previous page" ${n <= 1 ? "disabled" : ""}></button><div>${n}</div><button type="button" data-testid="button" aria-label="next page" ${n >= of ? "disabled" : ""}></button><span data-testid="pagination-countTotal">of ${of}</span></div>`;
 
@@ -28,24 +31,35 @@ ${listHtml("imageType", "Image type", d.imageType)}
 
 export function fakeShutter(win, server) {
   const doc = win.document, { flags } = server;
-  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null, bulk: "", notice: "" };
+  const s = { list: { files: [], images: 0, of: 1 }, n: 1, picked: new Set(), draft: null, bulk: "", notice: "", pictured: flags.latePictures !== true };
   const byT = (name) => doc.querySelector(`[data-testid="${name}"]`);
   const pause = (ms) => new Promise((resolve) => { setTimeout(resolve, ms); });
 
   const draw = () => {
     const { files, images, of } = s.list;
-    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main><button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button><button role="tab" aria-selected="false" data-testid="tab-pending">Pending (${s.list.pending ?? 0})</button>
-<div data-testid="asset-grid-not_submitted"><a><button type="button" data-testid="media-type-photo-button"><h6>Images (${images})</h6></button></a>${pagesHtml(s.n, of)}${files.map((f) => cardHtml(f, s.picked.has(f.id))).join("")}${pagesHtml(s.n, of)}</div>
+    doc.body.innerHTML = `<header data-testid="site_header"><div data-testid="UserIcon"></div></header><main>${s.picked.size >= (flags.barFrom ?? 2) ? barHtml(s.picked.size, files.length) : ""}<button role="tab" aria-selected="true" data-testid="tab-not_submitted">Not submitted (${images})</button><button role="tab" aria-selected="false" data-testid="tab-pending">Pending (${s.list.pending ?? 0})</button>
+<div data-testid="asset-grid-not_submitted"><a><button type="button" data-testid="media-type-photo-button"><h6>Images (${images})</h6></button></a>${pagesHtml(s.n, of)}${files.map((f) => cardHtml(f, s.picked.has(f.id), s.pictured)).join("")}${pagesHtml(s.n, of)}</div>
 <footer><input data-testid="select_language" value="${flags.lang ?? "en"}"></footer><aside></aside>${s.notice === "" ? "" : `<div class="MuiSnackbar-root">${esc(s.notice)}</div>`}</main>`;
     doc.querySelectorAll('[data-testid="asset-card"]').forEach((card, k) => {
       card.querySelector("input").addEventListener("click", () => { flip(files[k].id); });
     });
+    doc.querySelector('#bulk-editor > [data-testid="button"]')?.addEventListener("click", pickPage);
+    doc.querySelector('[data-testid="asset.delete-button"]')?.addEventListener("click", () => { server.note("Delete"); });
     doc.querySelector('button[aria-label="next page"]').addEventListener("click", () => { void go(s.n + 1); });
     drawForm();
   };
 
+  const pickPage = () => {
+    const all = s.picked.size === s.list.files.length;
+    server.note(all ? "Deselect page" : "Select page");
+    s.picked = new Set(all ? [] : s.list.files.map((f) => f.id));
+    s.draft = null;
+    draw();
+  };
+
   const flip = (id) => {
     if (!s.picked.delete(id)) s.picked.add(id);
+    s.pictured ||= s.picked.size > 1;
     s.draft = null;
     s.bulk = "";
     const only = s.picked.size === 1 ? s.list.files.find((f) => s.picked.has(f.id)) : undefined;
@@ -108,10 +122,16 @@ export function fakeShutter(win, server) {
   };
 
   const save = async () => {
-    const drafts = s.picked.size > 1 ? s.list.files.filter((f) => s.picked.has(f.id)).map((f) => ({ ...f, category: s.bulk || f.category })) : [s.draft];
-    for (const draft of drafts) if (!(await server.save(draft)).ok) return;
+    const drafts = s.picked.size > 1 ? s.list.files.filter((f) => s.picked.has(f.id)).filter((f) => flags.savesAtOnce === undefined || f.category === "").map((f) => ({ ...f, category: s.bulk || f.category })) : [s.draft];
+    for (const draft of drafts.slice(0, flags.savesAtOnce ?? drafts.length)) if (!(await server.save(draft)).ok) return;
     const fresh = (await server.load(s.n)).files ?? [];
-    s.list.files = s.list.files.map((f) => ({ ...(fresh.find((x) => x.id === f.id) ?? f), ...(flags.lazyCards ? { attention: f.attention } : {}) }));
+    const now = (f) => ({ ...(fresh.find((x) => x.id === f.id) ?? f), ...(flags.lazyCards ? { attention: f.attention } : {}) });
+    for (const { id } of flags.slowSave === undefined ? [] : [...s.list.files]) {
+      await pause(flags.slowSave);
+      s.list.files = s.list.files.map((f) => (f.id === id ? now(f) : f));
+      draw();
+    }
+    s.list.files = s.list.files.map(now);
     draw();
   };
 

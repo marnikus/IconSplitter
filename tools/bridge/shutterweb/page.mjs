@@ -12,16 +12,33 @@ import * as steps from "./steps.mjs";
 export const SHUTTER_ORIGIN = "https://submit.shutterstock.com";
 export const TAB_PATH = "/portfolio/not_submitted/photo";
 
+/**
+ * A file just uploaded has no picture yet, and so no number: it is read by its name. When the
+ * picture comes in the middle of a run it keeps that name as its id, else it would seem to be gone.
+ */
+function createIds() {
+  const byName = new Set(), numbers = new Map();
+  return ({ id, name }) => {
+    if (byName.has(name)) return name;
+    if (id !== name) { numbers.set(name, id); return id; }
+    if (numbers.has(name)) return numbers.get(name);
+    byName.add(name);
+    return name;
+  };
+}
+
 /** `run(step, arg)` executes one in-page step, `open()` loads the tab from its first page. */
 export function pageOf(run, open, origin) {
+  const idFor = createIds();
   return {
     open,
     /** `onSite`: the sign-in may happen on another address, which the robot must leave alone. */
     read: async () => {
       const r = await run(steps.readPage);
-      return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin };
+      return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin, cards: r.cards.map((card) => ({ ...card, id: idFor(card) })) };
     },
     nextPage: () => run(steps.pressNextPage),
+    selectPage: () => run(steps.pressSelectPage),
     toggle: (id) => run(steps.toggleCard, id),
     setDescription: (name, text) => run(steps.setDescription, { name, text }),
     typeKeywords: (name, text) => run(steps.typeKeywords, { name, text }),

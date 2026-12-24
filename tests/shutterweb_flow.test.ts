@@ -62,6 +62,61 @@ describe("select all, category, Submit (user, 2026-12-23)", () => {
   });
 });
 
+describe("“Select page”, not one by one (user, 2026-12-24: 95 files waited, the run stopped at the 15th)", () => {
+  const complete = (n: number): Partial<FakeUpload> => ({ description: `Five words of file number ${n}`, keywords: WORDS });
+  const none: ShutterWant = { category: "Objects", files: [] };
+  const ticks = (calls: string[]) => calls.filter((c) => c === "toggleCard").length;
+
+  /** This stand-in saves its files one after another. */
+  const PATIENT = { ...FAST, savedMs: 1_500 };
+
+  it.each([2, 1])("ticks 95 files with the page's own button, which shows from file %i on: four ticks in the whole run", async (barFrom) => {
+    const { page, site, calls } = localShutter(fakeUploads(95, complete), { barFrom });
+    expect(await runShutterSubmit(page, none, PATIENT)).toMatchObject({ ok: true, submitted: 95, filled: 95, submits: 1, stuck: [], inNew: 0 });
+    expect(site.notes).toEqual(["Select page", "Select page"]); // for the category, and before Submit
+    expect(ticks(calls)).toBe(4);
+  });
+
+  it("unticks the few that are not meant", async () => {
+    const files = fakeUploads(12, (n) => ({ ...complete(n), ...(n === 7 ? { category: "Technology" } : {}) }));
+    const { page, site, calls } = localShutter(files);
+    expect(await runShutterSubmit(page, none, PATIENT)).toMatchObject({ ok: true, submitted: 12, filled: 11, submits: 1 });
+    expect(site.submits[0][6].category).toBe("Technology");
+    expect(ticks(calls)).toBe(5); // two and the one unticked, then two
+  });
+
+  it("ticks them one by one when the page does not offer the button", async () => {
+    const { page, site } = localShutter(fakeUploads(5, complete), { barFrom: 99 });
+    expect(await runShutterSubmit(page, none, FAST)).toMatchObject({ ok: true, submitted: 5 });
+    expect(site.notes).toEqual([]);
+  });
+
+  it("saves the rest again when a load cut the saving short, instead of giving those files up", async () => {
+    const { page, site } = localShutter(fakeUploads(9, complete), { savesAtOnce: 4 });
+    expect(await runShutterSubmit(page, none, FAST)).toMatchObject({ ok: true, submitted: 9, filled: 9, submits: 1, stuck: [], inNew: 0 });
+    expect(site.submits[0].every((f) => f.category === "Objects")).toBe(true);
+  });
+
+  it("knows a new file again when its picture, and with it its number, comes while files are ticked", async () => {
+    const { page, site } = localShutter(fakeUploads(6, complete), { latePictures: true });
+    expect(await runShutterSubmit(page, none, FAST)).toMatchObject({ ok: true, submitted: 6, filled: 6, submits: 1, stuck: [], inNew: 0 });
+    const slow = localShutter(fakeUploads(6, complete), { latePictures: true, barFrom: 99 }); // one by one as well
+    expect(await runShutterSubmit(slow.page, none, FAST)).toMatchObject({ ok: true, submitted: 6 });
+    expect(site.notes).not.toContain("Delete");
+  });
+
+  it("waits for many files as long as more of them are saved, or leave the tab", async () => {
+    const files = fakeUploads(8, complete);
+    const { page, site } = localShutter(files, { slowSave: 60 });
+    const open = vi.spyOn(page, "open");
+    expect(await runShutterSubmit(page, none, { ...FAST, savedMs: 300 })).toMatchObject({ ok: true, submitted: 8, filled: 8, stuck: [] });
+    expect(open).toHaveBeenCalledTimes(3); // no load in the middle of the saving
+    const late = localShutter(fakeUploads(6, complete), { leaving: 1 });
+    expect(await runShutterSubmit(late.page, none, { ...FAST, lagTries: 2 })).toMatchObject({ ok: true, submitted: 6, submits: 1, stuck: [], inNew: 0 });
+    expect(site.submits).toHaveLength(1);
+  });
+});
+
 describe("the whole run", () => {
   it.each(["enter", "keypress", "change", "single"] as const)("fills in each file's own texts and sends them (keywords split on: %s)", async (keywords) => {
     const files = fakeUploads(3);

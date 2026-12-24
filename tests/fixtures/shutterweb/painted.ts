@@ -35,13 +35,20 @@ export const FRAME = (images: number, of = 1, pending = "O"): Text[] => [
   [96, 149, 106, 14, `Not submitted (${images})`], [235, 149, 66, 14, `Pending (${pending})`], [110, 206, 62, 14, `Images (${images})`], [219, 206, 58, 13, "Videos (O)"], [1677, 206, 20, 10, `of ${of}`],
 ];
 
+/** The dark bar over the tabs while files are ticked: places and colour of the user's screenshot (2026-12-24). */
+export const bar = (picked: number, of: number, button = "Select page"): { rects: Rect[]; texts: Text[] } => ({
+  rects: [[63, 51, 2467, 80, [40, 44, 56]]], texts: [[278, 85, 138, 12, `${picked} selected out of ${of}`], [514, 85, 69, 13, button], [2320, 96, 40, 11, "Submit"]],
+});
+
 /** One file of the list, as on the screenshots: its texts begin at `x`, its name stands at `y`. */
 export function card(x: number, y: number, name: string, { picked = false, attention = true, shade = 90 } = {}): { rects: Rect[]; texts: Text[] } {
   const edge = picked ? BLUE : GREY;
   return {
     rects: [
       [x - 10, y - 171, 2, 218, edge], [x + 300, y - 171, 2, 218, edge], [x - 10, y - 171, 312, 2, edge], [x - 10, y + 45, 312, 2, edge],
-      [x + 40 + (shade % 90), y - 120, 90, 60, [shade, shade, shade]], [x, y + 18, attention ? 86 : 87, 20, attention ? ORANGE : GREEN],
+      [x + 40 + (shade % 90), y - 120, 90, 60, [shade, shade, shade]], ...(picked ? [[x, y - 161, 42, 42, BLUE] as Rect] : []),
+      [x + 2, y + 3, 1, 9, [200, 120, 60]], [x + 4, y + 9, 3, 1, [60, 120, 200]], // letters have coloured edges
+      [x, y + 18, attention ? 86 : 87, 20, attention ? ORANGE : GREEN],
     ],
     texts: [[x + 1, y, 189, 15, name], ...(attention ? [[x + 4, y + 23, 145, 10, "Needs attention Illustration"] as Text] : [[x + 5, y + 23, 79, 11, "Ready to submit"] as Text, [x + 96, y + 23, 51, 10, "Illustration"] as Text])],
   };

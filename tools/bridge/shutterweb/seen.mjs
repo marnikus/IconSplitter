@@ -67,6 +67,19 @@ function labelEdge(pic, tag) {
   return x;
 }
 
+/** From a file's name down to its coloured label. */
+const LABEL_BELOW = 18;
+/** The height of a file's name by its label, to the point: what was read of the name may lack its high letters. */
+function rowOf(pic, left, row) {
+  // The edges of letters are coloured as well, but only in points; a label is a patch.
+  const patch = (y) => [1, 2, 3].every((dx) => [0, 1, 2].every((dy) => COLOURED(pic.at(left + dx, y + dy))));
+  for (let y = Math.round(row) + 6; y < row + 40; y += 1) if (patch(y)) return y - LABEL_BELOW;
+  return null;
+}
+
+/** Where a ticked file has its round mark: it is no part of the picture. */
+const MARKED = (r, c) => r < 3 && c < 3;
+
 /** A few points of the picture: two files with the same short name still look different. */
 function printOf(pic, left, nameY) {
   const print = [];
@@ -74,7 +87,7 @@ function printOf(pic, left, nameY) {
     const x = left + (c + 0.5) * PICTURE.wide / 16, y = nameY - PICTURE.from + (r + 0.5) * (PICTURE.from - PICTURE.to) / 9;
     let sum = 0;
     for (const [dx, dy] of [[0, 0], [2, 0], [0, 2], [-2, 0], [0, -2]]) sum += light(pic.at(x + dx, y + dy));
-    print.push(Math.round(sum / 5));
+    print.push(MARKED(r, c) ? 0 : Math.round(sum / 5));
   }
   return print;
 }
@@ -82,7 +95,7 @@ function printOf(pic, left, nameY) {
 /** One file: `left` = where its texts begin, `row` = the height of its name. */
 function cardOf(pic, pieces, { left, row }) {
   const name = pieces.filter((p) => Math.abs(p.y - row) < 12 && p.x > left - 8 && p.x < left + NAME_WIDE);
-  const y = name.length > 0 ? Math.min(...name.map((p) => p.y)) : row;
+  const y = rowOf(pic, left, row) ?? (name.length > 0 ? Math.min(...name.map((p) => p.y)) : row);
   return {
     text: joined(name, ""), attention: count(pic, { x: left - 2, y: y + 15, w: 80, h: 24 }, ORANGE) > 150, print: printOf(pic, left, y),
     picked: count(pic, { x: left - 15, y: y - 10, w: 12, h: 30 }, BLUE) >= 25,
@@ -95,6 +108,12 @@ const FILE = /\.\s?(?:eps|jpe?g|ai|svg|png)$/i;
 /** From a file's kind up to its name. */
 const KIND_BELOW = 22;
 
+/** Files stand in columns: of a name whose start was not read, the column of the others says where it begins. */
+function inColumns(found) {
+  const columns = found.filter((at) => at.sure).map((at) => at.left);
+  return found.map((at) => (at.sure ? at : { ...at, left: Math.max(...columns.filter((x) => x < at.left + 8 && at.left - x < NAME_WIDE), -Infinity) })).map((at, i) => (at.left > 0 ? at : found[i]));
+}
+
 /** Every file shows its kind and its name; one of the two is enough to find it. */
 function cardsOf(pic, pieces, top, right) {
   const inGrid = pieces.filter((p) => p.y > top && p.x < right);
@@ -103,11 +122,12 @@ function cardsOf(pic, pieces, top, right) {
     const last = p.text.split(" ").at(-1);
     if (!isKind(last)) return [];
     const tag = { ...p, x: p.x + p.w * (1 - last.length / p.text.length) };
-    return [{ left: labelEdge(pic, tag) ?? tag.x - 4, y: tag.y - KIND_BELOW, row: tag.y - KIND_BELOW, x: tag.x }];
+    const edge = labelEdge(pic, tag);
+    return [{ left: edge ?? tag.x - 4, sure: edge !== null, y: tag.y - KIND_BELOW, row: tag.y - KIND_BELOW, x: tag.x }];
   });
   const near = (a, p) => Math.abs(a.row - p.y) < 14 && p.x > a.left - 12 && p.x < a.left + NAME_WIDE;
-  const names = inGrid.filter((p) => FILE.test(p.text) && p.text.length > 8 && !kinds.some((k) => near(k, p))).map((p) => ({ left: p.x, y: p.y, row: p.y, x: p.x }));
-  return inRows([...kinds, ...names]).map((at) => cardOf(pic, pieces, at));
+  const names = inGrid.filter((p) => FILE.test(p.text) && p.text.length > 8 && !kinds.some((k) => near(k, p))).map((p) => ({ left: p.x, sure: false, y: p.y, row: p.y, x: p.x }));
+  return inRows(inColumns([...kinds, ...names])).map((at) => cardOf(pic, pieces, at));
 }
 
 /** The line under a field: a place above it is inside the field, whether its label has moved up or not. */
@@ -228,19 +248,25 @@ function imagesOf(pieces, tab, images) {
   return bracket(images) ?? ((bracket(videos) ?? 0) === 0 ? bracket(tab) : null);
 }
 
+/** The button "Select page" in the dark bar over the tabs; "Deselect page" and "Select Ready to Submit" are others. */
+function pageButton(pieces, tab) {
+  const button = pieces.find((p) => p.y < tab.y && distance(fold(p.text), fold("select page"), 1) <= 1);
+  return button === undefined ? null : middle(button);
+}
+
 /** Everything the picture shows; `top` = below the row of tabs. */
 export function seePage(pic) {
   const pieces = piecesOf(pic.lines);
   const tab = pieces.find((p) => like(p.text, "not submitted", 3)), images = pieces.find((p) => p.x < pic.width / 2 && p.text.split(" ").some((word) => like(word, "images", 1)));
   const menu = pieces.filter((p) => p.x < 90 && /^(?:home|ea\w{1,3}ings|portf\w+|insights)$/i.test(p.text)).length;
   const dialog = dialogOf(pic, pieces);
-  if (tab === undefined) return { onTab: false, top: 0, menu: menu >= 2, cut: null, pieces, dialog, images: null, pending: null, of: 1, next: null, cards: [], form: null };
+  if (tab === undefined) return { onTab: false, top: 0, menu: menu >= 2, cut: null, pieces, dialog, images: null, pending: null, of: 1, next: null, selectPage: null, cards: [], form: null };
   const top = tab.y + tab.h + 8, cut = panelEdge(pic, Math.round(tab.y + 40));
   const form = formOf(pic, pieces, top), review = pieces.find((p) => Math.abs(p.y - tab.y) < 12 && like(p.text, "pending", 1));
   const of = pieces.find((p) => /^[o0]f\s*\S+$/i.test(p.text) && p.y > top);
   return {
     onTab: true, top, menu: true, cut, pieces, dialog, images: imagesOf(pieces, tab, images), pending: bracket(review), of: digits(of?.text.slice(2) ?? "") ?? 1,
-    next: of === undefined ? null : { x: Math.round(of.x - 27), y: Math.round(of.y + of.h / 2) },
+    selectPage: pageButton(pieces, tab), next: of === undefined ? null : { x: Math.round(of.x - 27), y: Math.round(of.y + of.h / 2) },
     cards: cardsOf(pic, pieces, top + 90, cut ?? (form === null ? pic.width : form.left - 20)), form,
   };
 }

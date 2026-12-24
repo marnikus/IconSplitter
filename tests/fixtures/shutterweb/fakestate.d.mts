@@ -10,6 +10,14 @@ export interface ShutterFlags {
   noCtrl?: boolean;
   /** Shift and a click choose one file only. */
   noShift?: boolean;
+  /** The bar with "Select page" shows from so many ticked files on (2), or never. */
+  barFrom?: number;
+  /** New files have no picture, and so no number, until a second one is ticked. */
+  latePictures?: boolean;
+  /** Saving several files takes so long for each, and the cards say so one after another; so many files leave the tab with each load. */
+  slowSave?: number; leaving?: number;
+  /** Of one Save for several files only so many are saved. */
+  savesAtOnce?: number;
   /** Words the site does not take. */
   badWords?: string[];
   /** A card says that it is ready only after the page was loaded again. */
@@ -25,7 +33,7 @@ export interface ShutterFlags {
   pending?: number;
 }
 export interface ShutterState {
-  files: FakeUpload[]; flags: ShutterFlags; submits: FakeUpload[][]; saves: number; loads: number;
+  files: FakeUpload[]; flags: ShutterFlags; submits: FakeUpload[][]; saves: number; loads: number; /** What was pressed that sends nothing: "Select page", "Delete". */ notes: string[];
   load(n: number): any; save(draft: FakeUpload): any; submit(ids: string[]): any;
 }
 export const CATEGORIES: string[];

@@ -46,7 +46,8 @@ describe.skipIf(!ready)("submitting by looking and clicking alone", () => {
     expect(await lookAndClick(site, {}, true)).toMatchObject({
       counts: { ok: true, inReview: 64, inNew: 0 }, ok: true, submitted: 6, filled: 6, submits: 1, inNew: 0, stuck: [], asked: [{ text: expect.stringMatching(/Do you own these files/) }] });
     expect(site.submits.map((sent) => sent.map((f) => f.category))).toEqual([Array(6).fill("Signs/Symbols")]);
-    expect(site.saves).toBe(6); // one save each: “Delete” would have been another
+    expect(site.saves).toBe(6);
+    expect(site.notes).toEqual(["Select page", "Select page"]); // for the category, and before Submit; never “Delete”
   }, 110_000);
 
   it("goes past a page of strangers, and gives a file its missing texts after a click for its full name", async () => {

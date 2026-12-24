@@ -11,7 +11,7 @@ const htmlOf = (client: string, name: string) => `<!doctype html><meta charset="
 import { ${name} } from "/${client}";
 const ask = async (what, body) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
 const flags = await ask("flags", null);
-await ${name}(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids) }).open();
+await ${name}(window, { flags, load: (n) => ask("load", n), save: (f) => ask("save", f), submit: (ids) => ask("submit", ids), note: (what) => ask("note", what) }).open();
 let seen = null; // the "person" of a test: reads the question for a while, then answers it
 if (flags.ask !== undefined) setInterval(() => {
   const yes = document.querySelector('[data-testid="ask-yes"], .ask .ok');
@@ -20,7 +20,7 @@ if (flags.ask !== undefined) setInterval(() => {
 </script>`;
 
 const answer = (site: ShutterState, url: string, body: any): unknown =>
-  (url === "/api/flags" ? site.flags : url === "/api/load" ? site.load(body) : url === "/api/save" ? site.save(body) : site.submit(body));
+  (url === "/api/flags" ? site.flags : url === "/api/load" ? site.load(body) : url === "/api/save" ? site.save(body) : url === "/api/note" ? site.notes.push(body) : site.submit(body));
 
 async function bodyOf(req: IncomingMessage): Promise<any> {
   const chunks: Buffer[] = [];

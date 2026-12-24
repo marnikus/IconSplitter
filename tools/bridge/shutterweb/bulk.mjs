@@ -8,6 +8,16 @@ import { look, lookCalm, openPage, tickExactly } from "./look.mjs";
 
 const complete = (r, ids) => ids.filter((id) => r.cards.find((c) => c.id === id)?.attention === false);
 
+/** Waits until all are saved: for the first of many files longer, then while more of them come. */
+async function saved(page, ids, o) {
+  for (let n = 0, ms = o.savedMs * Math.max(1, ids.length / 20);; ms = o.savedMs) {
+    const now = await look(page, (r) => complete(r, ids).length > n, ms, o);
+    if (now === null) return null;
+    n = complete(now, ids).length;
+    if (n === ids.length) return now;
+  }
+}
+
 /** Sets the category for the files that need attention, saves once, and answers the page as it is then. */
 export async function setForAll(page, shown, category, o) {
   const files = shown.cards.filter((c) => c.attention && !o.tally.isStuck(c.id)), ids = files.map((c) => c.id);
@@ -22,9 +32,10 @@ export async function setForAll(page, shown, category, o) {
   }
   checkCancel(o);
   if (await page.save() === false) throw new StopRun("page", "Shutterstock’s Save button cannot be pressed");
-  const saved = await look(page, (r) => complete(r, ids).length === ids.length, o.savedMs, o);
   // Some cards show it only after a load.
-  const now = saved ?? await openPage(page, shown.page.n, o);
-  for (const id of complete(now, ids)) o.tally.filled(files.find((c) => c.id === id));
-  return now;
+  const now = await saved(page, ids, o) ?? await openPage(page, shown.page.n, o);
+  const done = complete(now, ids);
+  for (const id of done) o.tally.filled(files.find((c) => c.id === id));
+  // That load may have cut the saving of many files short: the rest once more, while it helps.
+  return done.length > 0 && done.length < ids.length ? setForAll(page, now, category, o) : now;
 }

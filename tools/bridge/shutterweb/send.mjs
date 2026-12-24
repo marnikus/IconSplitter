@@ -31,9 +31,12 @@ async function stillThere(page, at, ids, o) {
 
 async function count(page, at, ids, o) {
   let left = await stillThere(page, at, ids, o);
-  for (let i = 0; i < o.lagTries && left.length > 0; i += 1) {
+  // Many files leave the tab in parts: tried on while there are fewer each time.
+  for (let i = 0; i < o.lagTries && left.length > 0;) {
     await sleep(o.lagMs, o.signal);
-    left = await stillThere(page, at, ids, o);
+    const now = await stillThere(page, at, ids, o);
+    i = now.length < left.length ? 0 : i + 1;
+    left = now;
   }
   o.tally.submitted(ids.length - left.length);
   if (left.length < ids.length) o.tally.done("counted");

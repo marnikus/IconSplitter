@@ -27,7 +27,7 @@ async function formOf(page, card, o) {
     if (cardOf(r, card.id) === undefined) throw new StopRun("page", "a file left the tab while the robot was filling it in");
     const wrong = r.cards.find((c) => c.picked !== (c.id === card.id));
     if (wrong === undefined) break;
-    if (!await tick(page, wrong.id, !wrong.picked, o)) throw new StopRun("page", "a file could not be ticked on the Shutterstock page");
+    if (!await tick(page, wrong.id, !wrong.picked, o)) throw new StopRun("page", `“${wrong.name}” could not be ticked on the Shutterstock page`);
   }
   const shown = await lookCalm(page, alone, o.fieldMs, o);
   if (shown === null) throw new StopRun("page", "Shutterstock did not show the form of a file");

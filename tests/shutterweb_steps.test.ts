@@ -47,6 +47,17 @@ describe("Shutterstock's own page", () => {
     expect(steps.pressNextPage(k)).toBe(false); // there is one page only
   });
 
+  it("selects the page with the page's own button, and never presses the one that deselects it, nor Delete", () => {
+    const pressed: string[] = [];
+    for (const el of document.querySelectorAll("#bulk-editor button")) el.addEventListener("click", () => { pressed.push(el.textContent!.trim()); });
+    expect(read().selectPage).toBe(false); // both files are ticked: it says "Deselect page"
+    expect(steps.pressSelectPage(kit())).toBe(false);
+    [...document.querySelectorAll("#bulk-editor p")].find((p) => p.textContent === "Deselect page")!.textContent = "Select page";
+    expect(read().selectPage).toBe(true);
+    expect(steps.pressSelectPage(kit())).toBe(true);
+    expect(pressed).toEqual(["Select page"]);
+  });
+
   it("writes into the form only while it shows exactly the file that is meant", () => {
     const k = kit();
     expect(steps.setDescription(k, { name: "Three_people_talking_in_a_group.eps", text: "x" })).toBe(false);

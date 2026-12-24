@@ -7,7 +7,7 @@ import { runShutterSubmit } from "./flow.mjs";
 import { DEFAULTS } from "./look.mjs";
 
 /** A look takes about a second: every wait is given the time for a few of them. */
-const SIGHT = Object.freeze({ calmReads: 2, againMs: 12_000, wordMs: 6_000, savedMs: 20_000 });
+const SIGHT = Object.freeze({ calmReads: 2, againMs: 12_000, barMs: 4_000, wordMs: 6_000, savedMs: 20_000 });
 
 /** `want.vision`: the same job, reading the page from its picture. */
 const eitherWay = (job) => async (page, want, options) => {

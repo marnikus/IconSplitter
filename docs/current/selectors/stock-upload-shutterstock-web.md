@@ -17,6 +17,7 @@ Address `/portfolio/not_submitted/photo`. All names are `data-testid` unless sai
 
 - Tab: `tab-not_submitted` (`aria-selected`), `asset-grid-not_submitted`, `media-type-photo-button` "Images (2)", `select_language` (`en`), `UserIcon` (signed in).
 - Card: `asset-card` (`aria-checked`), `asset-checkbox` with its input, `card-media-<file name>`; the file's number is in the picture's address `pending_photos/<number>/`; the text "Needs attention".
+- Bar while files are ticked, `#bulk-editor`: the button with the text "Select page" (no name of its own; once all are ticked it says "Deselect page", which is never pressed).
 - Pages: `table-pagination`, `button[aria-label="next page"]`, `pagination-countTotal` "of 1".
 - Form: `editDialogForm`; `editInfo` h3 = file name, "Multiple items selected" for several; `textarea[name="description"]`; `category1`, `imageType` — `[role="button"]` opens on mousedown, list `[role="listbox"] [role="option"]`, value in the hidden input of the same name; `keyword-input-text` input, chips `selected-keyword-<word>`; `button-commercial` (`aria-pressed`).
 - `edit-dialog-save-button`, `edit-dialog-submit-button` "Submit (2)"; not used: `asset.submit-button`, `asset.delete-button`, `csv-upload`.

@@ -19,14 +19,17 @@ export const textsFor = (files, patchOf = () => ({})) => files.map((f) => ({
 const isReady = (f) => f.description.split(/\s+/).filter(Boolean).length >= 5 && f.keywords.length >= 7 && f.category !== "";
 
 export function createShutterState(files, flags = {}) {
+  let leaving = []; // sent, but still shown for a few loads
   const site = {
-    files: [...files], flags, submits: [], saves: 0, loads: 0,
+    files: [...files], flags, submits: [], saves: 0, loads: 0, notes: [],
     load(n) {
       site.loads += 1;
       if ((flags.signedOutLoads ?? 0) >= site.loads) return { signedOut: true };
       if ((flags.homeLoads ?? 0) >= site.loads) return { home: true };
       const size = flags.pageSize ?? 100;
-      return { files: site.files.slice((n - 1) * size, n * size).map((f) => ({ ...f, attention: !isReady(f) || (flags.neverReady ?? []).includes(f.name) })), images: site.files.length, pending: (flags.pending ?? 0) + site.submits.flat().length, of: Math.max(1, Math.ceil(site.files.length / size)) };
+      leaving = leaving.slice(flags.leaving ?? 0);
+      const files = [...leaving, ...site.files];
+      return { files: files.slice((n - 1) * size, n * size).map((f) => ({ ...f, attention: !isReady(f) || (flags.neverReady ?? []).includes(f.name) })), images: files.length, pending: (flags.pending ?? 0) + site.submits.flat().length, of: Math.max(1, Math.ceil(files.length / size)) };
     },
     save(draft) {
       site.saves += 1;
@@ -37,6 +40,7 @@ export function createShutterState(files, flags = {}) {
     submit(ids) {
       const gone = site.files.filter((f) => ids.includes(f.id) && !(flags.refuse ?? []).includes(f.name));
       site.submits.push(gone);
+      if (flags.leaving !== undefined) leaving = gone;
       site.files = site.files.filter((f) => !gone.includes(f));
       return { notice: gone.length < ids.length ? flags.notice ?? "" : "" };
     },
