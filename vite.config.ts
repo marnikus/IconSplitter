@@ -5,6 +5,7 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 import { viteSingleFile } from "vite-plugin-singlefile";
 import { computeSrcFingerprint } from "./tools/bridge/distfresh.mjs";
+import { startOrderPlugin } from "./tools/startorder.mjs";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -22,7 +23,7 @@ function stampSrcHashPlugin() {
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [stampSrcHashPlugin(), react(), tailwindcss(), viteSingleFile()],
+  plugins: [stampSrcHashPlugin(), startOrderPlugin(), react(), tailwindcss(), viteSingleFile()],
   // The helper builds into a staging folder and swaps the result into dist/ only
   // when it is complete (tools/bridge/appbuild.mjs); a plain `npm run build` writes dist/.
   build: {

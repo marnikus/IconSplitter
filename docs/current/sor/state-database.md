@@ -31,9 +31,14 @@ a browser gives an app about 5 MB, and the upload history alone was 1.4 MB.
 
 ## How it works
 
-1. **Start** (`main.tsx` → `ui/storagegate.ts` → `state/dbattach.ts`). The storage is held:
-   a store that reads too early throws. The state is read once into memory, then `start.tsx`
+1. **Start** (`main.tsx` → `storageopen.ts` → `ui/storagegate.ts` → `state/dbattach.ts`). The storage
+   is held: a store that reads too early throws. The state is read once into memory, then `start.tsx`
    loads the app — every store still reads in the same moment. About 0.35 s.
+   **The one-file page runs its files in the order the bundler wrote them**, and what a file with an
+   `await` loads later is put ABOVE that file. So the `await` stands alone in `storageopen.ts`, never in
+   `main.tsx`; the build refuses any other order (`tools/startorder.mjs`), and the page before it stays in use.
+   From 2026-12-24 to 25 the order was wrong: every opening of the page emptied the row badges, and the next
+   upload replaced the upload history by its own run (the old one is in 🕘 History and the daily back-ups).
 2. **A change** (`state/dbstorage.ts`) is sent at once; changes of one moment are one request,
    one request is under way at a time.
 3. **The helper does not answer**: the app goes on, changes wait in memory and in `unsent`, and
@@ -84,6 +89,6 @@ Schema 5 adds `documents.rev` and `aside`; an older helper refuses a newer file.
 ## Tests
 
 `state_database` (move, waiting, joins, two windows), `state_database_ui` (start page, sign, previews),
-`state_database_switch`, `state_no_browser_storage`, `stockupload_auto_lease`,
+`state_database_switch`, `state_no_browser_storage`, `start_order` (the real `main.tsx`, bundled), `stockupload_auto_lease`,
 `bridge_library_state`, `bridge_preview_cache`; for the JSON files `bridge_library_files`, `library_files_section` — the helper's real code and real SQLite
 (`tests/helpers/statedb.ts`).
