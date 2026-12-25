@@ -17,4 +17,6 @@ export function startFakeFtpsServer(opts?: {
   dropOnStor?: number[];
   /** false = a server that knows plain FTP only. */
   encryption?: boolean;
+  /** Commands the server answers with 500, as if it had never heard of them. */
+  unknown?: string[];
 }): Promise<FakeFtpsServer>;

@@ -9,6 +9,7 @@ User: "implement the … ftp upload", with 123RF's FTP help page and a picture o
 | Topic | Rule | Source |
 |---|---|---|
 | Connection | `ftp.123rf.com`, the 123RF user name, the password of 123RF.com; port and encryption are not named (21 assumed) | upload page, 2026-12-25 |
+| Seen live | explicit FTPS on port 21 works, the sign-in is accepted; the server does not know `NOOP` (500) | user's connection test, 2026-12-25 |
 | Vector | EPS + JPG required, SVG may go too; both files under one name | upload page; blog "How To Upload Photos Or Illustrations" |
 | JPG of a vector | at least 1600 × 1600 px (not checked by the app) | same blog page |
 | Folder | 4 GB; when it is full nothing more is taken until the files are processed, up to 24 hours | blog "Creating an FTP account" |
@@ -27,14 +28,16 @@ User: "implement the … ftp upload", with 123RF's FTP help page and a picture o
 - **The run ends early** when no other file can arrive: no encryption, refused sign-in, full folder
   (FTP 452/552 or "quota"). The rest is recorded as failed, "not sent", with the reason.
 - A broken line: the file goes once more, over FTPS and plain FTP.
+- Test connection ends with `NOOP`. A 500 or 502 to it means "command not known", after an accepted sign-in: the test passes.
+- "Trust & pin" (`stock-ftp-trust-cert`) is offered only when the certificate or host key itself was the problem (code `cert`), for every stock.
 - After a run the message says to press "Upload via FTP" on 123RF. The app does not press it.
 
 ## Known limits
 
-- Proven on a local FTP server only; whether 123RF offers encryption is not known until the user's first test.
+- A file has been sent to a local FTP server only, not yet to 123RF.
 - What already waits in the 123RF folder is not counted against the 4 GB.
 
 ## Tests
 
-`stockupload_123rf` (rules, stops, names), `bridge_ftps` (the real helper and a server without encryption),
+`stockupload_123rf` (rules, stops, names), `bridge_ftps` (the real helper; a server without encryption, one without `NOOP` and `EPSV`),
 `stockupload_ui` (the whole tab), `stockupload_presets`.

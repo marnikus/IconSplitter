@@ -134,7 +134,9 @@ async function performTestWithPreset(c: FtpCtx, preset: StockFtpPreset): Promise
   c.setTestStatus({ busy: true, ok: null, note: `Connecting to ${preset.host}:${preset.port} over ${protoLabel}…`, certSha256: null });
   const res = await testBridgeFtps(c.bridgeUrl, preset, creds);
   const said = testNoteOf(preset, res);
-  c.setTestStatus({ busy: false, ok: res.ok, certSha256: res.serverCertSha256, ...said });
+  // Only a certificate problem is solved by trusting the certificate: no such offer after any other failure.
+  const certSha256 = !res.ok && res.code === "cert" ? res.serverCertSha256 : null;
+  c.setTestStatus({ busy: false, ok: res.ok, certSha256, ...said });
   c.say(said.note, !res.ok);
 }
 

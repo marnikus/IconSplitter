@@ -135,7 +135,8 @@ export async function openFtpsSession(cfg) {
       isAlive: () => !closed && !reader.stream.destroyed,
       noop: async () => {
         const r = await sendCmd("NOOP");
-        if (r.code >= 400) throw new FtpsError("ftp", `NOOP failed (${r.code})`, serverCertSha256);
+        // 500/502: the server does not know this command (ftp.123rf.com). It answered, after the sign-in: alive.
+        if (r.code >= 400 && r.code !== 500 && r.code !== 502) throw new FtpsError("ftp", `NOOP failed: ${r.text}`, serverCertSha256);
       },
       uploadFile: async (fileName, bytes, onAbortHook) => {
         const safeName = assertSafeFileName(fileName);

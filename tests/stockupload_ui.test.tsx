@@ -692,6 +692,7 @@ describe("Upload (stockUpload) tab UI", () => {
   it("123RF: asks before the password travels without encryption, sends the JPG + EPS, and says what is left on the website", async () => {
     stored.set("__stock_upload__", { source: makeWorkspace(true, 1, true) });
     const tested: string[] = [], hosts: string[] = [], sent: Array<{ protocol: string; host: string; fileName: string }> = [];
+    let refusal: Record<string, unknown> = { ok: false, code: "no-tls", reason: "AUTH TLS refused: 500", serverCertSha256: null };
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
       if (u.endsWith("/health")) return new Response(JSON.stringify({ ok: true, ftps: { ready: true } }), { status: 200 });
@@ -700,7 +701,7 @@ describe("Upload (stockUpload) tab UI", () => {
         tested.push(asked.protocol);
         hosts.push(asked.host);
         const plain = tested.at(-1) === "ftp";
-        return new Response(JSON.stringify(plain ? { ok: true, serverCertSha256: null } : { ok: false, code: "no-tls", reason: "AUTH TLS refused: 500", serverCertSha256: null }), { status: plain ? 200 : 502 });
+        return new Response(JSON.stringify(plain ? { ok: true, serverCertSha256: null } : refusal), { status: plain ? 200 : 502 });
       }
       if (u.endsWith("/ftps/upload")) sent.push(JSON.parse(atob((init?.headers as Record<string, string>)["x-ftps-config"])));
       return new Response(JSON.stringify({ ok: true, bytes: 42 }), { status: 200 });
@@ -737,6 +738,11 @@ describe("Upload (stockUpload) tab UI", () => {
     await waitUntil(() => q("stock-ftp-test-note")?.textContent?.includes("AUTH TLS refused") === true, "Shutterstock refusal shown");
     expect(hosts.at(-1)).toBe("ftps.shutterstock.com");
     expect(q("stock-ftp-allow-plain")).toBeNull();
+    // A refused sign-in names the certificate too, but trusting it again would not help: no such button.
+    refusal = { ok: false, code: "auth", reason: "login rejected (530)", serverCertSha256: "ab".repeat(32) };
+    await clickEl(q("stock-ftp-test")!);
+    await waitUntil(() => q("stock-ftp-test-note")?.textContent?.includes("login rejected") === true, "refused sign-in shown");
+    expect(q("stock-ftp-trust-cert")).toBeNull();
 
     await clickEl(q("stock-target-check-shutterstock")!);
     await clickEl(q("stock-target-check-123rf")!);

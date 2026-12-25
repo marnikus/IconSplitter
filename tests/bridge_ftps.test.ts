@@ -194,6 +194,22 @@ describe("local loopback Explicit FTPS bridge", () => {
     expect(h.log.join("\n")).not.toContain("SitePassword!");
   });
 
+  it("123RF: a server that does not know NOOP or EPSV still passes the test and takes the files; a lost sign-in does not", async () => {
+    const h = await startHelper();
+    const creds = { username: "artist", password: "SitePassword!" };
+    const ftp = await startFakeFtpsServer({ ...creds, unknown: ["NOOP", "EPSV"] });
+    liveFtps.push(ftp);
+    const preset = { ...RF123_PRESET, host: "127.0.0.1", port: ftp.port, tlsPolicy: "pinned" as const, pinnedCertSha256: FAKE_FTPS_CERT_SHA256 };
+    expect(await testBridgeFtps(h.url, preset, creds)).toEqual({ ok: true, serverCertSha256: FAKE_FTPS_CERT_SHA256 });
+    expect(ftp.commands).toContain("NOOP");
+    expect(await testBridgeFtps(h.url, preset, { ...creds, password: "WrongPassword" })).toMatchObject({ ok: false, code: "auth" });
+
+    const bytes = new TextEncoder().encode("%!PS-Adobe-3.0 EPSF-3.0");
+    expect(await uploadBridgeFtps({ bridgeUrl: h.url, preset, creds, fileName: "a.eps", bytes, sessionKey: "k" })).toEqual({ ok: true, bytes: bytes.byteLength });
+    await closeBridgeFtpsSession(h.url, "k");
+    expect(new Uint8Array(ftp.uploaded.get("/a.eps")!)).toEqual(bytes);
+  });
+
   it("detects when dist/index.html is missing or older than src/ after git pull so server.mjs auto-rebuilds", () => {
     const tmp = mkdtempSync(path.join(tmpdir(), "iconsplitter-distfresh-"));
     try {

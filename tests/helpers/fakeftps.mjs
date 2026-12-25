@@ -23,7 +23,7 @@ const TLS_OPTS = {
   cert: toPem("CERTIFICATE", CERT_B64),
 };
 
-export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [], encryption = true } = {}) {
+export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [], encryption = true, unknown = [] } = {}) {
   const uploaded = new Map();
   let stors = 0;
   let logins = 0;
@@ -51,6 +51,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       const arg = sp < 0 ? "" : line.slice(sp + 1);
 
       commands.push(cmd);
+      if (unknown.includes(cmd)) return send(`500 ${cmd} not understood`);
       if (cmd === "AUTH" && !encryption) return send("500 AUTH not understood");
       if (cmd === "AUTH" && arg.toUpperCase() === "TLS") {
         rawSocket.removeAllListeners("data");
@@ -80,7 +81,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       if (cmd === "PWD") return send(`257 "${cwd}" is current directory`);
       if (cmd === "CWD") { cwd = arg || "/"; return send("250 CWD command successful"); }
       if (cmd === "NOOP") return send("200 NOOP ok");
-      if (cmd === "EPSV") {
+      if (cmd === "EPSV" || cmd === "PASV") {
         if (pasvServer) pasvServer.close();
         pasvServer = net.createServer();
         pendingDataConn = new Promise((resolve) => {
@@ -97,7 +98,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
         });
         await new Promise((r) => pasvServer.listen(0, "127.0.0.1", r));
         const p = pasvServer.address().port;
-        return send(`229 Entering Extended Passive Mode (|||${p}|)`);
+        return send(cmd === "EPSV" ? `229 Entering Extended Passive Mode (|||${p}|)` : `227 Entering Passive Mode (127,0,0,1,${p >> 8},${p & 255})`);
       }
       if (cmd === "STOR") {
         if (!pendingDataConn) return send("425 Use EPSV first");
