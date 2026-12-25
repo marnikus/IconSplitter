@@ -21,7 +21,7 @@ export function useDbNotes(rows: readonly SvgRow[], rootRef: RefObject<DirHandle
   useEffect(() => {
     if (!on) return undefined;
     void refreshSaved();
-    return onLibraryChanged(() => { void refreshSaved(); });
+    return onLibraryChanged((news) => { void refreshSaved(news === "all" ? undefined : [...news.saved, ...news.removed]); });
   }, [on, mode]);
   useEffect(() => {
     const root = rootRef.current;

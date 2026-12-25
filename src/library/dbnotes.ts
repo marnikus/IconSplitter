@@ -22,6 +22,8 @@ const OUT: DbNote = { state: "out", version: null, at: "" };
 
 let saved: ReadonlyMap<string, SavedIcon> | null = null;
 let savedTurn = 0, asking = 0, judging = 0;
+/** What the next question covers: the icons changed since the last answer; null = everything. */
+let due: Set<string> | null = null;
 let notes: ReadonlyMap<string, DbNote> = new Map();
 /** Compared texts: this file against this saved icon → the same? */
 const verdicts = new Map<string, boolean>();
@@ -35,15 +37,28 @@ export const useDbNote = (id: string): DbNote | null => useSyncExternalStore(sub
 export const useSavedTurn = (): number => useSyncExternalStore(subscribe, () => savedTurn, () => 0);
 
 export function resetDbNotes(): void {
-  saved = null; notes = new Map(); verdicts.clear(); asking += 1; judging += 1;
+  saved = null; due = null; notes = new Map(); verdicts.clear(); asking += 1; judging += 1;
 }
 
-/** Asks the database what it has; only the newest question's answer counts. */
-export async function refreshSaved(): Promise<void> {
-  const mine = ++asking;
-  const got = await savedIcons(loadBridgeConfig().url);
+/** What was known, with the asked icons as they are now (one not answered is not there any more). */
+function withAnswers(had: ReadonlyMap<string, SavedIcon>, asked: ReadonlySet<string>, got: ReadonlyMap<string, SavedIcon>): Map<string, SavedIcon> {
+  const next = new Map(had);
+  for (const id of asked) { const now = got.get(id); if (now === undefined) next.delete(id); else next.set(id, now); }
+  return next;
+}
+
+/**
+ * Asks the database what it has: everything, or only the icons a decision changed (2026-12-25). Only the newest question's
+ * answer counts, so a question covers what the ones before it asked for too.
+ */
+export async function refreshSaved(ids?: readonly string[]): Promise<void> {
+  if (ids === undefined || saved === null) due = null;
+  else for (const id of ids) due?.add(id);
+  const mine = ++asking, asked = due, had = saved;
+  const got = await savedIcons(asked === null ? null : [...asked], loadBridgeConfig().url);
   if (mine !== asking) return;
-  saved = got.ok ? got.value : null;
+  saved = !got.ok ? null : asked === null || had === null ? got.value : withAnswers(had, asked, got.value);
+  due = new Set();
   savedTurn += 1;
   tell();
 }

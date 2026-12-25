@@ -29,16 +29,18 @@ export interface SyncResult { saved: number; removed: number; notReady: number; 
 export interface SyncPlace { root: DirHandleLike; metaPath: string }
 export interface SyncIo { placeOf: (rec: SvgReviewRec) => Promise<SyncPlace | null> }
 
-const listeners = new Set<() => void>();
-/** Called after the database's icons changed here (the builder in Database mode reloads). */
-export function onLibraryChanged(fn: () => void): () => void {
+/** What is new in the database: these icons (2026-12-25: a listener asks for no more than it needs), or "all" — another database, an import, a revert. */
+export type LibraryNews = "all" | { saved: readonly string[]; removed: readonly string[] };
+const listeners = new Set<(news: LibraryNews) => void>();
+/** Called after the database's content changed here. */
+export function onLibraryChanged(fn: (news: LibraryNews) => void): () => void {
   listeners.add(fn);
   return () => { listeners.delete(fn); };
 }
 
-/** The database's content changed some other way (a revert in the history window): the same listeners are told. */
-export function announceLibraryChanged(): void {
-  for (const fn of [...listeners]) fn();
+/** Nothing said = the content changed some other way (a revert in the history window): everything may be new. */
+export function announceLibraryChanged(news: LibraryNews = "all"): void {
+  for (const fn of [...listeners]) fn(news);
 }
 
 const dirOf = (path: string): string => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
@@ -81,10 +83,13 @@ async function iconsOf(job: FolderJob): Promise<(LibraryIcon | null)[]> {
   return Promise.all(job.ids.map((id) => (found === null ? null : iconOf(id, job.root, found).catch(() => null))));
 }
 
+/** `untold`: icons just removed that no listener heard of yet — the first saved group tells of them too. */
+interface Saving extends Omit<SyncResult, "removed"> { untold: string[] }
+
 /** Reads and saves the approved items group by group; the first refusal ends it. */
-async function saveApproved(recs: readonly SvgReviewRec[], io: SyncIo, base: string): Promise<Omit<SyncResult, "removed">> {
+async function saveApproved(recs: readonly SvgReviewRec[], io: SyncIo, base: string, untold: string[]): Promise<Saving> {
   const { jobs, notReady } = await foldersOf(recs, io);
-  const out = { saved: 0, notReady, failed: null as string | null };
+  const out: Saving = { saved: 0, notReady, failed: null, untold };
   const load = beginFileLoad("library", "Saving approved icons to the database", { total: recs.length - notReady, delayMs: 400 });
   try {
     for (let i = 0; i < jobs.length && out.failed === null; i += GROUP) {
@@ -98,12 +103,12 @@ async function saveApproved(recs: readonly SvgReviewRec[], io: SyncIo, base: str
   return out;
 }
 
-async function putAll(icons: readonly LibraryIcon[], base: string, out: { saved: number; failed: string | null }): Promise<void> {
+async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving): Promise<void> {
   for (const batch of importBatches(icons)) {
     const put = await putIcons(batch, base);
     if (!put.ok) { out.failed = put.reason; return; }
     out.saved += batch.length;
-    announceLibraryChanged();
+    announceLibraryChanged({ saved: batch.map((icon) => icon.id), removed: out.untold.splice(0) });
   }
 }
 
@@ -118,9 +123,10 @@ async function removeGone(ids: readonly string[], base: string): Promise<Pick<Sy
 export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: reviewPlaceOf }): Promise<SyncResult> {
   if (libraryMode() !== "database" || recs.length === 0) return { saved: 0, removed: 0, notReady: 0, failed: null };
   const base = loadBridgeConfig().url;
-  const cut = await removeGone(recs.filter((r) => r.review !== "approved").map((r) => r.id), base);
-  const put = await saveApproved(recs.filter((r) => r.review === "approved"), io, base);
-  if (cut.removed > 0 && put.saved === 0) announceLibraryChanged(); // a saved group told it already
+  const gone = recs.filter((r) => r.review !== "approved").map((r) => r.id);
+  const cut = await removeGone(gone, base);
+  const { untold, ...put } = await saveApproved(recs.filter((r) => r.review === "approved"), io, base, cut.removed > 0 ? gone : []);
+  if (untold.length > 0) announceLibraryChanged({ saved: [], removed: untold });
   return { ...put, removed: cut.removed, failed: put.failed ?? cut.failed };
 }
 

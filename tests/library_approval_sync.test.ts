@@ -93,7 +93,7 @@ describe("decisions followed into the database", () => {
     expect((put[0].pair as { pair: { id: string } }).pair.id).toBe(lib.id("apple"));
     expect((put[0].asset as { id: string }).id).toBe(lib.id("apple"));
     expect(calls.find((c) => c.path === "/library/icons/remove")!.body).toEqual({ ids: [lib.id("bread")] });
-    expect(told).toHaveBeenCalledTimes(1);
+    expect(told.mock.calls).toEqual([[{ saved: [lib.id("apple")], removed: [lib.id("bread")] }]]); // once, and only these (2026-12-25)
   });
 
   it("an approved item with no usable SVG is counted, not sent", async () => {
@@ -125,6 +125,7 @@ describe("decisions followed into the database", () => {
     expect(sent.reduce((a, b) => a + b, 0)).toBe(61);
     expect(Math.max(...sent)).toBeLessThanOrEqual(50);
     expect(told).toHaveBeenCalledTimes(sent.length);
+    expect(told.mock.calls.flatMap(([news]) => (news as { saved: string[] }).saved).sort()).toEqual(recs.map((r) => r.id).sort());
   });
 
   it("on Folders nothing is sent", async () => {

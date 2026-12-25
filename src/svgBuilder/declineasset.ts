@@ -11,6 +11,7 @@ import { useEffect, useRef } from "react";
 import { declineItems } from "../svg/declineitems";
 import { onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { withEmptyFor } from "../lib/svgBuilder/slots";
+import { libraryMode } from "../state/librarymode";
 import type { BuilderActionContext } from "./actiontypes";
 import type { BuilderApi } from "./useSvgBuilder";
 import { BUILDER_HANDLE_KEY } from "./scan";
@@ -34,12 +35,16 @@ export function reactToBuilderReviews(b: BuilderApi, recs: readonly Pick<SvgRevi
   return { rescan: recs.some((r) => r.review === "approved" && !known.has(r.id)) };
 }
 
-/** The mounted builder follows every item decision written to files, wherever it came from. */
+/**
+ * The mounted builder follows every item decision written to files, wherever it came from. In Database mode an approval
+ * is not in the database yet: the builder is told when it is (useLibrarySource.ts).
+ */
 export function useBuilderReviewFollower(b: BuilderApi): void {
   const latest = useRef(b);
   latest.current = b;
   useEffect(() => onSvgReviewsWritten((recs) => {
-    if (reactToBuilderReviews(latest.current, recs).rescan && latest.current.root !== null) latest.current.actions.rescan();
+    const { rescan } = reactToBuilderReviews(latest.current, recs);
+    if (rescan && latest.current.root !== null && libraryMode() !== "database") latest.current.actions.rescan();
   }), []);
 }
 

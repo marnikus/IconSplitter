@@ -51,7 +51,7 @@ const BuilderStaticPanels = memo(function BuilderStaticPanels({ b }: { b: Builde
 const MemoMetaWidget = memo(SvgBuilderMetaWidget, sameStaticPanels);
 
 export default function SvgBuilderPanel({ active }: { active: boolean }) {
-  const b = useSvgBuilder();
+  const b = useSvgBuilder(active);
   useBuilderReviewFollower(b);
   useStageHotkeys(b, active);
   useBusyActivity("builder", b.busy, builderBusySkip); // every scan, load and preparation is a bar at the top of the app (RULE 28)

@@ -4,9 +4,9 @@
 import { useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { resolveFile } from "../selection/handles";
-import { onSvgFileChange, svgFileRevision } from "./usesvgtext";
+import { onSvgFileChange, rereadChanged, svgFileRevision } from "./usesvgtext";
 
-let scanned: ReadonlyMap<string, string> = new Map();
+let scanned: ReadonlyMap<string, string> = new Map(), scannedRoot: DirHandleLike | null = null;
 /** Looked at since the scan: path + revision → "size:time". */
 let looked = new Map<string, string>();
 let turn = 0;
@@ -14,10 +14,13 @@ const listeners = new Set<() => void>();
 const moved = () => { turn += 1; for (const fn of [...listeners]) fn(); };
 onSvgFileChange(moved);
 
-/** A finished scan's files (relPath → "size:time"). */
-export function setScannedStamps(files: ReadonlyMap<string, string>): void {
+/** A finished scan's files (relPath → "size:time"). Previews of files that are not as the last scan of this folder saw them are read again. */
+export function setScannedStamps(root: DirHandleLike, files: ReadonlyMap<string, string>): void {
+  const before = root === scannedRoot ? scanned : null;
   scanned = files;
+  scannedRoot = root;
   looked = new Map();
+  rereadChanged(root, (path) => before !== null && before.get(path) !== files.get(path)); // a first scan retries only what could not be read
   moved();
 }
 

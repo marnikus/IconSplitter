@@ -27,7 +27,7 @@ function DialogsBlock({ g, rootRef }: { g: SvgGenApi; rootRef: { current: DirHan
 /** The row actions, wired straight from the api — one place to read them. */
 function rowActionsOf(g: SvgGenApi, rootRef: { current: DirHandleLike | null }): SvgRowActions {
   return {
-    activeId: g.activeId, checked: g.checked, thumb: g.thumb, rootToken: g.rootToken, bg: g.bg, rootRef,
+    activeId: g.activeId, checked: g.checked, thumb: g.thumb, rootToken: g.folderToken, bg: g.bg, rootRef,
     toggleCheck: g.toggleCheck, selectRow: g.selectRow, generate: g.requestGenerate,
     decide: g.decide, remove: g.removeRows, copyCode: g.copyCode, showCode: g.showCode, showHistory: g.showHistory,
     openLocation: g.openLocation,

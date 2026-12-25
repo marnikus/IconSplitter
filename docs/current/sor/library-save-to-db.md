@@ -42,7 +42,7 @@ No file is read for it: the time comes from an index, the rest from the record, 
 - **Icons** (`upload/dbstate.ts`): the questions `staleOf` asks of the folder's record, plus the name. "a-b" and "a_b" are one name; a name the export folder had to cut is the same name.
 - **Artboards** (`lib/svgBuilder/sheetstate.ts`): one key of look, cells, icon versions and captions, words, wanted file name and how the files are made —
   not the picture's size, the row's own name, or that it was exported. Exports and saves write it into the record (`sheetState`). A record without it says "Changed".
-- Asked when a tab opens or is come back to, when the switch turns, on `onLibraryChanged`; after a save only for what was saved (`library/packagenotes.ts`).
+- Asked when a tab opens or is come back to, when the switch turns, after an import or revert (not for [an icon](library-db-note.md#who-asks-again)); after a save only for what was saved (`library/packagenotes.ts`).
 
 Texts (title, keywords) that only the database still has come back to their rows and are used by the save (`upload/dbtexts.ts`: the app keeps the last 512 itself).
 The Upload tab on 🗄 Database lists new packages by itself, 1.5 s after the last one arrives; the top bar's counts follow.

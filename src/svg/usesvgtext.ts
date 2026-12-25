@@ -70,6 +70,20 @@ export function bumpSvgFile(relPath: string): void {
   fileListeners.forEach((fn) => fn());
 }
 
+/**
+ * After a scan (2026-12-25): the previews of `changed` files, and of files that could not be read, are read again — no
+ * others. Every scan that found any difference used to throw away all of them (1,500 icons: 1,500 files).
+ */
+export function rereadChanged(root: DirHandleLike, changed: (relPath: string) => boolean): void {
+  const paths = new Set(listenersByPath.keys()), unread = new Set<string>();
+  for (const [key, text] of getBucket(latestByRoot, root)) {
+    const path = key.slice(key.indexOf("\0") + 1);
+    paths.add(path);
+    if (text === null) unread.add(path);
+  }
+  for (const path of paths) if (unread.has(path) || changed(path)) bumpSvgFile(path);
+}
+
 function usePathRevision(relPath: string): number {
   return useSyncExternalStore(
     (onChange) => {

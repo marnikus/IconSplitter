@@ -1,5 +1,5 @@
-// tools/bridge/library/saved.mjs — which finished files (packages) the database has, briefly (2026-12-25,
-// docs/current/sor/library-save-to-db.md). The rows of SVG to upload and the SVG builder say "✓ In DB", "Not in DB" or
+// tools/bridge/library/saved.mjs — which icons and which finished files (packages) the database has, briefly (2026-12-25,
+// docs/current/sor/library-db-note.md, library-save-to-db.md). The rows of SVG to upload and the SVG builder say "✓ In DB", "Not in DB" or
 // "↻ Changed"; a record is ~30 KB with its prompt and answer, so only what it was made from is answered. A package's
 // words are kept in memory until it is saved again; reading 870 records takes ~120 ms, once. The files themselves are never
 // read for it (an artboard has 1 MB of them): the time, which is behind them in the row, comes from its index.
@@ -28,8 +28,12 @@ export function openSaved(db) {
     if (Date.now() - Date.parse(at) > FRESH_MS) known.set(id, now); else known.delete(id);
     return now;
   };
+  const icons = "SELECT id, version, fingerprint, updated_at FROM icons", everyIcon = db.prepare(`${icons} ORDER BY id`), oneIcon = db.prepare(`${icons} WHERE id = ?`);
+  const iconRows = (ids) => (ids === null ? everyIcon.all() : ids.filter((id) => typeof id === "string").map((id) => oneIcon.get(id)).filter((r) => r !== undefined));
   const rowsOf = (ids) => (ids === null ? when.all() : ids.filter((id) => typeof id === "string").map((id) => whenOne.get(id)).filter((r) => r !== undefined));
   return {
+    /** id → [version, "size:time" of the SVG file it was saved from, when]; `ids` null = all. */
+    savedIcons: (ids = null) => Object.fromEntries(iconRows(ids).map((r) => [r.id, [r.version, r.fingerprint, r.updated_at]])),
     /** id → what its files were made from and when they were saved; `ids` null = all. */
     savedPackages: (ids = null) => Object.fromEntries(rowsOf(ids).map((r) => [r.id, brief(r)])),
     /** id → the record's metadata block (title, keywords…) of those that have one. */

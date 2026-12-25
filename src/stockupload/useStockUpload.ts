@@ -105,8 +105,7 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
   useEffect(() => {
     let alive = true;
     // Database mode (2026-12-18, library/packagestore.ts): the packages come from the database — no folder is restored or read
-    // …and they are listed again when the database changes elsewhere (a revert in the history window)
-    if (mode === "database") { runScan(false); return onLibraryChanged(() => { runScan(false); }); }
+    if (mode === "database") return undefined;
     if (isPackageRoot(r.root.current)) { r.root.current = null; dispatch({ type: "patch", patch: { rootName: "", discovery: null } }); }
     if (r.root.current !== null) return undefined; // back on Folders because a folder was just opened: that one stays (2026-12-22)
     // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
@@ -193,16 +192,20 @@ function dropBadgeFromFilter(model: StockUploadModel, dispatch: (a: StockModelAc
 }
 
 /**
- * Database mode: what was saved elsewhere (an export, 🗄 Save to DB; 2026-12-25) is listed without ↻ Rescan. A hidden
- * tab waits until it is looked at — a listing reads every package's record — unless ⏱ Auto upload works from it.
+ * Database mode: the packages are listed, and again when some were saved elsewhere (an export, 🗄 Save to DB; 2026-12-25)
+ * or the database is another one, was imported into or reverted — never for an approved or declined icon. A hidden tab
+ * waits until it is looked at — a listing reads every package's record, 27 MB — unless ⏱ Auto upload works from it.
  */
-function useArrivedPackages(active: boolean, runScan: (audible?: boolean) => void): void {
+function useDatabasePackages(active: boolean, runScan: (audible?: boolean) => void): void {
   const mode = useLibraryMode();
   const shown = useRef(active), waiting = useRef(false);
   shown.current = active;
   useEffect(() => {
     if (mode !== "database") return undefined;
-    return onPackagesArrived(() => { if (shown.current || autoUploadIsOn()) runScan(false); else waiting.current = true; });
+    const list = () => { if (shown.current || autoUploadIsOn()) runScan(false); else waiting.current = true; };
+    list();
+    const offs = [onPackagesArrived(list), onLibraryChanged((news) => { if (news === "all") list(); })];
+    return () => { for (const off of offs) off(); };
   }, [mode, runScan]);
   useEffect(() => {
     if (!active || !waiting.current) return;
@@ -223,7 +226,7 @@ export function useStockUpload(active = true): StockUploadApi {
   const say = useToast(r, dispatch);
   const runScan = useScanTrigger(r, dispatch, say);
   useBootEffects(r, presetState.presets, dispatch, { runScan, say });
-  useArrivedPackages(active, runScan);
+  useDatabasePackages(active, runScan);
   const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges);
   const selection = useStockSelectionActions({ visible, checked }, hist, say);
   const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id), checked);

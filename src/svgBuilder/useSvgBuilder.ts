@@ -15,12 +15,7 @@ import { useArtboardUndo } from "./useArtboardUndo";
 import { useSheetFileMirror } from "./useSheetFileMirror";
 import type { BuilderActions } from "./actiontypes";
 import { AUTO_SAVE_PAUSE_MS } from "./actions/autosave";
-import { useLibraryMode } from "../state/librarymode";
-import { beforeDatabaseSwitch } from "../library/switchdb";
-import { onLibraryChanged } from "../library/approvalsync";
-
-/** A pause after a template / artboard change before it is sent to the database (Database mode). */
-const LIBRARY_PUSH_PAUSE_MS = 400;
+import { useLibrarySource } from "./useLibrarySource";
 
 export interface BuilderApi extends BuilderModel, BuilderComputed {
   checked: readonly string[];
@@ -29,7 +24,8 @@ export interface BuilderApi extends BuilderModel, BuilderComputed {
   actions: BuilderActions;
 }
 
-export function useSvgBuilder(): BuilderApi {
+/** `active`: the builder is the tab that is shown. */
+export function useSvgBuilder(active = true): BuilderApi {
   const [model, rawDispatch] = useReducer(builderReducer, undefined, initialBuilderModel);
   const patch = useCallback((value: Partial<BuilderModel>) => rawDispatch({ type: "patch", patch: value }), []);
   const stored = useAppSlice("builder");
@@ -48,7 +44,7 @@ export function useSvgBuilder(): BuilderApi {
   useSheetJsonSync(model, slice.checked, actions);
   useSheetFileMirror(model, actions); // before auto-register: a folder's first full file check is queued first
   useAutoRegister(model, actions);
-  useLibrarySource(model, actions);
+  useLibrarySource(model, actions, active);
   useAutoSave(model, slice.checked, actions);
   useLeaveSteps(model.dialog, actions);
   return {
@@ -76,31 +72,6 @@ function useSheetJsonSync(model: BuilderModel, placedIds: readonly string[], act
     const t = setTimeout(() => actions.syncSheetJson(), 600);
     return () => clearTimeout(t);
   }, [actions, folder, model.config, placedIds, model.lockedIds, model.seed, model.recipe, model.metadata]);
-}
-
-/**
- * Database mode (2026-12-18, actions/librarysource.ts): once the start is over, the library is loaded from the
- * database — also when the top bar's switch turns to Database later; back on Folders it is let go. Every change of
- * the templates / artboards is sent to the database after a short pause.
- */
-function useLibrarySource(model: BuilderModel, actions: BuilderActions): void {
-  const mode = useLibraryMode();
-  const ready = !model.booting;
-  useEffect(() => {
-    if (!ready) return;
-    if (mode === "database") actions.loadFromLibrary();
-    else actions.leaveLibrary();
-  }, [mode, ready, actions]);
-  const live = model.libraryRepo !== null;
-  // an approval followed into the database (library/approvalsync.ts) shows here at once
-  useEffect(() => (live ? onLibraryChanged(() => actions.loadFromLibrary()) : undefined), [live, actions]);
-  // …and before the app moves to another database, what is not sent yet goes to this one (library/switchdb.ts)
-  useEffect(() => (live ? beforeDatabaseSwitch(() => actions.pushLibraryLists()) : undefined), [live, actions]);
-  useEffect(() => {
-    if (!live) return undefined;
-    const t = setTimeout(() => { void actions.pushLibraryLists(); }, LIBRARY_PUSH_PAUSE_MS);
-    return () => clearTimeout(t);
-  }, [live, actions, model.templates, model.artboards]);
 }
 
 /** After each scan, with "Automatic register" on: hand-added folders join the lists (2026-11-16). Never in Database mode: its lists are the database's. */

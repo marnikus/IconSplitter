@@ -40,8 +40,8 @@ Version controls [accept the chosen version for actual use/export](version-accep
   document, and rendered INLINE inside its own open shadow root. The saved file
   is never modified. The row's preview and its Copy/Code actions read ONE target
   (`previewTargetOf` in `src/svg/rowmodel.ts`), so they can never show
-  different versions, and `rootToken` (bumped on every pick and scan) forces
-  every row to re-read the file it shows. Empty (no SVG yet) and broken
+  different versions; a picked folder (`folderToken`) or a file a scan found
+  changed (`svgstamps.ts`) makes a row re-read it. Empty (no SVG yet) and broken
   (un-previewable file) are different states: the frame says "No SVG" or
   "Preview failed" + the reason. Design + root cause:
   `docs/archive/2026-10-01-svg-preview-rendering/design.md`.

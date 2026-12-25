@@ -19,8 +19,10 @@ function dropAssets(ctx: BuilderActionContext, ids: readonly string[]): void {
   // the library no longer matches the last scan: the next scan must be taken even when the folder reads the same
   // (2026-11-30: Undo of a decline rescans, and that scan was skipped as "nothing changed")
   ctx.scanRefs.scanKey.current = null;
-  ctx.setDiscovery({
-    ...discovery, assets: discovery.assets.filter((a) => !drop.has(a.id)), rows: discovery.rows.filter((r) => !drop.has(r.id)),
+  // not `setDiscovery`: that is a folder scan's result and lets the database go — a decline in Database mode did that
+  // silently, and templates and artboards changed after it were not sent any more (2026-12-25)
+  ctx.dispatch({
+    discovery: { ...discovery, assets: discovery.assets.filter((a) => !drop.has(a.id)), rows: discovery.rows.filter((r) => !drop.has(r.id)) }, svgTexts: {},
   });
   ctx.dispatch({ lockedIds: ctx.model.lockedIds.filter((id) => !drop.has(id)), excludedIds: ctx.model.excludedIds.filter((id) => !drop.has(id)) });
   if (ctx.placedIds.some((id) => drop.has(id))) ctx.setCheckedQuiet(withoutAssets(ctx.placedIds, drop));

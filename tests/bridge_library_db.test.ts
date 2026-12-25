@@ -64,6 +64,9 @@ describe("the library database", () => {
     expect(Number.isNaN(Date.parse(got.apple[2]))).toBe(false);
     l.removeIcons(["bread"]);
     expect(Object.keys(l.savedIcons())).toEqual(["apple"]);
+    l.putIcons([icon("cake")]);
+    expect(Object.keys(l.savedIcons(["cake", "bread", 7]))).toEqual(["cake"]); // only the asked ones (2026-12-25)
+    expect(l.savedIcons([])).toEqual({});
   });
 
   it("a second save of the same icon replaces it (a newer approved version), and survives closing the file", async () => {

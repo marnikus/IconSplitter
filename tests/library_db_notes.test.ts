@@ -6,14 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { dbNoteOf, noteRows, refreshSaved, resetDbNotes, type NoteIo, type ShownSvg } from "../src/library/dbnotes";
 
 let db: Record<string, { version: number; fingerprint: string; svg: string }> = {};
-let answer = 200, asked: string[] = [];
+let answer = 200, asked: string[] = [], askedIds: (string[] | undefined)[] = [], olderHelper = false;
 beforeEach(() => {
-  localStorage.clear(); resetDbNotes(); db = {}; answer = 200; asked = [];
+  localStorage.clear(); resetDbNotes(); db = {}; answer = 200; asked = []; askedIds = []; olderHelper = false;
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const at = new URL(url).pathname, body = JSON.parse(String(init?.body ?? "{}")) as { ids?: string[] };
     asked.push(at);
     if (answer !== 200) return new Response(JSON.stringify({ ok: false, reason: "no" }), { status: answer });
-    if (at === "/library/icons/saved") return new Response(JSON.stringify({ ok: true, icons: Object.fromEntries(Object.entries(db).map(([id, i]) => [id, [i.version, i.fingerprint, "2026-12-24T19:42:03.780Z"]])) }));
+    if (at === "/library/icons/saved") askedIds.push(body.ids);
+    const wanted = body.ids === undefined || olderHelper ? Object.entries(db) : Object.entries(db).filter(([id]) => body.ids!.includes(id));
+    if (at === "/library/icons/saved") return new Response(JSON.stringify({ ok: true, icons: Object.fromEntries(wanted.map(([id, i]) => [id, [i.version, i.fingerprint, "2026-12-24T19:42:03.780Z"]])) }));
     return new Response(JSON.stringify({ ok: true, svgs: Object.fromEntries((body.ids ?? []).flatMap((id) => (db[id] ? [[id, db[id].svg]] : []))) }));
   }));
 });
@@ -24,6 +26,39 @@ const reads: string[] = [];
 const io: NoteIo = { stampOf: async (p) => files[p]?.stamp ?? null, textOf: async (p) => { reads.push(p); return files[p]?.text ?? null; } };
 const row = (id: string, over: Partial<ShownSvg> = {}): ShownSvg => ({ id, path: `${id}.svg`, stamp: "10:100", ...over });
 const states = (...ids: string[]) => ids.map((id) => dbNoteOf(id)?.state ?? null);
+
+// 2026-12-25: every approval or decline asked for all icons again
+describe("after a decision only its icons are asked for", () => {
+  it.each([false, true])("a saved one is in, a removed one is out, the rest stays (a helper that always answers everything: %s)", async (older) => {
+    olderHelper = older;
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" }, bread: { version: 1, fingerprint: "10:100", svg: "B" } };
+    await refreshSaved();
+    delete db.apple; db.cake = { version: 1, fingerprint: "10:100", svg: "C" };
+    await refreshSaved(["apple", "cake"]);
+    await noteRows([row("apple"), row("bread"), row("cake")], io);
+    expect(states("apple", "bread", "cake")).toEqual(["out", "in", "in"]);
+    expect(askedIds).toEqual([undefined, ["apple", "cake"]]);
+  });
+  it("two decisions at once lose neither; without a first answer everything is asked", async () => {
+    await refreshSaved(["apple"]);
+    expect(askedIds).toEqual([undefined]);
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" }, bread: { version: 1, fingerprint: "10:100", svg: "B" } };
+    await Promise.all([refreshSaved(["apple"]), refreshSaved(["bread"])]);
+    await noteRows([row("apple"), row("bread")], io);
+    expect(states("apple", "bread")).toEqual(["in", "in"]);
+    askedIds = [];
+    await refreshSaved(["cake"]);
+    expect(askedIds).toEqual([["cake"]]);
+  });
+  it("a database that stopped answering is asked for everything once it is back", async () => {
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" } };
+    await refreshSaved();
+    answer = 503; await refreshSaved(["bread"]);
+    answer = 200; await refreshSaved(["bread"]);
+    await noteRows([row("apple")], io);
+    expect(states("apple")).toEqual(["in"]);
+  });
+});
 
 describe("what a row says about the database", () => {
   it("in it, not in it, or changed: the same file needs no reading", async () => {

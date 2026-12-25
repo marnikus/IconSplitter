@@ -16,7 +16,8 @@ import { libraryMode, setLibraryMode } from "../src/state/librarymode";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newArtboard } from "../src/lib/svgBuilder/artboards";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
-import { announceLibraryChanged } from "../src/library/approvalsync";
+import { announceLibraryChanged, type LibraryNews } from "../src/library/approvalsync";
+import { announceSvgReviews } from "../src/svg/reviewundo";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { BUILDER_ARTBOARDS_KEY } from "../src/svgBuilder/artboardstore";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
@@ -54,6 +55,7 @@ function helper(): void {
       "/library/icons/list": { ok: true, icons: dbIds.map(rowOf) },
       "/library/icons/indexes": { ok: true, indexes: {} },
       "/library/icons/svg": { ok: true, svgs: Object.fromEntries(((body.ids as string[] | undefined) ?? []).map((id) => [id, SVG])) },
+      "/library/icons/remove": { ok: true, removed: 1 },
       "/library/templates/list": { ok: true, templates: dbTemplates },
       "/library/artboards/list": { ok: true, artboards: [] },
       "/library/templates/put": { ok: true, saved: 1 },
@@ -152,6 +154,62 @@ describe("the SVG builder on Database", () => {
     await click("builder-open-folder");
     await waitUntil(() => libraryMode() === "folder", "the app works from the folder");
     expect(text("library-mode-note")).toMatch(/Folders/);
+  });
+
+  // 2026-12-25, user: "after changing or deleting icons it start rereading reloading icons from the DB again? why"
+  const listed = () => calls.filter((c) => c.path === "/library/icons/list").length;
+  const tell = async (news: LibraryNews) => { await act(async () => { announceLibraryChanged(news); }); await settle(150); };
+  it("while another tab is shown a decision loads nothing; the builder reads the database once when it is come back to", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    await click("tab-generate-svg");
+    const svgsRead = () => calls.filter((c) => c.path === "/library/icons/svg").length, before = svgsRead();
+    expect(listed()).toBe(1);
+    dbIds = [...IDS, "date"];
+    await tell({ saved: ["date"], removed: [] }); await tell({ saved: [], removed: ["egg"] }); await tell({ saved: ["date"], removed: [] });
+    expect(listed()).toBe(1);
+    await click("tab-svg-builder");
+    await waitUntil(() => text("builder-library-count") === "4", "the new icon is there");
+    expect(listed()).toBe(2);
+    await settle(200);
+    expect(calls.filter((c) => c.path === "/library/icons/svg").slice(before).flatMap((c) => c.body.ids as string[]).filter((id) => IDS.includes(id))).toEqual([]); // what it has is not read again
+    await click("tab-generate-svg"); await click("tab-svg-builder"); await settle(150);
+    expect(listed()).toBe(2);
+  });
+
+  it("shown, it follows a saved icon at once; a removed one it no longer lists is no reason to load", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    await tell({ saved: [], removed: ["egg"] });
+    expect(listed()).toBe(1);
+    dbIds = [...IDS, "date"];
+    await tell({ saved: ["date"], removed: [] });
+    await waitUntil(() => text("builder-library-count") === "4", "the new icon is there");
+    expect(listed()).toBe(2);
+  });
+
+  it("an approval is not loaded before it is in the database", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => text("builder-library-count") === "3", "the icons are listed");
+    (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => new FakeDir("my_folder");
+    await click("builder-open-folder"); // for exports only: the icons still come from the database
+    await settle(200);
+    await act(async () => { announceSvgReviews([{ id: "date", review: "approved" }]); });
+    await settle(150);
+    expect(listed()).toBe(1);
+  });
+
+  it("a declined icon leaves the builder, which goes on working from the database", async () => {
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
+    await act(async () => { announceSvgReviews([{ id: "bread", review: "declined" }]); });
+    await waitUntil(() => text("builder-library-count") === "2", "it is gone");
+    await click("builder-template-save");
+    await waitUntil(() => calls.some((c) => c.path === "/library/templates/put"), "a template saved after it still goes to the database", 6000);
   });
 
   // 2026-12-22 (⚙ Databases): what was sent to one database was not sent to the next one

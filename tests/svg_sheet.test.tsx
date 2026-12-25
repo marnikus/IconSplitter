@@ -115,6 +115,25 @@ describe("the popup", () => {
     // a :has() on this page is checked again for every icon coming in (measured: three times slower to fill)
     expect(readFileSync(path.join(process.cwd(), "src/svg/sheet/svgSheet.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(":has(");
   });
+  // 2026-12-25, user: "in preview … it freezing a lot now": 1,500 covered rows were laid out again at every change, 8 times per decline
+  it("takes the covered rows out of the page's layout, which keeps its height; closing shows the row that is active by then", async () => {
+    const css = readFileSync(path.join(process.cwd(), "src/svg/sheet/svgSheet.css"), "utf8");
+    expect(css).toMatch(/\[data-small-preview\] \.svg \.svg-rows > \* \{ display: none; \}/);
+    expect(css).toMatch(/\[data-small-preview\] \.svg \.svg-rows \{[^}]*contain: strict;[^}]*height: var\(--svg-covered-h\)/);
+    Object.defineProperty(q("svg-rows")!, "offsetHeight", { configurable: true, value: 4321 });
+    await openSheet();
+    expect(host.style.getPropertyValue("--svg-covered-h")).toBe("4321px");
+    await act(async () => { cell("elder").dispatchEvent(new MouseEvent("click", { bubbles: true })); });
+    await flush();
+    const row = host.querySelector<HTMLElement>(`[data-testid="svg-row-${id("elder")}"]`)!, shownAt: boolean[] = [];
+    row.scrollIntoView = () => { shownAt.push(host.hasAttribute("data-small-preview")); };
+    await click("svg-sheet-close");
+    expect(shownAt).toEqual([]); // it is in sight: the list does not move
+    await openSheet();
+    row.getBoundingClientRect = () => ({ top: 5000, bottom: 5120 }) as DOMRect;
+    await click("svg-sheet-close");
+    expect(shownAt).toEqual([false]); // once, when the rows are there again
+  });
   it("is switched on and off in the pinned bar, which stays in reach", async () => {
     expect(q("svg-sheet")).toBeNull();
     expect(q("svg-bulkbar-pin")!.contains(q("svg-sheet-toggle"))).toBe(true);

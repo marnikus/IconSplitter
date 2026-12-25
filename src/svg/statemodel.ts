@@ -60,8 +60,10 @@ export interface SvgModel {
   keySet: boolean;
   /** Where the key in hand came from: the device, this session, or nowhere. */
   keySource: KeySource;
-  /** Bumped by every pick and scan so a preview cannot outlive its folder. */
+  /** Bumped by every pick and scan. */
   rootToken: number;
+  /** Bumped by a pick only: a preview cannot outlive its folder, and a scan re-reads only changed files (svgstamps.ts, 2026-12-25). */
+  folderToken: number;
   thumb: number;
   /** false while the provider card is minimized to its header line. */
   providerOpen: boolean;
@@ -145,7 +147,7 @@ function syncConn(m: SvgModel): SvgModel {
 
 /** Table-driven: one handler per action, so no branch chain can grow (RULE 19). */
 const HANDLERS: Record<SvgAction["type"], (m: SvgModel, a: SvgAction) => SvgModel> = {
-  root: (m, a) => ({ ...m, rootName: (a as { name: string }).name, rootToken: m.rootToken + 1 }),
+  root: (m, a) => ({ ...m, rootName: (a as { name: string }).name, rootToken: m.rootToken + 1, folderToken: m.folderToken + 1 }),
   rows: (m, a) => repinned({ ...m, rows: (a as { rows: SvgRow[] }).rows }),
   "rows-fn": (m, a) => ({ ...m, rows: (a as { fn: (r: SvgRow[]) => SvgRow[] }).fn(m.rows) }),
   discovery: (m, a) => ({ ...m, discovery: (a as { discovery: Discovery | null }).discovery }),
@@ -248,7 +250,7 @@ export function initialModel(config: SvgConfig, prompt: string, prefs: ViewPrefs
     rootName: "", rows: [], discovery: null, busy: null, toast: null,
     config: live, connections: stored.list, activeConn: active.id,
     params: { ...DEFAULT_PARAMS }, caps: capsFor(live.model), catalog: null, paramNote: null,
-    prompt, presets: extras.presets ?? [], presetPick: "", keyMask: "not set", keySet: false, keySource: "none", rootToken: 0,
+    prompt, presets: extras.presets ?? [], presetPick: "", keyMask: "not set", keySet: false, keySource: "none", rootToken: 0, folderToken: 0,
     thumb: prefs.thumb, providerOpen: prefs.providerOpen, bg: prefs.bg, stroke: prefs.stroke,
     ...loadSvgListView(), order: [], dialog: null, progress: null, chain: NO_CHAIN, running: false, queue: [], currentId: null, imgRunning: [],
     imgReview: null, imgJournal: journal.entries, imgJournalWarning: journal.warning,

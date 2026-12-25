@@ -71,8 +71,8 @@ export interface SavedIcon { version: number; fingerprint: string; at: string }
 const isSaved = (v: unknown): v is [number, string, string] => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "string" && typeof v[2] === "string";
 
 /** Which icons the database has, briefly (the note on Generate SVG's rows). */
-export async function savedIcons(base?: string): Promise<LibraryAnswer<Map<string, SavedIcon>>> {
-  const got = await ask<{ icons: unknown }>("/library/icons/saved", {}, base);
+export async function savedIcons(ids: readonly string[] | null, base?: string): Promise<LibraryAnswer<Map<string, SavedIcon>>> {
+  const got = await ask<{ icons: unknown }>("/library/icons/saved", ids === null ? {} : { ids }, base);
   if (!got.ok) return got;
   if (!isRecord(got.value.icons)) return { ok: false, reason: OLD };
   return { ok: true, value: new Map(Object.entries(got.value.icons).flatMap(([id, v]) => (isSaved(v) ? [[id, { version: v[0], fingerprint: v[1], at: v[2] }] as const] : []))) };

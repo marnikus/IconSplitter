@@ -66,7 +66,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
     if (styles.length > 0) await loadStyleMetas(root, found, styles);
     const loaded = loadRows(found);
     if (!scanMayCommit(refs, ticket.id)) return; // a newer scan took over
-    setScannedStamps(found.fileIndex); // also when nothing else changed: an SVG edited in another program
+    setScannedStamps(root, found.fileIndex); // also when nothing else changed: an SVG edited in another program
     const key = scanKey(root.name, found, loaded.rows);
     if (key === refs.scanKey.current) return; // same folder, same snapshot: nothing to do
     commit({ refs, setters: s, discovery: found, loaded, key });

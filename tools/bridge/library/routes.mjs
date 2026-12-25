@@ -70,7 +70,7 @@ const POSTS = {
   "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
-  "/library/icons/saved": (lib) => ({ icons: lib.savedIcons() }),
+  "/library/icons/saved": (lib, b) => ({ icons: lib.savedIcons(Array.isArray(b.ids) ? b.ids : null) }),
   "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/indexes": (lib) => ({ indexes: lib.iconIndexes() }),

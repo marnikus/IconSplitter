@@ -1,9 +1,15 @@
 // @vitest-environment happy-dom
 // library_package_notes.test.ts — what the rows know about the finished files in the library database (2026-12-25,
 // src/library/packagenotes.ts). One question when a tab is opened, then only the ids that were just saved.
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { announceLibraryChanged } from "../src/library/approvalsync";
 import { onPackagesArrived, packagesSaved, refreshPackages, resetPackageNotes, savedPackageOf, saveWorkOf, setSaveWork } from "../src/library/packagenotes";
+import { usePackageNotes } from "../src/library/usePackageNotes";
 import { settle, waitUntil } from "./helpers/quiet";
+
+(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 type Brief = Record<string, unknown>;
 const brief = (settings: string, at = "2026-12-25T10:00:00.000Z"): Brief => ({ at, name: "n", eps: true, source: { svgPath: "a.svg", version: 1, fingerprint: "sha256:1" }, settings, metadata: null, sheetState: null });
@@ -33,6 +39,16 @@ describe("what the rows know about the database's packages", () => {
     answer = 404;
     await refreshPackages();
     expect(savedPackageOf("apple")).toBeUndefined();
+  });
+
+  it("an approved or declined icon is no reason to ask; another database, an import or a revert is", async () => {
+    const Tab = () => { usePackageNotes(true); return null; }, ui = createRoot(document.createElement("div"));
+    await act(async () => ui.render(createElement(Tab)));
+    await act(async () => { announceLibraryChanged({ saved: ["apple"], removed: ["bread"] }); });
+    expect(asked).toEqual([null]);
+    await act(async () => { announceLibraryChanged(); });
+    expect(asked).toEqual([null, null]);
+    act(() => ui.unmount());
   });
 
   it("after saves only those ids are asked for, together", async () => {

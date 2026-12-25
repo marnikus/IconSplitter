@@ -2,8 +2,11 @@
    Layer 5: over the rows and their sticky head (2), under the pinned bar and its menus (6) and every dialog (20). */
 .svg-sheet { position: fixed; bottom: 0; z-index: 5; display: flex; flex-direction: column; min-height: 0; overflow: hidden;
   border: 1px solid var(--v2-line-strong); border-radius: 10px; background: #0d1425; box-shadow: 0 24px 80px rgb(0 0 0 / 45%); }
-/* the mark of useSheetPlace.ts: covered rows are not painted; "Back to top" would lie over the icons and push the bar down */
-.app-main[data-small-preview] .svg-rows { visibility: hidden; }
+/* the mark of useSheetPlace.ts: covered rows are neither painted nor laid out — 1,500 of them cost 40–150 ms at every change of
+   the page (2026-12-25) — and leave a box of their height, so the page stays where it is scrolled to */
+.app-main[data-small-preview] .svg .svg-rows { contain: strict; height: var(--svg-covered-h); }
+.app-main[data-small-preview] .svg .svg-rows > * { display: none; }
+/* "Back to top" would lie over the icons and push the bar down */
 .app-main[data-small-preview] ~ [data-testid="scroll-top-btn"] { display: none; }
 .svg-sheet-head, .svg-sheet-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 7px 12px; background: var(--v2-surface); }
 .svg-sheet-head { border-bottom: 1px solid var(--v2-line); }

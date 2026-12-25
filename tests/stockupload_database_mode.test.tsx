@@ -14,6 +14,7 @@ import { idbClear } from "../src/batch/store";
 import { clearKnownRoots } from "../src/lib/knownroots";
 import { newExportRecord, serializeExportRecord, type ExportRecord } from "../src/lib/upload/export";
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
+import { announceLibraryChanged } from "../src/library/approvalsync";
 import { renderPackageJpeg } from "../src/library/packagejpeg";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
@@ -152,6 +153,27 @@ describe("Upload tab — on Database", () => {
     expect(text("stock-count-items")).toContain("2");
     expect(q("stock-import-library")).toBeNull();
     expect(calls.filter((c) => c.path === "/library/packages/put")).toEqual([]); // showing the list writes nothing
+  });
+
+  // 2026-12-25: every approval or decline in Generate SVG listed all packages again — 27 MB, in a tab nobody looked at
+  it("an approved or declined icon lists nothing again; another database or a revert does — in a hidden tab once it is shown", async () => {
+    const listed = () => calls.filter((c) => c.path === "/library/packages/list").length;
+    const show = async (active: boolean) => { await act(async () => { ui.render(<HistoryProvider><StockUploadPanel active={active} /></HistoryProvider>); }); await settle(100); };
+    setLibraryMode("database");
+    await show(true);
+    await waitUntil(() => q("stock-database-row") !== null, "the database is listed");
+    expect(listed()).toBe(1);
+    await act(async () => { announceLibraryChanged({ saved: ["item-0"], removed: ["item-1"] }); });
+    await settle(100);
+    expect(listed()).toBe(1);
+    await act(async () => { announceLibraryChanged(); });
+    await waitUntil(() => listed() === 2, "a revert is listed at once in the shown tab");
+    await show(false);
+    await act(async () => { announceLibraryChanged(); announceLibraryChanged(); });
+    await settle(100);
+    expect(listed()).toBe(2);
+    await show(true);
+    await waitUntil(() => listed() === 3, "listed once when it is looked at");
   });
 
   it("says why when the database does not answer", async () => {

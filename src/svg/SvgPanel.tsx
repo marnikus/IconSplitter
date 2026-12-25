@@ -72,7 +72,7 @@ export default function SvgPanel({ active = true }: { active?: boolean }) {
       <PanelDialogs g={g} rootRef={rootRef} />
       {g.imgReview && <SvgImgReview review={g.imgReview} onApply={g.applyImageReview} onDiscard={g.discardImageReview} />}
       <Overlay g={g} />
-      <SvgEditModal rows={g.visible} rootRef={rootRef} rootToken={g.rootToken} />
+      <SvgEditModal rows={g.visible} rootRef={rootRef} rootToken={g.folderToken} />
     </div>
   );
 }
