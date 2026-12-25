@@ -192,12 +192,20 @@ function ConfirmPlanBody({ plan }: { plan: StockUploadPlan }) {
         </p>
       )}
       {plan.combineTitleDescription && <p className="svg-warning">Title + description will be combined in upload copies only. Stock sites may limit title length; originals remain unchanged.</p>}
+      <DrawnJpgNote plan={plan} />
       <SkippedIncompleteNotes plan={plan} />
       <SkippedNoMetadataNote plan={plan} />
       <SkippedNotRenamedNote plan={plan} />
       {plan.warnings.map((w) => <p key={w} className="svg-warning">⚠ {w}</p>)}
     </div>
   );
+}
+
+/** JPGs the folder does not have (2026-12-25, transferpayload.ts): made for this upload only. */
+function DrawnJpgNote({ plan }: { plan: StockUploadPlan }) {
+  const count = new Set(plan.tasks.filter((t) => t.drawnFrom !== undefined).map((t) => t.itemId)).size;
+  if (count === 0) return null;
+  return <p className="svg-persist" data-testid="stock-upload-drawn-jpg">{count} JPG {count === 1 ? "is" : "are"} made from the SVG for this upload, with the metadata in, and not kept.</p>;
 }
 
 /** The checked rows left out because a file the stock wants is missing (2026-12-25, filegate.ts), per stock. */

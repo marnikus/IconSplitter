@@ -32,6 +32,14 @@ export const EPS_ONLY = { ...DEFAULT_STOCK_STATE, formats: { raster: false, svg:
 export const packages = (name: string, n: number, over: ItemOver = {}): ExportedItem[] =>
   Array.from({ length: n }, (_none, k) => packageOf(`${name}-${k}`, over));
 
+/** The same packages with an SVG in the folder, as an artboard's export writes it: no JPG, so its record gives none a size. */
+export const withSvg = (items: readonly ExportedItem[]): ExportedItem[] => items.map((i) => ({
+  ...i, files: { ...i.files, svg: { relPath: `${i.exportDir}/${i.stem}.svg`, fileName: `${i.stem}.svg`, bytes: 100, mtime: 1, ext: "svg" as const } },
+  record: { ...i.record, jpeg: { width: 0, height: 0, megapixels: 0, quality: 1, profile: "baseline" }, outputs: { svg: null, jpg: null, eps: null },
+    settings: { effective: { background: "#ffffff", jpegMatchArtboard: true, jpegMegapixels: 15.1, jpegQuality: 1 } } } as unknown as ExportedItem["record"],
+}));
+const SHEET_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5811.9 2753" width="5811" height="2752"><path d="M0 0h9v9z"/></svg>';
+
 /** The stock badges, on the given items. */
 export const badgesOn = (assigned: Record<string, string[]>): RowBadgeState => ({ ...ensureHardcodedBadges(EMPTY_ROW_BADGES), assigned });
 
@@ -46,7 +54,7 @@ export function folderOf(items: readonly ExportedItem[]): FakeDir {
       dir.children.set(name, next);
       dir = next;
     }
-    dir.children.set(file.fileName, new FakeFile(file.fileName, 100, 1, `bytes of ${file.fileName}`));
+    dir.children.set(file.fileName, new FakeFile(file.fileName, 100, 1, file.ext === "svg" ? SHEET_SVG : `bytes of ${file.fileName}`));
   }
   return root;
 }

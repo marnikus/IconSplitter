@@ -3,7 +3,6 @@
 // app sends to: the ticked ones and the ones with an upload factory. A stock the row is on already says nothing.
 import { useMemo, useSyncExternalStore } from "react";
 import { fileNames, formatsOf, missingFormats } from "../lib/stockupload/filegate";
-import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "../lib/stockupload/types";
 import { badgesOf, type RowBadgeState } from "../lib/upload/rowbadge";
 import { ownBadgeIds } from "./factorydraw";
@@ -36,17 +35,15 @@ function lacksOf(item: ExportedItem, wanted: readonly WantedFiles[], badges: Row
   return [...out.values()];
 }
 
-/** Where the missing file comes from. */
-function howTo(item: ExportedItem, lacks: readonly UploadFormatKey[]): string {
-  if (isSheetItem(item) && lacks.includes("raster")) {
-    return "An artboard's export folder has a PNG at most. Press 🗄 Save to DB in SVG builder and switch this tab to 🗄 Database: there the JPG is drawn from the SVG";
-  }
-  return `Export it again with ${lacks.map((f) => (f === "raster" ? "Export JPEG" : `Export ${fileNames([f])}`)).join(" and ")} switched on`;
+/** Where the missing file comes from. A JPG is made from the SVG, so one is only missing when that is not there either. */
+function howTo(lacks: readonly UploadFormatKey[]): string {
+  const files = [...new Set(lacks.map((f) => (f === "raster" ? "svg" : f)))];
+  return `Export it again with ${files.map((f) => `Export ${fileNames([f])}`).join(" and ")} switched on${lacks.includes("raster") ? " — the JPG is made from the SVG" : ""}`;
 }
 
 export default function MissingFilesNote({ item, wanted, rowBadges }: { item: ExportedItem; wanted: readonly WantedFiles[]; rowBadges: RowBadgeState }) {
   return lacksOf(item, wanted, rowBadges).map(({ lacks, stocks }) => (
-    <div key={lacks.join()} className="svg-error stock-incomplete" data-testid={`stock-incomplete-${item.id}`} title={howTo(item, lacks)}>
+    <div key={lacks.join()} className="svg-error stock-incomplete" data-testid={`stock-incomplete-${item.id}`} title={howTo(lacks)}>
       ✗ No {fileNames(lacks)} — it will not be uploaded to {stocks.join(", ")}
     </div>
   ));

@@ -1,10 +1,11 @@
 // ESP illustrations must be sent as one contribution, not separate FTP files.
-import { readBytesAt, type DirHandleLike } from "../lib/fs";
+import type { DirHandleLike } from "../lib/fs";
 import { uploadBridgeFtps, type BridgeUploadInput, type BridgeUploadResult } from "../lib/stockupload/bridgeclient";
 import type { FtpCredentials } from "../lib/stockupload/credvault";
 import type { PlannedTransfer, SkippedFormat } from "../lib/stockupload/plan";
 import { prepareMetadataCopy } from "../lib/stockupload/sendmeta";
 import type { ExportedItem, StockFtpPreset } from "../lib/stockupload/types";
+import { readTask } from "./transferpayload";
 
 interface EspGroupInput {
   tasks: PlannedTransfer[]; missing: readonly SkippedFormat[]; root: DirHandleLike;
@@ -37,8 +38,8 @@ function validateEspFiles(input: EspGroupInput): string | null {
 async function readEspFiles(input: EspGroupInput): Promise<BridgeUploadInput | null> {
   const raster = input.tasks.find((t) => t.format === "raster")!;
   const vector = input.tasks.find((t) => t.format === "eps");
-  const jpeg = raster.relPath ? await readBytesAt(input.root, raster.relPath) : null;
-  const eps = vector?.relPath ? await readBytesAt(input.root, vector.relPath) : null;
+  const jpeg = await readTask(input.root, input.item, raster);
+  const eps = vector ? await readTask(input.root, input.item, vector) : null;
   if (!jpeg?.byteLength || (vector && !eps?.byteLength)) return null;
   return {
     bridgeUrl: input.bridgeUrl, preset: input.target, creds: input.creds, fileName: raster.fileName, bytes: jpeg,

@@ -11,9 +11,14 @@ full only", with 123RF's page refusing ten artboards that had arrived as an EPS 
   stocks. A package that lacks one of them is not sent to that stock, not even in part. Other stocks are not affected.
 - **One rule for ⇪ Upload, the factory and Auto upload**: they share `buildStockUploadPlan`, which asks `missingFormats`
   (`src/lib/stockupload/filegate.ts`). A ZIP is packed on the way, so it is missing only when there is nothing to pack.
-- **A PNG is no JPG** for 123RF and Getty Images; the other stocks take it as before.
+- **A missing JPG is made for the upload** (2026-12-25, user: "if EPS exists or SVG … you are able to create this JPG … with
+  metadata in, than upload it, than delete it"). Every package with an SVG has one: `fileFor` answers with `drawnFrom`, and
+  `readTask` (`src/stockupload/transferpayload.ts`) draws it when its icon's turn comes, for FTP, SFTP and both Getty ways. Size,
+  quality, background and metadata are those of an export (`library/packagejpeg.ts`; the size is the SVG's, `sheetpicture.ts`). It
+  stays in memory and is never written, so nothing has to be deleted. The confirmation says how many; Upload history shows the SVG.
+- **A PNG is no JPG** for 123RF and Getty Images: there the JPG is drawn too. The other stocks take the PNG as before.
 - **The row says it** (`MissingFilesNote.tsx`): "✗ No JPG — it will not be uploaded to 123RF", for every stock that is ticked or has an
-  upload factory, unless the row already has that stock's badge. Its tooltip says where the file comes from.
+  upload factory, unless the row already has that stock's badge. For a JPG this means: no SVG either. Its tooltip says what to export.
 - **The confirmation names them** per stock; when nothing complete is left it does not open and the reason is shown. A
   factory line counts them ("2 without JPG") and draws others.
 - **While sending** (`icontransfer.ts`): all files of an icon are read before its first one goes. A file that is gone by
@@ -24,14 +29,17 @@ full only", with 123RF's page refusing ten artboards that had arrived as an EPS 
 
 ## Artboards
 
-An artboard's export folder has an SVG and an EPS, a PNG at most, never a JPG. From a folder it therefore cannot go to a stock
-that needs JPG + EPS. 🗄 Save to DB in SVG builder and 🗄 Database in this tab: there the JPG is drawn from the SVG.
+An artboard's export folder has an SVG, an EPS and a PNG, never a JPG: its JPG is always drawn, at the artboard's own size.
 
-## Known limit
+## Known limits
 
-If the second file of an icon breaks on the way (also after its one retry), the first is already at the stock. The row then has no
-badge, and the next upload replaces it under the same name.
+- A JPG is drawn from an SVG only, not from an EPS; a missing EPS is not made. Of 3,416 packages on the user's disk
+  (2026-12-25) all had an SVG and 11 had no EPS.
+- The confirmation counts a drawn JPG as 2 MB (three real ones had 1.5–1.9 MB); its real size is known only when it is drawn.
+
+- If the second file of an icon breaks on the way (also after its one retry), the first is already at the stock. The row then has
+  no badge, and the next upload replaces it under the same name.
 
 ## Tests
 
-`stockupload_file_gate` (plan, factory, sending), `stockupload_file_gate_ui` (row, confirmation, factory in the real tab).
+`stockupload_file_gate` (plan, factory, sending), `stockupload_drawn_jpg` (the made JPG on every way), `stockupload_file_gate_ui` (the real tab).

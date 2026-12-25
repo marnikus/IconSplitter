@@ -11,10 +11,12 @@ import { clearKnownRoots } from "../src/lib/knownroots";
 import { DEFAULT_STOCK_STATE } from "../src/lib/stockupload/presets";
 import { metadataBlock, newExportRecord, serializeExportRecord } from "../src/lib/upload/export";
 import { metadataFingerprint } from "../src/lib/upload/meta";
+import type { RasterTarget } from "../src/lib/upload/raster";
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
 import { putStockFactory, resetStockFactories } from "../src/stockupload/factorystore";
+import { batchesForStock, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { resetStockHistory } from "../src/stockupload/historystore";
 import { resetFtpCredentialsForTests, saveFtpCredentials } from "../src/stockupload/keystore";
 import { resetStockPresets, saveStockPresetState } from "../src/stockupload/presetstore";
@@ -23,9 +25,16 @@ import StockUploadPanel from "../src/stockupload/StockUploadPanel";
 import { getRowBadgeState, resetRowBadges, setRowBadgeState } from "../src/upload/rowbadgestore";
 import { badgesOn, EPS_ONLY } from "./helpers/factoryitems";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
+import { minimalJpeg } from "./helpers/minijpeg";
 import { settle, waitUntil } from "./helpers/quiet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+
+// the canvas is the one thing this page has not: a JPG of the asked size stands in for the drawn one
+vi.mock("../src/lib/upload/raster", async (importOriginal) => {
+  const real = await importOriginal<typeof import("../src/lib/upload/raster")>();
+  return { ...real, rasterizeJpeg: (svg: string, target: RasterTarget) => real.rasterizeJpeg(svg, target, { render: async () => ({}) as HTMLCanvasElement, encode: async () => minimalJpeg(target.width, target.height) }) };
+});
 
 const stored = new Map<string, unknown>();
 vi.mock("../src/batch/store", async (importOriginal) => {
@@ -36,7 +45,7 @@ vi.mock("../src/batch/store", async (importOriginal) => {
 const META = { title: "Star icon", description: "A five-point star outline.", tags: ["star", "shape", "outline", "icon", "vector"] };
 
 /** `dir/id/export/id.*`, renamed for upload and with accepted metadata. */
-function addPackage(root: FakeDir, id: string, { jpg, sheet = false }: { jpg: boolean; sheet?: boolean }): void {
+function addPackage(root: FakeDir, id: string, { jpg, sheet = false, svg = false }: { jpg: boolean; sheet?: boolean; svg?: boolean }): void {
   const under = sheet ? ((root.children.get("_artboard_sheets") as FakeDir | undefined) ?? new FakeDir("_artboard_sheets")) : root;
   if (sheet) root.children.set("_artboard_sheets", under);
   const dir = sheet ? `_artboard_sheets/${id}` : id, pack = new FakeDir(id), exp = new FakeDir("export");
@@ -53,9 +62,10 @@ function addPackage(root: FakeDir, id: string, { jpg, sheet = false }: { jpg: bo
     fingerprint: metadataFingerprint(META), validation: { ok: true, errors: [], warnings: [] } });
   rec.timestamps.committedAt = "2026-10-27T10:01:00.000Z";
   const out = (ext: string) => ({ path: `${dir}/export/${id}.${ext}`, bytes: 16, hash: `sha256:${ext}` });
-  rec.outputs = { svg: null, jpg: jpg ? out("jpg") : null, eps: out("eps") };
+  rec.outputs = { svg: svg ? out("svg") : null, jpg: jpg ? out("jpg") : null, eps: out("eps") };
   const json = serializeExportRecord(rec);
   exp.children.set("export.json", new FakeFile("export.json", json.length, 1000, json));
+  if (svg) exp.children.set(`${id}.svg`, new FakeFile(`${id}.svg`, 16, 1000, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2000 1000"/>'));
   for (const ext of jpg ? ["jpg", "eps"] : ["eps"]) exp.children.set(`${id}.${ext}`, new FakeFile(`${id}.${ext}`, 16, 1000, "%!PS-Adobe-3.0\n "));
 }
 
@@ -67,7 +77,7 @@ const click = async (id: string) => { await waitUntil(() => q(id) !== null, id);
 
 beforeEach(async () => {
   stored.clear(); localStorage.clear(); clearKnownRoots(); resetAppStore();
-  resetStockPresets(); resetStockFactories(); resetStockHistory(); resetRowBadges();
+  resetStockPresets(); resetStockFactories(); resetStockHistory(); resetStockUploadBatches(); resetRowBadges();
   await idbClear("scanSnapshots");
   await resetFtpCredentialsForTests();
   await saveFtpCredentials("123rf", { username: "u", password: "test-only" });
@@ -99,8 +109,7 @@ it("says on the row which file is missing for which stock, and where it comes fr
   await open();
   expect(q("stock-incomplete-star")).toBeNull();
   expect(q("stock-incomplete-moon")?.textContent).toBe("✗ No JPG — it will not be uploaded to 123RF");
-  expect(q("stock-incomplete-moon")?.title).toMatch(/Export JPEG switched on/);
-  expect(q("stock-incomplete-board")?.title).toMatch(/Save to DB/);
+  expect(q("stock-incomplete-moon")?.title).toMatch(/Export SVG switched on — the JPG is made from the SVG/);
 
   // a stock with an upload factory counts as well, ticked or not; one that wants the EPS alone has nothing to say
   await act(async () => {
@@ -139,4 +148,25 @@ it("the factory counts them as not ready and names the file", async () => {
   await click("stock-factory-run-f");
   await waitUntil(() => q("stock-upload-progress-dismiss") !== null, "the end of the run");
   expect(sent).toEqual(["star.jpg", "star.eps"]);
+});
+
+it("an artboard with an SVG and no JPG has no error: the JPG is made for the upload, said before it starts, and not kept", async () => {
+  const root = (stored.get("__stock_upload__") as { source: FakeDir }).source;
+  addPackage(root, "garden", { jpg: false, sheet: true, svg: true });
+  await open();
+  await waitUntil(() => q("stock-row-garden") !== null, "the artboard");
+  expect(q("stock-incomplete-garden")).toBeNull();
+  await click("stock-check-garden");
+  await click("stock-upload-start");
+  await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "the confirmation");
+  expect(q("stock-upload-drawn-jpg")?.textContent).toBe("1 JPG is made from the SVG for this upload, with the metadata in, and not kept.");
+  expect(q("stock-upload-skipped-incomplete")).toBeNull();
+  await click("stock-upload-confirm-go");
+  await waitUntil(() => q("stock-upload-progress-dismiss") !== null, "the end of the run");
+  expect(sent).toEqual(["garden.jpg", "garden.eps"]);
+  expect(getRowBadgeState().assigned).toEqual({ garden: ["123rf"] });
+  // Upload history shows its picture from the SVG it was made from
+  expect(batchesForStock("123rf")[0].files[0]).toMatchObject({ fileName: "garden.jpg", relPath: "_artboard_sheets/garden/export/garden.svg" });
+  const pack = (root.children.get("_artboard_sheets") as FakeDir).children.get("garden") as FakeDir;
+  expect([...(pack.children.get("export") as FakeDir).children.keys()].sort()).toEqual(["export.json", "garden.eps", "garden.svg"]);
 });

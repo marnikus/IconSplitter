@@ -2,7 +2,6 @@
 // read its JPEG (and matching EPS) from `export/`, refuse what Getty cannot take,
 // and apply the upload-only title+description copy when the user asked for it.
 
-import { readBytesAt, type DirHandleLike } from "../fs";
 import { gettyWebFileOrder, gettyWebMetadataOf, validateGettyWebTasks } from "./gettyweb";
 import type { GettyWebFile, GettyWebIcon } from "./gettywebclient";
 import type { PlannedTransfer, SkippedFormat } from "./plan";
@@ -16,11 +15,14 @@ export interface GettyWebIconInput {
   item?: ExportedItem;
 }
 
-/** Reads one icon's pair from disk; null when a file vanished since the plan. */
-async function readIcon(root: DirHandleLike, icon: GettyWebIconInput): Promise<GettyWebFile[] | null> {
+/** One task's file, read or drawn (stockupload/transferpayload.ts); null when it is gone since the plan. */
+export type ReadTask = (task: PlannedTransfer) => Promise<Uint8Array | null>;
+
+/** One icon's pair; null when a file vanished since the plan. */
+async function readIcon(read: ReadTask, icon: GettyWebIconInput): Promise<GettyWebFile[] | null> {
   const files: GettyWebFile[] = [];
   for (const task of gettyWebFileOrder(icon.tasks)) {
-    const bytes = task.relPath ? await readBytesAt(root, task.relPath) : null;
+    const bytes = await read(task);
     if (!bytes?.byteLength) return null;
     files.push({ name: task.fileName, bytes });
   }
@@ -44,13 +46,13 @@ async function combined(files: GettyWebFile[], item: ExportedItem | undefined): 
  * sent for a refused icon, so a half pair or a PNG never reaches the page.
  */
 export async function prepareGettyWebIcon(
-  root: DirHandleLike,
+  readTask: ReadTask,
   icon: GettyWebIconInput,
   combine: boolean,
 ): Promise<GettyWebIcon | string> {
   const invalid = validateGettyWebTasks(icon.tasks, icon.missing);
   if (invalid !== null) return invalid;
-  const read = await readIcon(root, icon);
+  const read = await readIcon(readTask, icon);
   if (!read) return "Getty illustration file could not be read.";
   if (!combine) return { files: read, metadata: icon.item ? gettyWebMetadataOf(icon.item) : null };
   const files = await combined(read, icon.item);

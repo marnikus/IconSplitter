@@ -23,6 +23,7 @@ import {
   createState, failIcon, finalOutcome, settleBatch, type PreparedIcon, type RunState,
 } from "./gettywebstate";
 
+import { readTask } from "./transferpayload";
 export type { GettyWebIconInput } from "../lib/stockupload/gettywebprep";
 
 export interface GettyWebRunInput {
@@ -86,7 +87,8 @@ export interface GettyWebRunOutcome {
 async function prepareMembers(state: RunState, members: readonly number[]): Promise<PreparedIcon[]> {
   const prepared: PreparedIcon[] = [];
   for (const index of members) {
-    const icon = await prepareGettyWebIcon(state.input.root, state.input.icons[index], state.input.combine);
+    const input = state.input.icons[index];
+    const icon = await prepareGettyWebIcon((task) => readTask(state.input.root, input.item, task), input, state.input.combine);
     if (typeof icon === "string") { failIcon(state, index, icon); continue; }
     prepared.push({ index, icon });
   }

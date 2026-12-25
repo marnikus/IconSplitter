@@ -15,8 +15,8 @@ export function recordUploadTaskResult(
   history: UploadRunHistoryDrafts, task: PlannedTransfer, result: { ok: true } | { ok: false; reason: string },
 ): void {
   const draft = history.byTarget.get(task.targetId) ?? { files: [], failedCount: 0 };
-  if (result.ok) draft.files.push({ itemId: task.itemId, fileName: task.fileName, format: task.format,
-    relPath: task.relPath, fullPath: fullStockFilePath(history.rootPath, task.relPath) });
+  const relPath = task.relPath ?? task.drawnFrom ?? null; // a drawn JPG is kept nowhere: the SVG it came from is its picture
+  if (result.ok) draft.files.push({ itemId: task.itemId, fileName: task.fileName, format: task.format, relPath, fullPath: fullStockFilePath(history.rootPath, relPath) });
   else draft.failedCount += 1;
   history.byTarget.set(task.targetId, draft);
 }

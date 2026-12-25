@@ -7,8 +7,16 @@ import type { ExportRecord } from "../lib/upload/export";
 
 const sideOf = (svg: string, name: "width" | "height"): number => Number(new RegExp(`<svg\\b[^>]*?\\s${name}=["'](\\d+(?:\\.\\d+)?)`).exec(svg)?.[1] ?? 0);
 
+/** Its own size, else its viewBox: an exported icon carries no size (stock review, 2026-10-08). */
+function sizeOf(svg: string): { w: number; h: number } {
+  const own = { w: sideOf(svg, "width"), h: sideOf(svg, "height") };
+  if (own.w > 0 && own.h > 0) return own;
+  const box = /<svg\b[^>]*?\sviewBox=["']\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(svg);
+  return { w: Math.floor(Number(box?.[1] ?? 0)), h: Math.floor(Number(box?.[2] ?? 0)) };
+}
+
 export function withDrawnPicture(record: ExportRecord, svg: string, stem: string): ExportRecord {
-  const w = sideOf(svg, "width"), h = sideOf(svg, "height");
+  const { w, h } = sizeOf(svg);
   if (record.outputs.jpg !== null || w <= 0 || h <= 0) return record;
   const { width, height } = jpegTargetSize(w, h, record.settings.effective);
   return { ...record, jpeg: { ...record.jpeg, width, height, megapixels: Number((width * height / 1_000_000).toFixed(2)) }, outputs: { ...record.outputs, jpg: { path: `${stem}.jpg`, bytes: 0, hash: "" } } };

@@ -3,16 +3,21 @@
 // 123RF had got ten artboards as an EPS alone and refused each. Like a row without metadata (metadatagate.ts) such a
 // row is left out for that stock — by ⇪ Upload, the factory and Auto upload alike, they share one plan — and named in
 // the confirmation; its row in the list says what is missing (stockupload/MissingFilesNote.tsx). Pure.
+// A JPG counts as there when the package has an SVG: it is drawn from it for the upload, with the metadata, and kept
+// nowhere (2026-12-25, user: "if EPS exists or SVG, you are able to create this JPG …, upload it, than delete it").
 
 import type { SkippedFormat } from "./plan";
-import type { ExportedFileRef, ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "./types";
+import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "./types";
 
 export const FORMAT_ORDER: readonly UploadFormatKey[] = ["raster", "svg", "eps", "zip"];
 const FILE_NAMES: Record<UploadFormatKey, string> = { raster: "JPG", svg: "SVG", eps: "EPS", zip: "ZIP" };
 /** Stocks that take no PNG: one in the JPG's place is as good as none. */
 const JPG_ONLY: ReadonlySet<string> = new Set(["123rf", "getty-images", "getty-web"]);
 
-export interface FormatFile { fileName: string; relPath: string | null; bytes: number }
+/** `drawnFrom`: the SVG a JPG is drawn from (stockupload/transferpayload.ts). */
+export interface FormatFile { fileName: string; relPath: string | null; bytes: number; drawnFrom?: string }
+/** What a drawn JPG is counted as before it exists: an artboard of 16 MP. */
+const DRAWN_BYTES = 2_000_000;
 
 function zipOf(item: ExportedItem): FormatFile | null {
   const { zip, raster, svg, eps } = item.files;
@@ -21,11 +26,15 @@ function zipOf(item: ExportedItem): FormatFile | null {
   return packed.length === 0 ? null : { fileName: `${item.stem}.zip`, relPath: null, bytes: packed.reduce((sum, f) => sum + f.bytes, 0) };
 }
 
+function jpgOf({ files: { raster, svg }, stem }: ExportedItem, stock: Pick<StockFtpPreset, "template">): FormatFile | null {
+  if (raster !== null && !(raster.ext === "png" && JPG_ONLY.has(stock.template))) return raster;
+  return svg === null ? null : { fileName: `${stem}.jpg`, relPath: null, bytes: DRAWN_BYTES, drawnFrom: svg.relPath };
+}
+
 /** The file this stock would get in this format; null = the item has none. A ZIP is packed from whatever there is. */
 export function fileFor(item: ExportedItem, format: UploadFormatKey, stock: Pick<StockFtpPreset, "template">): FormatFile | null {
   if (format === "zip") return zipOf(item);
-  const file: ExportedFileRef | null = item.files[format];
-  return format === "raster" && file?.ext === "png" && JPG_ONLY.has(stock.template) ? null : file;
+  return format === "raster" ? jpgOf(item, stock) : item.files[format];
 }
 
 /** What the stock would miss of this item: [] = everything chosen for it is there. */

@@ -15,6 +15,8 @@ export interface PlannedTransfer {
   format: UploadFormatKey;
   fileName: string;
   relPath: string | null;
+  /** The folder has no JPG: it is drawn from this SVG for the upload, and kept nowhere (filegate.ts). */
+  drawnFrom?: string;
   estimatedBytes: number;
 }
 
@@ -145,7 +147,7 @@ function planTarget(target: StockFtpPreset, rows: readonly ExportedItem[], forma
     out.skipped.push(...lacks.map(({ format }) => ({ ...row, format })));
     if (lacks.length > 0) continue;
     for (const { format, file } of files) {
-      if (file !== null) out.tasks.push({ ...row, format, fileName: file.fileName, relPath: file.relPath, estimatedBytes: file.bytes });
+      if (file !== null) out.tasks.push({ ...row, format, fileName: file.fileName, relPath: file.relPath, estimatedBytes: file.bytes, ...(file.drawnFrom === undefined ? {} : { drawnFrom: file.drawnFrom }) });
     }
   }
   return out;
