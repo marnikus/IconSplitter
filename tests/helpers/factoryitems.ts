@@ -1,5 +1,6 @@
 // factoryitems.ts — exported packages as the Upload tab's scan lists them, for the upload-factory tests:
 // single icons and sheets of a style, renamed for upload and with accepted metadata unless a test says otherwise.
+import { DEFAULT_STOCK_STATE } from "../../src/lib/stockupload/presets";
 import type { ExportedItem } from "../../src/lib/stockupload/types";
 import { FakeDir, FakeFile } from "./fakefs";
 import { ensureHardcodedBadges, EMPTY_ROW_BADGES, type RowBadgeState } from "../../src/lib/upload/rowbadge";
@@ -23,6 +24,9 @@ export function packageOf(id: string, over: ItemOver = {}): ExportedItem {
     ...(sheet ? { sheetStyles: [style] } : {}),
   } as unknown as ExportedItem;
 }
+
+/** Stocks that want the EPS alone, for packages without a JPG (a stock gets all its files or nothing, filegate.ts). */
+export const EPS_ONLY = { ...DEFAULT_STOCK_STATE, formats: { raster: false, svg: false, eps: true, zip: false } };
 
 /** `n` packages named `<name>-0`, `<name>-1`, … */
 export const packages = (name: string, n: number, over: ItemOver = {}): ExportedItem[] =>

@@ -17,9 +17,10 @@ import { resetStockFactories } from "../src/stockupload/factorystore";
 import { resetStockHistory } from "../src/stockupload/historystore";
 import { resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { resetFtpCredentialsForTests, saveFtpCredentials } from "../src/stockupload/keystore";
-import { resetStockPresets } from "../src/stockupload/presetstore";
+import { resetStockPresets, saveStockPresetState } from "../src/stockupload/presetstore";
 import StockUploadPanel from "../src/stockupload/StockUploadPanel";
 import { getRowBadgeState, resetRowBadges } from "../src/upload/rowbadgestore";
+import { EPS_ONLY } from "./helpers/factoryitems";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { pickOnly } from "./helpers/multiselect";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -75,6 +76,7 @@ async function type(id: string, value: string): Promise<void> {
 beforeEach(async () => {
   stored.clear(); localStorage.clear(); clearKnownRoots(); resetAppStore();
   resetStockPresets(); resetStockFactories(); resetStockHistory(); resetStockUploadBatches(); resetRowBadges();
+  saveStockPresetState(EPS_ONLY); // the packages below have no JPG
   await idbClear("scanSnapshots");
   await resetFtpCredentialsForTests();
   await saveFtpCredentials("shutterstock", { username: "u", password: "test-only" });

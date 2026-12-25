@@ -1,12 +1,10 @@
 // plan.ts — pure upload planner across (checkedTargets × checkedRows × checkedFormats).
 
+import { fileFor, FORMAT_ORDER, formatsOf, nothingComplete } from "./filegate";
 import { collectGettyWarnings } from "./gettycsv";
 import { collectRf123Warnings } from "./rf123";
-import type {
-  ExportedFileRef, ExportedItem, StockFormatFlags, StockFtpPreset, UploadFormatKey,
-} from "./types";
+import type { ExportedItem, StockFormatFlags, StockFtpPreset, UploadFormatKey } from "./types";
 
-export const FORMAT_ORDER: readonly UploadFormatKey[] = ["raster", "svg", "eps", "zip"];
 const EMPTY_FORMATS: StockFormatFlags = { raster: false, svg: false, eps: false, zip: false };
 
 export interface PlannedTransfer {
@@ -20,11 +18,13 @@ export interface PlannedTransfer {
   estimatedBytes: number;
 }
 
+/** A file a stock should get and the row does not have: nothing of the row goes to that stock (filegate.ts). */
 export interface SkippedFormat {
   itemId: string;
   stem: string;
   format: UploadFormatKey;
-  targetId?: string;
+  targetId: string;
+  targetName: string;
 }
 
 export interface StockUploadPlanInput {
@@ -63,33 +63,6 @@ export interface StockUploadPlan {
 
 function selectedFormatsOf(flags: StockFormatFlags): UploadFormatKey[] {
   return FORMAT_ORDER.filter((k) => flags[k]);
-}
-
-function zipEstimatedBytes(item: ExportedItem): number {
-  if (item.files.zip !== null) return item.files.zip.bytes;
-  return (item.files.raster?.bytes ?? 0) + (item.files.svg?.bytes ?? 0) + (item.files.eps?.bytes ?? 0);
-}
-
-function canBuildZip(item: ExportedItem): boolean {
-  return item.files.zip !== null || item.files.raster !== null || item.files.svg !== null || item.files.eps !== null;
-}
-
-function directFileOf(item: ExportedItem, fmt: Exclude<UploadFormatKey, "zip">): ExportedFileRef | null {
-  if (fmt === "raster") return item.files.raster;
-  return fmt === "svg" ? item.files.svg : item.files.eps;
-}
-
-function resolveItemFormat(
-  item: ExportedItem,
-  fmt: UploadFormatKey,
-): { fileName: string; relPath: string | null; bytes: number } | null {
-  if (fmt === "zip") {
-    if (!canBuildZip(item)) return null;
-    const z = item.files.zip;
-    return { fileName: z ? z.fileName : `${item.stem}.zip`, relPath: z ? z.relPath : null, bytes: zipEstimatedBytes(item) };
-  }
-  const ref = directFileOf(item, fmt);
-  return ref === null ? null : { fileName: ref.fileName, relPath: ref.relPath, bytes: ref.bytes };
 }
 
 function collectPreflightErrors(
@@ -160,55 +133,41 @@ function collectShutterstockWarnings(targets: readonly StockFtpPreset[], tasks: 
   return warns;
 }
 
-function collectSkippedFormats(
-  rows: readonly ExportedItem[],
-  formats: readonly UploadFormatKey[],
-): SkippedFormat[] {
-  const skipped: SkippedFormat[] = [];
-  for (const item of rows) {
-    for (const fmt of formats) {
-      if (resolveItemFormat(item, fmt) === null) skipped.push({ itemId: item.id, stem: item.stem, format: fmt });
-    }
-  }
-  return skipped;
-}
+interface TargetFiles { tasks: PlannedTransfer[]; skipped: SkippedFormat[] }
 
-function expandPlannedTransfers(
-  targets: readonly StockFtpPreset[],
-  rows: readonly ExportedItem[],
-  formats: readonly UploadFormatKey[],
-): PlannedTransfer[] {
-  const tasks: PlannedTransfer[] = [];
-  for (const target of targets) {
-    for (const item of rows) {
-      for (const fmt of formats) {
-        const res = resolveItemFormat(item, fmt);
-        if (res === null) continue;
-        tasks.push({
-          itemId: item.id, stem: item.stem, targetId: target.id, targetName: target.name,
-          format: fmt, fileName: res.fileName, relPath: res.relPath, estimatedBytes: res.bytes,
-        });
-      }
+/** What one stock gets: all files of every complete row. A row that misses one of them is left out, and named. */
+function planTarget(target: StockFtpPreset, rows: readonly ExportedItem[], formats: readonly UploadFormatKey[]): TargetFiles {
+  const out: TargetFiles = { tasks: [], skipped: [] };
+  for (const item of rows) {
+    const row = { itemId: item.id, stem: item.stem, targetId: target.id, targetName: target.name };
+    const files = formats.map((format) => ({ format, file: fileFor(item, format, target) }));
+    const lacks = files.filter(({ file }) => file === null);
+    out.skipped.push(...lacks.map(({ format }) => ({ ...row, format })));
+    if (lacks.length > 0) continue;
+    for (const { format, file } of files) {
+      if (file !== null) out.tasks.push({ ...row, format, fileName: file.fileName, relPath: file.relPath, estimatedBytes: file.bytes });
     }
   }
-  return tasks;
+  return out;
 }
 
 function submittedIdsByTarget(
-  targets: readonly StockFtpPreset[], tasks: readonly PlannedTransfer[], badgeIds: StockUploadPlanInput["submittedBadgeIdsByItem"],
+  targets: readonly StockFtpPreset[], files: readonly (PlannedTransfer | SkippedFormat)[], badgeIds: StockUploadPlanInput["submittedBadgeIdsByItem"],
 ): Record<string, string[]> {
-  return Object.fromEntries(targets.map((target) => [target.id, [...new Set(tasks
-    .filter((task) => task.targetId === target.id && (badgeIds?.[task.itemId] ?? []).includes(target.id))
-    .map((task) => task.itemId))]]));
+  return Object.fromEntries(targets.map((target) => [target.id, [...new Set(files
+    .filter((file) => file.targetId === target.id && (badgeIds?.[file.itemId] ?? []).includes(target.id))
+    .map((file) => file.itemId))]]));
 }
 
 function collectPlanWarnings(
-  targets: readonly StockFtpPreset[], rows: readonly ExportedItem[], tasks: readonly PlannedTransfer[],
+  targets: readonly StockFtpPreset[], selected: readonly ExportedItem[], tasks: readonly PlannedTransfer[],
   formats: Readonly<Record<string, StockFormatFlags>>,
 ): string[] {
+  const going = new Set(tasks.map((task) => task.itemId));
+  const rows = selected.filter((row) => going.has(row.id));
   return [
     ...collectShutterstockWarnings(targets, tasks), ...collectAdobeStockWarnings(targets, rows, tasks),
-    ...collectRf123Warnings(targets, rows, tasks),
+    ...collectRf123Warnings(targets, tasks),
     ...targets.flatMap((target) => collectGettyWarnings([target], rows, formats[target.id] ?? EMPTY_FORMATS, tasks)),
   ];
 }
@@ -216,7 +175,6 @@ function collectPlanWarnings(
 function keepMissingFormat(
   skipped: SkippedFormat, reupload: ReadonlySet<string>, submitted: Readonly<Record<string, string[]>>,
 ): boolean {
-  if (skipped.targetId === undefined) return true;
   return reupload.has(skipped.targetId) || !(submitted[skipped.targetId] ?? []).includes(skipped.itemId);
 }
 
@@ -246,23 +204,21 @@ export function buildStockUploadPlan(input: StockUploadPlanInput): StockUploadPl
   const targetSet = new Set(input.checkedTargets);
   const checkedPresets = input.presets.filter((p) => targetSet.has(p.id));
   const targets = checkedPresets.filter((p) => p.host.trim() !== "");
-  const formatsFor = (id: string) => input.targetOptions?.[id]?.formats ?? input.formats;
+  const formatsFor = (id: string) => formatsOf(input, id);
   const targetFormats = Object.fromEntries(checkedPresets.map((target) => [target.id, { ...formatsFor(target.id) }]));
   const selectedFormats = FORMAT_ORDER.filter((key) => checkedPresets.some((p) => formatsFor(p.id)[key]));
   const preflightErrors = collectPreflightErrors(selectedRows, checkedPresets, selectedFormats);
   for (const target of checkedPresets) {
     if (selectedFormatsOf(formatsFor(target.id)).length === 0) preflightErrors.push(`Select at least one file format for ${target.name}.`);
   }
-  const skippedMissing = targets.flatMap((target) => collectSkippedFormats(selectedRows, selectedFormatsOf(formatsFor(target.id))).map((s) => ({ ...s, targetId: target.id })));
-  const tasks = targets.flatMap((target) => expandPlannedTransfers([target], selectedRows, selectedFormatsOf(formatsFor(target.id))));
+  const files = targets.map((target) => planTarget(target, selectedRows, selectedFormatsOf(formatsFor(target.id))));
+  const tasks = files.flatMap((f) => f.tasks), skippedMissing = files.flatMap((f) => f.skipped);
   const combineByTarget = Object.fromEntries(targets.map((target) => [target.id, input.targetOptions?.[target.id]?.combineTitleDescription ?? (input.combineTitleDescription === true)]));
 
-  if (preflightErrors.length === 0 && tasks.length === 0) {
-    preflightErrors.push("None of the selected items have the requested exported format(s) on disk.");
-  }
+  if (preflightErrors.length === 0 && tasks.length === 0) preflightErrors.push(nothingComplete(skippedMissing));
   const totalBytes = tasks.reduce((sum, t) => sum + t.estimatedBytes, 0);
   const warnings = collectPlanWarnings(targets, selectedRows, tasks, targetFormats);
-  const submittedItems = submittedIdsByTarget(targets, tasks, input.submittedBadgeIdsByItem);
+  const submittedItems = submittedIdsByTarget(targets, [...tasks, ...skippedMissing], input.submittedBadgeIdsByItem);
   return {
     targets, selectedRows, selectedFormats, tasks, skippedMissing, warnings, preflightErrors, totalBytes,
     combineTitleDescription: Object.values(combineByTarget).some(Boolean), combineByTarget,

@@ -3,6 +3,7 @@
 
 import { useState } from "react";
 import { createPortal } from "react-dom";
+import { fileNames, incompleteRows } from "../lib/stockupload/filegate";
 import { gettyWebBatchSummaryOf, gettyWebIconSizes } from "../lib/stockupload/gettyweb";
 import { applySubmittedUploadPolicy, type StockUploadPlan } from "../lib/stockupload/plan";
 import ProcessProgressBar from "../ui/ProcessProgressBar";
@@ -191,16 +192,21 @@ function ConfirmPlanBody({ plan }: { plan: StockUploadPlan }) {
         </p>
       )}
       {plan.combineTitleDescription && <p className="svg-warning">Title + description will be combined in upload copies only. Stock sites may limit title length; originals remain unchanged.</p>}
-      {plan.skippedMissing.length > 0 && (
-        <p className="svg-warning">
-          ⚠ {plan.skippedMissing.length} requested format file(s) do not exist in `export/` and will be skipped.
-        </p>
-      )}
+      <SkippedIncompleteNotes plan={plan} />
       <SkippedNoMetadataNote plan={plan} />
       <SkippedNotRenamedNote plan={plan} />
       {plan.warnings.map((w) => <p key={w} className="svg-warning">⚠ {w}</p>)}
     </div>
   );
+}
+
+/** The checked rows left out because a file the stock wants is missing (2026-12-25, filegate.ts), per stock. */
+function SkippedIncompleteNotes({ plan }: { plan: StockUploadPlan }) {
+  return incompleteRows(plan.skippedMissing).map(({ stock, stems, lacks }) => (
+    <p key={stock} className="svg-warning" data-testid="stock-upload-skipped-incomplete">
+      ⚠ {stems.length} selected row(s) will not be uploaded to {stock}, {fileNames(lacks)} missing: {stems.slice(0, 3).join(", ")}{stems.length > 3 ? " …" : ""}
+    </p>
+  ));
 }
 
 /** The checked rows left out for empty metadata (2026-11-12), said before the run starts. */

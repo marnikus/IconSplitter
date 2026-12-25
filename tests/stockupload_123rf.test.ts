@@ -68,12 +68,9 @@ describe("what 123RF wants, said before anything is sent", () => {
     expect(warningsOf(ITEMS, ADOBE_STOCK_PRESET)).not.toMatch(/123RF/);
   });
 
-  it("counts the icons that miss their JPG or EPS; a PNG is not a JPG", () => {
-    expect(warningsOf(ITEMS)).not.toMatch(/both an EPS and a JPG/);
-    const png = packages("png", 1).map((i) => ({ ...i, files: { ...i.files, raster: { ...i.files.raster!, fileName: "Nice_png-0.png", ext: "png" as const } } }));
-    const items = [...ITEMS, ...packages("nojpg", 1, { jpg: false }), ...packages("noeps", 1, { eps: false }), ...png];
-    expect(warningsOf(items)).toMatch(/^3 icon\(s\) go without both an EPS and a JPG/m);
-    expect(warningsOf(ITEMS, RF123_PRESET, { ...RF123_FORMATS, raster: false })).toMatch(/^3 icon\(s\)/m);
+  it("says that both formats belong on when one is switched off for it (an icon that misses a file does not go at all: stockupload_file_gate)", () => {
+    expect(warningsOf(ITEMS)).not.toMatch(/EPS \+ JPG of the same name/);
+    expect(warningsOf(ITEMS, RF123_PRESET, { ...RF123_FORMATS, raster: false })).toMatch(/EPS \+ JPG of the same name — switch both on/);
   });
 
   it("warns above the 4 GB its folder holds, not at it", () => {
@@ -118,8 +115,9 @@ describe("a run to 123RF", () => {
   });
 
   it("goes on after one refused file, and never stops another stock", async () => {
-    expect((await run(RF123_PRESET, [no("ftp", "STOR rejected: 553 name not allowed")])).sent).toHaveLength(6);
-    expect((await run(SHUTTERSTOCK_PRESET, [no("ftp", "STOR rejected: 552 full")])).sent).toHaveLength(6);
+    // the EPS of the icon whose JPG was refused stays here (stockupload_file_gate), the other two icons go
+    expect((await run(RF123_PRESET, [no("ftp", "STOR rejected: 553 name not allowed")])).sent).toHaveLength(5);
+    expect((await run(SHUTTERSTOCK_PRESET, [no("ftp", "STOR rejected: 552 full")])).sent).toHaveLength(5);
     expect(rf123StopReason(SHUTTERSTOCK_PRESET, { code: "auth", reason: "login rejected (530)" })).toBeNull();
   });
 

@@ -44,7 +44,6 @@ export function limitStockUploadPlan(
     ...plan,
     tasks,
     selectedRows: plan.selectedRows.filter((row) => chosen.has(row.id)),
-    skippedMissing: plan.skippedMissing.filter((s) => chosen.has(s.itemId)),
     totalBytes: tasks.reduce((sum, t) => sum + t.estimatedBytes, 0),
     limit: { limit, chosen: chosen.size, total: candidates.length },
   };

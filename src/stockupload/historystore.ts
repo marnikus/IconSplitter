@@ -1,7 +1,7 @@
 // historystore.ts — non-sensitive per-(item, stock) upload status history (RULE 13).
 
 import { isRecord } from "../lib/isrecord";
-import { FORMAT_ORDER } from "../lib/stockupload/plan";
+import { FORMAT_ORDER } from "../lib/stockupload/filegate";
 import type { StockHistoryMap, StockSiteStatus, StockUploadOutcome, UploadFormatKey } from "../lib/stockupload/types";
 import { readKey, writeKey } from "../state/safestorage";
 

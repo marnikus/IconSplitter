@@ -385,7 +385,7 @@ describe("Upload (stockUpload) tab UI", () => {
 
   // 2026-12-08 (user): "not renamed files can not be uploaded: give a warning and reject uploading it on any stock".
   it("a package still under its working name is marked, left out of the run, and a run of only such rows does not start", async () => {
-    const ws = makeWorkspace(false, 2, true);
+    const ws = makeWorkspace(true, 2, true);
     const exp = (ws.children.get("icons_1") as FakeDir).children.get("export") as FakeDir;
     const rec = JSON.parse((exp.children.get("export.json") as FakeFile).text);
     rec.workName = "icon_1"; // its files ARE the working name: never renamed for upload
@@ -531,7 +531,7 @@ describe("Upload (stockUpload) tab UI", () => {
   });
 
   it("offers an opt-in combined title and discloses it before upload", async () => {
-    stored.set("__stock_upload__", { source: makeWorkspace(false, 1, true) });
+    stored.set("__stock_upload__", { source: makeWorkspace(true, 1, true) });
     act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
     await waitUntil(() => q("stock-row-item-star") !== null, "row loaded");
     await clickEl(q("stock-presets-open")!);

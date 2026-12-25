@@ -28,7 +28,7 @@ User: "implement the … ftp upload", with 123RF's FTP help page and a picture o
   code `no-tls`: neither user name nor password was sent. Test connection then offers
   `stock-ftp-allow-plain`, which switches this stock to plain FTP and tests again. Never automatic; the same offer follows a broken TLS
   handshake, and only 123RF and custom stocks have it.
-- Said before a run: icons without both files, more than 4 GB, ZIP, the folder `free`, `/` instead of `/vector`, the AI category.
+- An icon without both files [does not go at all](stock-upload-complete-files.md). Said before a run: one of the two formats switched off, more than 4 GB, ZIP, the folder `free`, `/` instead of `/vector`, the AI category.
 - **The run ends early** when no other file can arrive: no encryption, refused sign-in, full folder
   (FTP 452/552 or "quota"). The rest is recorded as failed, "not sent", with the reason.
 - A broken line: the file goes once more, over FTPS and plain FTP.

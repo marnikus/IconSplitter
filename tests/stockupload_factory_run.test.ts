@@ -4,7 +4,7 @@
 // record — under ONE start, one progress bar and one Cancel. The helper is a stubbed fetch: nothing leaves the test.
 import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ADOBE_STOCK_PRESET, DEFAULT_STOCK_STATE, GETTY_IMAGES_PRESET } from "../src/lib/stockupload/presets";
+import { ADOBE_STOCK_PRESET, GETTY_IMAGES_PRESET } from "../src/lib/stockupload/presets";
 import type { StockFtpPreset } from "../src/lib/stockupload/types";
 import { getRowBadgeState, resetRowBadges, setRowBadgeState } from "../src/upload/rowbadgestore";
 import { batchesForStock, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
@@ -17,7 +17,7 @@ import { DEFAULT_STOCK_PREFS, type StockUploadPrefs } from "../src/stockupload/p
 import { ALL_STOCK_FILTER, type StockListFilter } from "../src/stockupload/rowlist";
 import type { UploadProgressStep } from "../src/stockupload/runupload";
 import type { OpsCtx } from "../src/stockupload/uploadops";
-import { badgesOn, folderOf, packages } from "./helpers/factoryitems";
+import { badgesOn, EPS_ONLY, folderOf, packages } from "./helpers/factoryitems";
 
 const line = (count: number, filter: Partial<StockListFilter>) => ({ id: `${count}-${JSON.stringify(filter)}`, count, filter: { ...ALL_STOCK_FILTER, ...filter } });
 const DAILY: UploadFactory = { id: "f1", stockId: "adobe-stock", name: "Adobe daily", updatedAt: "", lines: [
@@ -42,9 +42,9 @@ function panel(prefs: Partial<StockUploadPrefs> = {}, items = ITEMS) {
     Object.assign(model, a.patch);
     if ("progress" in a.patch) steps.push(a.patch.progress ?? null);
   };
-  const c = { model, items, checked: ["line-0"], presetState: DEFAULT_STOCK_STATE, rowBadges: getRowBadgeState(), r, dispatch,
+  const c = { model, items, checked: ["line-0"], presetState: EPS_ONLY, rowBadges: getRowBadgeState(), r, dispatch,
     say: (m: string, err = false) => { said.push([m, err]); }, runScan: vi.fn() } as unknown as OpsCtx;
-  const plan = (f = DAILY) => planFactory(f, stockPool(ADOBE_STOCK_PRESET, { items, presetState: DEFAULT_STOCK_STATE, rowBadges: getRowBadgeState(), combine: false }));
+  const plan = (f = DAILY) => planFactory(f, stockPool(ADOBE_STOCK_PRESET, { items, presetState: EPS_ONLY, rowBadges: getRowBadgeState(), combine: false }));
   return { c, steps, said, plan, last: () => steps[steps.length - 1] };
 }
 
@@ -211,7 +211,7 @@ describe("▶ Run", () => {
   it("follows ⇪ Upload's own rules per protocol: an API key alone is a sign-in, a local batch stock is refused with its own reason", async () => {
     const p = panel(), getty = GETTY_IMAGES_PRESET, one = { ...DAILY, stockId: getty.id, lines: [line(2, { kind: "single", style: "base" })] };
     const planFor = (stock: StockFtpPreset) => {
-      const presetState = { ...DEFAULT_STOCK_STATE, presets: DEFAULT_STOCK_STATE.presets.map((x) => (x.id === stock.id ? stock : x)) };
+      const presetState = { ...EPS_ONLY, presets: EPS_ONLY.presets.map((x) => (x.id === stock.id ? stock : x)) };
       return planFactory(one, stockPool(stock, { items: ITEMS, presetState, rowBadges: getRowBadgeState(), combine: false }));
     };
     await saveFtpCredentials(getty.id, { username: "", password: "", apiKey: "test-only" });

@@ -94,7 +94,6 @@ export interface UploadBatchSummary {
 export interface ItemTracker {
   expected: number;
   succeeded: UploadFormatKey[];
-  missingCount: number;
   lastError: string | null;
 }
 

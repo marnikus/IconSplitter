@@ -52,7 +52,7 @@ const SECOND_SITE: StockFtpPreset = {
 };
 
 describe("stock upload planner, batch runner and crash journal", () => {
-  it("plans multi-site and multi-format tasks with same-stem filenames and reports missing formats", async () => {
+  it("plans multi-site and multi-format tasks with same-stem filenames; a row that misses a format goes to no site and is named", async () => {
     const root = new FakeDir("ws");
     addExported(root, "icon-1", "a", "star_01", { jpg: true, eps: true });
     addExported(root, "icon-2", "b", "moon_02", { jpg: true }); // no eps!
@@ -67,13 +67,13 @@ describe("stock upload planner, batch runner and crash journal", () => {
     });
 
     expect(plan.preflightErrors).toEqual([]);
-    // icon-1 has jpg + eps + zip = 3 files * 2 sites = 6; icon-2 has jpg + zip = 2 files * 2 sites = 4 -> 10 tasks
-    expect(plan.tasks).toHaveLength(10);
+    // icon-1 has jpg + eps + zip = 3 files * 2 sites = 6; icon-2 has no eps, so nothing of it goes (2026-12-25)
+    expect(plan.tasks).toHaveLength(6);
     expect(plan.tasks.filter((t) => t.itemId === "icon-1" && t.targetId === "shutterstock").map((t) => t.fileName))
       .toEqual(["star_01.jpg", "star_01.eps", "star_01.zip"]);
     expect(plan.skippedMissing).toEqual([
-      { itemId: "icon-2", stem: "moon_02", format: "eps", targetId: "shutterstock" },
-      { itemId: "icon-2", stem: "moon_02", format: "eps", targetId: "dreamstime" },
+      { itemId: "icon-2", stem: "moon_02", format: "eps", targetId: "shutterstock", targetName: "Shutterstock" },
+      { itemId: "icon-2", stem: "moon_02", format: "eps", targetId: "dreamstime", targetName: "Dreamstime" },
     ]);
   });
 
@@ -85,11 +85,12 @@ describe("stock upload planner, batch runner and crash journal", () => {
     const root = new FakeDir("ws");
     addExported(root, "icon-1", "a", "star_01", { jpg: true, eps: true });
     addExported(root, "icon-2", "b", "moon_02", { jpg: true, eps: true });
+    addExported(root, "icon-3", "c", "sun_03", { jpg: true, eps: true });
     const found = await discoverExportedItems(root);
 
     const plan = buildStockUploadPlan({
       items: found.items,
-      checkedIds: ["icon-1", "icon-2"],
+      checkedIds: ["icon-1", "icon-2", "icon-3"],
       presets: [SHUTTERSTOCK_PRESET],
       checkedTargets: ["shutterstock"],
       formats: { raster: true, svg: false, eps: true, zip: false },
@@ -116,12 +117,13 @@ describe("stock upload planner, batch runner and crash journal", () => {
       closeSessionFn: async () => undefined,
     });
 
-    // star_01.jpg succeeded, star_01.eps failed -> partial; moon_02.jpg succeeded then aborted before moon_02.eps
-    expect(sent).toEqual(["star_01.jpg", "star_01.eps", "moon_02.jpg"]);
-    expect(summary.uploadedFiles).toBe(2);
+    // star_01.jpg succeeded, star_01.eps failed -> partial; cancelled during moon_02: its eps still goes (all of an icon
+    // or none, 2026-12-25), sun_03 does not start
+    expect(sent).toEqual(["star_01.jpg", "star_01.eps", "moon_02.jpg", "moon_02.eps"]);
+    expect(summary.uploadedFiles).toBe(3);
     expect(summary.failedFiles).toBe(1);
     expect(summary.cancelled).toBe(true);
-    expect(progressSteps).toEqual([1, 2, 3]);
+    expect(progressSteps).toEqual([1, 2, 3, 4]);
 
     const hist = loadStockHistory();
     expect(hist["icon-1"].shutterstock.status).toBe("partial");
@@ -296,7 +298,7 @@ it("blocks an incomplete selected Getty pair and uploads neither file", async ()
   let calls = 0;
   const result = await executeStockUploadBatch(plan, { root, bridgeUrl: "", signal: new AbortController().signal, loadCreds: async () => ({ username: "", password: "", apiKey: "key" }), closeSessionFn: async () => undefined, uploadFn: async () => { calls++; return { ok: true, bytes: 10 }; } });
   expect(calls).toBe(0);
-  expect(result.failedFiles).toBe(1);
-  expect(result.lastError).toContain("missing");
+  expect(result.uploadedFiles).toBe(0);
+  expect(plan.preflightErrors[0]).toMatch(/Getty Images.* would miss the EPS of 1 row/); // the run does not start at all
   expect(getRowBadgeState().assigned["missing-eps"] ?? []).not.toContain("getty-images");
 });

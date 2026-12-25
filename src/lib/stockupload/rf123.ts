@@ -2,7 +2,7 @@
 // what is said before anything is sent, when a run to it stops, and what is left to do on its website. Pure.
 
 import { DEFAULT_TIMEOUT } from "./presetnorm";
-import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockTargetOptions } from "./types";
+import type { StockFormatFlags, StockFtpPreset, StockTargetOptions } from "./types";
 
 /** Its FTP has a folder for vectors, beside ai_image, editorial, free, pluspremium and releases (seen in the user's account, 2026-12-25). */
 const RF123_DIR = "/vector";
@@ -22,7 +22,7 @@ export const RF123_OPTIONS: Readonly<Record<string, StockTargetOptions>> = {
 /** What its FTP folder holds until the files are taken in on the website. */
 export const RF123_QUOTA_BYTES = 4_000_000_000;
 
-interface SentFile { itemId: string; targetId: string; format: string; fileName: string; estimatedBytes: number }
+interface SentFile { targetId: string; format: string; estimatedBytes: number }
 
 const isRf123 = (stock: StockFtpPreset): boolean => stock.template === "123rf";
 
@@ -30,21 +30,14 @@ const isRf123 = (stock: StockFtpPreset): boolean => stock.template === "123rf";
 export const healRf123Dir = (stock: StockFtpPreset): StockFtpPreset =>
   (isRf123(stock) && stock.remoteDir === "/" ? { ...stock, remoteDir: RF123_DIR } : stock);
 
-/** Icons of which 123RF would not get both files it needs. */
-function iconsWithoutPair(rows: readonly ExportedItem[], mine: readonly SentFile[]): number {
-  const withEps = new Set(mine.filter((f) => f.format === "eps").map((f) => f.itemId));
-  const withJpg = new Set(mine.filter((f) => f.format === "raster" && /\.jpe?g$/i.test(f.fileName)).map((f) => f.itemId));
-  return rows.filter((row) => !withEps.has(row.id) || !withJpg.has(row.id)).length;
-}
+/** An icon with a file missing is not sent at all (filegate.ts); this is about formats that are switched off in Stocks. */
+const PAIR_OFF = "123RF takes a vector only as EPS + JPG of the same name — switch both on for it in Stocks.";
 
-export function collectRf123Warnings(
-  targets: readonly StockFtpPreset[], rows: readonly ExportedItem[], tasks: readonly SentFile[],
-): string[] {
+export function collectRf123Warnings(targets: readonly StockFtpPreset[], tasks: readonly SentFile[]): string[] {
   const stock = targets.find(isRf123);
   const mine = tasks.filter((t) => t.targetId === stock?.id);
   if (stock === undefined || mine.length === 0) return [];
-  const alone = iconsWithoutPair(rows, mine);
-  const warns = alone === 0 ? [] : [`${alone} icon(s) go without both an EPS and a JPG — 123RF takes a vector only as EPS + JPG of the same name.`];
+  const warns = ["eps", "raster"].every((format) => mine.some((t) => t.format === format)) ? [] : [PAIR_OFF];
   if (mine.reduce((sum, t) => sum + t.estimatedBytes, 0) > RF123_QUOTA_BYTES) {
     warns.push("123RF’s FTP folder holds 4 GB: send less at once (Limit), press “Upload via FTP” on its website, then send the rest. A full folder is closed for up to 24 hours.");
   }

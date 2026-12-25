@@ -3,17 +3,19 @@
 import { cloneElement, useMemo } from "react";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
+import { useWantedFiles, type WantedFiles } from "./MissingFilesNote";
 import StockUploadRowView, { type StockRowPresentation } from "./StockUploadRow";
 import type { StockUploadApi } from "./useStockUpload";
 import { withRowIndexes } from "../ui/LazyPreview";
 
-function toRowPresentation(g: StockUploadApi): StockRowPresentation {
+function toRowPresentation(g: StockUploadApi, wanted: readonly WantedFiles[]): StockRowPresentation {
   return {
     thumb: g.model.prefs.thumb,
     bg: g.model.prefs.bg,
     rootToken: g.model.rootToken,
     rootRef: g.rootRef,
     rowBadges: g.rowBadges,
+    wanted,
     toggleCheck: g.toggleCheck,
     selectRow: g.selectRow,
     openLocation: g.openLocation,
@@ -30,7 +32,7 @@ function toRowPresentation(g: StockUploadApi): StockRowPresentation {
 }
 
 function useRenderedRows(g: StockUploadApi) {
-  const a = useRowPresentation(toRowPresentation(g));
+  const a = useRowPresentation(toRowPresentation(g, useWantedFiles(g.presetState, g.rowBadges)));
   const register = useCheckedRows(g.checked, g.activeId, true);
   const base = useMemo(() => g.visible.map((item) => (
     <StockUploadRowView key={item.id} item={item} a={a} register={register} />

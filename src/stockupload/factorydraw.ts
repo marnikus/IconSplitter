@@ -2,14 +2,15 @@
 // docs/current/sor/stock-upload-factory.md). First what this stock can still
 // take (`stockPool`, once per stock): every listed package without the stock's
 // badge, each with the reason it cannot go, if any — the same gates as Upload:
-// renamed, accepted metadata, a wanted file. Then each line in order draws its
+// renamed, accepted metadata, every wanted file. Then each line in order draws its
 // count at random from the ones that can go and that no earlier line took
 // (`planFactory`). The window shows this plan and ▶ Run sends exactly it. Pure.
 
 import { randomBatchOrder } from "../lib/randomorder";
 import { hasUploadMetadata } from "../lib/stockupload/metadatagate";
 import { isRenamedForUpload } from "../lib/stockupload/namegate";
-import { buildStockUploadPlan, FORMAT_ORDER, type StockUploadPlan } from "../lib/stockupload/plan";
+import { FORMAT_ORDER } from "../lib/stockupload/filegate";
+import { buildStockUploadPlan, type StockUploadPlan } from "../lib/stockupload/plan";
 import type { ExportedItem, StockFtpPreset, StockPresetState, UploadFormatKey } from "../lib/stockupload/types";
 import { badgesOf, findNamedBadge, type RowBadgeState } from "../lib/upload/rowbadge";
 import type { FactoryLine, UploadFactory } from "./factorymodel";
@@ -31,6 +32,8 @@ export interface StockPool {
   /** The listed packages that are not on this stock yet. */
   open: ExportedItem[];
   fate: ReadonlyMap<string, Fate>;
+  /** The files this stock would miss, per package. */
+  lacks: ReadonlyMap<string, readonly UploadFormatKey[]>;
   problem: string | null;
 }
 
@@ -42,7 +45,9 @@ export interface LinePlan {
   taken: number;
   notRenamed: number;
   noMetadata: number;
+  /** Left out because a file is missing, and which ones. */
   noFile: number;
+  lacks: UploadFormatKey[];
   /** Icons this line sends (≤ its count). */
   icons: number;
   plan: StockUploadPlan;
@@ -80,25 +85,32 @@ function poolProblem(stock: StockFtpPreset, src: FactorySource, open: readonly E
   return plan.targets.length === 0 || plan.selectedFormats.length === 0 ? plan.preflightErrors[0] : null;
 }
 
-/** What this stock can still take. Its badge = its own id, or a badge that already had its name (statusflush assigns that one). */
+/** A stock's badge = its own id, or a badge that already had its name (statusflush assigns that one). */
+export const ownBadgeIds = (stock: StockFtpPreset, badges: RowBadgeState): ReadonlySet<string | undefined> =>
+  new Set([stock.id, findNamedBadge(badges, stock.name, stock.id)?.id]);
+
+/** What this stock can still take. */
 export function stockPool(stock: StockFtpPreset, src: FactorySource): StockPool {
-  const own = new Set([stock.id, findNamedBadge(src.rowBadges, stock.name, stock.id)?.id]);
+  const own = ownBadgeIds(stock, src.rowBadges);
   const open = src.items.filter((item) => !badgesOf(src.rowBadges, item.id).some((b) => own.has(b)));
   const plan = planFor(stock, open, src);
   const sendable = new Set(plan.tasks.map((t) => t.itemId));
-  return { stock, src, open, fate: new Map(open.map((i) => [i.id, fateOf(i, sendable)])), problem: poolProblem(stock, src, open, plan) };
+  const lacks = new Map<string, UploadFormatKey[]>();
+  for (const s of plan.skippedMissing) lacks.set(s.itemId, [...(lacks.get(s.itemId) ?? []), s.format]);
+  return { stock, src, open, lacks, fate: new Map(open.map((i) => [i.id, fateOf(i, sendable)])), problem: poolProblem(stock, src, open, plan) };
 }
 
 function planLine(line: FactoryLine, pool: StockPool, taken: Set<string>, rng: () => number): LinePlan {
   const found = pool.open.filter((i) => matchesStockFilter(i, line.filter, pool.src.rowBadges));
-  const count = (fate: Fate) => found.filter((i) => pool.fate.get(i.id) === fate).length;
-  const ready = found.filter((i) => pool.fate.get(i.id) === "ready");
+  const of = (fate: Fate) => found.filter((i) => pool.fate.get(i.id) === fate);
+  const ready = of("ready"), noFile = of("noFile");
   const free = ready.filter((i) => !taken.has(i.id));
   const drawn = randomBatchOrder(free.length, rng).slice(0, Math.max(0, line.count)).map((k) => free[k]);
   for (const item of drawn) taken.add(item.id);
   return {
     line, ready: free.length, taken: ready.length - free.length, icons: drawn.length,
-    notRenamed: count("notRenamed"), noMetadata: count("noMetadata"), noFile: count("noFile"),
+    notRenamed: of("notRenamed").length, noMetadata: of("noMetadata").length,
+    noFile: noFile.length, lacks: FORMAT_ORDER.filter((f) => noFile.some((i) => pool.lacks.get(i.id)?.includes(f))),
     plan: planFor(pool.stock, drawn, pool.src),
   };
 }

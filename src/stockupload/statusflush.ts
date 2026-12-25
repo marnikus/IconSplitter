@@ -11,7 +11,7 @@ import { failedSpec, uploadedSpec } from "./stockuploadlog";
 
 export function outcomeOf(tr: ItemTracker): StockUploadOutcome {
   if (tr.succeeded.length === 0) return "failed";
-  if (tr.succeeded.length === tr.expected && tr.missingCount === 0) return "uploaded";
+  if (tr.succeeded.length === tr.expected) return "uploaded";
   return "partial";
 }
 
@@ -37,6 +37,14 @@ interface TaskState {
   batch?: string;
 }
 
+/**
+ * The stock's badge = every file of the icon arrived; half an icon must go again (2026-12-25).
+ * Re-derived from the labels saved now: the user taking one off is not a permanent opt-out.
+ */
+function markOnStock(task: PlannedTransfer): void {
+  setRowBadgeState(assignNamedBadge(ensureHardcodedBadges(getRowBadgeState()), task.itemId, task.targetName, task.targetId));
+}
+
 /** Records one planned file's outcome and the progress line that goes with it. */
 export function recordTaskResult(
   task: PlannedTransfer, res: { ok: true } | { ok: false; reason: string }, state: TaskState,
@@ -45,9 +53,7 @@ export function recordTaskResult(
   if (res.ok) {
     tr.succeeded.push(task.format);
     state.counters.uploadedFiles += 1;
-    // Re-derive from current saved labels on every success: user removal is not a permanent opt-out.
-    const baseBadges = ensureHardcodedBadges(getRowBadgeState());
-    setRowBadgeState(assignNamedBadge(baseBadges, task.itemId, task.targetName, task.targetId));
+    if (outcomeOf(tr) === "uploaded") markOnStock(task);
   } else {
     tr.lastError = res.reason;
     state.counters.failedFiles += 1;

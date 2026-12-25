@@ -21,7 +21,7 @@ Read on its contributor help pages on 2026-12-23 (submit.shutterstock.com/help):
 ## Contract
 
 - The factory, its badge rule and its history are the same as for every stock.
-- **A file whose connection broke goes once more** (`filetransfers.ts`, `sendOnceMore`), after a
+- **A file whose connection broke goes once more** (`icontransfer.ts`, `sendOnceMore`), after a
   second, on a new connection, under the same name. Only for a broken line (`network`,
   `timeout`, FTP reply 4xx); a refused sign-in, name or certificate is never repeated. FTPS
   only: Adobe's SFTP is as before.

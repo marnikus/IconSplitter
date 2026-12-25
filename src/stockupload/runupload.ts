@@ -117,7 +117,7 @@ function recordIconOutcomes(
 
 async function runGettyWebIcons(ctx: NetworkCtx): Promise<number> {
   const icons = groupEspTasks(ctx.targetTasks).map((tasks) => ({
-    tasks, missing: ctx.plan.skippedMissing.filter((m) => !m.targetId || m.targetId === ctx.target.id), item: ctx.itemsById.get(tasks[0].itemId),
+    tasks, missing: ctx.plan.skippedMissing.filter((m) => m.targetId === ctx.target.id), item: ctx.itemsById.get(tasks[0].itemId),
   }));
   for (const icon of icons) markUploadInFlight(icon.tasks[0].itemId, ctx.target.id);
   // Getty reports each file while the batch is in flight; show that live.
@@ -153,7 +153,7 @@ async function runNetworkTargetGroup(
 ): Promise<void> {
   const targetTasks = plan.tasks.filter((t) => t.targetId === target.id);
   if (targetTasks.length === 0) return;
-  const trackers = buildTrackers(plan, targetTasks);
+  const trackers = buildTrackers(targetTasks);
   const creds = await deps.loadCreds(target.id);
   if (creds === null) {
     recordMissingCreds(target, targetTasks, { trackers, counters, deps });

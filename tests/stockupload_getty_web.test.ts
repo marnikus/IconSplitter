@@ -729,7 +729,7 @@ describe("Getty web upload in the batch runner", () => {
     expect(finishes).toBe(0);
   });
 
-  it("fails a PNG-only plan before any browser upload is attempted", async () => {
+  it("refuses a PNG-only plan before any browser upload is attempted", async () => {
     const root = new FakeDir("ws");
     addExported(root, "icon-1", "a", "star_01", { jpg: false, eps: true });
     const found = await discoverExportedItems(root);
@@ -744,14 +744,15 @@ describe("Getty web upload in the batch runner", () => {
       closeGettyWebFn: async () => undefined,
     });
     expect(calls).toBe(0);
-    expect(summary.failedFiles).toBeGreaterThan(0);
-    expect(summary.lastError).toContain("JPEG");
+    expect(summary.uploadedFiles).toBe(0);
+    expect(plan.preflightErrors[0]).toMatch(/would miss the JPG of 1 row/);
   });
 
-  it("refuses an icon whose JPEG is missing on disk instead of uploading half a pair", async () => {
+  it("refuses an icon whose EPS is gone when it is to be sent instead of uploading half a pair", async () => {
     const root = new FakeDir("ws");
-    addExported(root, "icon-1", "a", "star_01", { jpg: true, eps: false });
+    addExported(root, "icon-1", "a", "star_01", { jpg: true, eps: true });
     const found = await discoverExportedItems(root);
+    ((root.children.get("a") as FakeDir).children.get("export") as FakeDir).children.delete("star_01.eps"); // after the scan
     let calls = 0;
     const summary = await executeStockUploadBatch(planFor(found.items), {
       root,
@@ -762,7 +763,8 @@ describe("Getty web upload in the batch runner", () => {
       closeGettyWebFn: async () => undefined,
     });
     expect(calls).toBe(0);
-    expect(summary.lastError).toContain("missing on disk");
+    expect(summary.failedFiles).toBe(2);
+    expect(summary.lastError).toContain("could not be read");
   });
 
   it("reports missing credentials without contacting the helper", async () => {
@@ -770,7 +772,7 @@ describe("Getty web upload in the batch runner", () => {
     addExported(root, "icon-1", "a", "star_01", { jpg: true, eps: false });
     const found = await discoverExportedItems(root);
     let calls = 0;
-    const summary = await executeStockUploadBatch(planFor(found.items), {
+    const summary = await executeStockUploadBatch(planFor(found.items, { raster: true, svg: false, eps: false, zip: false }), {
       root,
       bridgeUrl: "http://127.0.0.1:47391",
       signal: new AbortController().signal,

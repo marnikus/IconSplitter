@@ -3,6 +3,7 @@
 // to the run as it is, so the numbers beside the button are what is sent.
 
 import { useMemo } from "react";
+import { fileNames } from "../lib/stockupload/filegate";
 import type { UploadFormatKey } from "../lib/stockupload/types";
 import { fmtBytes } from "../selection/fmt";
 import { planFactory, type FactoryPlan, type LinePlan, type StockPool } from "./factorydraw";
@@ -17,7 +18,7 @@ export function LineReady({ line, testid }: { line: LinePlan; testid?: string })
   const short = line.icons < line.line.count;
   const left = [
     line.taken > 0 ? `${line.taken} taken by a line above` : "", line.notRenamed > 0 ? `${line.notRenamed} not renamed for upload` : "",
-    line.noMetadata > 0 ? `${line.noMetadata} without accepted metadata` : "", line.noFile > 0 ? `${line.noFile} without the wanted files` : "",
+    line.noMetadata > 0 ? `${line.noMetadata} without accepted metadata` : "", line.noFile > 0 ? `${line.noFile} without ${fileNames(line.lacks)}` : "",
   ].filter((t) => t !== "");
   return (
     <span className="stock-factory-ready" data-testid={testid}>

@@ -6,7 +6,6 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_STOCK_STATE } from "../src/lib/stockupload/presets";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { resetAdobeRun } from "../src/stockupload/adoberun";
 import { resetAutoTick } from "../src/stockupload/autodriver";
@@ -20,7 +19,7 @@ import StockAutoDialog from "../src/stockupload/StockAutoDialog";
 import StockAutoStrip from "../src/stockupload/StockAutoStrip";
 import { useAutoUpload } from "../src/stockupload/useAutoUpload";
 import type { StockUploadApi } from "../src/stockupload/useStockUpload";
-import { badgesOn, packages } from "./helpers/factoryitems";
+import { badgesOn, EPS_ONLY, packages } from "./helpers/factoryitems";
 
 const MIN = 60_000, HOUR = 60 * MIN;
 let host: HTMLDivElement;
@@ -48,7 +47,7 @@ function Tab() {
   const [dialog, setDialog] = useState<string | null>(null), [stock, setStock] = useState<AutoStockId | undefined>();
   const g = {
     model: { uploading, busy: null, rootName: folder, discovery: { items: ITEMS }, prefs: { bridgeUrl: "http://127.0.0.1:47391", combineTitleDescription: false } },
-    items: ITEMS, presetState: DEFAULT_STOCK_STATE, rowBadges: ROW_BADGES, autoUpload: upload,
+    items: ITEMS, presetState: EPS_ONLY, rowBadges: ROW_BADGES, autoUpload: upload,
     openAuto: (of?: AutoStockId) => { setStock(of); setDialog("auto"); }, openFactories: () => setDialog("factory"), closeDialog: () => setDialog(null),
   } as unknown as StockUploadApi;
   const mine = useAutoUpload(g);

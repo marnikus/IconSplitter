@@ -66,7 +66,7 @@ describe("Getty web upload rules", () => {
     expect(validateGettyWebTasks([task("raster", "icon_a.png")], [])).toContain("JPEG per icon");
     expect(validateGettyWebTasks([JPEG, task("svg", "icon_a.svg")], [])).toContain("SVG and ZIP are not supported");
     expect(validateGettyWebTasks([JPEG, task("eps", "other.eps")], [])).toContain("matching filenames");
-    const missing: SkippedFormat[] = [{ itemId: "item-1", stem: "icon_a", format: "eps" }];
+    const missing: SkippedFormat[] = [{ itemId: "item-1", stem: "icon_a", format: "eps", targetId: "getty-images-web", targetName: "Getty Images" }];
     expect(validateGettyWebTasks([JPEG, EPS], missing)).toContain("missing on disk");
   });
 
