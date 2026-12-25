@@ -5,7 +5,7 @@ import type { ExportRecord } from "../upload/export";
 export type FtpProtocol =
   | "esp-batch" | "esp-https" | "getty-web" | "ftps-explicit" | "sftp" | "ftps-implicit" | "ftp";
 export type TlsPolicy = "strict" | "pinned" | "accept-self-signed";
-export type StockTemplate = "shutterstock" | "adobe-stock" | "getty-images" | "getty-web" | "custom";
+export type StockTemplate = "shutterstock" | "adobe-stock" | "getty-images" | "getty-web" | "123rf" | "custom";
 export type UploadFormatKey = "raster" | "svg" | "eps" | "zip";
 
 export interface StockFormatFlags {

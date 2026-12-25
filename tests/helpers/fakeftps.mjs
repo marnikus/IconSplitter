@@ -23,10 +23,11 @@ const TLS_OPTS = {
   cert: toPem("CERTIFICATE", CERT_B64),
 };
 
-export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [] } = {}) {
+export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [], encryption = true } = {}) {
   const uploaded = new Map();
   let stors = 0;
   let logins = 0;
+  const commands = [];
   const sockets = new Set();
 
   function attachControl(rawSocket) {
@@ -49,6 +50,8 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       const cmd = (sp < 0 ? line : line.slice(0, sp)).toUpperCase();
       const arg = sp < 0 ? "" : line.slice(sp + 1);
 
+      commands.push(cmd);
+      if (cmd === "AUTH" && !encryption) return send("500 AUTH not understood");
       if (cmd === "AUTH" && arg.toUpperCase() === "TLS") {
         rawSocket.removeAllListeners("data");
         send("234 Proceed with TLS negotiation");
@@ -65,7 +68,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       if (cmd === "PROT") { protP = arg.toUpperCase() === "P"; return send("200 Protection level set to P"); }
       if (cmd === "USER") { pendingUser = arg; return send("331 Password required"); }
       if (cmd === "PASS") {
-        if (tlsUpgraded && pendingUser === username && arg === password) {
+        if ((tlsUpgraded || !encryption) && pendingUser === username && arg === password) {
           authed = true;
           logins += 1;
           return send("230 User logged in");
@@ -147,6 +150,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
     port,
     uploaded,
     getLogins: () => logins,
+    commands,
     close: async () => {
       for (const s of sockets) s.destroy();
       await new Promise((r) => server.close(r));

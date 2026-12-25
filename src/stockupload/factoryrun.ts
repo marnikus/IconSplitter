@@ -9,6 +9,7 @@
 
 import type { DirHandleLike } from "../lib/fs";
 import { boundRootPathInfo } from "../lib/knownroots";
+import { rf123AfterRun } from "../lib/stockupload/rf123";
 import type { FactoryPlan, LinePlan } from "./factorydraw";
 import { lineText, type UploadFactory } from "./factorymodel";
 import { newUploadRunHistory, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
@@ -95,11 +96,11 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   const sum = (of: (r: LineResult) => number) => done.reduce((n, r) => n + of(r), 0);
   const failed = sum((r) => r.failed), stopped = outcomes.includes("not started") || run.controller.signal.aborted;
   const lines = outcomes.map((o, k) => `line ${k + 1}: ${outcomeText(o, plan.lines[k])}`).join(" · ");
-  const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}`;
-  c.dispatch({ type: "patch", patch: { uploading: false, progress: {
-    runId: run.runId, done: sum((r) => r.files), total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
-  } } });
   const files = sum((r) => r.files), trouble = failed > 0 || done.some((r) => r.lastError !== null);
+  const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}${rf123AfterRun(plan.stock, files)}`;
+  c.dispatch({ type: "patch", patch: { uploading: false, progress: {
+    runId: run.runId, done: files, total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
+  } } });
   c.say(trouble && files > 0 ? `⚠ ${label}` : label, trouble && files === 0);
   return { files, failed, cancelled: run.controller.signal.aborted, reason: done.find((r) => r.lastError !== null)?.lastError ?? null };
 }

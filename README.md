@@ -44,12 +44,12 @@ It has seven modes (tabs across the top):
 * **Upload** — scans strictly `export/` folders with a committed `export.json`
   and lists already-exported stock packages, with zoomed previews, one unified
   general row-badge catalog (including hardcoded `Shutterstock`, `Adobe Stock`,
-  and `Getty Images` badges auto-assigned as soon as a file is uploaded), local
+  `Getty Images` and `123RF` badges auto-assigned as soon as a file is uploaded), local
   metadata editing + in-place XMP/IPTC/RDF re-embedding, built-in stock presets
   (**Shutterstock** Explicit FTPS on `ftps.shutterstock.com:21`, **Adobe Stock**
   SFTP on `sftp.contributor.adobestock.com:22`, and **Getty Images / iStock**
   ESP API automatic paired JPEG/EPS ingestion over HTTPS, and **Getty Images
-  (web upload)** browser automation). Getty ESP requires an API key provisioned
+  (web upload)** browser automation, and **123RF** JPG + EPS over FTP on `ftp.123rf.com:21`). Getty ESP requires an API key provisioned
   by Getty; upload creates a contribution, not a submission for review. The web
   upload preset needs only the contributor ID (or e-mail) and password: the local helper starts headless Chrome/Edge, signs in to
   `esp.gettyimages.com/contribute`, creates one batch, hands the JPEG (+

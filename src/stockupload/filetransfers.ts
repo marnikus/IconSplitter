@@ -10,6 +10,7 @@ import type { FtpCredentials } from "../lib/stockupload/credvault";
 import { gettyWebBatchLabel } from "../lib/stockupload/gettyweb";
 import { planIconBatches } from "../lib/stockupload/iconbatches";
 import type { PlannedTransfer, StockUploadPlan } from "../lib/stockupload/plan";
+import { rf123StopReason } from "../lib/stockupload/rf123";
 import { stagedFileName } from "../lib/stockupload/shufflenames";
 import type { ExportedItem, StockFtpPreset } from "../lib/stockupload/types";
 import type { ItemTracker, NetworkCtx, RunCounters, UploadBatchDeps } from "./batchtypes";
@@ -34,20 +35,22 @@ const lineBroke = (code: string, reason: string): boolean =>
   code === "network" || code === "timeout" || (code === "ftp" && /: 4\d\d\b/.test(reason));
 
 /**
- * FTPS (Shutterstock): a file whose connection broke goes once more. The helper has dropped that connection, so this
+ * FTPS and FTP (Shutterstock, 123RF): a file whose connection broke goes once more. The helper has dropped that connection, so this
  * is a new one, and the same name replaces what had arrived. In November up to 38 % of a run was lost this way.
  */
 async function sendOnceMore(ctx: TaskCtx, send: () => Promise<BridgeUploadResult>): Promise<BridgeUploadResult> {
   const first = await send();
-  if (first.ok || !ctx.target.protocol.startsWith("ftps-") || !lineBroke(first.code, first.reason) || ctx.deps.signal.aborted) return first;
+  if (first.ok || !ctx.target.protocol.startsWith("ftp") || !lineBroke(first.code, first.reason) || ctx.deps.signal.aborted) return first;
   await new Promise((resolve) => { setTimeout(resolve, AGAIN_MS); });
   return ctx.deps.signal.aborted ? first : send();
 }
 
+type FileResult = { ok: true } | { ok: false; reason: string; code?: string };
+
 /** One file on the wire; `fileName` may be the shuffled one the site receives. */
 async function runSingleTask(
   task: PlannedTransfer, ctx: TaskCtx, fileName: string,
-): Promise<{ ok: true } | { ok: false; reason: string }> {
+): Promise<FileResult> {
   const item = ctx.itemsById.get(task.itemId);
   if (!item) return { ok: false, reason: "item no longer present" };
   const payload = await resolveTransferBytes(ctx.deps.root, item, task, ctx.combine);
@@ -59,7 +62,7 @@ async function runSingleTask(
   }));
   if (res.ok) return { ok: true };
   if (res.code === "cert" && res.serverCertSha256) ctx.deps.onCertWarning?.(ctx.target.id, res.serverCertSha256);
-  return { ok: false, reason: res.reason };
+  return { ok: false, reason: res.reason, code: res.code };
 }
 
 type UploadResult = BridgeUploadResult | { ok: true } | { ok: false; reason: string };
@@ -152,6 +155,14 @@ function batchFiles(ctx: NetworkCtx): BatchFile[] {
   return files;
 }
 
+/** One file, or nothing once the stock said that no other file can arrive (rf123.ts): each of the rest is then told why. */
+async function sendUnlessStopped(entry: BatchFile, ctx: TaskCtx, stopped: string | null): Promise<{ res: FileResult; stopped: string | null }> {
+  if (stopped !== null) return { res: { ok: false, reason: `not sent: ${stopped}` }, stopped };
+  const res = await runSingleTask(entry.task, ctx, entry.fileName);
+  const why = res.ok ? null : rf123StopReason(ctx.target, res);
+  return { res: why === null ? res : { ok: false, reason: why }, stopped: why };
+}
+
 /**
  * The FTPS/SFTP target: one file per request, walked as 100-icon batches. The
  * shuffled name is only what the site receives — the row is still told the real
@@ -160,14 +171,15 @@ function batchFiles(ctx: NetworkCtx): BatchFile[] {
 export async function runFileBatches(ctx: NetworkCtx): Promise<number> {
   const { target, deps, counters, trackers, creds, sessionKey, itemsById } = ctx;
   const taskCtx: TaskCtx = { target, creds, sessionKey, itemsById, deps, combine: ctx.plan.combineByTarget?.[target.id] ?? ctx.plan.combineTitleDescription };
-  let uploaded = 0;
+  let uploaded = 0, stopped: string | null = null;
   for (const entry of batchFiles(ctx)) {
     if (deps.signal.aborted) break;
     markUploadInFlight(entry.task.itemId, target.id);
-    const res = await runSingleTask(entry.task, taskCtx, entry.fileName);
-    if (!res.ok) reportNetworkCertificate(res, target, deps);
+    const end = await sendUnlessStopped(entry, taskCtx, stopped);
+    stopped = end.stopped;
+    if (!end.res.ok) reportNetworkCertificate(end.res, target, deps);
     else uploaded += 1;
-    recordTaskResult(entry.task, res, { target, trackers, counters, deps, batch: entry.batch });
+    recordTaskResult(entry.task, end.res, { target, trackers, counters, deps, batch: entry.batch });
   }
   return uploaded;
 }

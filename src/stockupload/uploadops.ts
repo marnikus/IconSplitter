@@ -11,6 +11,7 @@ import { probeBridgeGettyWeb } from "../lib/stockupload/gettywebclient";
 import { splitByMetadata, withSkippedNoMetadata } from "../lib/stockupload/metadatagate";
 import { splitByName, withSkippedNotRenamed } from "../lib/stockupload/namegate";
 import { applySubmittedUploadPolicy, buildStockUploadPlan, type PlannedTransfer, type StockUploadPlan } from "../lib/stockupload/plan";
+import { rf123AfterRun } from "../lib/stockupload/rf123";
 import type { ExportedItem, StockFtpPreset, StockPresetState } from "../lib/stockupload/types";
 import { limitStockUploadPlan, uploadIsRandomized } from "../lib/stockupload/uploadlimit";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
@@ -83,7 +84,9 @@ export async function performConfirmUpload(
   const summary = await executeStockUploadBatch(uploadPlan, deps);
   c.r.abort.current = null;
   saveUploadRunHistory(uploadPlan, history, { runId, cancelled: summary.cancelled }, note);
-  const msg = summarizeUploadRun(summary, uploadPlan.targets.length);
+  const ended = summarizeUploadRun(summary, uploadPlan.targets.length);
+  const next = uploadPlan.targets.map((t) => rf123AfterRun(t, history.byTarget.get(t.id)?.files.length ?? 0)).join("");
+  const msg = { ...ended, text: ended.text + next };
   const done = finishedProgress(uploadPlan, summary, msg.text, { runId, stopped: controller.signal.aborted });
   c.dispatch({ type: "patch", patch: { uploading: false, progress: done } });
   c.say(msg.text, msg.err);

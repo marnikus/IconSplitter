@@ -1,0 +1,40 @@
+# Upload — 123RF: files over FTP (2026-12-25)
+
+[Upload owner](stock-upload.md) · [handles](../selectors/stock-upload.md) · [factory](stock-upload-factory.md) · [router](../README.md)
+
+User: "implement the … ftp upload", with 123RF's FTP help page and a picture of its upload page.
+
+## What 123RF asks
+
+| Topic | Rule | Source |
+|---|---|---|
+| Connection | `ftp.123rf.com`, the 123RF user name, the password of 123RF.com; port and encryption are not named (21 assumed) | upload page, 2026-12-25 |
+| Vector | EPS + JPG required, SVG may go too; both files under one name | upload page; blog "How To Upload Photos Or Illustrations" |
+| JPG of a vector | at least 1600 × 1600 px (not checked by the app) | same blog page |
+| Folder | 4 GB; when it is full nothing more is taken until the files are processed, up to 24 hours | blog "Creating an FTP account" |
+| After the upload | press "Upload via FTP" on the upload page, tick the agreement; the files then come to Draft | blog |
+| AI | accepted, only in the category "Ai Generated Images" | blog "Guidelines for AI Generated Content" (2023) |
+
+## Contract (`src/lib/stockupload/rf123.ts`)
+
+- Built-in stock `123rf` with its own badge; it appears in saved stock lists by itself, unchecked.
+- Its formats are JPG + EPS from the start, whatever the other stocks get; the Stocks preset changes them.
+- **Encryption first.** The preset is explicit FTPS. A server that answers `AUTH TLS` with 5xx gives the
+  code `no-tls`: neither user name nor password was sent. Test connection then offers
+  `stock-ftp-allow-plain`, which switches this stock to plain FTP and tests again. Never automatic; the same offer follows a broken TLS
+  handshake, and only 123RF and custom stocks have it.
+- Said before a run: icons without both files, more than 4 GB, ZIP, the folder `free`, the AI category.
+- **The run ends early** when no other file can arrive: no encryption, refused sign-in, full folder
+  (FTP 452/552 or "quota"). The rest is recorded as failed, "not sent", with the reason.
+- A broken line: the file goes once more, over FTPS and plain FTP.
+- After a run the message says to press "Upload via FTP" on 123RF. The app does not press it.
+
+## Known limits
+
+- Proven on a local FTP server only; whether 123RF offers encryption is not known until the user's first test.
+- What already waits in the 123RF folder is not counted against the 4 GB.
+
+## Tests
+
+`stockupload_123rf` (rules, stops, names), `bridge_ftps` (the real helper and a server without encryption),
+`stockupload_ui` (the whole tab), `stockupload_presets`.

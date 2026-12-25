@@ -5,6 +5,8 @@ export interface FakeFtpsServer {
   port: number;
   uploaded: Map<string, Uint8Array>;
   getLogins: () => number;
+  /** Every command the server was told, in order, without its argument. */
+  commands: string[];
   close: () => Promise<void>;
 }
 
@@ -13,4 +15,6 @@ export function startFakeFtpsServer(opts?: {
   password?: string;
   /** The line breaks in the middle of these files (counted from 1). */
   dropOnStor?: number[];
+  /** false = a server that knows plain FTP only. */
+  encryption?: boolean;
 }): Promise<FakeFtpsServer>;

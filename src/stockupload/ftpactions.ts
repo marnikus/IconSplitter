@@ -4,7 +4,7 @@
 import { useMemo, useRef } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import {
-  checkBridgeEspOAuthStatus, startBridgeEspOAuth, testBridgeFtps,
+  checkBridgeEspOAuthStatus, startBridgeEspOAuth, testBridgeFtps, type BridgeTestResult,
 } from "../lib/stockupload/bridgeclient";
 import { testBridgeGettyWeb } from "../lib/stockupload/gettywebclient";
 import type { ExtraCredentials, FtpCredentials } from "../lib/stockupload/credvault";
@@ -22,6 +22,8 @@ export interface FtpTestStatus {
   ok: boolean | null;
   note: string;
   certSha256: string | null;
+  /** The server has no encryption; the sign-in was not sent. */
+  noTls?: boolean;
 }
 
 export interface StockFtpActions {
@@ -37,6 +39,8 @@ export interface StockFtpActions {
   testConnection: (presetId: string) => Promise<void>;
   authorizeEspOAuth: (presetId: string) => Promise<void>;
   trustPinnedCert: (presetId: string, sha256: string) => void;
+  /** The user lets this stock's sign-in travel readable: plain FTP from now on, tried at once. */
+  allowPlainFtp: (presetId: string) => void;
 }
 
 export interface FtpCtx {
@@ -66,12 +70,13 @@ function protocolSuccessLabel(preset: StockFtpPreset): string {
   if (preset.protocol === "getty-web") return "Signed in to the Getty / iStock contributor site in a background browser";
   if (preset.protocol === "esp-https") return "Connected & authenticated via Getty ESP HTTPS (port 443)";
   if (preset.protocol === "sftp") return "Connected & authenticated via SFTP (SSH port 22)";
-  return "Connected & authenticated via FTPS";
+  return preset.protocol === "ftp" ? "Connected & signed in over FTP (not encrypted)" : "Connected & authenticated via FTPS";
 }
 
 function protocolShortName(preset: StockFtpPreset): string {
   if (preset.protocol === "getty-web") return "Getty web upload";
   if (preset.protocol === "esp-https") return "Getty ESP HTTPS";
+  if (preset.protocol === "ftp") return "FTP";
   return preset.protocol === "sftp" ? "SFTP" : "FTPS";
 }
 
@@ -90,6 +95,19 @@ async function performTestGettyWeb(c: FtpCtx, preset: StockFtpPreset, creds: Ftp
   const note = (res.ok ? protocolSuccessLabel(preset) : res.reason).trim() || "Getty web sign-in failed";
   c.setTestStatus({ busy: false, ok: res.ok, note, certSha256: null });
   c.say(note, !res.ok);
+}
+
+/** The encryption failed before the sign-in was sent, at a stock that does not promise any: the user may choose plain FTP. */
+function mayGoPlain(preset: StockFtpPreset, res: BridgeTestResult): boolean {
+  if (res.ok || (preset.template !== "123rf" && preset.template !== "custom")) return false;
+  return res.code === "no-tls" || (res.code === "cert" && res.serverCertSha256 === null);
+}
+
+/** What a failed or finished connection test says; a server without encryption gets its own words. */
+function testNoteOf(preset: StockFtpPreset, res: BridgeTestResult): Pick<FtpTestStatus, "note" | "noTls"> {
+  if (res.ok) return { note: protocolSuccessLabel(preset) };
+  if (!mayGoPlain(preset, res)) return { note: res.reason.trim() || "Connection failed" };
+  return { noTls: true, note: `${preset.host} has no working encrypted connection. Your user name and password were not sent; over plain FTP they would travel readable.` };
 }
 
 async function performTestWithPreset(c: FtpCtx, preset: StockFtpPreset): Promise<void> {
@@ -115,9 +133,9 @@ async function performTestWithPreset(c: FtpCtx, preset: StockFtpPreset): Promise
   const protoLabel = protocolShortName(preset);
   c.setTestStatus({ busy: true, ok: null, note: `Connecting to ${preset.host}:${preset.port} over ${protoLabel}…`, certSha256: null });
   const res = await testBridgeFtps(c.bridgeUrl, preset, creds);
-  const note = (res.ok ? protocolSuccessLabel(preset) : res.reason).trim() || "Connection failed";
-  c.setTestStatus({ busy: false, ok: res.ok, note, certSha256: res.serverCertSha256 });
-  c.say(note, !res.ok);
+  const said = testNoteOf(preset, res);
+  c.setTestStatus({ busy: false, ok: res.ok, certSha256: res.serverCertSha256, ...said });
+  c.say(said.note, !res.ok);
 }
 
 async function pollOAuthCompletion(c: FtpCtx, state: string): Promise<void> {
@@ -201,8 +219,15 @@ function buildPresetListCrud(ref: { current: FtpCtx }): Pick<
 }
 
 function buildPresetFieldOps(ref: { current: FtpCtx }): Pick<
-  StockFtpActions, "updatePreset" | "toggleTarget" | "setFormat" | "trustPinnedCert"
+  StockFtpActions, "updatePreset" | "toggleTarget" | "setFormat" | "trustPinnedCert" | "allowPlainFtp"
 > {
+  const patchAndTest = (id: string, patch: Partial<StockFtpPreset>, said: string) => {
+    const next = patchStockPreset(ref.current.presetState, id, patch);
+    setStockPresetState(next);
+    ref.current.say(said);
+    const updated = next.presets.find((p) => p.id === id);
+    if (updated) void performTestWithPreset({ ...ref.current, presetState: next }, updated);
+  };
   return {
     updatePreset: (id, patch) => {
       const cur = ref.current.presetState.presets.find((p) => p.id === id);
@@ -213,13 +238,8 @@ function buildPresetFieldOps(ref: { current: FtpCtx }): Pick<
       const st = ref.current.presetState;
       setStockPresetState({ ...st, formats: { ...st.formats, [key]: enabled } });
     },
-    trustPinnedCert: (id, sha256) => {
-      const next = patchStockPreset(ref.current.presetState, id, { tlsPolicy: "pinned", pinnedCertSha256: sha256 });
-      setStockPresetState(next);
-      ref.current.say("Pinned server SHA-256 fingerprint");
-      const updated = next.presets.find((p) => p.id === id);
-      if (updated) void performTestWithPreset({ ...ref.current, presetState: next }, updated);
-    },
+    trustPinnedCert: (id, sha256) => patchAndTest(id, { tlsPolicy: "pinned", pinnedCertSha256: sha256 }, "Pinned server SHA-256 fingerprint"),
+    allowPlainFtp: (id) => patchAndTest(id, { protocol: "ftp", port: ref.current.presetState.presets.find((p) => p.id === id)?.port }, "This stock now uses FTP without encryption"),
   };
 }
 

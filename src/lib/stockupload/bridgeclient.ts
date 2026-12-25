@@ -11,7 +11,7 @@ export const BRIDGE_FIX_HINT = HELPER_FIX_HINT;
 const OUTDATED_SFTP_REASON = "Local helper on 127.0.0.1:47391 is an older FTPS-only instance — close that helper cmd window and run run_ftp_bridge.bat to enable SFTP (:22)";
 const OUTDATED_ESP_REASON = "Local helper on 127.0.0.1:47391 predates Getty ESP support — restart run_ftp_bridge.bat to enable Getty ESP HTTPS (:443)";
 
-export type FtpsErrorCode = "helper-down" | "bad-request" | "auth" | "cert" | "network" | "ftp" | "timeout";
+export type FtpsErrorCode = "helper-down" | "bad-request" | "auth" | "cert" | "network" | "ftp" | "timeout" | "no-tls";
 
 export type BridgeProbeResult =
   | { ok: true }

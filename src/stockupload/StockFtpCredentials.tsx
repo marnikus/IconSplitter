@@ -25,6 +25,9 @@ function credentialHelpCopy(active: StockFtpPreset): string {
   if (active.template === "adobe-stock") {
     return "Adobe Stock: in Contributor Portal → Upload → Learn More, copy your SFTP Member ID and click Generate password (standalone SVG/EPS/JPG/PNG only; no ZIPs). Saved locally only — never expanded.";
   }
+  if (active.template === "123rf") {
+    return "123RF: the user name and password you sign in with on 123RF.com. Each icon goes as an EPS and a JPG of the same name into 123RF's FTP folder (4 GB). Then press “Upload via FTP” on 123RF's upload page, so that it takes the files into your account. Saved locally only — never expanded.";
+  }
   return "Username and password are stored ONLY in this browser's local device vault — never expanded, exported, or logged.";
 }
 
@@ -63,7 +66,7 @@ function EspBatchReadyCard({ active, testStatus, actions }: {
           </button>
         </div>
       </div>
-      <TestResultNote active={active} testStatus={testStatus} onTrust={actions.trustPinnedCert} />
+      <TestResultNote active={active} testStatus={testStatus} actions={actions} />
       <CredentialHelp active={active} />
     </fieldset>
   );
@@ -99,7 +102,7 @@ function NetworkCredentialsCard({ active, saved, testStatus, actions }: LocalCre
             onSave={onSave} actions={actions} />
         </div>
       </div>
-      <TestResultNote active={active} testStatus={testStatus} onTrust={actions.trustPinnedCert} />
+      <TestResultNote active={active} testStatus={testStatus} actions={actions} />
       <CredentialHelp active={active} />
     </fieldset>
   );
@@ -107,6 +110,7 @@ function NetworkCredentialsCard({ active, saved, testStatus, actions }: LocalCre
 
 function loginLabels(active: StockFtpPreset): { user: string; pass: string; hint: string } {
   if (active.template === "adobe-stock") return { user: "Member ID", pass: "Generated password", hint: "e.g. 210333617" };
+  if (active.template === "123rf") return { user: "123RF user name", pass: "123RF.com password", hint: "not the e-mail address" };
   if (active.protocol === "esp-https") return { user: "ESP login · optional", pass: "ESP password · optional", hint: "Enter username…" };
   if (active.protocol === "getty-web") {
     return {
@@ -198,9 +202,7 @@ function testBannerPresentation(s: FtpTestStatus): { tone: string; label: string
   return null;
 }
 
-function TestResultNote({ active, testStatus, onTrust }: {
-  active: StockFtpPreset; testStatus: FtpTestStatus; onTrust: (id: string, sha: string) => void;
-}) {
+function TestResultNote({ active, testStatus, actions }: Omit<LocalCredentialsProps, "saved">) {
   const banner = testBannerPresentation(testStatus);
   if (!banner) return null;
   const keyNoun = active.protocol === "sftp" ? "SSH host key" : "server certificate";
@@ -209,9 +211,13 @@ function TestResultNote({ active, testStatus, onTrust }: {
       <span>{banner.label}</span>
       {testStatus.ok === false && testStatus.certSha256 && (
         <button type="button" className="svg-btn tiny primary" data-testid="stock-ftp-trust-cert"
-          onClick={() => onTrust(active.id, testStatus.certSha256!)}>
+          onClick={() => actions.trustPinnedCert(active.id, testStatus.certSha256!)}>
           Trust & pin {keyNoun} ({testStatus.certSha256.slice(0, 12)}…) & connect
         </button>
+      )}
+      {testStatus.noTls === true && (
+        <button type="button" className="svg-btn tiny danger" data-testid="stock-ftp-allow-plain"
+          onClick={() => actions.allowPlainFtp(active.id)}>Use FTP without encryption & connect</button>
       )}
     </div>
   );

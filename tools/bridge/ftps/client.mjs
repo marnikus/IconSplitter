@@ -96,7 +96,8 @@ export async function openFtpsSession(cfg) {
 
     if (protocol === "ftps-explicit") {
       const auth = await sendCmd("AUTH TLS");
-      if (auth.code !== 234) throw new FtpsError("ftp", `AUTH TLS refused: ${auth.text}`, null);
+      // 5xx: this server has no encryption. Nothing of the sign-in was sent.
+      if (auth.code !== 234) throw new FtpsError(auth.code >= 500 ? "no-tls" : "ftp", `AUTH TLS refused: ${auth.text}`, null);
       tlsControl = await upgradeToTls(raw, host, timeoutMs, null);
       serverCertSha256 = verifyPeerCertificate(tlsControl, tlsPolicy, pinnedCertSha256);
       reader.replaceStream(tlsControl);

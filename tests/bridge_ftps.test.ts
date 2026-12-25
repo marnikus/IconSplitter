@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { closeBridgeFtpsSession, probeBridgeFtps, testBridgeFtps, uploadBridgeFtps } from "../src/lib/stockupload/bridgeclient";
 import { buildStockUploadPlan } from "../src/lib/stockupload/plan";
 import { SHUTTERSTOCK_PRESET } from "../src/lib/stockupload/presets";
+import { RF123_FORMATS, RF123_PRESET } from "../src/lib/stockupload/rf123";
 import type { StockFtpPreset } from "../src/lib/stockupload/types";
 import { executeStockUploadBatch } from "../src/stockupload/runupload";
 import { folderOf, packages } from "./helpers/factoryitems";
@@ -169,6 +170,28 @@ describe("local loopback Explicit FTPS bridge", () => {
     expect([...ftps.uploaded.keys()].sort()).toEqual(plan.tasks.map((t) => `/${t.fileName}`).sort());
     for (const t of plan.tasks) expect(ftps.uploaded.get(`/${t.fileName}`)!.toString()).toBe(`bytes of ${t.fileName}`);
     expect(ftps.getLogins()).toBe(3); // one, and one more after each break
+  });
+
+  it("123RF: a server without encryption gets neither user name nor password until plain FTP is allowed, then JPG + EPS arrive", async () => {
+    const h = await startHelper();
+    const creds = { username: "artist", password: "SitePassword!" };
+    const ftp = await startFakeFtpsServer({ ...creds, encryption: false });
+    liveFtps.push(ftp);
+    const safe = { ...RF123_PRESET, host: "127.0.0.1", port: ftp.port };
+    expect(await testBridgeFtps(h.url, safe, creds)).toMatchObject({ ok: false, code: "no-tls" });
+    expect(ftp.commands).toEqual(["AUTH"]);
+
+    const plain = { ...safe, protocol: "ftp" as const };
+    expect(await testBridgeFtps(h.url, plain, creds)).toEqual({ ok: true, serverCertSha256: null });
+    const items = packages("rf", 2);
+    const plan = buildStockUploadPlan({ items, checkedIds: items.map((i) => i.id), presets: [plain], checkedTargets: [plain.id], formats: RF123_FORMATS });
+    const out = await executeStockUploadBatch(plan, {
+      root: folderOf(items), bridgeUrl: h.url, signal: new AbortController().signal, loadCreds: async () => creds,
+    } as never);
+    expect(out).toMatchObject({ uploadedFiles: 4, failedFiles: 0 });
+    for (const t of plan.tasks) expect(ftp.uploaded.get(`/${t.fileName}`)!.toString()).toBe(`bytes of ${t.fileName}`);
+    expect(ftp.getLogins()).toBe(2); // the test, and one for the whole run
+    expect(h.log.join("\n")).not.toContain("SitePassword!");
   });
 
   it("detects when dist/index.html is missing or older than src/ after git pull so server.mjs auto-rebuilds", () => {

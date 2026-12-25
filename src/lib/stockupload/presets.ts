@@ -1,4 +1,3 @@
-import { parseTargetOptions } from "./targetoptions";
 // presets.ts — Stock FTPS/SFTP/ESP preset definitions, protocol-varying field rules
 // and validate-on-read normalization (RULE 13/20). Credentials never exist here.
 
@@ -7,6 +6,8 @@ import {
   DEFAULT_TIMEOUT, TIMEOUT_MAX, TIMEOUT_MIN, clampPort, clampTimeout, normalizeCertFingerprint,
   normalizeHost, normalizeProtocol, normalizeRemoteDir, normalizeTlsPolicy,
 } from "./presetnorm";
+import { RF123_OPTIONS, RF123_PRESET } from "./rf123";
+import { parseTargetOptions } from "./targetoptions";
 import type {
   FtpProtocol, StockFormatFlags, StockFtpPreset, StockPresetState, StockTemplate, UploadFormatKey,
 } from "./types";
@@ -76,6 +77,7 @@ export const BUILTIN_STOCK_PRESETS: readonly StockFtpPreset[] = [
   ADOBE_STOCK_PRESET,
   GETTY_IMAGES_PRESET,
   GETTY_WEB_PRESET,
+  RF123_PRESET,
 ];
 
 export const DEFAULT_FORMAT_FLAGS: StockFormatFlags = {
@@ -91,6 +93,7 @@ export const DEFAULT_STOCK_STATE: StockPresetState = {
   activePresetId: SHUTTERSTOCK_PRESET.id,
   checkedTargets: [SHUTTERSTOCK_PRESET.id],
   formats: DEFAULT_FORMAT_FLAGS,
+  targetOptions: RF123_OPTIONS,
 };
 
 export interface ProtocolFieldSpec {
@@ -129,13 +132,11 @@ function resolvePresetTransport(raw: Record<string, unknown>, template: StockTem
 }
 
 function resolvePresetName(rawName: unknown, builtin: StockFtpPreset | null): string {
-  const fallback = builtin?.name ?? "Stock FTP";
-  return typeof rawName === "string" && rawName.trim() !== "" ? rawName.trim().slice(0, 60) : fallback;
+  return typeof rawName === "string" && rawName.trim() !== "" ? rawName.trim().slice(0, 60) : builtin?.name ?? "Stock FTP";
 }
 
-function resolvePresetDir(rawDir: unknown, builtin: StockFtpPreset | null): string {
-  return rawDir === undefined ? (builtin?.remoteDir ?? "/") : normalizeRemoteDir(rawDir);
-}
+const resolvePresetDir = (rawDir: unknown, builtin: StockFtpPreset | null): string =>
+  (rawDir === undefined ? builtin?.remoteDir ?? "/" : normalizeRemoteDir(rawDir));
 
 function parsePreset(raw: unknown): StockFtpPreset | null {
   if (!isRecord(raw) || typeof raw.id !== "string" || raw.id.trim() === "") return null;
@@ -194,6 +195,7 @@ function healGettyPreset(p: StockFtpPreset): StockFtpPreset {
   }
   return p;
 }
+
 /** v1 = original two sites, v2 = Getty ESP HTTPS, v3 = the Getty web upload. */
 function isKnownPresetVersion(version: unknown): boolean {
   return version === 1 || version === 2 || version === 3;
@@ -256,12 +258,10 @@ export function addCustomStockPreset(state: StockPresetState, name = "Custom Sto
   while (existing.has(`stock-${idx}`)) idx += 1;
   const id = `stock-${idx}`;
   const created: StockFtpPreset = {
-    id,
-    name: name.trim() || `Stock ${idx}`,
+    id, name: name.trim() || `Stock ${idx}`,
     template: "custom",
     protocol: "ftps-explicit",
-    host: "",
-    port: 21,
+    host: "", port: 21,
     remoteDir: "/",
     passive: true,
     tlsPolicy: "strict",

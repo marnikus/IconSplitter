@@ -1,6 +1,7 @@
 // plan.ts — pure upload planner across (checkedTargets × checkedRows × checkedFormats).
 
 import { collectGettyWarnings } from "./gettycsv";
+import { collectRf123Warnings } from "./rf123";
 import type {
   ExportedFileRef, ExportedItem, StockFormatFlags, StockFtpPreset, UploadFormatKey,
 } from "./types";
@@ -207,6 +208,7 @@ function collectPlanWarnings(
 ): string[] {
   return [
     ...collectShutterstockWarnings(targets, tasks), ...collectAdobeStockWarnings(targets, rows, tasks),
+    ...collectRf123Warnings(targets, rows, tasks),
     ...targets.flatMap((target) => collectGettyWarnings([target], rows, formats[target.id] ?? EMPTY_FORMATS, tasks)),
   ];
 }

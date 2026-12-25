@@ -33,6 +33,7 @@ export const HARDCODED_STOCK_BADGES: readonly RowBadge[] = [
   { id: "shutterstock", name: "Shutterstock", color: "#ff4b4b" },
   { id: "adobe-stock", name: "Adobe Stock", color: "#3898ff" },
   { id: "getty-images", name: "Getty Images", color: "#14c997" },
+  { id: "123rf", name: "123RF", color: "#ffd24a" },
 ];
 
 const HEX = /^#[0-9a-fA-F]{6}$/;

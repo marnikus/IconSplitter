@@ -59,7 +59,7 @@ A browser app with seven modes (top tabs, `src/ui/Workbench.tsx`):
    upload selected same-stem representations (`JPEG/PNG`, `SVG`, `EPS`, `ZIP`)
    to one or more configured stock FTPS/SFTP presets (seeded with
    **Shutterstock** `ftps.shutterstock.com:21` Explicit FTPS and **Adobe Stock**
-   `sftp.contributor.adobestock.com:22` SFTP) after explicit confirmation via
+   `sftp.contributor.adobestock.com:22` SFTP; [123RF](stock-upload-123rf.md) too) after explicit confirmation via
    the local loopback helper (`tools/bridge/server.mjs`; see
    [the helper](bridge-helper.md), which restarts itself when a pull changes its
    code, rebuilds the bundle and reloads the open page with a short confirmation),

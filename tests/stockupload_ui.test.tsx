@@ -689,6 +689,68 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(savedHistoryRow?.querySelector(".stock-history-note")?.textContent).toBe("Autumn catalog refresh");
   });
 
+  it("123RF: asks before the password travels without encryption, sends the JPG + EPS, and says what is left on the website", async () => {
+    stored.set("__stock_upload__", { source: makeWorkspace(true, 1, true) });
+    const tested: string[] = [], hosts: string[] = [], sent: Array<{ protocol: string; host: string; fileName: string }> = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
+      const u = String(url);
+      if (u.endsWith("/health")) return new Response(JSON.stringify({ ok: true, ftps: { ready: true } }), { status: 200 });
+      if (u.endsWith("/ftps/test")) {
+        const asked = JSON.parse(String(init?.body)) as { protocol: string; host: string };
+        tested.push(asked.protocol);
+        hosts.push(asked.host);
+        const plain = tested.at(-1) === "ftp";
+        return new Response(JSON.stringify(plain ? { ok: true, serverCertSha256: null } : { ok: false, code: "no-tls", reason: "AUTH TLS refused: 500", serverCertSha256: null }), { status: plain ? 200 : 502 });
+      }
+      if (u.endsWith("/ftps/upload")) sent.push(JSON.parse(atob((init?.headers as Record<string, string>)["x-ftps-config"])));
+      return new Response(JSON.stringify({ ok: true, bytes: 42 }), { status: 200 });
+    }));
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-star") !== null, "exported row loaded");
+
+    await clickEl(q("stock-ftp-quick-123rf")!);
+    expect((q("stock-ftp-host") as HTMLInputElement).value).toBe("ftp.123rf.com");
+    expect(q("stock-open-123rf")).not.toBeNull();
+    await setInput(q("stock-ftp-user") as HTMLInputElement, "artist-name");
+    await setInput(q("stock-ftp-pass") as HTMLInputElement, "SitePass#42");
+    await clickEl(q("stock-ftp-cred-save")!);
+    await waitUntil(() => q("stock-ftp-cred-status")?.textContent?.includes("Saved locally") === true, "sign-in saved");
+
+    await clickEl(q("stock-ftp-test")!);
+    await waitUntil(() => q("stock-ftp-allow-plain") !== null, "asked about plain FTP");
+    expect(q("stock-ftp-test-note")?.textContent).toContain("were not sent");
+    expect(tested).toEqual(["ftps-explicit"]);
+    await setInput(q("stock-ftp-port") as HTMLInputElement, "2121");
+    await clickEl(q("stock-ftp-allow-plain")!);
+    expect((q("stock-ftp-port") as HTMLInputElement).value).toBe("2121"); // the user's own port stays
+    await waitUntil(() => q("stock-ftp-test-note")?.textContent?.includes("not encrypted") === true, "connected over plain FTP");
+    expect(q("stock-ftp-allow-plain")).toBeNull();
+    expect(tested).toEqual(["ftps-explicit", "ftp"]);
+
+    // Shutterstock promises encryption: a refusal there is an error, never an offer to go without.
+    await clickEl(q("stock-ftp-quick-shutterstock")!);
+    await setInput(q("stock-ftp-user") as HTMLInputElement, "artist-name");
+    await setInput(q("stock-ftp-pass") as HTMLInputElement, "SitePass#42");
+    await clickEl(q("stock-ftp-cred-save")!);
+    await waitUntil(() => q("stock-ftp-cred-status")?.textContent?.includes("Saved locally") === true, "second sign-in saved");
+    await clickEl(q("stock-ftp-test")!);
+    await waitUntil(() => q("stock-ftp-test-note")?.textContent?.includes("AUTH TLS refused") === true, "Shutterstock refusal shown");
+    expect(hosts.at(-1)).toBe("ftps.shutterstock.com");
+    expect(q("stock-ftp-allow-plain")).toBeNull();
+
+    await clickEl(q("stock-target-check-shutterstock")!);
+    await clickEl(q("stock-target-check-123rf")!);
+    await clickEl(q("stock-check-item-star")!);
+    await clickEl(q("stock-upload-start")!);
+    await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "confirmation open");
+    expect(q("stock-upload-confirm-dialog")?.textContent).toContain("Ai Generated Images");
+    await clickEl(q("stock-upload-confirm-go")!);
+    await waitUntil(() => q("stock-toast")?.textContent?.includes("Upload via FTP") === true, "next step told");
+    expect(sent.map((s) => [s.protocol, s.host, s.fileName])).toEqual([["ftp", "ftp.123rf.com", "star_icon.jpg"], ["ftp", "ftp.123rf.com", "star_icon.eps"]]);
+    expect(getRowBadgeState().assigned["item-star"]).toEqual(["123rf"]);
+    expect(host.innerHTML).not.toContain("SitePass#42");
+  });
+
   it("supports Adobe Stock SFTP (:22) with SFTP Member ID / generated password fields, reset defaults, and standalone vector upload", async () => {
     const ws = makeWorkspace(false, 1, true);
     stored.set("__stock_upload__", { source: ws });
@@ -732,7 +794,7 @@ describe("Upload (stockUpload) tab UI", () => {
     // Shutterstock, Adobe Stock, and Getty Images appear in the drop list AND quick-switch header buttons
     const presetSelect = q("stock-ftp-preset-select") as HTMLSelectElement;
     const optionLabels = Array.from(presetSelect.options).map((o) => o.textContent);
-    expect(optionLabels).toEqual(["Shutterstock", "Adobe Stock", "Getty Images", "Getty Images (web upload)"]);
+    expect(optionLabels).toEqual(["Shutterstock", "Adobe Stock", "Getty Images", "Getty Images (web upload)", "123RF"]);
     expect(q("stock-ftp-quick-shutterstock")?.textContent).toContain("Shutterstock");
     expect(q("stock-ftp-quick-adobe-stock")?.textContent).toContain("Adobe Stock");
     expect(q("stock-ftp-quick-getty-images")?.textContent).toContain("Getty Images");
@@ -756,7 +818,7 @@ describe("Upload (stockUpload) tab UI", () => {
     await clickEl(q("stock-ftp-add")!);
     await settle();
     expect(getRowBadgeState().catalog.some((b) => b.name === "Dreamstime")).toBe(true);
-    await clickEl(q("stock-target-check-stock-5")!);
+    await clickEl(q("stock-target-check-stock-6")!);
 
     // Switch stock dropdown to Adobe Stock
     await setSelect(q("stock-ftp-preset-select") as HTMLSelectElement, "adobe-stock");

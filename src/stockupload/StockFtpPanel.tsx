@@ -115,6 +115,10 @@ function PresetActionButtons({ active, actions, onDownloadGettyCsv }: {
         <button type="button" className="svg-btn tiny danger" data-testid="stock-ftp-delete"
           onClick={() => actions.deletePreset(active.id)}>Remove preset</button>
       )}
+      {active.template === "123rf" && (
+        <a className="svg-btn tiny" data-testid="stock-open-123rf" href="https://www.123rf.com" target="_blank" rel="noopener noreferrer"
+          title="Open 123RF: Contributor Dashboard → Upload Content → Upload via FTP takes the sent files in">↗ 123RF</a>
+      )}
       {(active.template === "getty-images" || active.template === "getty-web") && (
         <GettyPortalButtons onDownloadGettyCsv={active.template === "getty-images" ? onDownloadGettyCsv : undefined} />
       )}
@@ -175,6 +179,7 @@ function ConnectionFields({ active, bridgeUrl, onBridgeUrl, actions }: {
 function defaultHostHint(active: StockFtpPreset): string {
   if (active.template === "adobe-stock") return "sftp.contributor.adobestock.com";
   if (active.template === "getty-web") return "esp.gettyimages.com";
+  if (active.template === "123rf") return "ftp.123rf.com";
   return active.template === "getty-images" ? "api.gettyimages.com" : "ftps.shutterstock.com";
 }
 
