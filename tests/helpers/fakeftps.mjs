@@ -23,7 +23,7 @@ const TLS_OPTS = {
   cert: toPem("CERTIFICATE", CERT_B64),
 };
 
-export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [], encryption = true, unknown = [] } = {}) {
+export async function startFakeFtpsServer({ username = "contrib@shutterstock.test", password = "ValidPassword123!", dropOnStor = [], encryption = true, unknown = [], folders = null } = {}) {
   const uploaded = new Map();
   let stors = 0;
   let logins = 0;
@@ -79,6 +79,7 @@ export async function startFakeFtpsServer({ username = "contrib@shutterstock.tes
       if (!authed) return send("530 Not logged in");
       if (cmd === "TYPE") return send("200 Type set to I");
       if (cmd === "PWD") return send(`257 "${cwd}" is current directory`);
+      if (cmd === "CWD" && folders !== null && !folders.includes(arg)) return send("550 No such directory");
       if (cmd === "CWD") { cwd = arg || "/"; return send("250 CWD command successful"); }
       if (cmd === "NOOP") return send("200 NOOP ok");
       if (cmd === "EPSV" || cmd === "PASV") {

@@ -19,4 +19,6 @@ export function startFakeFtpsServer(opts?: {
   encryption?: boolean;
   /** Commands the server answers with 500, as if it had never heard of them. */
   unknown?: string[];
+  /** The folders it has; left out = it opens any. */
+  folders?: string[];
 }): Promise<FakeFtpsServer>;

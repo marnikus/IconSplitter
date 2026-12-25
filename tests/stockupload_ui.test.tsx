@@ -691,7 +691,7 @@ describe("Upload (stockUpload) tab UI", () => {
 
   it("123RF: asks before the password travels without encryption, sends the JPG + EPS, and says what is left on the website", async () => {
     stored.set("__stock_upload__", { source: makeWorkspace(true, 1, true) });
-    const tested: string[] = [], hosts: string[] = [], sent: Array<{ protocol: string; host: string; fileName: string }> = [];
+    const tested: string[] = [], hosts: string[] = [], sent: Array<{ protocol: string; host: string; fileName: string; remoteDir: string }> = [];
     let refusal: Record<string, unknown> = { ok: false, code: "no-tls", reason: "AUTH TLS refused: 500", serverCertSha256: null };
     vi.stubGlobal("fetch", vi.fn(async (url: string | URL, init?: RequestInit) => {
       const u = String(url);
@@ -711,6 +711,9 @@ describe("Upload (stockUpload) tab UI", () => {
 
     await clickEl(q("stock-ftp-quick-123rf")!);
     expect((q("stock-ftp-host") as HTMLInputElement).value).toBe("ftp.123rf.com");
+    const folder = () => (q("stock-ftp-remotedir") as HTMLInputElement).value;
+    expect(folder()).toBe("/vector");
+    for (const typed of ["/", "/a", "/ai", "/vector"]) { await setInput(q("stock-ftp-remotedir") as HTMLInputElement, typed); expect(folder()).toBe(typed); }
     expect(q("stock-open-123rf")).not.toBeNull();
     await setInput(q("stock-ftp-user") as HTMLInputElement, "artist-name");
     await setInput(q("stock-ftp-pass") as HTMLInputElement, "SitePass#42");
@@ -752,7 +755,7 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(q("stock-upload-confirm-dialog")?.textContent).toContain("Ai Generated Images");
     await clickEl(q("stock-upload-confirm-go")!);
     await waitUntil(() => q("stock-toast")?.textContent?.includes("Upload via FTP") === true, "next step told");
-    expect(sent.map((s) => [s.protocol, s.host, s.fileName])).toEqual([["ftp", "ftp.123rf.com", "star_icon.jpg"], ["ftp", "ftp.123rf.com", "star_icon.eps"]]);
+    expect(sent.map((s) => [s.protocol, s.host, s.remoteDir, s.fileName])).toEqual([["ftp", "ftp.123rf.com", "/vector", "star_icon.jpg"], ["ftp", "ftp.123rf.com", "/vector", "star_icon.eps"]]);
     expect(getRowBadgeState().assigned["item-star"]).toEqual(["123rf"]);
     expect(host.innerHTML).not.toContain("SitePass#42");
   });

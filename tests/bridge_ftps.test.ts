@@ -175,7 +175,7 @@ describe("local loopback Explicit FTPS bridge", () => {
   it("123RF: a server without encryption gets neither user name nor password until plain FTP is allowed, then JPG + EPS arrive", async () => {
     const h = await startHelper();
     const creds = { username: "artist", password: "SitePassword!" };
-    const ftp = await startFakeFtpsServer({ ...creds, encryption: false });
+    const ftp = await startFakeFtpsServer({ ...creds, encryption: false, folders: ["/vector"] });
     liveFtps.push(ftp);
     const safe = { ...RF123_PRESET, host: "127.0.0.1", port: ftp.port };
     expect(await testBridgeFtps(h.url, safe, creds)).toMatchObject({ ok: false, code: "no-tls" });
@@ -189,8 +189,10 @@ describe("local loopback Explicit FTPS bridge", () => {
       root: folderOf(items), bridgeUrl: h.url, signal: new AbortController().signal, loadCreds: async () => creds,
     } as never);
     expect(out).toMatchObject({ uploadedFiles: 4, failedFiles: 0 });
-    for (const t of plan.tasks) expect(ftp.uploaded.get(`/${t.fileName}`)!.toString()).toBe(`bytes of ${t.fileName}`);
+    for (const t of plan.tasks) expect(ftp.uploaded.get(`/vector/${t.fileName}`)!.toString()).toBe(`bytes of ${t.fileName}`);
+    expect(ftp.uploaded.size).toBe(4); // nothing beside the folder
     expect(ftp.getLogins()).toBe(2); // the test, and one for the whole run
+    expect(await testBridgeFtps(h.url, { ...plain, remoteDir: "/vectors" }, creds)).toMatchObject({ ok: false, reason: expect.stringContaining("CWD /vectors failed: 550") });
     expect(h.log.join("\n")).not.toContain("SitePassword!");
   });
 
@@ -207,7 +209,7 @@ describe("local loopback Explicit FTPS bridge", () => {
     const bytes = new TextEncoder().encode("%!PS-Adobe-3.0 EPSF-3.0");
     expect(await uploadBridgeFtps({ bridgeUrl: h.url, preset, creds, fileName: "a.eps", bytes, sessionKey: "k" })).toEqual({ ok: true, bytes: bytes.byteLength });
     await closeBridgeFtpsSession(h.url, "k");
-    expect(new Uint8Array(ftp.uploaded.get("/a.eps")!)).toEqual(bytes);
+    expect(new Uint8Array(ftp.uploaded.get("/vector/a.eps")!)).toEqual(bytes);
   });
 
   it("detects when dist/index.html is missing or older than src/ after git pull so server.mjs auto-rebuilds", () => {

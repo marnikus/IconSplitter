@@ -7,7 +7,9 @@ import { buildStockUploadPlan } from "../src/lib/stockupload/plan";
 import { ADOBE_STOCK_PRESET, DEFAULT_STOCK_STATE, SHUTTERSTOCK_PRESET, parseStockPresetState } from "../src/lib/stockupload/presets";
 import { RF123_FORMATS, RF123_PRESET, RF123_QUOTA_BYTES, rf123AfterRun, rf123StopReason } from "../src/lib/stockupload/rf123";
 import type { ExportedItem, StockFormatFlags, StockFtpPreset } from "../src/lib/stockupload/types";
+import { STOCK_PRESETS_KEY, loadStockPresetState } from "../src/stockupload/presetstore";
 import { executeStockUploadBatch } from "../src/stockupload/runupload";
+import { readKey, writeKey } from "../src/state/safestorage";
 import { folderOf, packages } from "./helpers/factoryitems";
 
 const ITEMS = packages("line", 3);
@@ -29,7 +31,7 @@ async function run(target: StockFtpPreset, answers: BridgeUploadResult[], random
 
 describe("the 123RF stock", () => {
   it("has the address of 123RF's own page and asks for encryption first", () => {
-    expect(RF123_PRESET).toMatchObject({ id: "123rf", name: "123RF", template: "123rf", protocol: "ftps-explicit", host: "ftp.123rf.com", port: 21, remoteDir: "/", tlsPolicy: "strict" });
+    expect(RF123_PRESET).toMatchObject({ id: "123rf", name: "123RF", template: "123rf", protocol: "ftps-explicit", host: "ftp.123rf.com", port: 21, remoteDir: "/vector", tlsPolicy: "strict" });
   });
 
   it("appears for a user whose saved stocks do not have it, and changes nothing else", () => {
@@ -38,6 +40,18 @@ describe("the 123RF stock", () => {
     expect(now.presets.find((p) => p.id === "123rf")).toEqual(RF123_PRESET);
     expect(now.checkedTargets).toEqual(["adobe-stock"]);
     expect(now.formats).toEqual(old.formats);
+  });
+
+  it("puts the files into 123RF's folder “vector”, also where “/” was saved before; any other folder stays the user's", () => {
+    const dirOf = (remoteDir: string) => {
+      writeKey(STOCK_PRESETS_KEY, JSON.stringify({ ...DEFAULT_STOCK_STATE, presets: [{ ...SHUTTERSTOCK_PRESET, remoteDir: "/" }, { ...RF123_PRESET, remoteDir, tlsPolicy: "accept-self-signed" }] }));
+      return loadStockPresetState().presets;
+    };
+    const now = dirOf("/");
+    expect(now.find((p) => p.id === "123rf")).toEqual({ ...RF123_PRESET, remoteDir: "/vector", tlsPolicy: "accept-self-signed" });
+    expect(now.find((p) => p.id === "shutterstock")!.remoteDir).toBe("/");
+    expect(readKey(STOCK_PRESETS_KEY)).toContain('"remoteDir":"/vector"'); // saved so, not only shown
+    expect(dirOf("/ai_image").find((p) => p.id === "123rf")!.remoteDir).toBe("/ai_image");
   });
 
   it("sends JPG + EPS on its own, also when the other stocks get the EPS only; the user's own choice wins", () => {
@@ -68,10 +82,11 @@ describe("what 123RF wants, said before anything is sent", () => {
     expect(warningsOf(sized(RF123_QUOTA_BYTES + 1))).toMatch(/holds 4 GB/);
   });
 
-  it("says that a ZIP is not taken and that the folder “free” gives the files away", () => {
+  it("says that a ZIP is not taken, that the folder “free” gives the files away, and that “/” is not the folder for vectors", () => {
     expect(warningsOf(ITEMS, RF123_PRESET, { ...RF123_FORMATS, zip: true })).toMatch(/no ZIP/);
     expect(warningsOf(ITEMS, { ...RF123_PRESET, remoteDir: "/Free" })).toMatch(/free of charge/);
-    expect(warningsOf(ITEMS)).not.toMatch(/no ZIP|free of charge/);
+    expect(warningsOf(ITEMS, { ...RF123_PRESET, remoteDir: "/" })).toMatch(/not into its folder “vector”/);
+    expect(warningsOf(ITEMS)).not.toMatch(/no ZIP|free of charge|not into its folder/);
   });
 });
 
@@ -92,6 +107,7 @@ describe("a run to 123RF", () => {
     ["no-tls", "AUTH TLS refused: 500 not understood", /encrypted connection/],
     ["cert", "TLS handshake failed", /encrypted connection/],
     ["auth", "login rejected (530)", /sign-in/],
+    ["ftp", "CWD /vector failed: 550 No such directory", /did not open its folder “\/vector”/],
   ])("%s, %s: the rest is not tried, and every file is told why", async (code, reason, why) => {
     const { sent, results, out } = await run(RF123_PRESET, [{ ok: true, bytes: 1 }, no(code, reason)]);
     expect(sent).toHaveLength(2);

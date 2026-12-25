@@ -26,7 +26,7 @@ function credentialHelpCopy(active: StockFtpPreset): string {
     return "Adobe Stock: in Contributor Portal → Upload → Learn More, copy your SFTP Member ID and click Generate password (standalone SVG/EPS/JPG/PNG only; no ZIPs). Saved locally only — never expanded.";
   }
   if (active.template === "123rf") {
-    return "123RF: the user name and password you sign in with on 123RF.com. Each icon goes as an EPS and a JPG of the same name into 123RF's FTP folder (4 GB). Then press “Upload via FTP” on 123RF's upload page, so that it takes the files into your account. Saved locally only — never expanded.";
+    return "123RF: the user name and password you sign in with on 123RF.com. Each icon goes as an EPS and a JPG of the same name into the folder “vector” of 123RF's FTP (4 GB). Then press “Upload via FTP” on 123RF's upload page, so that it takes the files into your account. Saved locally only — never expanded.";
   }
   return "Username and password are stored ONLY in this browser's local device vault — never expanded, exported, or logged.";
 }
