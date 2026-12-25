@@ -4,7 +4,7 @@ import { rowSettings } from "../lib/upload/decorations";
 import { overridesEqual, SETTINGS_FIELDS, type UploadSettings } from "../lib/upload/settings";
 import { staleOf } from "./rowmodel";
 import type { UploadModel } from "./statemodel";
-import type { UploadRow } from "./types";
+import type { UploadMetaState, UploadRow } from "./types";
 
 type StaleSettings = Pick<UploadModel, "defaults" | "overrides" | "applied">;
 
@@ -22,6 +22,14 @@ function projectRow(row: UploadRow, settings: StaleSettings): UploadRow {
 /** Metadata and run events cannot change another row's fingerprint inputs. */
 export function updateUploadRow(m: UploadModel, id: string, update: (row: UploadRow) => UploadRow): UploadModel {
   return { ...m, rows: m.rows.map((row) => row.source.id === id ? projectRow(update(row), m) : row) };
+}
+
+/** Texts found for rows that have none (dbtexts.ts); a row that got one meanwhile, or is being worked on, keeps its own. */
+export function fillEmptyTexts(m: UploadModel, metas: ReadonlyMap<string, UploadMetaState>): UploadModel {
+  return { ...m, rows: m.rows.map((row) => {
+    const meta = metas.get(row.source.id);
+    return meta === undefined || row.meta.state !== "empty" || row.running !== null ? row : projectRow({ ...row, meta }, m);
+  }) };
 }
 
 /** Local settings and undo may include hidden/unloaded ids; keep their maps. */

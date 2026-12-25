@@ -8,6 +8,8 @@ import { iconSvgs, savedIcons, type SavedIcon } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 
 export type DbState = "in" | "out" | "changed";
+/** The notes' words, in every tab. */
+export const DB_WORDS: Record<DbState, string> = { in: "✓ In DB", out: "Not in DB", changed: "↻ Changed" };
 export interface DbNote { state: DbState; /** The version the database has, and when it was saved. */ version: number | null; at: string }
 
 /** The SVG a row shows; `path` "" = none, `stamp` null = not known, look at the file. */

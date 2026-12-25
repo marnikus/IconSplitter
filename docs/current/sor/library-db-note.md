@@ -1,6 +1,6 @@
 # Is this icon in the database? — the note on Generate SVG's rows (2026-12-24)
 
-Parent: [library database](library-db.md) · [Generate SVG](svg-generation.md)
+Parent: [library database](library-db.md) · [Generate SVG](svg-generation.md) · the finished files' note: [Save to DB](library-save-to-db.md)
 
 User: *"it should say clear in row … if it in DB now or it not. Or it was updated and need to be resaved."*
 

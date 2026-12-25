@@ -8,7 +8,7 @@ import type { UploadApi } from "../src/upload/useUpload";
 import { getAppState, resetAppStore } from "../src/state/appstore";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-const empty = (): UploadProgressState => ({ progress: null, processes: { metadata: null, export: null, download: null } });
+const empty = (): UploadProgressState => ({ progress: null, processes: { metadata: null, export: null, download: null, database: null } });
 const run = (runId: string, over: Partial<ProcessProgress> = {}): ProcessProgress => ({ runId, done: 0, total: 4, status: "running", ...over });
 afterEach(() => { document.body.innerHTML = ""; resetAppStore(); });
 
@@ -59,7 +59,7 @@ describe("Upload shared header adapter", () => {
     const host = document.createElement("div"); host.hidden = true; document.body.appendChild(host);
     const root = createRoot(host);
     const cancelMetadata = vi.fn(); const cancelExport = vi.fn(); const dispatch = vi.fn();
-    const g = { processes: { metadata: run("m"), export: run("e"), download: null }, rows: [
+    const g = { processes: { metadata: run("m"), export: run("e"), download: null, database: null }, rows: [
       { running: "metadata", source: { svgName: "fog.svg" } },
       { running: "export", source: { svgName: "arch.svg" } },
     ], cancelMetadata, cancelExport, dispatch } as unknown as UploadApi;
@@ -70,7 +70,7 @@ describe("Upload shared header adapter", () => {
     act(() => { (mount.querySelector('[data-testid="upload-metadata-progress-cancel"]') as HTMLElement).click(); });
     act(() => { (mount.querySelector('[data-testid="upload-export-progress-cancel"]') as HTMLElement).click(); });
     expect(cancelMetadata).toHaveBeenCalledOnce(); expect(cancelExport).toHaveBeenCalledOnce();
-    g.processes = { metadata: run("m", { status: "cancelled", done: 1 }), export: run("e", { status: "failed", done: 2 }), download: null };
+    g.processes = { metadata: run("m", { status: "cancelled", done: 1 }), export: run("e", { status: "failed", done: 2 }), download: null, database: null };
     act(() => root.render(<UploadProgressHeaders g={g} />));
     expect(mount.querySelector('[data-testid="upload-metadata-progress-title"]')?.textContent).toContain("cancelled");
     expect(mount.querySelector('[data-testid="upload-metadata-progress-track"]')?.getAttribute("aria-valuenow")).toBe("25");

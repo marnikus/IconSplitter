@@ -14,7 +14,7 @@ import type { RasterDeps } from "../lib/upload/raster";
 import type { ConverterDeps } from "../lib/upload/epsconv/types";
 import { readJpegDimensions } from "../lib/upload/jpeg";
 import type { OptimizeRecord } from "../lib/upload/optimize";
-import { buildArtifacts, StageError, type Artifacts } from "./exportstages";
+import { buildArtifacts, StageError, type Artifacts, type StageContext } from "./exportstages";
 import { validateArtifacts } from "./exportvalidate";
 import { settingsFingerprint, type SettingsOverrides, type UploadSettings } from "../lib/upload/settings";
 import type { IconMetadata, MetadataValidation } from "../lib/upload/meta";
@@ -107,12 +107,7 @@ async function runStages(args: ExportRunArgs, planned: PlanFor): Promise<ExportR
   const { row, metadata } = args;
   try {
     checkCancel(args.signal);
-    const art = await buildArtifacts(planned.plan, {
-      root: args.root, sourceText: planned.sourceText, exportDir: planned.exportDir, workName: planned.workName, stem: planned.stem,
-      settings: args.settings, metadata: args.metadata, raster: args.deps?.raster,
-      converter: converterDeps(args.deps), signal: args.signal,
-      now: args.deps?.now?.() ?? new Date().toISOString(),
-    });
+    const art = await buildArtifacts(planned.plan, stageContextOf(args, planned));
     checkCancel(args.signal);
     const validation = validateArtifacts(art, metadata);
     if (artifactsInvalid(art, validation)) {
@@ -130,6 +125,16 @@ async function runStages(args: ExportRunArgs, planned: PlanFor): Promise<ExportR
   }
 }
 
+/** What the build stages get of a run and its plan (also upload/dbpackage.ts). */
+export function stageContextOf(args: ExportRunArgs, planned: PlanFor): StageContext {
+  return {
+    root: args.root, sourceText: planned.sourceText, exportDir: planned.exportDir, workName: planned.workName, stem: planned.stem,
+    settings: args.settings, metadata: args.metadata, raster: args.deps?.raster,
+    converter: converterDeps(args.deps), signal: args.signal,
+    now: args.deps?.now?.() ?? new Date().toISOString(),
+  };
+}
+
 function stageFailureResult(error: unknown, args: ExportRunArgs, plan: PlanFor): ExportRunResult {
   if (isCancel(error)) {
     return {
@@ -143,7 +148,7 @@ function stageFailureResult(error: unknown, args: ExportRunArgs, plan: PlanFor):
   return failedResult({ rowId: args.row.id, stages: plan.plan.stages, record: args.record, klass, detail });
 }
 
-function artifactsInvalid(art: Artifacts, validation: CommitValidation): boolean {
+export function artifactsInvalid(art: Artifacts, validation: CommitValidation): boolean {
   return !validation.svg || !validation.jpeg || !validation.readback
     || (art.epsText !== null && !validation.eps);
 }
@@ -155,7 +160,7 @@ function artifactsInvalid(art: Artifacts, validation: CommitValidation): boolean
  * re-export (one JPEG, one SVG) must never blank what the package already
  * holds. The commit fills, replaces and prunes them from what it writes.
  */
-async function assembleRecord(args: ExportRunArgs, plan: PlanFor, art: Artifacts): Promise<ExportRecord> {
+export async function assembleRecord(args: ExportRunArgs, plan: PlanFor, art: Artifacts): Promise<ExportRecord> {
   const record = newExportRecord({
     pair: { id: args.row.id, base: args.row.base, suffix: args.row.suffix, dir: args.row.dirPath },
     workName: plan.workName, uploadName: plan.stem,

@@ -18,6 +18,7 @@ import { uploadDataRows } from "./getdatarows";
 import { resettableIds } from "./selectedsettings";
 import UploadControls from "./UploadControls";
 import UploadList from "./UploadList";
+import { UploadDbWatch } from "./UploadDbNote";
 import UploadDialogs from "./UploadDialogs";
 import type { UploadPromptPanelProps } from "./UploadPromptPanel";
 import type { UploadRowActions } from "./UploadRow";
@@ -51,6 +52,7 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
       <Banners g={g} />
       <Body g={g} rootRef={rootRef} />
       <UploadProgressHeaders g={g} />
+      <UploadDbWatch g={g} active={active} />
       <StatusBar g={g} />
       <UploadDialogs g={g} />
       <Overlay g={g} />
@@ -76,7 +78,7 @@ function Body({ g, rootRef }: { g: UploadApi; rootRef: { current: DirHandleLike 
     defaults: g.defaults, overrides: g.overrides, applied: g.applied,
     toggleCheck: g.toggleCheck, selectRow: g.selectRow, openSettings: g.openSettings,
     requestMetadata: g.requestMetadata, acceptMetadata: g.acceptMetadata,
-    editMetadata: g.editMetadata, copyMeta: g.copyMeta, exportRow: g.exportRow, removeRows: g.removeRows,
+    editMetadata: g.editMetadata, copyMeta: g.copyMeta, exportRow: g.exportRow, saveToDb: g.saveToDb, removeRows: g.removeRows,
     openLocation: g.openLocation, rowBadges: g.rowBadges, toggleRowBadge: g.toggleRowBadge,
     removeRowBadgeSelected: g.removeRowBadgeSelected,
     setRowUploadName: g.setRowUploadName,
@@ -104,7 +106,7 @@ function PinnedBulkBar({ g }: { g: UploadApi }) {
       <UploadBulkBar header={g.header} checkedCount={g.checked.length} visibleCount={g.visible.length} totalCount={g.visible.length}
         thumb={g.thumb} bg={g.bg} stroke={g.defaults.strokePx > 0 ? g.defaults.strokePx : null}
         onStroke={(px) => g.setDefaults({ strokePx: px ?? 0 })} progress={g.progress}
-        runningMeta={g.runningMeta} runningExport={g.runningExport} downloading={g.processes.download?.status === "running"}
+        runningMeta={g.runningMeta} runningExport={g.runningExport} downloading={g.processes.download?.status === "running"} savingToDb={g.processes.database?.status === "running"}
         metaNeeded={bulk.needed} metaRegenerateCount={bulk.withMeta}
         metaAcceptCount={bulk.awaiting}
         metaAcceptBusy={g.busy !== null || g.runningMeta + g.runningExport > 0}
@@ -118,7 +120,7 @@ function PinnedBulkBar({ g }: { g: UploadApi }) {
         onRegenerateMetadata={() => g.regenerateMetadataSelected(g.checked)}
         onAcceptMetadata={() => g.acceptMetadataSelected(g.checked)}
         onRenameSelected={() => g.renameSelectedForUpload(g.checked)}
-        onExport={() => g.exportSelected(g.checked)} onDownload={() => g.downloadSelected(g.checked)} onRemove={() => g.removeRows(g.checked)}
+        onExport={() => g.exportSelected(g.checked)} onSaveToDb={() => g.saveToDb(g.checked)} onDownload={() => g.downloadSelected(g.checked)} onRemove={() => g.removeRows(g.checked)}
         onCancel={() => g.processes.download?.status === "running" ? g.cancelDownload() : g.runningMeta > 0 ? g.cancelMetadata() : g.cancelExport()}
         rowBadges={g.rowBadges} checkedIds={g.checked} onApplyRowBadge={g.applyRowBadgeSelected}
         getData={() => uploadDataRows(g.rows, g.checked)} />
@@ -214,7 +216,7 @@ function StatusBar({ g }: { g: UploadApi }) {
         <span data-testid="upload-status-provider">{PROVIDER_NAME} · {g.gemini.model}</span>
         <span>{keyLine(g.keySet, g.keySource)}</span>
         {g.runningMeta > 0 && <span className="running" data-testid="upload-status-meta">metadata in flight</span>}
-        {g.runningExport > 0 && <span className="running" data-testid="upload-status-export">export in flight</span>}
+        {g.runningExport > 0 && <span className="running" data-testid="upload-status-export">{g.processes.database?.status === "running" ? "saving to the database" : "export in flight"}</span>}
       </div>
     </footer>
   );

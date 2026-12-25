@@ -29,6 +29,8 @@
 //   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
 //   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
+//   POST /library/packages/saved  { ids? }                    → { ok, packages: { id: what it was made from, when } }   (saved.mjs: brief)
+//   POST /library/packages/texts  { ids }                     → { ok, texts: { id: metadata block } }
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
@@ -80,6 +82,8 @@ const POSTS = {
   "/library/packages/put": (lib, b) => ({ saved: lib.putPackages({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
+  "/library/packages/saved": (lib, b) => ({ packages: lib.savedPackages(Array.isArray(b.ids) ? b.ids : null) }),
+  "/library/packages/texts": (lib, b) => ({ texts: lib.packageTexts(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/templates/list": (lib) => ({ templates: lib.listTemplates() }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),

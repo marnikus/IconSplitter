@@ -15,17 +15,13 @@ import { locateFolder } from "../ui/locate";
 import { log } from "../log/logstore";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { publishedJpegPath, stemOf } from "../lib/upload/export";
-import { validateUploadMetadata, type IconMetadata } from "../lib/upload/meta";
 import { rowSettings } from "../lib/upload/decorations";
-import { PROVIDER_NAME } from "../lib/upload/gemini";
-import { runExport, type ExportRunArgs, type ExportRunResult } from "./runexport";
-import { getUploadName, setUploadName } from "./uploadnamestore";
-import type { SavedMetadata } from "./recorddraft";
+import { browserConverterDeps, exportArgsOf } from "./exportargs";
+import { runExport, type ExportRunResult } from "./runexport";
+import { setUploadName } from "./uploadnamestore";
 import { poolSize } from "../lib/upload/jpegworker";
 import { rememberJob } from "./jobstore";
-import { loadBridgeConfig } from "./configstore";
 import { CONVERTERS } from "../lib/upload/epsconv/registry";
-import type { ConverterDeps } from "../lib/upload/epsconv/types";
 import { cancelledSpec, exportBatchLine, exportOutcomeNote, exportedSpec, nameShortenedNote, type IconRef } from "./uploadlog";
 import { noteOfRecord } from "./rowmodel";
 import type { Latest, UploadMetaState, UploadRow } from "./types";
@@ -84,7 +80,7 @@ function artifactPathOf(row: UploadRow): string {
 function exportGuard(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
   if (c.refs.root.current === null) return "Open a folder first";
-  if (c.m.runningExport > 0) return "An export is already in flight — cancel it or wait";
+  if (c.m.runningExport > 0) return "An export or a save to the database is already in flight — cancel it or wait";
   return null;
 }
 
@@ -174,11 +170,6 @@ function finishBatch(c: UploadCtx, b: { done: number; total: number; aborted: bo
   if (b.aborted) log(cancelledSpec(b.total - b.done));
 }
 
-/** The helper's URL from the device config + the browser's own fetch (2026-10-09). */
-function browserConverterDeps(): ConverterDeps {
-  return { bridgeUrl: loadBridgeConfig().url, fetch: (url: string, init?: RequestInit) => globalThis.fetch(url, init) };
-}
-
 /**
  * One probe BEFORE the batch (design 2026-10-09, RULE 9): when rows want the
  * Inkscape EPS and the helper is not usable, say so up front — those rows
@@ -212,53 +203,11 @@ async function exportOne(args: ExportOneArgs): Promise<{ fixed: number; failed: 
   const row = rowOf(c, args.id);
   if (row === null) return { fixed: 0, failed: 1, shortened: 0, cancelled: false };
   c.dispatch({ type: "run", id: args.id, run: { running: "export", stage: "preflight", error: "", note: "" } });
-  const overrides = c.m.overrides[args.id] ?? {};
-  const meta = acceptedOf(args.freshMeta.get(args.id) ?? row.meta);
-  const result = await runExport({
-    root: args.root, row: row.source,
-    settings: rowSettings(c.m.defaults, args.id, c.m.overrides, c.m.applied),
-    defaults: c.m.defaults, overrides,
-    metadata: meta === null ? null : meta.metadata,
-    metadataInfo: metadataInfoOf(c, meta),
-    savedMetadata: meta === null ? savedDraftOf(c, args.freshMeta.get(args.id) ?? row.meta) : null,
-    record: row.record, uploadName: getUploadName(args.id), signal: args.signal,
-    deps: { converter: browserConverterDeps() },
-  });
+  const result = await runExport(exportArgsOf(c, row, { root: args.root, signal: args.signal, freshMeta: args.freshMeta.get(args.id) }));
   applyExportResult(args.latest, args.id, row, result);
   return {
     fixed: result.notes.length > 0 ? 1 : 0, failed: result.status === "failed" ? 1 : 0,
     shortened: result.shortenedFrom === undefined ? 0 : 1, cancelled: result.status === "cancelled",
-  };
-}
-
-/** The accepted state an export may carry, or null when there is nothing to embed. */
-function acceptedOf(meta: UploadMetaState): (UploadMetaState & { metadata: IconMetadata }) | null {
-  return meta.state === "accepted" && meta.metadata !== null ? meta as UploadMetaState & { metadata: IconMetadata } : null;
-}
-
-/**
- * Text the user has not accepted — a missing Icon Name, a failed policy check —
- * is still saved in export.json (2026-11-13), re-validated so the record says
- * what is missing. It is never embedded into the files.
- */
-function savedDraftOf(c: UploadCtx, meta: UploadMetaState): SavedMetadata | null {
-  if (meta.metadata === null) return null;
-  const validation = validateUploadMetadata(meta.metadata);
-  return {
-    metadata: meta.metadata, state: validation.ok ? "generated" : "invalid",
-    info: {
-      prompt: c.m.prompt, response: meta.response, provider: PROVIDER_NAME, model: c.m.gemini.model,
-      requestId: null, usage: meta.usage, validation,
-    },
-  };
-}
-
-/** The metadata block's provenance, when the run carries accepted metadata. */
-function metadataInfoOf(c: UploadCtx, meta: (UploadMetaState & { metadata: IconMetadata }) | null): ExportRunArgs["metadataInfo"] {
-  if (meta === null || meta.validation === null) return null;
-  return {
-    prompt: c.m.prompt, response: meta.response, provider: PROVIDER_NAME, model: c.m.gemini.model,
-    requestId: null, usage: meta.usage, validation: meta.validation,
   };
 }
 

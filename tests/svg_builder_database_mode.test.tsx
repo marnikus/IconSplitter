@@ -14,9 +14,11 @@ import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
 import { libraryMode, setLibraryMode } from "../src/state/librarymode";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
+import { newArtboard } from "../src/lib/svgBuilder/artboards";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { announceLibraryChanged } from "../src/library/approvalsync";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
+import { BUILDER_ARTBOARDS_KEY } from "../src/svgBuilder/artboardstore";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
 import { FakeDir } from "./helpers/fakefs";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -162,6 +164,26 @@ describe("the SVG builder on Database", () => {
     await waitUntil(() => puts() === 1, "the first database has the template", 6000);
     await act(async () => { announceLibraryChanged(); }); // the helper now answers from another, empty database
     await waitUntil(() => puts() === 2, "the second one gets it as well", 6000);
+  });
+
+  // 2026-12-25: the app's artboards must survive a database that answers or takes only half
+  it("when the artboards cannot be listed the app keeps its own; when they are refused, the templates are not sent before them", async () => {
+    const own = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "2026-12-01T00:00:00.000Z", "tpl-own"), art = newArtboard(own, [], { now: "2026-12-01T00:00:00.000Z", id: "art-own", placedIds: ["apple"] });
+    const keep = () => { localStorage.setItem(BUILDER_TEMPLATES_KEY, JSON.stringify([own])); localStorage.setItem(BUILDER_ARTBOARDS_KEY, JSON.stringify([art])); };
+    const refusing = (route: string) => { helper(); const ok = globalThis.fetch;
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { const out = await ok(url, init); return String(url).endsWith(route) ? new Response(JSON.stringify({ reason: "busy" }), { status: 500 }) : out; })); };
+    setLibraryMode("database");
+    keep(); dbTemplates = [{ id: own.id, name: own.name, folder: null, json: own }]; refusing("/artboards/list");
+    await start();
+    await waitUntil(() => /3 approved icons loaded/.test(text("builder-toast")), "the icons are loaded");
+    expect(localStorage.getItem(BUILDER_ARTBOARDS_KEY)).toContain("art-own");
+    act(() => ui.unmount()); host.remove();
+
+    resetLibrarySent(); keep(); dbTemplates = []; refusing("/artboards/put");
+    await start();
+    await waitUntil(() => calls.some((c) => c.path === "/library/artboards/put"), "the artboards were offered", 6000);
+    await settle(200);
+    expect(calls.some((c) => c.path === "/library/templates/put")).toBe(false); // with templates and no artboards in it, the next start would take the empty list over
   });
 
   it.each(["/icons/list", "/templates/list"])("a late database answer (%s) changes nothing once the app is back on Folders", async (route) => {

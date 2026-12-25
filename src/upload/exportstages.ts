@@ -154,18 +154,21 @@ async function buildEps(art: Artifacts, ctx: StageContext): Promise<void> {
   if (ctx.settings.includeSvg === false && ctx.settings.includeJpeg === false && art.epsFailure !== null) throw new StageError("eps", art.epsFailure);
 }
 
+/**
+ * The JPEG resolution is the user's decision (2026-10-08): a pinned artboard
+ * sets the px by default — but a small artboard must not CAP the resolution,
+ * so `jpegMatchArtboard: false` renders the megapixel setting at the
+ * artboard's own aspect ratio instead.
+ */
+export function jpegTargetOf(settings: UploadSettings, fit: { artW: number; artH: number }): { width: number; height: number; megapixels: number } {
+  const pinned = settings.jpegMatchArtboard ? artboardSize(settings.artboard) : null;
+  return pinned === null ? targetDimensions(fit.artW, fit.artH, settings.jpegMegapixels) : pinnedDimensions(pinned);
+}
+
 /** A fresh render, or the committed JPEG re-embedded (metadata edit only). */
 async function buildJpeg(plan: StagePlan, ctx: StageContext, art: Artifacts): Promise<Uint8Array> {
   if (plan.stages.includes("render")) {
-    const fit = (art.prepared as PrepareResult & { ok: true }).fit;
-    // The JPEG resolution is the user's decision (2026-10-08): a pinned artboard
-    // sets the px by default — but a small artboard must not CAP the resolution,
-    // so `jpegMatchArtboard: false` renders the megapixel setting at the
-    // artboard's own aspect ratio instead.
-    const pinned = ctx.settings.jpegMatchArtboard ? artboardSize(ctx.settings.artboard) : null;
-    const target = pinned === null
-      ? targetDimensions(fit.artW, fit.artH, ctx.settings.jpegMegapixels)
-      : pinnedDimensions(pinned);
+    const target = jpegTargetOf(ctx.settings, (art.prepared as PrepareResult & { ok: true }).fit);
     const raster = await rasterizeJpeg((art.prepared as PrepareResult & { ok: true }).svg, {
       width: target.width, height: target.height,
       // JPEG has no alpha: a transparent background flattens onto white.

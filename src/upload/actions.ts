@@ -30,6 +30,7 @@ import { useMetaActions } from "./metaactions";
 import { usePromptActions, type PromptActions } from "./promptactions";
 import { useRenameActions } from "./renameactions";
 import { useModelCheckActions } from "./modelcheck";
+import { useDbSaveActions } from "./dbsave";
 import { useExportActions } from "./exportactions";
 import { useDownloadActions } from "./downloadactions";
 import { useUiActions } from "./uiactions";
@@ -136,6 +137,8 @@ export interface UploadActions extends PromptActions {
   exportRows: (ids: string[]) => void;
   exportRow: (id: string) => void;
   cancelExport: () => void;
+  /** 🗄 The finished SVG + EPS to the library database, without an export (2026-12-25, dbsave.ts). */
+  saveToDb: (ids: string[]) => void;
   openLocation: (id: string) => void;
   /** Remove from this list = decline the item in Generate SVG (Undo brings it back). */
   removeRows: (ids: string[]) => void;
@@ -167,14 +170,15 @@ export function useUploadActions(ctx: UploadCtx): UploadActions {
   const ui = useUiActions(ctx);
   const meta = useMetaActions(ctx);
   const exp = useExportActions(ctx);
+  const dbSave = useDbSaveActions(ctx);
   const download = useDownloadActions(ctx);
   const prompt = usePromptActions(ctx);
   const remove = useRemoveRows(ctx);
   const rename = useRenameActions(ctx);
   return useMemo(() => ({
     ...source, ...view, ...defaults, ...overrides, ...resets, ...selected, ...shadow, ...badge, ...rowBadge,
-    ...sizeGuide, ...gemini, ...modelCheck, ...key, ...ui, ...meta, ...exp, ...download, ...prompt, ...remove, ...rename,
-  }), [source, view, defaults, overrides, resets, selected, shadow, badge, rowBadge, sizeGuide, gemini, modelCheck, key, ui, meta, exp, download, prompt, remove, rename]);
+    ...sizeGuide, ...gemini, ...modelCheck, ...key, ...ui, ...meta, ...exp, ...dbSave, ...download, ...prompt, ...remove, ...rename,
+  }), [source, view, defaults, overrides, resets, selected, shadow, badge, rowBadge, sizeGuide, gemini, modelCheck, key, ui, meta, exp, dbSave, download, prompt, remove, rename]);
 }
 
 /** Remove + the list following every written item decision (a click, an undo, a redo). */

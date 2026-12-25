@@ -1,0 +1,47 @@
+// dbstate.ts — are the finished files the database has still what this row would make (2026-12-25,
+// docs/current/sor/library-save-to-db.md)? The same questions `staleOf` asks of the export folder's own record: the
+// drawing, the settings, the text — and the file name, which the stock sites see.
+import type { PackageState } from "../library/PackageNote";
+import type { SavedPackage } from "../library/packagenotes";
+import { stemOf } from "../lib/upload/export";
+import { metadataFingerprint } from "../lib/upload/meta";
+import { settingsFingerprint, type UploadSettings } from "../lib/upload/settings";
+import { effectiveExportStem, sanitizeUploadName } from "../lib/upload/uploadname";
+import type { UploadRow } from "./types";
+
+/** The settings a save to the database uses: always SVG and EPS, whatever the export makes. The JPG tick stays: it says whether one is drawn when needed. */
+export const dbSettings = (s: UploadSettings): UploadSettings => ({ ...s, includeSvg: true, includeEps: true });
+
+/** The name the row's files carry now: the one they were given, else the working name exactly as it is (an export records that one as well). */
+export function dbStemOf(row: UploadRow, uploadName: string | null): string {
+  const work = stemOf(row.source.svgName), given = uploadName ?? row.record?.uploadName ?? null;
+  return effectiveExportStem(work, given === work ? null : given);
+}
+
+export const sameDrawing = (row: UploadRow, saved: SavedPackage): boolean =>
+  saved.source.svgPath === row.source.svgPath && saved.source.version === row.source.version
+  && (row.sourceHash === null || saved.source.fingerprint === row.sourceHash);
+
+/** "a-b" and "a_b" are one name (a second export writes it so). The export folder may hold only the beginning of a long one (lib/upload/stemfit.ts); its record says which it made. */
+function sameName(row: UploadRow, saved: SavedPackage, wanted: string): boolean {
+  return saved.name === null || sanitizeUploadName(saved.name) === sanitizeUploadName(wanted) || (saved.name === row.record?.uploadName && wanted.startsWith(`${saved.name}_`));
+}
+
+const sameSettings = (saved: SavedPackage, now: UploadSettings): boolean =>
+  saved.settings === settingsFingerprint(now) || saved.settings === settingsFingerprint(dbSettings(now));
+
+/** A row without text loses nothing: what the database has comes back to it (dbtexts.ts). */
+function sameText(row: UploadRow, saved: SavedPackage): boolean {
+  if (row.meta.metadata === null) return true;
+  return saved.metadata !== null && (saved.metadata.state === "accepted") === (row.meta.state === "accepted")
+    && saved.metadata.fingerprint === metadataFingerprint(row.meta.metadata);
+}
+
+/** null = the database has not answered: nothing is said. */
+export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | undefined; settings: UploadSettings; uploadName: string | null }): PackageState | null {
+  const { row, saved } = p;
+  if (saved === undefined) return null;
+  if (saved === null) return "out";
+  if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !sameSettings(saved, p.settings)) return "changed";
+  return saved.eps ? "in" : "no-eps";
+}

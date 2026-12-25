@@ -198,6 +198,8 @@ export interface BuilderActions {
   cancelArtboardsMetadata: () => void;
   /** Export package (2026-11-14): the checked artboards (else the open one) as stock packages under `_artboard_sheets`. */
   exportSelectedArtboards: () => void;
+  /** 🗄 Save to DB (2026-12-25): these artboards' SVG + EPS go to the library database, without an export. */
+  saveArtboardsToDb: (ids: readonly string[]) => void;
   /** Rewrites the open artboard's sheet.json from the stage (2026-11-16). */
   syncSheetJson: () => void;
   /** Registers hand-added template / artboard folders (2026-11-16) and reads back files changed outside the app (2026-11-22). */

@@ -25,7 +25,7 @@ interface Placed { id: string; asset: BuilderIconAsset | undefined; frame: CellF
 
 const ASSET_INDEX = new WeakMap<readonly BuilderIconAsset[], Map<string, BuilderIconAsset>>();
 
-function assetIndexOf(assets: readonly BuilderIconAsset[]): Map<string, BuilderIconAsset> {
+export function assetIndexOf(assets: readonly BuilderIconAsset[]): Map<string, BuilderIconAsset> {
   const cached = ASSET_INDEX.get(assets);
   if (cached !== undefined) return cached;
   const built = new Map(assets.map((asset) => [asset.id, asset]));

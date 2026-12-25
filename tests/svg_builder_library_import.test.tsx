@@ -114,6 +114,7 @@ describe("Import approved to database", () => {
     await click("builder-import-library");
     await waitUntil(() => /Database not available/.test(text("builder-toast")), "the reason is said");
     expect(text("builder-toast")).toMatch(/no built-in SQLite/);
-    expect(calls.filter((c) => c.path !== "/library/status")).toEqual([]);
+    const questions = ["/library/status", "/library/packages/saved"]; // the artboard rows only ask what is there (2026-12-25)
+    expect(calls.filter((c) => !questions.includes(c.path))).toEqual([]);
   });
 });

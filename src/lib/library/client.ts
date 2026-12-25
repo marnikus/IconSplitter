@@ -94,3 +94,24 @@ export const putTemplates = (items: readonly LibrarySheet[], remove: readonly st
 export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);
 export const putArtboards = (items: readonly LibraryArtboard[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/artboards/put", { items, remove }, base);
 export const listArtboards = (base?: string) => ask<{ artboards: LibraryArtboard[] }>("/library/artboards/list", {}, base);
+/** What the database's finished files of one item were made from, and when they were saved (tools/bridge/library/saved.mjs). */
+export interface SavedPackage {
+  at: string;
+  /** The upload file name its files carry. */
+  name: string | null;
+  eps: boolean;
+  source: { svgPath: string | null; version: number | null; fingerprint: string | null };
+  /** The export settings' fingerprint. */
+  settings: string | null;
+  metadata: { state: string; fingerprint: string } | null;
+  /** An artboard: what it looked like (lib/svgBuilder/sheetstate.ts); null on older packages and icons. */
+  sheetState: string | null;
+}
+/** Which finished files the database has, briefly: all of them, or only these ids. */
+export async function savedPackages(ids: readonly string[] | null, base?: string): Promise<LibraryAnswer<Map<string, SavedPackage>>> {
+  const got = await ask<{ packages: unknown }>("/library/packages/saved", ids === null ? {} : { ids }, base);
+  if (!got.ok) return got;
+  return isRecord(got.value.packages) ? { ok: true, value: new Map(Object.entries(got.value.packages) as Array<[string, SavedPackage]>) } : { ok: false, reason: OLD };
+}
+/** The metadata blocks of these packages' records. */
+export const packageTexts = (ids: readonly string[], base?: string) => ask<{ texts: Record<string, unknown> }>("/library/packages/texts", { ids }, base);

@@ -17,7 +17,7 @@ import { mergeApplied, type AppliedMap, type DecorationValues } from "../lib/upl
 import type { SettingsOverrides, UploadSettings } from "../lib/upload/settings";
 import type { UploadDiscovery } from "./discovery";
 import { patchSettingsMap } from "../lib/upload/settingspatch";
-import { restaleChanged, restaleDefaults, updateUploadRow, withStale } from "./staleprojection";
+import { fillEmptyTexts, restaleChanged, restaleDefaults, updateUploadRow, withStale } from "./staleprojection";
 import type { PromptPreset } from "../lib/upload/promptpresets";
 import type { OverridesMap, UploadSettingsState } from "./settingsstore";
 import type { UploadPrefs } from "./prefsstore";
@@ -98,6 +98,7 @@ export type UploadAction =
   | { type: "dialog"; dialog: UploadDialog | null }
   | { type: "previews"; previews: SentPreview[]; preparing: boolean }
   | { type: "meta"; id: string; meta: UploadMetaState }
+  | { type: "metas"; metas: ReadonlyMap<string, UploadMetaState> }
   | { type: "run"; id: string; run: UploadRunUpdate }
   | ({ type: "process" } & ProcessUpdate)
   | { type: "process-dismiss"; kind: UploadProcessKind; runId: string }
@@ -154,6 +155,7 @@ const HANDLERS: Record<UploadAction["type"], (m: UploadModel, a: UploadAction) =
     const act = a as { id: string; meta: UploadMetaState };
     return updateUploadRow(m, act.id, (row) => ({ ...row, meta: act.meta }));
   },
+  metas: (m, a) => fillEmptyTexts(m, (a as { metas: ReadonlyMap<string, UploadMetaState> }).metas),
   run: (m, a) => {
     const act = a as { id: string; run: UploadRunUpdate };
     return updateUploadRow(m, act.id, (row) => withStale({ ...row, ...act.run }, act.run.stale ?? row.stale));
@@ -202,7 +204,7 @@ export function initialModel(boot: Boot): UploadModel {
     presetPick: "", keyMask: "not set", keySet: false, keySource: "none", rootToken: 0,
     thumb: boot.prefs.thumbHeight, providerOpen: boot.prefs.providerOpen, bg: boot.prefs.previewBg,
     ...loadUploadListView(), dialog: null,
-    runningMeta: 0, runningExport: 0, progress: null, processes: { metadata: null, export: null, download: null },
+    runningMeta: 0, runningExport: 0, progress: null, processes: { metadata: null, export: null, download: null, database: null },
   };
 }
 

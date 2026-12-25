@@ -32,6 +32,8 @@ export interface SheetPackage { files: SheetFile[]; record: ExportRecord; proble
 export interface SheetPackageArgs {
   svg: string; metadata: SheetMetadata | null; settings: UploadSettings;
   folder: string; workName?: string; stem: string; pairId: string; now: string; prompt: string; model: string;
+  /** What the sheet is made from (lib/svgBuilder/sheetstate.ts): the artboard's row compares it (2026-12-25). */
+  sheetState?: string;
 }
 
 export interface SheetPackageDeps {
@@ -43,7 +45,7 @@ const text = (s: string) => new TextEncoder().encode(s);
 
 export { solidPaint } from "../lib/upload/solidpaint";
 
-function sizeOf(svg: string): { width: number; height: number; background: string } {
+export function sizeOf(svg: string): { width: number; height: number; background: string } {
   const num = (name: string, fallback: number) => Number(new RegExp(`\\b${name}=["'](\\d+(?:\\.\\d+)?)["']`).exec(svg)?.[1] ?? fallback);
   return { width: num("width", 1080), height: num("height", 660), background: /<rect\b[^>]*fill=["'](#[0-9a-fA-F]{6})["']/.exec(svg)?.[1] ?? "#FFFFFF" };
 }
@@ -227,7 +229,7 @@ async function recordOf(
   const outputs = { svg: svgOut, jpg: jpgOut, eps: epsOut };
   const wanted = [s.includeSvg, s.includeJpeg, s.includeEps];
   const complete = [outputs.svg, outputs.jpg, outputs.eps].every((o, i) => !wanted[i] || o !== null);
-  return { ...base, metadata: buildSheetMetaBlock(a, meta), outputs, stage: "committed", status: complete ? "processed" : "partial",
+  return { ...base, ...(a.sheetState === undefined ? {} : { sheetState: a.sheetState }), metadata: buildSheetMetaBlock(a, meta), outputs, stage: "committed", status: complete ? "processed" : "partial",
     validation: { svg: outputs.svg !== null, jpeg: outputs.jpg !== null, eps: outputs.eps !== null, json: true, readback: false },
     timestamps: { ...base.timestamps, committedAt: a.now } };
 }

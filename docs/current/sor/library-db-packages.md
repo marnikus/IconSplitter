@@ -18,7 +18,9 @@ write (kind `package`), so a save or a removal can be reverted.
 
 `POST /library/packages/put { items, remove? }`, `/library/packages/list`
 (records and byte counts, no file content), `/library/packages/files { id }`
-(`{ svg, epsBase64 }`).
+(`{ svg, epsBase64 }`), `/library/packages/saved` and `/texts { ids }` (what the
+rows' note asks: [Save to DB](library-save-to-db.md), which also saves a package
+without an export).
 
 ## The Upload tab in Database mode
 

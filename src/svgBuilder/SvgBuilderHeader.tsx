@@ -10,6 +10,7 @@ import SvgBuilderExportMenu from "./SvgBuilderExportMenu";
 import { IndexingControl, RegisterControl, StyleFilterControl } from "./SvgBuilderControls";
 import { useProcessSlot } from "../ui/useProcessSlot";
 import { builderExportSlot } from "./exportprogress";
+import { SaveSelectedToDb } from "./ArtboardDbNote";
 import type { BuilderApi } from "./useSvgBuilder";
 
 export default function SvgBuilderHeader({ b }: { b: BuilderApi }) {
@@ -37,6 +38,7 @@ export default function SvgBuilderHeader({ b }: { b: BuilderApi }) {
       <SvgBuilderExportMenu b={b} />
       <GenerateSelected b={b} />
       <ExportSelected b={b} />
+      <SaveSelectedToDb b={b} />
     </div>
   </header>;
 }

@@ -14,6 +14,7 @@ import { declineActions } from "./decline";
 import { uiActions } from "./ui";
 import { leaveActions } from "./leave";
 import { sheetExportActions } from "./sheetexport";
+import { sheetDbSaveActions } from "./sheetdbsave";
 import { locationActions } from "./location";
 import { artboardMetaEditActions } from "./artboardmetaedit";
 import { artboardRenameActions } from "./artboardrename";
@@ -55,7 +56,7 @@ export function createBuilderActions(get: () => BuilderActionContext): BuilderAc
   const merges = mergeActions(get);
   return {
     ...folder, ...config, ...selection, ...provider, ...exported, ...ui, ...indexing, ...templates, ...presetJson, ...artboards, ...artboardMeta, ...decline, ...leave, ...sheetExport, ...metaEdit, ...artboardRename, ...location, ...register, ...lists, ...files, ...styles, ...walk, ...merges,
-    ...batchArtboardActions(get), ...autoSaveActions(get), ...subtitleAllActions(get), ...libraryImportActions(get), ...librarySourceActions(get),
+    ...batchArtboardActions(get), ...autoSaveActions(get), ...subtitleAllActions(get), ...libraryImportActions(get), ...librarySourceActions(get), ...sheetDbSaveActions(get),
     presets: get().presetActions,
   };
 }

@@ -5,17 +5,11 @@
 // on the artboard; its icons' use is counted once (like the Export menu); every
 // failure is reported, the rest still ships. Also: the metadata files written
 // when an artboard's metadata is generated.
-import { artboardConfig, artboardIcons, type FinalArtboard } from "../../lib/svgBuilder/artboards";
-import { composeSheet } from "../../lib/svgBuilder/compose";
-import { computeLayout } from "../../lib/svgBuilder/layout";
+import { artboardIcons, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
-import { converterOf } from "../../lib/upload/epsconv/registry";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
-import { loadBridgeConfig } from "../../upload/configstore";
-import { loadUploadSettings } from "../../upload/settingsstore";
 import type { UploadSettings } from "../../lib/upload/settings";
-import { loadBuilderFormats } from "../formatstore";
 import { warmTextFonts } from "../../lib/upload/textoutline";
 import { buildSheetPackage } from "../sheetpackage";
 import { prepareSheetExportDir, writeArtboardSeed, writeSheetExportPrepared, writeSheetMetadata, type PreparedExportDir, type SheetMetaFile } from "../sheetwriter";
@@ -24,13 +18,11 @@ import { writeTemplateFolder } from "./templatefolder";
 import { sheetsRoot } from "./sheetsroot";
 import { ensureDirPath, withDirCache, type DirHandleLike } from "../../lib/fs";
 import { createLimiter } from "../../lib/limiter";
-import { jpegWorkersAvailable, poolSize } from "../../lib/upload/jpegworker";
 import { writeSheetJson } from "./sheetjson";
+import { epsOf, sheetDocumentOf, sheetExportLanes, sheetKeyOf, sheetSettings, wantedStemOf } from "./sheetmake";
 import { svgTextsFor } from "./artboardmeta";
 import { beginBuilderExport, type BuilderExportRun } from "../exportprogress";
-import { effectiveExportStem } from "../../lib/upload/uploadname";
 import { fitStemToDir } from "../../lib/upload/stemfit";
-import { getUploadName } from "../../upload/uploadnamestore";
 import { followExports } from "../../library/exportsync";
 
 export function sheetExportActions(get: () => BuilderActionContext): Pick<BuilderActions, "exportSelectedArtboards" | "syncSheetJson"> {
@@ -58,25 +50,8 @@ function remember(ctx: BuilderActionContext, id: string, patch: Partial<FinalArt
   saveArtboards(artboards);
 }
 
-/**
- * The settings the builder's package reads (2026-11-19): the SVG to upload tab's
- * visual defaults (stroke, background, artboard…) under the builder's OWN
- * format store, so the Export settings dialog shapes the package at once. One
- * owner, so the test of that wiring cannot drift from the export.
- */
-export function sheetSettings(): UploadSettings {
-  return { ...loadUploadSettings().defaults, ...loadBuilderFormats() };
-}
-
-export function sheetExportLanes(settings: UploadSettings): number {
-  return settings.epsConverter === "inkscape" || !jpegWorkersAvailable() ? 1 : poolSize();
-}
-
-const epsOf = (converter: Parameters<typeof converterOf>[0], signal?: AbortSignal) => (input: Parameters<ReturnType<typeof converterOf>["convert"]>[0]) =>
-  converterOf(converter).convert(input, { bridgeUrl: loadBridgeConfig().url, fetch: (url, init) => globalThis.fetch(url, init) }, signal);
-
 interface CompletedExport { id: string; name: string; folder: string; at: string; freshIds: string[]; problems: string[] }
-interface PrecomposedItem { folder: string; svg: string; at: string; preparedDirTask: Promise<PreparedExportDir> }
+interface PrecomposedItem { folder: string; svg: string; at: string; sheetState: string; preparedDirTask: Promise<PreparedExportDir> }
 interface BatchEnv {
   get: () => BuilderActionContext; root: DirHandleLike; settings: UploadSettings;
   texts: Record<string, string>; run: BuilderExportRun; precomposed: Map<string, Promise<PrecomposedItem | null>>;
@@ -94,7 +69,7 @@ async function ensureTemplateFolders(get: () => BuilderActionContext, targets: r
 
 async function resolveExportStem(root: DirHandleLike, folder: string, artboard: FinalArtboard): Promise<{ workName: string; exportStem: string }> {
   const workName = sheetStem(folder);
-  const desiredStem = effectiveExportStem(workName, artboard.uploadName ?? getUploadName(artboard.id));
+  const desiredStem = wantedStemOf(artboard, workName);
   if (desiredStem === workName) return { workName, exportStem: workName };
   const exportStem = await fitStemToDir(await ensureDirPath(root, `${folder}/export`), desiredStem, workName);
   return { workName, exportStem };
@@ -109,9 +84,8 @@ async function buildPrecomposed(env: BatchEnv, artboard: FinalArtboard): Promise
   if (folder === null) return null;
   const preparedDirTask = prepareSheetExportDir(env.root, folder);
   preparedDirTask.catch(() => undefined);
-  const config = artboardConfig(template, artboard);
-  const doc = composeSheet({ config, layout: computeLayout(config), assets: ctx.assets, placedIds: artboard.placedIds, svgTexts: env.texts, metadata: artboard.metadata });
-  return { folder, svg: doc.svg, at: now.toISOString(), preparedDirTask };
+  const sheet = { ctx, artboard, template };
+  return { folder, svg: sheetDocumentOf(sheet, env.texts).svg, at: now.toISOString(), sheetState: sheetKeyOf(sheet, wantedStemOf(artboard, sheetStem(folder))), preparedDirTask };
 }
 
 function getOrStartPrecompose(env: BatchEnv, artboard: FinalArtboard): Promise<PrecomposedItem | null> {
@@ -145,7 +119,7 @@ async function exportOneInBatch(env: BatchEnv, artboard: FinalArtboard, nextTarg
   const { workName, exportStem } = await resolveExportStem(env.root, pre.folder, artboard);
   const ctx = env.get();
   const pkg = await buildSheetPackage({ svg: pre.svg, metadata: artboard.metadata, settings: env.settings, folder: pre.folder, workName, stem: exportStem, pairId: artboard.id,
-    now: pre.at, prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(env.settings.epsConverter, env.run.signal) });
+    sheetState: pre.sheetState, now: pre.at, prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(env.settings.epsConverter, env.run.signal) });
   if (env.run.isCancelled()) return [];
   const writeTask = writeSheetExportPrepared(await pre.preparedDirTask, pkg.files);
   if (nextTarget !== undefined && !env.run.isCancelled()) {
@@ -204,9 +178,9 @@ async function runOneExportTarget(st: LoopState, target: FinalArtboard, idx: num
   env.run.advance(itemProblems);
 }
 
-async function runExportLoop(get: () => BuilderActionContext, targets: readonly FinalArtboard[], run: BuilderExportRun): Promise<{ done: number; problems: string[] }> {
+async function runExportLoop(get: () => BuilderActionContext, targets: readonly FinalArtboard[], run: BuilderExportRun): Promise<{ done: number; problems: string[]; folders: string[] }> {
   const rawRoot = sheetsRoot(get(), true);
-  if (rawRoot === null) return { done: 0, problems: ["Export folder is unavailable"] };
+  if (rawRoot === null) return { done: 0, problems: ["Export folder is unavailable"], folders: [] };
   const settings = sheetSettings();
   const lastByIcon = buildLastIconTargets(targets);
   const usageSession = startUsageSession(get(), lastByIcon);
@@ -220,7 +194,7 @@ async function runExportLoop(get: () => BuilderActionContext, targets: readonly 
   } finally {
     await commitBatchState(get, st.completed, usageSession);
   }
-  return { done: st.done, problems: st.problems };
+  return { done: st.done, problems: st.problems, folders: st.completed.map((c) => `${c.folder}/export`) };
 }
 
 async function exportSelected(get: () => BuilderActionContext): Promise<void> {
@@ -234,10 +208,11 @@ async function exportSelected(get: () => BuilderActionContext): Promise<void> {
   let done: number;
   let problems: string[];
   try {
-    ({ done, problems } = await runExportLoop(get, targets, run));
-    // Database mode (2026-12-18, library/exportsync.ts): each exported artboard's package is saved to the library database
-    const ids = new Set(targets.map((t) => t.id));
-    followExports(sheetsRoot(get(), true), get().model.artboards.filter((a) => ids.has(a.id) && a.folder !== null).map((a) => `${a.folder}/export`));
+    const out = await runExportLoop(get, targets, run);
+    ({ done, problems } = out);
+    // Database mode (2026-12-18, library/exportsync.ts): each exported artboard's package is saved to the library database —
+    // by the folder it was written into: on a first export the store does not know that folder yet (2026-12-25)
+    followExports(sheetsRoot(get(), true), out.folders);
   } finally {
     run.finish();
     get().setBusy(null);

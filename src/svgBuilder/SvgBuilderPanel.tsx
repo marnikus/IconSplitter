@@ -21,9 +21,11 @@ import { useSvgBuilder, type BuilderApi } from "./useSvgBuilder";
 import { useBuilderReviewFollower } from "./declineasset";
 import { useStageHotkeys } from "./useStageHotkeys";
 import { useBusyActivity } from "../ui/useBusyActivity";
+import { BuilderDbWatch } from "./ArtboardDbNote";
+import { SAVING_TO_DB } from "./exportprogress";
 
-/** Busy work that already has its own job bar (the artboard export): not shown twice. */
-export const builderBusySkip = (busy: string): boolean => busy.startsWith("Exporting artboards");
+/** Busy work that already has its own job bar (the artboard export, 🗄 Save to DB): not shown twice. */
+export const builderBusySkip = (busy: string): boolean => busy.startsWith("Exporting artboards") || busy.startsWith(SAVING_TO_DB);
 
 function sameStaticPanels(prev: { b: BuilderApi }, next: { b: BuilderApi }): boolean {
   const a = prev.b, c = next.b;
@@ -57,6 +59,7 @@ export default function SvgBuilderPanel({ active }: { active: boolean }) {
     {!b.supported && <div className="bld-note is-warn" data-testid="builder-unsupported" role="note">
       This browser does not expose the File System Access folder picker. A Chromium-based browser is required to open and scan a folder.
     </div>}
+    <BuilderDbWatch b={b} active={active} />
     <SvgBuilderControls b={b} />
     <SvgBuilderExportProgress />
     <UploadRenameProgress source="svgBuilder" />

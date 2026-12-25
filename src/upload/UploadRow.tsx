@@ -29,6 +29,7 @@ import type { UploadJobStatus, UploadRow } from "./types";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import UploadRowBadges from "./UploadRowBadges";
 import LazyPreview from "../ui/LazyPreview";
+import UploadDbNote from "./UploadDbNote";
 
 export interface UploadRowActions {
   activeId: string | null;
@@ -50,6 +51,7 @@ export interface UploadRowActions {
   editMetadata: (id: string, patch: Partial<IconMetadata>) => void;
   copyMeta: (id: string, field: "title" | "description" | "tags") => void;
   exportRow: (id: string) => void;
+  saveToDb: (ids: string[]) => void;
   removeRows: (ids: string[]) => void;
   rowBadges: RowBadgeState;
   toggleRowBadge: (pairId: string, badgeId: string) => void;
@@ -101,7 +103,7 @@ const RowContent = memo(function RowContent({ row, a, onToggleRename }: {
           settings={rowSettings(a.defaults, id, a.overrides, a.applied)} />
       </LazyPreview>
       <FileCell row={row} a={a} />
-      <StatusCell row={row} status={status} />
+      <StatusCell row={row} status={status} a={a} />
       <MetaCell row={row} />
       <SettingsCell row={row} a={a} />
       <ActionCell row={row} a={a} onToggleRename={onToggleRename} />
@@ -164,7 +166,7 @@ function FileCell({ row, a }: { row: UploadRow; a: UploadRowPresentation }) {
 }
 
 /** The package status badge, the stage while a run is in flight, the error, the auto-fix note. */
-function StatusCell({ row, status }: { row: UploadRow; status: UploadJobStatus }) {
+function StatusCell({ row, status, a }: { row: UploadRow; status: UploadJobStatus; a: UploadRowPresentation }) {
   const id = row.source.id;
   return (
     <div className="svg-cell" data-testid={`upload-status-${id}`}>
@@ -172,6 +174,7 @@ function StatusCell({ row, status }: { row: UploadRow; status: UploadJobStatus }
       {row.running !== null && <span className="svg-progress-mini" aria-hidden="true"><span /></span>}
       {row.error !== "" && <small className="svg-error" title={row.error}>{row.error}</small>}
       {row.note !== "" && <small className="svg-note" title={row.note} data-testid={`upload-note-${id}`}>{row.note}</small>}
+      <UploadDbNote row={row} a={a} />
     </div>
   );
 }

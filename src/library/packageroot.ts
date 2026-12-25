@@ -138,9 +138,16 @@ async function store(live: Live, io: PackageIo, patch: Partial<{ record: unknown
   await io.save({ id, kind, exportDir, stem, record: live.record, svg: now.svg, epsBase64: now.epsBase64, sheet });
 }
 
+const parentOf = (dir: string): string => (dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : "");
+
+/** A folder says what it holds in ONE export.json: icons that lie in one folder get a folder of their own here (2026-12-25). */
+function placeOf(root: MemDir, row: PackageRow): string {
+  return root.at(row.exportDir).children.has("export.json") ? `${parentOf(row.exportDir)}/${row.id}/export` : row.exportDir;
+}
+
 function addPackage(root: MemDir, row: PackageRow, io: PackageIo): void {
   const live: Live = { row, record: row.record, files: null, jpg: null };
-  const dir = root.at(row.exportDir);
+  const place = placeOf(root, row), dir = root.at(place);
   const mtime = Date.parse(row.updatedAt) || 0;
   const text = () => JSON.stringify(live.record);
   dir.children.set("export.json", new MemFile("export.json", { size: text().length, mtime }, async () => new Blob([text()]),
@@ -163,8 +170,8 @@ function addPackage(root: MemDir, row: PackageRow, io: PackageIo): void {
     live.jpg.forget = () => { drawn = null; forget(); };
     dir.children.set(jpgName, live.jpg);
   }
-  if (row.sheet !== null && row.sheet !== undefined && row.exportDir.includes("/")) {
-    root.at(row.exportDir.slice(0, row.exportDir.lastIndexOf("/"))).children.set("sheet.json", new MemFile("sheet.json", { size: 2, mtime }, async () => new Blob([JSON.stringify(row.sheet)])));
+  if (row.sheet !== null && row.sheet !== undefined && place.includes("/")) {
+    root.at(parentOf(place)).children.set("sheet.json", new MemFile("sheet.json", { size: 2, mtime }, async () => new Blob([JSON.stringify(row.sheet)])));
   }
 }
 

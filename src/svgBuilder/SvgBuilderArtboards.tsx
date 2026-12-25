@@ -24,6 +24,7 @@ import { useUploadNames } from "../upload/uploadnamestore";
 import SvgBuilderRowMeta from "./SvgBuilderRowMeta";
 import { pictureReady, useTextSubset } from "./textsubset";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
+import ArtboardDbNote from "./ArtboardDbNote";
 import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
 
@@ -159,6 +160,7 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
       <ArtboardFacts b={b} artboard={artboard} cells={cells} />
     </div>
     <MetaState artboard={artboard} />
+    <ArtboardDbNote b={b} artboard={artboard} />
     <RowActions b={b} artboard={artboard} own={own} onToggleRename={onToggleRename} />
   </div>;
 }

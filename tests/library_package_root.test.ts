@@ -121,6 +121,12 @@ describe("the database's packages as a folder", () => {
     expect(await readTextAt(root, "day/apple/export/apple_stock.svg.tmp").catch(() => null)).toBeNull();
   });
 
+  it("icons that lie in one folder are all listed, each with its own record", async () => {
+    const root = createPackageRoot([row("apple", "food", "apple_stock"), row("bread", "food", "bread_stock")], io());
+    const found = await discoverExportedItems(root);
+    expect(found.items.map((i) => [i.id, i.stem]).sort()).toEqual([["apple", "apple_stock"], ["bread", "bread_stock"]]);
+  });
+
   it("a sheet package has its sheet.json beside its export folder", async () => {
     const sheet = { ...row("art-1", "_artboard_sheets/plain/artboard_01", "sheet_one"), kind: "sheet" as const, sheet: { icons: [{ id: "apple" }] } };
     const root = createPackageRoot([sheet], io());

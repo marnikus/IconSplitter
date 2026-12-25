@@ -23,6 +23,12 @@ import { pairFile } from "./helpers/pairfile";
 import { svgVersion } from "./helpers/svgpair";
 import { settle, waitUntil } from "./helpers/quiet";
 
+// The rows' "In DB" note asks this computer's own helper when the tab opens (upload_save_to_db.test.tsx): here it is not
+// there. Every other request is still seen by the fetch these tests count — nothing may go to a provider unasked.
+vi.mock("../src/lib/library/client", async (real) => ({
+  ...(await real<typeof import("../src/lib/library/client")>()), savedPackages: async () => ({ ok: false, reason: "no helper" }),
+}));
+
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 const DIR = "architecture";

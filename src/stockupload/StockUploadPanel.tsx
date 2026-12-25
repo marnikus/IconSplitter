@@ -39,7 +39,7 @@ function thumbCss(px: number): CSSProperties {
 }
 
 export default function StockUploadPanel({ active = true }: { active?: boolean }) {
-  const g = useStockUpload();
+  const g = useStockUpload(active);
   const autoMine = useAutoUpload(g);
   useBusyActivity("stock", g.model.busy);
   const keysEnabled = active && g.model.dialog === null;

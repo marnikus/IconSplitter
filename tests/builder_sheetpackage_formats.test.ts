@@ -10,7 +10,7 @@ import { DEFAULT_UPLOAD_SETTINGS, type UploadSettings } from "../src/lib/upload/
 import { setTextOutliner } from "../src/lib/upload/expandtext";
 import { loadBuilderFormats, saveBuilderFormats } from "../src/svgBuilder/formatstore";
 import { DEFAULT_FORMAT_OPTIONS, type ExportFormatOptions } from "../src/lib/exportformats";
-import { sheetSettings } from "../src/svgBuilder/actions/sheetexport";
+import { sheetSettings } from "../src/svgBuilder/actions/sheetmake";
 import { builtinConverter } from "../src/lib/upload/epsconv/builtin";
 
 const SHEET = '<svg xmlns="http://www.w3.org/2000/svg" width="200" height="100" viewBox="0 0 200 100"><!-- note --><rect x="1" y="1" width="9" height="9" fill="none" stroke="#000000" stroke-width="2"/><text x="10" y="50" fill="#123456" font-size="12">Hi</text></svg>';

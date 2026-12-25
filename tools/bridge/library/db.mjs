@@ -14,6 +14,7 @@ import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { openFiles } from "./files.mjs";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
+import { openSaved } from "./saved.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
 export const LIBRARY_SCHEMA = 5;
@@ -40,6 +41,7 @@ CREATE INDEX IF NOT EXISTS artboards_by_template ON artboards (template_id);
 CREATE TABLE IF NOT EXISTS packages (
   id TEXT PRIMARY KEY, kind TEXT NOT NULL, export_dir TEXT NOT NULL, stem TEXT NOT NULL,
   record_json TEXT NOT NULL, svg TEXT NOT NULL, eps_b64 TEXT, sheet_json TEXT, updated_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS packages_when ON packages (id, updated_at);
 `;
 
 const text = (v, fallback = "") => (typeof v === "string" ? v : fallback);
@@ -246,11 +248,25 @@ function putPackages(db, journal, { items = [], remove = [] }) {
   }));
 }
 
-/** Every package without its files: the record, where it sits, how big its SVG and EPS are. */
+/** The EPS' own size. Its record knows it; one whose size does not belong to this base64 text is counted. */
+function epsBytesOf(db, id, record, chars) {
+  const bytes = record?.outputs?.eps?.bytes;
+  if (chars === null || (Number.isInteger(bytes) && Math.ceil(bytes / 3) * 4 === chars)) return chars === null ? 0 : bytes;
+  return Buffer.from(db.prepare("SELECT eps_b64 FROM packages WHERE id = ?").get(id).eps_b64, "base64").length;
+}
+
+/**
+ * Every package without its files: the record, where it sits, how big its SVG and EPS are.
+ * The files are not read for it: an artboard has 1 MB of them, and the Upload tab asks at every scan (2026-12-25).
+ * `octet_length` knows a text's size without it; the time is after the files in a row, so it comes from its index.
+ */
 function listPackages(db) {
-  return db.prepare("SELECT id, kind, export_dir, stem, record_json, length(svg) AS svg_bytes, eps_b64, sheet_json, updated_at FROM packages ORDER BY export_dir, id").all()
-    .map((r) => ({ id: r.id, kind: r.kind, exportDir: r.export_dir, stem: r.stem, record: JSON.parse(r.record_json), svgBytes: r.svg_bytes,
-      epsBytes: r.eps_b64 === null ? 0 : Buffer.from(r.eps_b64, "base64").length, sheet: undoc(r.sheet_json), updatedAt: r.updated_at }));
+  const when = new Map(db.prepare("SELECT id, updated_at FROM packages ORDER BY id").all().map((r) => [r.id, r.updated_at]));
+  return db.prepare("SELECT id, kind, export_dir, stem, record_json, octet_length(svg) AS svg_bytes, octet_length(eps_b64) AS eps_chars, sheet_json FROM packages ORDER BY export_dir, id").all()
+    .map((r) => {
+      const record = JSON.parse(r.record_json);
+      return { id: r.id, kind: r.kind, exportDir: r.export_dir, stem: r.stem, record, svgBytes: r.svg_bytes, epsBytes: epsBytesOf(db, r.id, record, r.eps_chars), sheet: undoc(r.sheet_json), updatedAt: when.get(r.id) };
+    });
 }
 
 function packageFiles(db, id) {
@@ -300,7 +316,7 @@ export async function openLibrary(file) {
     const state = createState(db, journal, (work) => inOneStep(db, work)), files = openFiles(sqlite, file);
     return { ok: true, lib: {
       state, files, putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
-      putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id),
+      putPackages: (body) => putPackages(db, journal, body), listPackages: () => listPackages(db), packageFiles: (id) => packageFiles(db, id), ...openSaved(db),
       removeIcons: (ids) => removeIcons(db, journal, ids), listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(db, { journal, state }, seq),
       path: file, status: () => status(db, file, state), close: () => { files.close(); db.close(); },
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)

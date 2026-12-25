@@ -12,7 +12,9 @@ import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { loadBridgeConfig } from "../upload/configstore";
 import { renderPackageJpeg } from "./packagejpeg";
+import { packagesSaved } from "./packagenotes";
 import { createPackageRoot, type PackageIo, type PackageSave } from "./packageroot";
+import { withDrawnPicture } from "./sheetpicture";
 
 /** Packages per request: SVG code and a base64 EPS each. */
 export const PACKAGE_BATCH = 25;
@@ -32,7 +34,7 @@ export async function openPackageRoot(): Promise<{ ok: true; root: DirHandleLike
   return { ok: true, root: createPackageRoot(got.value.packages, packageIo(base)), count: got.value.packages.length };
 }
 
-const b64 = (bytes: Uint8Array): string => { let bin = ""; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin); };
+export const b64 = (bytes: Uint8Array): string => { let bin = ""; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin); };
 const parentOf = (dir: string): string | null => (dir.includes("/") ? dir.slice(0, dir.lastIndexOf("/")) : null);
 
 async function sheetOf(root: DirHandleLike, item: ExportedItem): Promise<unknown> {
@@ -46,7 +48,8 @@ async function packageOf(root: DirHandleLike, item: ExportedItem): Promise<Packa
   const svg = item.files.svg === null ? null : await readTextAt(root, item.files.svg.relPath).catch(() => null);
   if (svg === null || svg === "") return null;
   const eps = item.files.eps === null ? null : await readBytesAt(root, item.files.eps.relPath).catch(() => null);
-  return { id: item.id, kind: isSheetItem(item) ? "sheet" : "icon", exportDir: item.exportDir, stem: item.stem, record: item.record, svg,
+  const sheet = isSheetItem(item), record = sheet ? withDrawnPicture(item.record, svg, item.stem) : item.record;
+  return { id: item.id, kind: sheet ? "sheet" : "icon", exportDir: item.exportDir, stem: item.stem, record, svg,
     epsBase64: eps === null ? null : b64(eps), sheet: await sheetOf(root, item) };
 }
 
@@ -63,6 +66,7 @@ export async function importPackages(root: DirHandleLike, items: readonly Export
     const sent = batch.length === 0 ? null : await putPackages(batch, [], base);
     if (sent !== null && !sent.ok) { out.failed = sent.reason; return out; }
     out.saved += batch.length;
+    packagesSaved(batch.map((p) => p.id));
     step(Math.min(items.length, i + PACKAGE_BATCH));
   }
   return out;

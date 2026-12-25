@@ -5,7 +5,7 @@
 // so merely opening an artboard is never a change.
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { overridesOf } from "../lib/svgBuilder/lookoverrides";
-import { isEmptySlot } from "../lib/svgBuilder/slots";
+import { cellsOf, stable } from "../lib/svgBuilder/sheetstate";
 import type { BuilderModel } from "./model";
 
 type View = Pick<BuilderModel, "config" | "templates" | "lockedIds" | "metadata" | "artboards" | "editingArtboardId">;
@@ -24,23 +24,6 @@ export function artboardFromStage(a: FinalArtboard, m: View, placedIds: readonly
     placedIds: [...placedIds], lockedIds: [...m.lockedIds], metadata: m.metadata, captionTexts: { ...banner.captionTexts },
     overrides: template === undefined ? a.overrides : overridesOf(template, m.config),
   };
-}
-
-/** JSON with sorted keys, so two equal records always read the same. */
-function stable(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(stable).join(",")}]`;
-  if (value !== null && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    return `{${Object.keys(record).sort().filter((k) => record[k] !== undefined).map((k) => `${JSON.stringify(k)}:${stable(record[k])}`).join(",")}}`;
-  }
-  return JSON.stringify(value);
-}
-
-/** Cells as they look: every empty cell alike, trailing empty cells dropped. */
-function cellsOf(ids: readonly string[]): string[] {
-  const out = ids.map((id) => (isEmptySlot(id) ? "" : id));
-  while (out.length > 0 && out[out.length - 1] === "") out.pop();
-  return out;
 }
 
 const comparable = (a: FinalArtboard) => stable({ ...a, placedIds: cellsOf(a.placedIds), updated: "" });

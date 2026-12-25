@@ -16,6 +16,7 @@ import { listTargetsKnown, rememberListTargets } from "../state/listtargets";
 import { useAppSlice } from "../state/useAppState";
 import { getRowBadgeState, setRowBadgeState, subscribeRowBadges } from "../upload/rowbadgestore";
 import { useStockFtpActions, type StockFtpActions } from "./ftpactions";
+import { autoUploadIsOn } from "./autostore";
 import { hasFtpCredentials } from "./keystore";
 import {
   createStockRefs, initialStockModel, reduceStockModel,
@@ -31,6 +32,7 @@ import { libraryMode, useLibraryMode } from "../state/librarymode";
 import { openPackageRoot } from "../library/packagestore";
 import { isPackageRoot } from "../library/packageroot";
 import { onLibraryChanged } from "../library/approvalsync";
+import { onPackagesArrived } from "../library/packagenotes";
 import { bootTabRoot } from "../state/tabroot";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
 import {
@@ -190,19 +192,38 @@ function dropBadgeFromFilter(model: StockUploadModel, dispatch: (a: StockModelAc
   if (badge !== model.filter.badge) dispatch({ type: "filter", patch: { badge } });
 }
 
-export function useStockUpload(): StockUploadApi {
+/**
+ * Database mode: what was saved elsewhere (an export, 🗄 Save to DB; 2026-12-25) is listed without ↻ Rescan. A hidden
+ * tab waits until it is looked at — a listing reads every package's record — unless ⏱ Auto upload works from it.
+ */
+function useArrivedPackages(active: boolean, runScan: (audible?: boolean) => void): void {
+  const mode = useLibraryMode();
+  const shown = useRef(active), waiting = useRef(false);
+  shown.current = active;
+  useEffect(() => {
+    if (mode !== "database") return undefined;
+    return onPackagesArrived(() => { if (shown.current || autoUploadIsOn()) runScan(false); else waiting.current = true; });
+  }, [mode, runScan]);
+  useEffect(() => {
+    if (!active || !waiting.current) return;
+    waiting.current = false;
+    if (mode === "database") runScan(false);
+  }, [active, mode, runScan]);
+}
+
+export function useStockUpload(active = true): StockUploadApi {
   const [model, dispatch] = useReducer(reduceStockModel, undefined, initialStockModel);
   useSaveListView(LIST_VIEW_KEYS.stock, { filter: model.filter, sort: model.sort });
   const refs = useRef<StockRefs | null>(null);
   if (refs.current === null) refs.current = createStockRefs();
   const r = refs.current;
-  const hist = useHistoryActions();
-  const selSlice = useAppSlice("stockUpload");
+  const hist = useHistoryActions(), selSlice = useAppSlice("stockUpload");
   const presetState = useSyncExternalStore(subscribeStockPresets, getStockPresetState);
   const rowBadges = useSyncExternalStore(subscribeRowBadges, getRowBadgeState);
   const say = useToast(r, dispatch);
   const runScan = useScanTrigger(r, dispatch, say);
   useBootEffects(r, presetState.presets, dispatch, { runScan, say });
+  useArrivedPackages(active, runScan);
   const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges);
   const selection = useStockSelectionActions({ visible, checked }, hist, say);
   const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id), checked);

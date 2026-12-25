@@ -21,6 +21,7 @@ import RandomSelectControl from "../ui/RandomSelectControl";
 import PreviewBgPicker from "../ui/PreviewBgPicker";
 
 import GetDataButton from "../ui/GetDataButton";
+import SaveToDbButton from "../library/SaveToDbButton";
 import type { DataRow } from "../lib/getdata";
 
 export interface UploadBulkBarProps {
@@ -38,6 +39,8 @@ export interface UploadBulkBarProps {
   runningMeta: number;
   runningExport: number;
   downloading?: boolean;
+  /** The run in flight is 🗄 Save to DB (it counts as runningExport). */
+  savingToDb?: boolean;
   /** How many checked icons still have no metadata (the Generate paid-call count). */
   metaNeeded: number;
   /** How many checked icons have metadata text available to replace. */
@@ -63,6 +66,7 @@ export interface UploadBulkBarProps {
   onAcceptMetadata: () => void;
   onRenameSelected?: () => void;
   onExport: () => void;
+  onSaveToDb: () => void;
   onDownload: () => void;
   /** Declines the checked items in Generate SVG — they leave this list. */
   onRemove: () => void;
@@ -154,18 +158,22 @@ function BulkActions({ p }: { p: UploadBulkBarProps }) {
       <RenameSelectedButton p={p} />
       <button type="button" className="svg-btn primary" data-testid="upload-export-selected"
         disabled={p.checkedCount === 0} onClick={p.onExport}>⇪ Export selected</button>
+      <SaveToDbButton className="svg-btn" testid="upload-save-db" count={p.checkedCount} what="icon" onSave={p.onSaveToDb} />
       <button type="button" className="svg-btn" data-testid="upload-download-selected"
         disabled={p.checkedCount === 0} onClick={p.onDownload}
         title={p.checkedCount === 0
           ? "Select icons first"
           : "Copies every committed SVG, JPG and EPS of the selection into one folder you choose — nothing is overwritten"}>
         ⤓ Download all ({p.downloadFiles} file{p.downloadFiles === 1 ? "" : "s"})</button>
-      <button type="button" className="svg-btn danger" data-testid="upload-remove-selected"
-        disabled={p.checkedCount === 0} onClick={p.onRemove}
-        title="Remove the checked icons from this list: declines them in Generate SVG (Undo brings them back)">
-        🗑 Remove selected</button>
+      <RemoveSelectedButton p={p} />
     </>
   );
+}
+
+function RemoveSelectedButton({ p }: { p: UploadBulkBarProps }) {
+  return <button type="button" className="svg-btn danger" data-testid="upload-remove-selected"
+    disabled={p.checkedCount === 0} onClick={p.onRemove}
+    title="Remove the checked icons from this list: declines them in Generate SVG (Undo brings them back)">🗑 Remove selected</button>;
 }
 
 /** Only these buttons can request paid metadata, behind the existing confirmation. */
@@ -216,7 +224,7 @@ function Progress({ p, running }: { p: UploadBulkBarProps; running: number }) {
       </div>
     );
   }
-  const kind = p.downloading ? "download" : p.runningMeta > 0 ? "metadata" : "export";
+  const kind = p.downloading ? "download" : p.runningMeta > 0 ? "metadata" : p.savingToDb ? "database" : "export";
   return (
     <div className="svg-estimate" data-testid="upload-estimate">
       <strong>{kind} {p.progress.done}/{p.progress.total}</strong>

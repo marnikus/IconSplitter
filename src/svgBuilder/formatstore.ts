@@ -18,6 +18,14 @@ export function loadBuilderFormats(): ExportFormatOptions {
   }
 }
 
+let kept: { raw: string | null; options: Readonly<ExportFormatOptions> } | null = null;
+/** The same options, read again only when they changed: every artboard row on the screen asks (2026-12-25). */
+export function builderFormats(): Readonly<ExportFormatOptions> {
+  const raw = readKey(BUILDER_FORMATS_KEY);
+  if (kept === null || kept.raw !== raw) kept = { raw, options: loadBuilderFormats() };
+  return kept.options;
+}
+
 export function saveBuilderFormats(options: ExportFormatOptions): void {
   writeKey(BUILDER_FORMATS_KEY, JSON.stringify(options));
 }

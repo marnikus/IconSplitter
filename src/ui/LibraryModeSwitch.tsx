@@ -11,6 +11,7 @@ import { loadBridgeConfig } from "../upload/configstore";
 import { libraryMode, libraryModeReason, setLibraryMode, useLibraryMode } from "../state/librarymode";
 import { onLibraryChanged, useLibraryApprovalSync } from "../library/approvalsync";
 import { useLibraryDocSync } from "../library/docsync";
+import { onPackagesArrived } from "../library/packagenotes";
 import LibraryHistoryDialog from "./LibraryHistoryDialog";
 import LibraryDatabasesDialog from "./LibraryDatabasesDialog";
 
@@ -53,6 +54,16 @@ function LibraryWindows({ history }: { history: boolean }) {
   </>;
 }
 
+/** The counts follow what the database gets — and another database chosen in ⚙ Databases. */
+function useCounts(on: boolean, setNote: (note: Note) => void): void {
+  useEffect(() => {
+    if (!on) return undefined;
+    const count = () => { void libraryStatus(loadBridgeConfig().url).then((s) => { if (s.available && libraryMode() === "database") setNote({ text: holds(s), err: false, path: s.path ?? "" }); }); };
+    const offs = [onLibraryChanged(count), onPackagesArrived(count)]; // finished files too: an export or 🗄 Save to DB (2026-12-25)
+    return () => { for (const off of offs) off(); };
+  }, [on, setNote]);
+}
+
 export default function LibraryModeSwitch() {
   const mode = useLibraryMode();
   useLibraryDocSync(); // …and the upload history and site statuses are kept in step with it
@@ -67,10 +78,7 @@ export default function LibraryModeSwitch() {
   // a remembered Database choice is only kept while the database still answers
   useEffect(() => { if (mode === "database") void toDatabase(true); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const toFolders = () => { setLibraryMode("folder"); setNote(null); };
-  // the counts follow what the database gets — and another database chosen in ⚙ Databases
-  useEffect(() => (mode === "database" ? onLibraryChanged(() => {
-    void libraryStatus(loadBridgeConfig().url).then((s) => { if (s.available && libraryMode() === "database") setNote({ text: holds(s), err: false, path: s.path ?? "" }); });
-  }) : undefined), [mode]);
+  useCounts(mode === "database", setNote);
   return (
     <div className="library-mode" role="group" aria-label="Where the library lives" data-testid="library-mode" data-mode={mode}>
       <button type="button" className={`svg-btn tiny${mode === "folder" ? " primary" : ""}`} data-testid="library-mode-folder" aria-pressed={mode === "folder"}

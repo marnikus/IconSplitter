@@ -56,14 +56,14 @@ const leftDatabase = (): boolean => libraryMode() !== "database";
 /** The database's templates and artboards replace the app's — unless the database has none yet (then the app's are kept and sent). */
 async function adoptLists(get: Get, base: string): Promise<void> {
   const [tpls, arts] = await Promise.all([listTemplates(base), listArtboards(base)]);
-  if (!tpls.ok || leftDatabase()) return;
+  if (!tpls.ok || !arts.ok || leftDatabase()) return; // half an answer would leave the app without its artboards (2026-12-25)
   if (tpls.value.templates.length === 0) {
     markSent([], []); // this database was sent nothing yet, whatever another one was (2026-12-22)
     await pushLibraryLists(get);
     return;
   }
   const templates = parseTemplates(tpls.value.templates.map((t) => t.json));
-  const artboards = parseArtboards(arts.ok ? arts.value.artboards.map((a) => a.json) : [], new Set(templates.map((t) => t.id)));
+  const artboards = parseArtboards(arts.value.artboards.map((a) => a.json), new Set(templates.map((t) => t.id)));
   get().dispatch({ templates, artboards });
   saveTemplates(templates);
   saveArtboards(artboards);
@@ -103,10 +103,11 @@ async function pushLibraryLists(get: Get): Promise<boolean> {
   const base = loadBridgeConfig().url;
   const t = listDiff(sent.templates, m.templates), a = listDiff(sent.artboards, m.artboards);
   if (t.changed.length + t.removed.length + a.changed.length + a.removed.length === 0) return true;
-  const tOut = await putTemplates(t.changed.map(libraryTemplateOf), t.removed, base);
-  const aOut = tOut.ok ? await putArtboards(a.changed.map(libraryArtboardOf), a.removed, base) : tOut;
-  if (!aOut.ok) {
-    get().say(`Not saved to the database — ${aOut.reason}. The change is kept here and sent with the next one.`, true);
+  // artboards first: a database with templates and no artboards would hand its empty list back at the next start (2026-12-25)
+  const aOut = await putArtboards(a.changed.map(libraryArtboardOf), a.removed, base);
+  const tOut = aOut.ok ? await putTemplates(t.changed.map(libraryTemplateOf), t.removed, base) : aOut;
+  if (!tOut.ok) {
+    get().say(`Not saved to the database — ${tOut.reason}. The change is kept here and sent with the next one.`, true);
     return false;
   }
   markSent(m.templates, m.artboards);

@@ -3,12 +3,11 @@
 // does, and the note only says so. What went wrong is said in the note itself.
 import { memo, useState } from "react";
 import { saveApprovedIcon } from "../library/approvalsync";
-import { useDbNote, type DbNote, type DbState } from "../library/dbnotes";
+import { DB_WORDS as WORDS, useDbNote, type DbNote, type DbState } from "../library/dbnotes";
 import { useLibraryMode } from "../state/librarymode";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import type { SvgRow } from "./types";
 
-const WORDS: Record<DbState, string> = { in: "✓ In DB", out: "Not in DB", changed: "↻ Changed" };
 const savedOn = (note: DbNote) => `v${note.version}, saved ${new Date(note.at).toLocaleString()}`;
 
 const WHAT: Record<DbState, (note: DbNote) => string> = {

@@ -82,3 +82,8 @@ JPEG `upload-set-{mp,mp-match,mp-note}`, `upload-set-quality`, optimize/expand/r
 sheet builder's dialog renders the same component under `bld-set-*` (2026-11-19).
 The MP note names the real px — `the JPEG is the artboard itself: 1024×576 px …`,
 or the rescaled px while the rescale box is on.
+
+The finished files in the library database (2026-12-25, [contract](../sor/library-save-to-db.md)): `upload-db-{id}` in the
+Package cell — "✓ In DB" (text), "Not in DB · save", "↻ Changed · save to DB", "↻ No EPS · save to DB", "Not saved — …" (buttons);
+`upload-save-db` "🗄 Save to DB (N)" after `upload-export-selected`; its bar `upload-database-progress-*`.
+On an artboard row of the SVG builder: `builder-db-{id}`, the header button `builder-save-db`, the bar `builder-export-*`.
