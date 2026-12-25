@@ -20,58 +20,53 @@ export function appWatchPaths(repoRoot) {
   return APP_WATCH.map((rel) => path.join(path.resolve(repoRoot), rel)).filter((p) => existsSync(p));
 }
 
-function collectWatchedFiles(targetPath, out) {
-  if (!existsSync(targetPath)) return;
-  const st = statSync(targetPath);
-  if (!st.isDirectory()) {
-    out.push(targetPath);
-    return;
-  }
-  const entries = readdirSync(targetPath, { withFileTypes: true })
-    .filter((e) => !e.name.startsWith(".") && e.name !== "node_modules" && e.name !== "dist")
-    .sort((a, b) => a.name.localeCompare(b.name));
-  for (const entry of entries) {
-    collectWatchedFiles(path.join(targetPath, entry.name), out);
-  }
+/** Every watched file with its size and time; `rel` = its name inside the watched place. */
+function watchedFiles(root) {
+  const files = [];
+  const walk = (target, rel) => {
+    const stat = statSync(target, { throwIfNoEntry: false });
+    if (stat === undefined) return;
+    if (!stat.isDirectory()) { files.push({ file: target, rel, size: stat.size, mtimeMs: stat.mtimeMs }); return; }
+    const names = readdirSync(target).filter((n) => !n.startsWith(".") && n !== "node_modules" && n !== "dist").sort((a, b) => a.localeCompare(b));
+    for (const name of names) walk(path.join(target, name), rel === "" ? name : `${rel}/${name}`);
+  };
+  walk(path.resolve(root), "");
+  return files;
 }
 
+/** Watched places → how their files looked when they were last read, and the hash of what was read then. */
+const lastRead = new Map();
+
+/**
+ * One hash over the watched files. They are read only when a name, size or time is another one than last time
+ * (2026-12-25): the helper asks this every 10 s all day, and reading 1,000 files each time was most of its work.
+ */
 export function computeSrcFingerprint(watchPaths) {
-  const hash = createHash("sha256");
-  for (const root of watchPaths) {
-    const resolvedRoot = path.resolve(root);
-    const files = [];
-    collectWatchedFiles(resolvedRoot, files);
-    for (const file of files) {
-      const rel = path.relative(resolvedRoot, file).replace(/\\/g, "/");
-      hash.update(`${rel}\0`, "utf8");
-      hash.update(readFileSync(file));
-      hash.update("\0", "utf8");
-    }
-  }
-  return hash.digest("hex");
+  return fingerprintOf(watchPaths, watchPaths.map(watchedFiles));
 }
 
-function newestMtimeMs(watchPaths) {
-  let newest = 0;
-  for (const root of watchPaths) {
-    const files = [];
-    collectWatchedFiles(root, files);
-    for (const file of files) {
-      const mtime = statSync(file).mtimeMs;
-      if (mtime > newest) newest = mtime;
-    }
+function fingerprintOf(watchPaths, places) {
+  const key = watchPaths.map((p) => path.resolve(p)).join("\0");
+  const look = places.map((files) => files.map((f) => `${f.rel}\0${f.size}\0${f.mtimeMs}`).join("\n")).join("\n\n");
+  const last = lastRead.get(key);
+  if (last?.look === look) return last.digest;
+  const hash = createHash("sha256");
+  for (const { file, rel } of places.flat()) {
+    hash.update(`${rel}\0`, "utf8");
+    hash.update(readFileSync(file));
+    hash.update("\0", "utf8");
   }
-  return newest;
+  const digest = hash.digest("hex");
+  lastRead.set(key, { look, digest });
+  return digest;
 }
 
 export function isDistStale(distHtmlPath, watchPaths) {
-  if (!existsSync(distHtmlPath)) return true;
-  const distStat = statSync(distHtmlPath);
-  if (!distStat.isFile() || distStat.size === 0) return true;
-  if (newestMtimeMs(watchPaths) > distStat.mtimeMs) return true;
-  const expected = computeSrcFingerprint(watchPaths);
-  const html = readFileSync(distHtmlPath, "utf8");
-  return !html.includes(`name="iconsplitter-src-hash" content="${expected}"`);
+  const page = statSync(distHtmlPath, { throwIfNoEntry: false });
+  if (page === undefined || !page.isFile() || page.size === 0) return true;
+  const places = watchPaths.map(watchedFiles);
+  if (places.flat().some((f) => f.mtimeMs > page.mtimeMs)) return true;
+  return servedBundle(distHtmlPath)?.stamp !== fingerprintOf(watchPaths, places);
 }
 
 const STAMP_RE = /name="iconsplitter-src-hash"\s+content="([^"]+)"/;

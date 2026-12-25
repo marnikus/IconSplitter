@@ -116,8 +116,9 @@ export function watchAppSources(ctx) {
   const note = createNoteOnce(ctx.log);
   let checking = false;
   const checkApp = async () => {
+    if (!isDistStale(distIndex, config.appDirs)) return;
     const current = computeSrcFingerprint(config.appDirs);
-    if (memo.blocks(current) || !isDistStale(distIndex, config.appDirs)) return;
+    if (memo.blocks(current)) return;
     const decision = await gate.check(current);
     if (!decision.ready) { note(current, waitingNote("app code", decision)); return; }
     ctx.log(`app source changed (${readCommit(ctx.repoRoot) ?? "local changes"}) — rebuilding the bundle so the open page picks it up`);

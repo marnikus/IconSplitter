@@ -30,9 +30,9 @@ minute stop the loop with a message, so a broken build is visible instead of spi
 The problem: the helper reads its code once, at boot. A pull that brought new helper
 code used to leave the old code in memory until the window was closed by hand.
 
-- At boot the helper hashes the bytes of its own files (`helperCodeStamp`,
-  `tools/bridge/updatewatch.mjs`, over `tools/bridge/`, `--watch-dir` to change) and
-  re-hashes every `BRIDGE_UPDATE_CHECK_MS` (10 s; `--update-check-ms`). A different
+- At boot the helper hashes its own files (`helperCodeStamp`, `updatewatch.mjs`, over
+  `tools/bridge/`, `--watch-dir`) and looks again every `BRIDGE_UPDATE_CHECK_MS` (10 s);
+  files are read only when a size or time changed. A different
   stamp — once **committed, quiet and self-tested** ([self-update](bridge-autoupdate.md)) —
   logs `helper code changed (commit <sha>) — restarting with the new build`
   and exits `RESTART_CODE = 75`; the supervisor starts the new code.
@@ -40,7 +40,7 @@ code used to leave the old code in memory until the window was closed by hand.
   metadata is being typed (`gettyWebBusy`), defers the restart; the window says
   `restarting when this run finishes`. Idle Getty browsers are handed back
   (`releaseIdleSessions`) before the exit, so no browser is orphaned.
-- The stamp is content, not time: saving the same bytes changes nothing, and outside
+- The stamp is content: saving the same bytes changes nothing, and outside
   a git checkout the note says `local changes` instead of a commit.
 - Off with `--no-update-watch` (`BRIDGE_NO_UPDATE_WATCH=1`). `GET /health` reports
   `update: { watching, commit, restarts, served: { stamp, builtAt } }`, so an open
