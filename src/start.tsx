@@ -3,6 +3,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { joinLibraryStores } from "./library/docsync";
+import { startPageMeter } from "./perf/pagemeter";
 import { bootStores } from "./state/boot";
 import Workbench from "./ui/Workbench";
 
@@ -14,4 +15,5 @@ export function startApp(root: HTMLElement): void {
       <Workbench />
     </StrictMode>,
   );
+  startPageMeter(); // after the first picture: it reports only every 10 s (docs/current/sor/performance.md)
 }

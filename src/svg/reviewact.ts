@@ -1,5 +1,6 @@
 import { withCompletionSound } from "../ui/completionSound";
 import { withActivity } from "../lib/activity";
+import { jobDone } from "../perf/pagework";
 import { reserveSources, SOURCE_BUSY } from "./jobstate";
 // reviewact.ts — the SVG review decision and its undo path (prompt §15, RULE 12).
 // Owns: approving/declining ONE item at a time (2026-10-20). The status belongs
@@ -95,10 +96,11 @@ async function saveReviewDecision(s: ReviewCtx, ids: string[], decision: ReviewS
   const rows = ids.map((id) => rowOf(s, id)).filter((r): r is SvgRow => canDecide(r, decision));
   if (rows.length === 0) return s.say("No generated SVG to review yet", true);
   const recs = rows.map((r) => recOf(r, decision));
-  const activeBefore = getAppState().svg.activeId;
+  const activeBefore = getAppState().svg.activeId, began = performance.now();
   await withCompletionSound(async () => {
     await withActivity("svg", `Saving review decision · ${rows.length} item${rows.length === 1 ? "" : "s"}…`, () => writeAll(s, rows, decision));
     patchRows(s, rows, decision);
+    if (decision === "approved") jobDone("Approve icons", rows.length, performance.now() - began);
     pushEntry(s, rows, decision, recs);
     announceSvgReviews(recs);
     if (getAppState().svg.activeId === activeBefore) advanceSvgReview(s, ids, decision);

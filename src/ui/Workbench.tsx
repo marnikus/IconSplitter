@@ -25,6 +25,7 @@ import ActivityBars from "./ActivityBars";
 import LibraryModeSwitch from "./LibraryModeSwitch";
 import StorageStatus from "./StorageStatus";
 import LazyPreviewsToggle from "./LazyPreviewsToggle";
+import PerfButton from "../perf/PerfButton";
 import { useScrollMemory } from "./scrollmemory";
 
 const TABS: { id: AppState["tab"]; label: string; testid: string }[] = [
@@ -92,6 +93,7 @@ function Nav({ tab }: { tab: AppState["tab"] }) {
         <div className="ml-auto flex items-center gap-3">
           <StorageStatus />
           <LibraryModeSwitch />
+          <PerfButton />
           <LazyPreviewsToggle />
           <HistoryBar />
         </div>

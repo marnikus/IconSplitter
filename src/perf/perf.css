@@ -1,0 +1,121 @@
+/* perf.css — the performance button and popup (2026-12-25, docs/current/sor/performance.md; design: Figma "Performance
+   popup"). Colours are the app's own tokens; orange = only the app, blue = the whole PC (checked for colour blindness). */
+:root { --perf-app: #e76624; --perf-pc: #338ced; }
+
+.perf-button { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid var(--v2-line-strong); border-radius: 6px; background: var(--v2-surface-2); color: var(--v2-muted); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.perf-button:hover { background: var(--v2-surface-3); }
+.perf-button svg path { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.perf-button b { color: var(--v2-text); font-weight: 600; }
+.perf-button.is-calm svg { color: var(--v2-green); }
+.perf-button.is-app { border-color: var(--v2-red); background: var(--v2-red-bg); }
+.perf-button.is-app svg, .perf-button.is-app b:first-of-type { color: var(--v2-red); }
+.perf-button.is-other { border-color: var(--v2-yellow); background: var(--v2-yellow-bg); }
+.perf-button.is-other svg, .perf-button.is-other b:first-of-type { color: var(--v2-yellow); }
+
+.perf-popup { display: flex; flex-direction: column; width: min(1336px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow: hidden; border: 1px solid var(--v2-line-strong); border-radius: 10px; background: #0d1425; box-shadow: 0 24px 80px rgb(0 0 0 / 45%); color: var(--v2-text); font-size: 12px; }
+.perf-popup small { color: var(--v2-muted); font-size: 11px; }
+.perf-head { display: flex; align-items: center; gap: 12px; padding: 10px 18px; border-bottom: 1px solid var(--v2-line); }
+.perf-head h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.perf-since { margin-left: auto; color: #a9b4ca; }
+.perf-since::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: var(--v2-green); }
+.perf-since.is-paused::before { background: var(--v2-muted-2); }
+.perf-head small + button { margin-left: auto; }
+.perf-head button { height: 28px; padding: 0 11px; border: 1px solid var(--v2-line-strong); border-radius: 6px; background: var(--v2-surface-2); color: var(--v2-text); font-size: 12px; cursor: pointer; }
+.perf-head button:hover:not(:disabled) { background: var(--v2-surface-3); }
+.perf-head button:disabled { color: var(--v2-muted-2); cursor: default; }
+.perf-head button i { margin-right: 5px; font-size: 9px; font-style: normal; vertical-align: 1px; }
+.perf-problem { margin: 0; padding: 8px 18px; background: var(--v2-red-bg); color: var(--v2-red); }
+
+.perf-answers { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--v2-line); }
+.perf-answer { padding: 12px 18px; }
+.perf-answer + .perf-answer { border-left: 1px solid var(--v2-line); }
+.perf-answer strong { display: flex; align-items: center; gap: 8px; margin: 3px 0; font-size: 16px; font-weight: 600; }
+.perf-answer strong i { display: grid; place-items: center; width: 16px; height: 16px; border: 1.5px solid currentColor; border-radius: 50%; font-size: 10px; font-style: normal; font-weight: 700; color: var(--v2-muted); }
+.perf-answer strong i.is-good { color: var(--v2-green); }
+.perf-answer strong i.is-warn { color: var(--v2-yellow); }
+.perf-answer strong i.is-bad { color: var(--v2-red); }
+.perf-answer p { margin: 0; color: #a9b4ca; }
+
+.perf-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; padding: 12px 18px; }
+.perf-controls label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.perf-controls input { width: 15px; height: 15px; accent-color: var(--v2-purple); }
+.perf-ranges { display: flex; padding: 1px; border: 1px solid var(--v2-line-strong); border-radius: 6px; }
+.perf-ranges button { padding: 5px 12px; border: 0; border-radius: 4px; background: none; color: #a9b4ca; cursor: pointer; }
+.perf-ranges button:hover { color: var(--v2-text); }
+.perf-ranges button[aria-pressed="true"] { background: var(--v2-purple); color: #fff; }
+.perf-legend { display: flex; align-items: center; margin-left: auto; color: #a9b4ca; }
+.perf-legend i { width: 14px; height: 2px; margin: 0 6px 0 16px; }
+.perf-legend i.is-app { background: var(--perf-app); }
+.perf-legend i.is-pc { background: var(--perf-pc); }
+.perf-legend i.is-over { width: 8px; height: 11px; border-top: 3px solid var(--v2-red); background: rgb(255 91 126 / 35%); }
+.perf-controls select { width: 250px; height: 30px; padding: 0 8px; border: 1px solid var(--v2-purple-2); border-radius: 6px; background: var(--v2-surface-2); color: var(--v2-text); font-size: 12px; text-overflow: ellipsis; }
+.perf-controls select:disabled { border-color: var(--v2-line-strong); color: var(--v2-muted); }
+
+.perf-scroll { overflow: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: var(--v2-line-strong) transparent; }
+.perf-table { min-width: 980px; }
+.perf-row { display: grid; grid-template-columns: 192px 84px 52px minmax(300px, 1fr) 76px 66px 108px; align-items: center; height: 47px; padding: 0 18px; border-top: 1px solid var(--v2-line); font-variant-numeric: tabular-nums; }
+.perf-axis { position: sticky; top: 0; z-index: 3; height: 46px; border-top: 0; border-bottom: 1px solid var(--v2-line); background: #0d1425; color: var(--v2-muted); font-size: 11px; }
+.perf-axis > * { align-self: end; padding-bottom: 5px; }
+.perf-axis-name { grid-column: 1 / 4; padding-right: 10px; text-align: right; }
+.perf-axis .perf-before, .perf-axis .perf-after, .perf-chip-head { color: #a9b4ca; font-weight: 400; text-align: right; }
+.perf-axis-time { align-self: stretch; }
+.perf-tick { position: absolute; top: 4px; padding-left: 5px; color: #a9b4ca; white-space: nowrap; }
+.perf-axis-time i { position: absolute; bottom: 5px; width: 2px; height: 12px; margin-left: -1px; background: var(--v2-muted-2); }
+.perf-axis-time i.is-chosen { z-index: 1; width: 5px; height: 15px; margin-left: -2.5px; border-radius: 1px; background: var(--v2-purple-2); }
+.perf-moment { position: absolute; z-index: 2; bottom: 3px; padding: 3px 8px; border: 1px solid var(--v2-line-strong); border-radius: 5px; background: var(--v2-surface-3); color: var(--v2-text); white-space: nowrap; pointer-events: none; }
+.perf-moment small { margin-left: 8px; }
+.perf-group { display: flex; align-items: center; gap: 8px; height: 29px; white-space: nowrap; padding: 0 18px; border-top: 1px solid var(--v2-line); background: var(--v2-surface); }
+.perf-axis + section .perf-group { border-top: 0; }
+.perf-group::before { content: ""; width: 3px; height: 13px; border-radius: 1px; background: var(--perf-app); }
+.perf-group.is-pc::before { background: var(--perf-pc); }
+.perf-group div { display: flex; align-items: center; gap: 8px; width: 265px; }
+.perf-group span { margin-left: auto; color: #a9b4ca; font-size: 11px; }
+.perf-group strong { font-size: 12px; font-weight: 600; }
+.perf-name { display: grid; min-width: 0; line-height: 1.35; }
+.perf-name strong { font-weight: 600; }
+.perf-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.perf-value { justify-self: end; width: 76px; font-size: 15px; text-align: right; }
+.perf-value b { font-weight: 600; }
+.perf-meter { position: relative; display: block; height: 4px; margin-top: 3px; overflow: hidden; border-radius: 2px; background: rgb(51 140 237 / 28%); }
+.perf-meter.is-app { background: rgb(231 102 36 / 28%); }
+.perf-meter i { position: absolute; inset: 0 auto 0 0; }
+.perf-meter i.is-app { background: var(--perf-app); }
+.perf-meter i.is-pc { background: var(--perf-pc); }
+.perf-meter i + i.is-app { box-shadow: 1px 0 0 #0d1425; }
+.perf-scale { position: relative; align-self: stretch; color: var(--v2-muted); font-size: 10px; }
+.perf-scale span { position: absolute; right: 6px; top: 2px; line-height: 1; }
+.perf-scale span + span { top: auto; bottom: 1px; }
+.perf-plot { position: relative; align-self: stretch; min-width: 0; }
+.perf-before { color: #a9b4ca; text-align: right; }
+.perf-after { font-weight: 600; text-align: right; }
+.perf-chip { justify-self: end; padding: 3px 9px; border-radius: 11px; background: var(--v2-surface-3); color: #a9b4ca; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.perf-chip i { font-size: 8px; font-style: normal; vertical-align: 1px; }
+.perf-chip.is-better { background: var(--v2-green-bg); color: var(--v2-green); }
+.perf-chip.is-worse { background: var(--v2-red-bg); color: var(--v2-red); }
+.perf-chip-none { color: var(--v2-muted-2); text-align: right; }
+
+.perf-graph { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.perf-graph path { fill: none; vector-effect: non-scaling-stroke; }
+.perf-grid { stroke: var(--v2-line); stroke-width: 1; }
+.perf-zero { stroke: var(--v2-line-strong); stroke-width: 1; }
+.perf-limit { stroke: var(--v2-muted-2); stroke-width: 1; stroke-dasharray: 4 4; }
+.perf-over { fill: rgb(255 91 126 / 30%); }
+.perf-line { stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.perf-graph .is-app .perf-line { stroke: var(--perf-app); }
+.perf-graph .is-pc .perf-line { stroke: var(--perf-pc); }
+.perf-graph .is-app .perf-area { fill: rgb(231 102 36 / 16%); }
+.perf-graph .is-pc .perf-area { fill: rgb(51 140 237 / 12%); }
+.perf-graph .perf-dots { stroke: var(--perf-app); stroke-width: 8; stroke-linecap: round; }
+.perf-mark { stroke: var(--v2-purple-2); stroke-width: 2; }
+.perf-point { position: absolute; z-index: 2; inset: 0 auto; width: 1px; background: #a9b4ca; pointer-events: none; }
+.perf-point i { position: absolute; left: -3.5px; width: 8px; height: 8px; margin-top: -4px; border: 2px solid #0d1425; border-radius: 50%; }
+.perf-point i.is-app, .perf-point em.is-app { background: var(--perf-app); }
+.perf-point i.is-pc, .perf-point em.is-pc { background: var(--perf-pc); }
+.perf-point span { position: absolute; top: 50%; left: 9px; display: flex; flex-direction: row-reverse; gap: 4px; transform: translateY(-50%); }
+.perf-point span.is-left { right: 9px; left: auto; }
+.perf-point b { display: flex; align-items: center; gap: 5px; padding: 2px 6px; border: 1px solid var(--v2-line-strong); border-radius: 4px; background: var(--v2-surface-3); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.perf-point b.is-over { border-color: var(--v2-red); }
+.perf-point em { width: 6px; height: 6px; border-radius: 50%; }
+.perf-foot { margin: 0; padding: 9px 18px; border-top: 1px solid var(--v2-line); color: var(--v2-muted); font-size: 11px; line-height: 1.5; }
+/* a lower screen: every row still fits without scrolling */
+@media (max-height: 1060px) { .perf-row { height: 42px; } .perf-group { height: 26px; } .perf-answer { padding: 8px 18px; } .perf-controls { padding: 8px 18px; } }

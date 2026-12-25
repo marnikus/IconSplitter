@@ -49,6 +49,12 @@ function gitOut(cwd, args) {
   });
 }
 
+/** A commit's title without its "fix(area):", for people to read; null when git cannot say. */
+export async function commitTitle(repo, sha) {
+  const said = await gitOut(repo, ["log", "-1", "--format=%s", sha]);
+  return said?.trim().replace(/^[a-z]+(\([^)]*\))?!?:\s*/, "").slice(0, 200) || null;
+}
+
 /** Where git runs for one watched path, and what it is asked about. */
 function gitTarget(watched) {
   const resolved = path.resolve(watched);

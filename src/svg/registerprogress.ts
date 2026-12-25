@@ -11,6 +11,7 @@
 import type { ProcessProgress, ProcessStatus } from "../lib/processprogress";
 import { createProcessReporter } from "../lib/processprogress";
 import { createSlotMap, publishProcess, type ProcessSlot } from "../lib/processslot";
+import { jobDone } from "../perf/pagework";
 import type { SvgRefs } from "./types";
 
 /** Which pass is running: an SVG pass, the AI-source pass, or the styles pass. */
@@ -59,7 +60,7 @@ export function clearRegister(refs: SvgRefs): void {
 /** Starts a pass over `total` folders; every folder must settle exactly once. */
 export function beginRegister(refs: SvgRefs, kind: RegisterKind, total: number): RegisterSession {
   const slot = registerSlot(refs);
-  const stop = { requested: false };
+  const stop = { requested: false }, began = performance.now();
   stops.set(refs, stop);
   let current = "";
   const counts = { registered: 0, skipped: 0 };
@@ -77,7 +78,7 @@ export function beginRegister(refs: SvgRefs, kind: RegisterKind, total: number):
       counts.skipped += settled.skipped;
       reporter.advance();
     },
-    finish: () => { endStop(refs, stop); reporter.finish(stop.requested ? "cancelled" : "completed"); },
+    finish: () => { endStop(refs, stop); if (!stop.requested) jobDone("Register icons", total, performance.now() - began); reporter.finish(stop.requested ? "cancelled" : "completed"); },
     fail: () => { endStop(refs, stop); reporter.finish("failed"); },
     cancelled: () => stop.requested,
   };

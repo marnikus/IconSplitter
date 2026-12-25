@@ -8,6 +8,8 @@ pages as "the store `iconSplitter.…`". IndexedDB keeps only folder permissions
 
 **Detail pages:** [Generate SVG and image edits](storage/svg.md) · [SVG to upload](storage/upload.md) · [SVG builder](storage/svg-builder.md).
 
+Performance minutes, updates, jobs: `performance/performance.sqlite` beside the helper's `databases.json` ([performance](performance.md)).
+
 ## Batch and sheets
 
 | Where | What | Rules |

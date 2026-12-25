@@ -113,3 +113,10 @@ Active projection also owns `.active`, `aria-current`, roving `tabIndex` and
 scrolling; assert the same existing row node after arrow/checkbox gestures.
 History handles/shortcuts stay unchanged; recording now uses stable actions and
 compact ordered deltas with deferred persistence (read/pagehide/unmount flush).
+
+## Performance
+
+`perf-button` (top bar) opens `perf-dialog`: `perf-since`, `perf-pause`, `perf-close`; `perf-answer-{now,update,week}`; `perf-used` (checkbox),
+`perf-range-{1,24,168,720,all}` (`aria-pressed`), `perf-update` (select, value = the update's time); `perf-table` with `perf-row-{key}`, `perf-value-{key}`,
+`perf-change-{key}` — keys `appCpu appGpu appGmem appRam freeze click`, `open-a-folder register-icons approve-icons`, `cpu gpu gmem ram disk`;
+`perf-moment` (time under the mouse), `perf-problem` (no answer). [Contract](../sor/performance.md).

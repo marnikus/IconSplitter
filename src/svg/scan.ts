@@ -9,6 +9,7 @@ import { hasJobs } from "./jobstate";
 
 import { retryCapture } from "../ui/rootcapture";
 import { log } from "../log/logstore";
+import { jobDone } from "../perf/pagework";
 import type { DirHandleLike } from "../lib/fs";
 import { beginScan, isCurrent } from "../lib/scanseq";
 import { bootTabRoot, rememberTabRoot, rescanTabRoot } from "../state/tabroot";
@@ -55,7 +56,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
   const finish = audible ? startCompletionSound() : () => undefined;
   // never awaited (2026-11-26): the helper's path search may take long — the scan must not wait for it
   void retryCapture(root).then((captured) => { if (captured !== null) s.say(captured); }).catch(() => undefined);
-  const ticket = beginScan(refs.seq.current);
+  const ticket = beginScan(refs.seq.current), began = performance.now();
   refs.seq.current = ticket.seq;
   s.setBusy("Scanning approved sources…");
   try {
@@ -69,7 +70,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
     const key = scanKey(root.name, found, loaded.rows);
     if (key === refs.scanKey.current) return; // same folder, same snapshot: nothing to do
     commit({ refs, setters: s, discovery: found, loaded, key });
-    logScan(found);
+    logScan(found, began);
     reportScan(found, s.say);
   } catch {
     reportScanFailure(refs, s, ticket.id);
@@ -169,7 +170,8 @@ function saveIndex(sources: SvgSource[]): void {
 }
 
 /** What a scan found, so an empty or partial list is never a mystery (§3). */
-function logScan(found: Discovery): void {
+function logScan(found: Discovery, began: number): void {
+  jobDone("Open a folder", found.sources.length, performance.now() - began); // its time for 100 icons (docs/current/sor/performance.md)
   log({
     feature: "svg", action: "scan", detail: auditText(found.audit),
     data: {

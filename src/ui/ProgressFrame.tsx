@@ -3,7 +3,8 @@
 // sound, no buttons of its own. Job bars (ProcessProgressBar) add the job
 // lifecycle on top; activity bars (ActivityBars) add nothing — they vanish
 // when their work ends. `percent: null` draws an indeterminate track.
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { workRuns } from "../perf/pagework";
 import { BarStackArrows, BarStackNote } from "./BarStackControls";
 import { useBarStack, type BarSeat } from "./useBarStack";
 
@@ -44,6 +45,8 @@ export default function ProgressFrame(p: ProgressFrameProps) {
   const cls = `${p.theme}-progress`;
   // Only the main bar is visible; the others stay mounted (their lifecycle and cues keep running).
   const seat = useBarStack(p.title, p.percent, p.runId);
+  const running = p.status === "running";
+  useEffect(() => (running ? workRuns(p.prefix) : undefined), [running, p.prefix]); // the performance popup names the job that ran
   return (
     <div className={`${cls}-header process-progress-header${p.stateClass ?? ""}`} data-testid={`${p.prefix}-progress-header`}
       data-status={p.status} hidden={!seat.isMain}>

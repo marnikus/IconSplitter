@@ -23,6 +23,7 @@ Start at [AGENTS](../../AGENTS.md). Pick a task row. Pages ≤ 9 KB.
 | Shell / log / undo | [sor/shared](sor/shared.md) → [selectors/shared](selectors/shared.md) | [undo](sor/topics/state-history.md) · [log](sor/topics/log.md) · [keys](sor/topics/secret-store.md) · [list search](sor/list-search.md) · [filters](sor/list-selection-filters.md) · [lazy previews](sor/lazy-previews.md) · [scan speed](sor/scan-performance.md) | [shared](sor/invariants/shared.md) |
 | Where settings, presets, histories are saved | [sor/state-database](sor/state-database.md) | [JSON files](sor/state-files.md) · [storage map](sor/STORAGE.md) · [databases](sor/library-db-manage.md) | `state_database`, `state_database_ui`, `state_no_browser_storage` |
 | Library database (SQLite, helper) | [sor/library-db](sor/library-db.md) | [manage](sor/library-db-manage.md) · [row note](sor/library-db-note.md) · [helper](sor/bridge-helper.md) · [storage](sor/STORAGE.md) | `bridge_library_db`, `library_mode` |
+| Performance popup, load of the PC | [sor/performance](sor/performance.md) → [selectors/shared](selectors/shared.md#performance) | [helper](sor/bridge-helper.md) | `perf_*` |
 | Root paths / folders | [path invariants](sor/invariants/paths.md) | [capture](sor/invariants/paths-capture.md) · [scope](sor/invariants/paths-scope.md) | — |
 | Docs only | this page + [RULE 17](rules/DOCS_AND_SAFETY.md) | — | — |
 

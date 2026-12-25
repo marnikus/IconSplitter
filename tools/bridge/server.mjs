@@ -29,6 +29,7 @@ import { appWatchPaths, servedBundle } from "./distfresh.mjs";
 import { buildAppStaged } from "./appbuild.mjs";
 import { watchAppSources, watchOwnCode } from "./autoupdate.mjs";
 import { installCrashGuards } from "./guards.mjs";
+import { commitTitle } from "./updategate.mjs";
 import { readCommit } from "./updatewatch.mjs";
 import { handleEspOAuthCallback, handleEspOAuthStart, handleEspOAuthStatus } from "./esp/oauth.mjs";
 import { connectBrowser, findBrowser, resetProfile, resolveProfileDir } from "./gettyweb/browser.mjs";
@@ -48,6 +49,7 @@ import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
 import { defaultLibraryFile, handleLibrary } from "./library/routes.mjs";
 import { createDatabases } from "./library/databases.mjs";
+import { createPerf } from "./perf/routes.mjs";
 import { handleOpenFolder } from "./openfolder.mjs";
 import { handleFindFolder } from "./findfolder.mjs";
 
@@ -132,6 +134,12 @@ const config = {
   // Where that choice is kept — beside the default database unless told otherwise (tests).
   librarySettings: path.resolve(typeof args["library-settings"] === "string" ? args["library-settings"] : path.join(path.dirname(defaultLibraryFile()), "databases.json")),
 };
+// How hard the app works, and what it does to this PC (2026-12-25, perf/): beside the library's settings, measured once a page reports.
+const startedOn = readCommit(REPO_ROOT);
+const perf = createPerf({
+  folder: path.dirname(config.librarySettings), on: args["no-perf"] === undefined, version: () => startedOn,
+  titleOf: async (sha) => await commitTitle(REPO_ROOT, sha) ?? sha,
+});
 const databases = createDatabases({
   defaultFile: defaultLibraryFile(), settings: config.librarySettings, pinnedFile: config.library ? path.resolve(config.library) : null,
 });
@@ -292,6 +300,7 @@ async function route(req, res, port) {
   if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
   if (url.startsWith("/shutter-web/")) return handleShutterWeb(req, res, url, { readBody, json });
   if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, databases });
+  if (url.startsWith("/perf/")) return perf.handle(req, res, url, { readBody, json });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);
   if (req.method === "GET") return serveDist(url, res);
@@ -326,6 +335,7 @@ function startUpdateWatchers() {
 }
 
 function logLine(req, res, started, bytes) {
+  if (req.url === "/perf/beat" && res.statusCode === 200) return; // the page reports every few seconds: the window stays readable
   const ms = Date.now() - started;
   console.log(`${new Date().toISOString()} ${req.method} ${(req.url ?? "/").split("?")[0]} → ${res.statusCode} · ${ms} ms · ${bytes} B`);
 }
