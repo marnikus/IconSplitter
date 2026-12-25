@@ -28,7 +28,9 @@ export interface PerfHistory {
 export interface PerfQuestion { hours: number | null; used: boolean; points: number; mark: number | null }
 export type PerfAsk = (route: string, body: unknown) => Promise<LibraryAnswer<unknown>>;
 
-export const askPerf: PerfAsk = (route, body) => ask(route, body, loadBridgeConfig().url);
+/** The page's goodbye. */
+export const LEFT = "/perf/left";
+export const askPerf: PerfAsk = (route, body) => ask(route, body, loadBridgeConfig().url, route === LEFT);
 
 const isNum = (v: unknown): v is Num => v === null || (typeof v === "number" && Number.isFinite(v));
 const allNum = (v: unknown, keys: readonly string[]): boolean => isRecord(v) && keys.every((k) => isNum(v[k]));

@@ -21,9 +21,10 @@ Design: Figma file "Film", section "Performance popup" (node `5244:35`).
 
 Its own tab + the helper + everything the helper starts (robot windows, Inkscape, the meter itself). Not the other tabs of Chrome.
 
-- **Its tab**: Windows does not tell which tab a process is. Once per page load, about ten seconds after it, a background thread works for 1.2 s in a known
+- **Its tab**: Windows does not tell which tab a process is. Once per page load, when the page rests (no job, no freeze), a background thread works for 1.2 s in a known
   on/off pattern while the meter watches; the process that follows it is the tab (`tab.mjs`: clearly, and clearly better than any other — never a guess).
-  Until it is found the app's numbers are left out (`null`), the PC's are kept. Not found: tried again after five minutes.
+  Until it is found the app's numbers are left out (`null`), the PC's are kept. Not found: tried again after 30 s, 1, 2, then every 5 minutes.
+  A page that closes or loads again says goodbye (`/perf/left`), so its successor is measured at once.
 - **Graphics card**: Chrome has one graphics process for all tabs. Its work is the app's only while the app is in front.
 - Disk: only the whole PC; Windows does not count the app's part exactly.
 - Graphics numbers need an NVIDIA card; without Windows only the processor and memory of the PC are measured.

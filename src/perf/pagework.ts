@@ -15,7 +15,7 @@ export type TimedJob = "Open a folder" | "Register icons" | "Approve icons";
 const JOB_FROM = 10;
 /** Somebody works in the app: a click or a key in the last two minutes. */
 const WORKING_MS = 120_000;
-const RECENT_MS = 60_000, RECENT_CLICKS = 20, KEPT_JOBS = 50;
+const CALM_MS = 6000, RECENT_MS = 60_000, RECENT_CLICKS = 20, KEPT_JOBS = 50;
 
 /** The names of the progress bars, as people know the work. */
 const NAMES: Record<string, string> = {
@@ -45,6 +45,8 @@ export const pageWork = {
     freeze: freezes.reduce((n, [at, ms]) => n + (Date.now() - at < RECENT_MS ? ms : 0), 0) / 1000,
     click: lastClicks.length === 0 ? null : lastClicks.reduce((a, b) => a + b, 0) / lastClicks.length,
   }),
+  /** No job runs and nothing froze in the last moments: the page rests. */
+  calm: (): boolean => running.size === 0 && !freezes.some(([at]) => Date.now() - at < CALM_MS),
   /** Tests only. */
   clear(): void { touchedAt = -Infinity; running.clear(); freezes = []; lastClicks = []; },
 };

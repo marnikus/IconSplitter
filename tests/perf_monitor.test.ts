@@ -33,7 +33,7 @@ let dir = "";
 let store: Record<string, (...a: unknown[]) => never>;
 let pc: ReturnType<typeof fakePc>;
 let version = "aaa1111";
-type Monitor = { tick: () => Promise<void>; beat: (b: Record<string, unknown>) => Record<string, unknown>; find: (page: string) => Promise<{ ms: number }>; found: (page: string, pulse: unknown) => Promise<boolean>; pause: (on: boolean) => void };
+type Monitor = { tick: () => Promise<void>; beat: (b: Record<string, unknown>) => Record<string, unknown>; find: (page: string) => Promise<{ ms: number }>; found: (page: string, pulse: unknown) => Promise<boolean>; pause: (on: boolean) => void; left: (page: string) => void; live: () => { app: { cpu: number | null } } | null };
 let m: Monitor;
 beforeEach(async () => {
   dir = mkdtempSync(path.join(tmpdir(), "perf-mon-")); store = await openPerfStore(path.join(dir, "p.sqlite")); pc = fakePc(); version = "aaa1111";
@@ -84,6 +84,49 @@ describe("the app alone, and the whole PC", () => {
     expect(rows()[1]).toMatchObject({ gpu: 40, appGpu: 0, appGmem: 0 });
   });
 
+  it("a report that comes while the search ends does not lose what was found", async () => {
+    beat(); await m.tick();
+    const searching = findTab(); await Promise.resolve(); beat(); await new Promise((r) => setTimeout(r)); beat();
+    expect(await searching).toBe(true);
+    expect(beat()).toMatchObject({ known: true });
+    pc.watch = { pids: [], parents: [], rows: [] };
+    let free: () => void = () => undefined; const ask = pc.ask; pc.ask = async (l: string) => { if (l.startsWith("watch")) await new Promise<void>((r) => { free = r; }); return ask(l); };
+    m = createPerfMonitor({ source: { ask: (l: string) => pc.ask(l) }, store, now: () => pc.t, pid: 100, version: () => version });
+    beat(); const again = findTab(); await new Promise((r) => setTimeout(r)); beat(); free();
+    expect(await again).toBe(true);
+    expect(beat()).toMatchObject({ known: true });
+  });
+
+  it("a page loaded again: the one before it is forgotten in half a minute, not waited for", async () => {
+    beat({ page: "before the reload" }); await m.tick();
+    beat(); expect(await findTab()).toBe(true); await m.tick();
+    const seen: unknown[] = [];
+    for (let i = 0; i < 8; i++) { pc.pass(5000, { 200: 1 }, 0.5); await m.tick(); seen.push((beat().live as { app: { cpu: number | null } } | null)?.app.cpu ?? null); }
+    expect(seen.slice(0, 3)).toEqual([null, null, null]); // it could still be there
+    expect(seen.slice(-2)).toEqual([10, 10]);
+  });
+
+  it("a page that says goodbye is not waited for, also when its last report comes after it", async () => {
+    beat({ page: "before the reload" }); await m.tick();
+    beat({ page: "before the reload", front: false }); m.left("before the reload"); beat({ page: "before the reload", front: false });
+    beat(); expect(await findTab()).toBe(true); await m.tick();
+    for (let i = 0; i < 4; i++) { pc.pass(5000, { 200: 1 }, 0.5); await m.tick(); beat(); }
+    expect((beat().live as { app: { cpu: number | null } }).app.cpu).toBe(10);
+    m.left("never seen"); // changes nothing
+    pc.pass(5000, { 200: 1 }, 0.5); await m.tick(); expect((beat().live as { app: { cpu: number | null } }).app.cpu).toBe(10);
+    pc.pass(5000, { 200: 1 }, 0.5); beat({ page: "before the reload" }); await m.tick(); // the browser's Back brings it back
+    expect((beat().live as { app: { cpu: number | null } }).app.cpu).toBeNull();
+  });
+
+  it("between the goodbye and the first report of the page that loads, the app's numbers are left out, not too low", async () => {
+    beat(); await findTab(); await m.tick();
+    m.left("p1");
+    const seen: unknown[] = [];
+    for (let i = 0; i < 5; i++) { pc.pass(5000, { 100: 0.5 }, 0.5); await m.tick(); seen.push(m.live()?.app.cpu); }
+    expect(seen.slice(0, 3)).toEqual([null, null, null]);
+    expect(seen[4]).toBe(5); // nobody came: the helper alone is the app
+  });
+
   it("a robot's Chrome is always the app's, graphics too", async () => {
     pc.shares = [[101, 25]];
     await minutes(2, { 101: 1 }, 0.3);
@@ -123,6 +166,19 @@ describe("what the page tells", () => {
     await m.tick(); await findTab(); await m.tick(); // a process is compared from its second reading on
     pc.pass(5000, { 200: 1 }, 0.5); await m.tick();
     expect(beat()).toMatchObject({ known: true, paused: false, live: { cpu: 50, gpu: 40, app: { cpu: 10, gpu: 30 }, overload: null } });
+  });
+});
+
+describe("a page's report just after a new minute began", () => {
+  it("cuts no minute short, loses no report, and the version is still noted", async () => {
+    await m.tick();
+    const say = () => { if (pc.t % MIN < 5000) beat({ clicks: 1, clickMs: 50 }); }; // before the reading of the same moment
+    pc.t += 2000; // readings lie across the change of the minute, as in real life
+    await minutes(3, {}, 0.5, say);
+    const second = (store.minute as (at: number) => Record<string, unknown>)(T0 + MIN), third = (store.minute as (at: number) => Record<string, unknown>)(T0 + 2 * MIN);
+    expect(second).toMatchObject({ clicks: 1, clickMs: 50, used: 1 }); expect(second.cpu).toBeCloseTo(50, 0);
+    expect(third === null || third.clicks === 1).toBe(true);
+    expect((store.updates() as unknown[]).length).toBe(1);
   });
 });
 

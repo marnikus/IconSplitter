@@ -8,9 +8,13 @@ import { OVER } from "./store.mjs";
 import { matchTab } from "./tab.mjs";
 
 export const TICK_MS = 5000;
-const MIN = 60_000, KEEP = 12, TREE_EVERY = 4, WATCH_MS = 3200;
-/** A page that said nothing for this long is closed (a hidden one speaks once a minute). */
-const GONE_MS = 150_000;
+const MIN = 60_000, KEEP = 12, TREE_EVERY = 4, WATCH_MS = 3600;
+/** A page that said nothing for this long is closed or loaded again: in front it speaks every 10 s, hidden once a minute. */
+const GONE_MS = { front: 25_000, hidden: 150_000 };
+/** After a goodbye the same page may be loading again: until it can have reported, the app's tab counts as not known. */
+const LOADS_MS = 15_000;
+/** A last report may come after the page's goodbye; one that comes later is a page the browser brought back. */
+const LATE_MS = 3000;
 /** Longer than this between two answers — the PC slept, the meter hung — is not one reading. */
 const GAP_MS = 4 * TICK_MS;
 
@@ -20,9 +24,17 @@ const emptyMinute = (at) => ({ at, readings: [], used: false, freezeMs: 0, click
 /** The open pages of the app: which process each one is, and whether it is in front. */
 function createPages(source, now) {
   const pages = new Map();
-  const alive = () => { for (const [id, p] of pages) if (now() - p.at > GONE_MS) pages.delete(id); return [...pages.values()]; };
+  const gone = (p) => (p.left !== undefined ? now() - p.left > LOADS_MS : now() - p.at > (p.front ? GONE_MS.front : GONE_MS.hidden));
+  const alive = () => { for (const [id, p] of pages) if (gone(p)) pages.delete(id); return [...pages.values()]; };
   return {
-    said(id, front) { pages.set(id, { ...pages.get(id), at: now(), front }); return pages.get(id); },
+    /** One object for a page as long as it is open: the search for its process ends while it goes on reporting. */
+    said(id, front) {
+      const p = pages.get(id) ?? {};
+      if (p.left !== undefined && now() - p.left < LATE_MS) return p;
+      pages.set(id, Object.assign(p, { at: now(), front, left: undefined }));
+      return p;
+    },
+    left(id) { const p = pages.get(id); if (p !== undefined) Object.assign(p, { left: now(), pid: undefined, family: undefined }); },
     /** False while a page of the app is open whose process is not found yet. */
     known: () => alive().every((p) => p.pid !== undefined),
     tabs: () => alive().flatMap((p) => (p.pid === undefined ? [] : [p.pid])),
@@ -46,13 +58,21 @@ function createPages(source, now) {
   };
 }
 
-/** The minute being measured: written the moment it is over, and only if something was read in it. */
-function createMinute(store) {
-  let open = null;
-  const close = () => { if (open !== null && open.readings.length > 0) { const { readings, ...rest } = open; store.addMinute({ ...rest, ...meanOf(readings) }); } open = null; };
+/**
+ * The minutes being measured. A page's report belongs to now, a reading to the middle of its five seconds: around the
+ * full minute both minutes are open. One is written when it is over, and again if something of it came late.
+ */
+function createMinutes(store) {
+  const open = new Map();
+  const write = (m) => { const { readings, ...rest } = m; store.addMinute({ ...rest, ...meanOf(readings) }); m.changed = false; };
   return {
-    of(t) { const at = minuteOf(t); if (open !== null && open.at !== at) close(); open ??= emptyMinute(at); return open; },
-    endedBy: (t) => { if (open === null || minuteOf(t) <= open.at) return false; close(); return true; },
+    of(t) { const at = minuteOf(t), m = open.get(at) ?? emptyMinute(at); open.set(at, m); m.changed = true; return m; },
+    writeEnded(t) {
+      for (const m of [...open.values()]) {
+        if (m.at + MIN <= t && m.changed && m.readings.length > 0) write(m);
+        if (m.at + MIN + GAP_MS < t) open.delete(m.at);
+      }
+    },
   };
 }
 
@@ -70,9 +90,9 @@ const liveOf = (r, recent) => (r === undefined ? null : {
 
 /** `source.ask(line)`: the meter (source.mjs), null when it does not answer. `version()`: the commit the app runs from. */
 export function createPerfMonitor({ source, store, now = Date.now, pid = process.pid, version = () => null, titleOf = async (v) => v }) {
-  const pages = createPages(source, now), minute = createMinute(store);
+  const pages = createPages(source, now), minutes = createMinutes(store);
   let paused = store.paused(), before = null, tree = [pid], ticks = 0, busy = false, noted = null, recent = [], totals = {};
-  const forget = () => { before = null; recent = []; };
+  const forget = () => { before = null; recent = []; }, live = () => liveOf(recent[recent.length - 1], recent);
   async function noteVersion() {
     const v = version();
     if (v === null || v === noted) return;
@@ -91,22 +111,24 @@ export function createPerfMonitor({ source, store, now = Date.now, pid = process
     if (last === null || t - last.t > GAP_MS) { recent = []; return; }
     const reading = readingOf(last.answer, answer, pages.known() ? new Set([...tree, ...pages.inFront()]) : null);
     if (reading === null) return;
-    minute.of((last.t + t) / 2).readings.push(reading);
+    minutes.of((last.t + t) / 2).readings.push(reading);
     recent = [...recent, reading].slice(-KEEP);
   }
   return {
     async tick() {
       if (paused || busy) return;
       busy = true;
-      try { await read(); if (minute.endedBy(now())) await noteVersion(); } finally { busy = false; }
+      try { await read(); minutes.writeEnded(now()); if (before !== null) await noteVersion(); } finally { busy = false; }
     },
+    live,
     beat(b) {
       const page = pages.said(b.page, b.front);
-      if (!paused) takeReport(minute.of(now()), store, b);
-      return { paused, known: page.pid !== undefined, live: paused ? null : liveOf(recent[recent.length - 1], recent), totals };
+      if (!paused) takeReport(minutes.of(now()), store, b);
+      return { paused, known: page.pid !== undefined, live: paused ? null : live(), totals };
     },
     find: pages.find,
     found: pages.found,
+    left: pages.left,
     pause(on) { paused = on; store.setPaused(on); forget(); },
   };
 }

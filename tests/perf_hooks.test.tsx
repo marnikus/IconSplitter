@@ -22,6 +22,7 @@ let watchers: Watcher[] = [];
 beforeEach(async () => { await dropDb(); setAppState({}); pageWork.take(); pageWork.clear(); watchers = []; });
 afterEach(() => { vi.unstubAllGlobals(); });
 
+const NONE = { turned: () => undefined, left: () => undefined, back: () => undefined };
 describe("the browser's own measures", () => {
   function stub() {
     vi.stubGlobal("PerformanceObserver", class {
@@ -32,7 +33,7 @@ describe("the browser's own measures", () => {
     });
   }
   it("a freeze is a task over 50 ms; an answer is a click or a key, not the mouse passing by", () => {
-    stub(); const end = watchPage(() => undefined);
+    stub(); const end = watchPage(NONE);
     expect(watchers.map((w) => w.options)).toEqual([{ type: "longtask" }, { type: "event", durationThreshold: 16 }]);
     watchers[0].send([{ name: "self", duration: 120 }, { name: "self", duration: 60 }]);
     watchers[1].send([{ name: "pointerover", duration: 400 }, { name: "click", duration: 48 }, { name: "keydown", duration: 24 }, { name: "pointerdown", duration: 16 }]);
@@ -41,15 +42,21 @@ describe("the browser's own measures", () => {
     end(); expect(watchers).toEqual([]);
   });
   it("a click or a key says that somebody works; showing or hiding the page is told at once", () => {
-    stub(); const turned = vi.fn(), end = watchPage(turned);
+    stub(); const turned = vi.fn(), end = watchPage({ ...NONE, turned });
     expect(pageWork.take().used).toBe(false);
     window.dispatchEvent(new Event("pointerdown")); document.dispatchEvent(new Event("visibilitychange"));
     expect(pageWork.take().used).toBe(true); expect(turned).toHaveBeenCalledTimes(1);
     end(); document.dispatchEvent(new Event("visibilitychange")); expect(turned).toHaveBeenCalledTimes(1);
   });
+  it("closing or loading again is told, and coming back too", () => {
+    stub(); const left = vi.fn(), back = vi.fn(), end = watchPage({ ...NONE, left, back });
+    window.dispatchEvent(new Event("pagehide")); expect(left).toHaveBeenCalledTimes(1); expect(back).not.toHaveBeenCalled();
+    window.dispatchEvent(new Event("pageshow")); expect(back).toHaveBeenCalledTimes(1);
+    end(); window.dispatchEvent(new Event("pagehide")); expect(left).toHaveBeenCalledTimes(1);
+  });
   it("a browser without these measures is no error", () => {
     vi.stubGlobal("PerformanceObserver", undefined);
-    expect(() => watchPage(() => undefined)()).not.toThrow();
+    expect(() => watchPage(NONE)()).not.toThrow();
   });
 });
 

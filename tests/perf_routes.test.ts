@@ -31,6 +31,12 @@ describe("/perf", () => {
     expect(perf.store()?.jobs({ from: 0, to: NOW })).toHaveLength(1);
   });
 
+  it("takes a page's goodbye", async () => {
+    await post("/perf/beat", beat());
+    expect(await post("/perf/left", { page: "p1" })).toMatchObject({ status: 200, body: { ok: true } });
+    expect((await post("/perf/left", { page: 5 })).status).toBe(400);
+  });
+
   it("refuses a report that is not one, and keeps none of it", async () => {
     for (const bad of [{}, beat({ page: 5 }), beat({ freezeMs: -1 }), beat({ freezeMs: "a" }), beat({ clicks: 1e9 }), beat({ jobs: [{ name: "x", items: 0, ms: 5, at: NOW }] }), beat({ jobs: "no" }), "not json"]) {
       expect((await post("/perf/beat", bad)).status, JSON.stringify(bad)).toBe(400);
@@ -68,7 +74,7 @@ describe("/perf", () => {
 
   it("the search for the tab: the page is told how long to work, and a search nobody asked for finds nothing", async () => {
     await post("/perf/beat", beat());
-    expect((await post("/perf/find", { page: "p1" })).body).toMatchObject({ ok: true, ms: 3200 });
+    expect((await post("/perf/find", { page: "p1" })).body).toMatchObject({ ok: true, ms: 3600 });
     expect(asked.some((l) => l.startsWith("watch"))).toBe(true);
     expect((await post("/perf/found", { page: "p1", pulse: [[1, 1, 2], [0, 2, 3], [1, 3, 4]] })).body).toMatchObject({ ok: true, found: false });
     expect((await post("/perf/found", { page: "p1", pulse: "x" })).status).toBe(400);

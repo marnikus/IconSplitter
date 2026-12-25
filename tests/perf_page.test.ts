@@ -40,6 +40,14 @@ describe("the page's report", () => {
     expect(sent.at(-1)?.body.front).toBe(false);
   });
 
+  it("says goodbye once when it is closed or loaded again, and nothing after it; Back starts it again", async () => {
+    meter.start(); await pass(12_000); sent = [];
+    meter.leave(); visible = false; meter.turned(); await pass(120_000);
+    expect(sent).toEqual([{ route: "/perf/left", body: { page: "p1" } }]);
+    visible = true; meter.start(); await pass(10_000);
+    expect(sent.at(-1)).toMatchObject({ route: "/perf/beat", body: { front: true } });
+  });
+
   it("holds the freezes, the clicks and the finished jobs since the last one — each told once", async () => {
     pageWork.freeze(120); pageWork.freeze(80); pageWork.click(40); jobDone("Approve icons", 40, 1000);
     meter.start(); await pass(10_000);
@@ -88,15 +96,24 @@ describe("what the button shows", () => {
 });
 
 describe("finding this page's process", () => {
-  it("is asked for once while the helper does not know it, and again only after five minutes", async () => {
+  it("is tried again when it failed: soon at first, then every five minutes", async () => {
     answer = { ...answer, known: false }; meter.start(); await pass(10_000);
     expect(finds).toHaveBeenCalledTimes(1);
-    await pass(60_000); expect(finds).toHaveBeenCalledTimes(1);
-    await pass(300_000); expect(finds).toHaveBeenCalledTimes(2);
+    await pass(30_000); expect(finds).toHaveBeenCalledTimes(2);
+    await pass(60_000); expect(finds).toHaveBeenCalledTimes(3);
+    await pass(120_000); expect(finds).toHaveBeenCalledTimes(4);
+    await pass(290_000); expect(finds).toHaveBeenCalledTimes(4);
+    await pass(10_000); expect(finds).toHaveBeenCalledTimes(5);
   });
-  it("never while the page is hidden, and never when it is known", async () => {
+  it("never when it is known; also while the page is hidden", async () => {
     meter.start(); await pass(60_000); expect(finds).not.toHaveBeenCalled();
-    visible = false; answer = { ...answer, known: false }; await pass(300_000); expect(finds).not.toHaveBeenCalled();
+    visible = false; answer = { ...answer, known: false }; await pass(60_000); expect(finds).toHaveBeenCalledTimes(1);
+  });
+  it("waits until the page rests: its own work would hide the pattern", async () => {
+    answer = { ...answer, known: false }; const end = workRuns("activity-svg"); meter.start();
+    await pass(60_000); expect(finds).not.toHaveBeenCalled();
+    end(); pageWork.freeze(900); await pass(5000); expect(finds).not.toHaveBeenCalled();
+    await pass(10_000); expect(finds).toHaveBeenCalledTimes(1);
   });
   it("the pattern says when it worked and when it rested, and works for about a second of one core at most", async () => {
     vi.useRealTimers();

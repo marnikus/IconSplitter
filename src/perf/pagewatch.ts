@@ -19,12 +19,20 @@ function observe(type: string, take: (entry: Entry) => void, extra: Record<strin
   }
 }
 
-/** Starts watching; the returned function ends it. `turned` = the page was shown or hidden. */
-export function watchPage(turned: () => void): () => void {
+export interface PageTurns {
+  /** The page was shown or hidden. */
+  turned: () => void;
+  /** It closes or loads again; the browser's Back can bring it back. */
+  left: () => void; back: () => void;
+}
+
+/** Starts watching; the returned function ends it. */
+export function watchPage({ turned, left, back }: PageTurns): () => void {
   const touched = () => pageWork.touched(), quiet = { passive: true, capture: true } as const;
   const inputs = ["pointerdown", "keydown", "wheel"] as const;
   for (const name of inputs) window.addEventListener(name, touched, quiet);
   document.addEventListener("visibilitychange", turned);
+  window.addEventListener("pagehide", left); window.addEventListener("pageshow", back);
   const ends = [
     observe("longtask", (e) => { if (document.visibilityState === "visible") pageWork.freeze(e.duration); }),
     observe("event", (e) => { if (ANSWERS.has(e.name)) pageWork.click(e.duration); }, { durationThreshold: FASTEST_MS }),
@@ -32,6 +40,7 @@ export function watchPage(turned: () => void): () => void {
   return () => {
     for (const name of inputs) window.removeEventListener(name, touched, quiet);
     document.removeEventListener("visibilitychange", turned);
+    window.removeEventListener("pagehide", left); window.removeEventListener("pageshow", back);
     for (const end of ends) end();
   };
 }

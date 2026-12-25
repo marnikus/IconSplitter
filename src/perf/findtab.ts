@@ -6,23 +6,24 @@ import type { PerfAsk } from "./client";
 
 export const TAB_PATTERN = [1, 0, 1, 1, 0, 0, 1];
 const BEAT_MS = 300;
-/** The helper's watch must run before the pattern begins. */
+/** The helper's watch must run before the pattern begins. The thread waits, not the page: a hidden page's clock is slow. */
 const LEAD_MS = 400;
 
 /** Works in the "on" beats, rests in the "off" ones; when each one really began and ended. Runs in the worker: it may use nothing from outside. */
-export async function workPattern(pattern: readonly number[], beatMs: number): Promise<number[][]> {
-  const pulse: number[][] = [];
+export async function workPattern(pattern: readonly number[], beatMs: number, leadMs = 0): Promise<number[][]> {
+  const pulse: number[][] = [], rest = (ms: number) => new Promise((done) => { setTimeout(done, ms); });
+  await rest(leadMs);
   for (const on of pattern) {
     const from = Date.now();
     if (on === 1) while (Date.now() - from < beatMs) Math.sqrt(from);
-    else await new Promise((done) => { setTimeout(done, beatMs); });
+    else await rest(beatMs);
     pulse.push([on, from, Date.now()]);
   }
   return pulse;
 }
 
 function inWorker(): Promise<number[][] | null> {
-  const url = URL.createObjectURL(new Blob([`(${workPattern.toString()})(${JSON.stringify(TAB_PATTERN)},${BEAT_MS}).then(postMessage)`], { type: "text/javascript" }));
+  const url = URL.createObjectURL(new Blob([`(${workPattern.toString()})(${JSON.stringify(TAB_PATTERN)},${BEAT_MS},${LEAD_MS}).then(postMessage)`], { type: "text/javascript" }));
   return new Promise<number[][] | null>((resolve) => {
     const worker = new Worker(url), end = (pulse: number[][] | null) => { worker.terminate(); resolve(pulse); };
     worker.onmessage = (e: MessageEvent<number[][]>) => end(e.data);
@@ -33,7 +34,6 @@ function inWorker(): Promise<number[][] | null> {
 /** True once the helper knows this page's process. */
 export async function findThisTab(page: string, ask: PerfAsk): Promise<boolean> {
   if (!(await ask("/perf/find", { page })).ok) return false;
-  await new Promise((done) => { setTimeout(done, LEAD_MS); });
   const pulse = await inWorker();
   if (pulse === null) return false;
   const got = await ask("/perf/found", { page, pulse });

@@ -5,6 +5,7 @@
 //   POST /perf/beat    { page, front, used, freezeMs, clicks, clickMs, doing, jobs } → { ok, paused, known, live, totals }
 //   POST /perf/find    { page }        → { ok, ms }      (the meter watches the browser for `ms`; the page works in its pattern)
 //   POST /perf/found   { page, pulse } → { ok, found }
+//   POST /perf/left    { page }        → { ok }          (closed or loaded again: not waited for)
 //   POST /perf/history { hours|null, used, points, mark|null } → { ok, since, history, overloads, week, jobs, lastJobs, updates, compare, … }
 //   POST /perf/pause   { paused }      → { ok, paused }
 import { createPerfMonitor, TICK_MS } from "./monitor.mjs";
@@ -40,6 +41,7 @@ const ROUTES = {
   "/perf/beat": (p, b) => (isBeat(b) ? p.monitor.beat(b) : wrong()),
   "/perf/find": (p, b) => (isPage(b.page) ? p.monitor.find(b.page) : wrong()),
   "/perf/found": async (p, b) => (isPage(b.page) && isPulse(b.pulse) ? { found: await p.monitor.found(b.page, b.pulse) } : wrong()),
+  "/perf/left": (p, b) => { if (!isPage(b.page)) wrong(); p.monitor.left(b.page); return {}; },
   "/perf/history": (p, b, now) => (isQuestion(b) ? { paused: p.store.paused(), ...historyAnswer(p.store, now, b) } : wrong()),
   "/perf/pause": (p, b) => { if (typeof b.paused !== "boolean") wrong(); p.monitor.pause(b.paused); return { paused: b.paused }; },
 };

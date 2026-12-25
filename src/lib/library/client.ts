@@ -40,12 +40,12 @@ export type LibraryAnswer<T> = { ok: true; value: T } | { ok: false; reason: str
 const DOWN = `the helper is not running — ${HELPER_FIX_HINT}`;
 const OLD = "this helper is an older one without the library database — restart it (run_ftp_bridge.bat)";
 
-/** One request to the helper (also library/databases.ts). */
-export async function ask<T>(route: string, body: unknown, base?: string): Promise<LibraryAnswer<T>> {
+/** One request to the helper (also library/databases.ts). `keepalive`: it is sent even when the page closes now. */
+export async function ask<T>(route: string, body: unknown, base?: string, keepalive = false): Promise<LibraryAnswer<T>> {
   let res: Response;
   try {
     res = await fetch(`${helperBase(base ?? DEFAULT_HELPER_URL)}${route}`, body === undefined ? undefined
-      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+      : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
   } catch {
     return { ok: false, reason: DOWN };
   }
