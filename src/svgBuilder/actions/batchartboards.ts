@@ -4,6 +4,7 @@
 // all icons different, least used first, least similar on a tie
 // (lib/svgBuilder/batchpick.ts) — as ONE undo step, and opens the first. Their
 // folders are then written with a live, cancellable progress bar (RULE 27).
+import { cellsIn, drawnCells } from "../../lib/svgBuilder/artboardcells";
 import { newArtboard, pendingUse, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import type { SheetTemplate } from "../../lib/svgBuilder/templates";
 import { batchSheets, styleSetSheets, type BatchResult } from "../../lib/svgBuilder/batchpick";
@@ -29,13 +30,13 @@ function setAddCount(ctx: BuilderActionContext, n: number): void {
 
 /** Saved (exported) + pending (on artboards, not exported) use per icon. */
 function usesOf(ctx: BuilderActionContext): Map<string, number> {
-  const out = pendingUse(ctx.model.artboards);
+  const out = pendingUse(ctx.model.artboards, cellsIn(ctx.model.templates));
   for (const [id, r] of ctx.discovery?.usage ?? []) out.set(id, (out.get(id) ?? 0) + r.used);
   return out;
 }
 
 function pickBatch(ctx: BuilderActionContext, template: SheetTemplate, count: number): BatchResult {
-  const capacity = template.config.grid.columns * template.config.grid.rows;
+  const capacity = drawnCells(template.config.grid);
   const input = { count, capacity, uses: usesOf(ctx), excluded: ctx.model.excludedIds, seed: Math.floor(Math.random() * 2 ** 31),
     vectorOf: (id: string) => ctx.index.get(id)?.vectors.image ?? null };
   return template.config.grid.styleSet
@@ -72,7 +73,7 @@ function makeArtboards(ctx: BuilderActionContext, template: SheetTemplate, sheet
 
 /** Why fewer full artboards than asked (2026-11-30: only full ones are made). */
 function shortWhy(template: SheetTemplate): string {
-  const cells = template.config.grid.columns * template.config.grid.rows;
+  const cells = drawnCells(template.config.grid);
   return template.config.grid.styleSet
     ? `only those objects have a style checked in SET STYLES for each of the ${cells} cells (fewer cells or more styles make more)`
     : `not enough different icons to fill all ${cells} cells of more`;

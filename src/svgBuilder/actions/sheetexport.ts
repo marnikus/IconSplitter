@@ -5,7 +5,8 @@
 // on the artboard; its icons' use is counted once (like the Export menu); every
 // failure is reported, the rest still ships. Also: the metadata files written
 // when an artboard's metadata is generated.
-import { artboardIcons, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { cellsIn } from "../../lib/svgBuilder/artboardcells";
+import { uncounted, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
@@ -98,13 +99,12 @@ function getOrStartPrecompose(env: BatchEnv, artboard: FinalArtboard): Promise<P
   return task;
 }
 
-function freshIdsOf(artboard: FinalArtboard): string[] {
-  return [...new Set(artboardIcons(artboard))].filter((id) => !artboard.countedIds.includes(id));
-}
+/** The icons whose use this export adds: drawn on it and not counted yet. */
+const freshIdsOf = (ctx: BuilderActionContext, artboard: FinalArtboard): string[] => uncounted(artboard, cellsIn(ctx.model.templates)(artboard));
 
-function buildLastIconTargets(targets: readonly FinalArtboard[]): Map<string, number> {
+function buildLastIconTargets(ctx: BuilderActionContext, targets: readonly FinalArtboard[]): Map<string, number> {
   const last = new Map<string, number>();
-  targets.forEach((t, idx) => { for (const id of freshIdsOf(t)) last.set(id, idx); });
+  targets.forEach((t, idx) => { for (const id of freshIdsOf(ctx, t)) last.set(id, idx); });
   return last;
 }
 
@@ -129,7 +129,7 @@ async function exportOneInBatch(env: BatchEnv, artboard: FinalArtboard, nextTarg
     void getOrStartPrecompose(env, nextArtboard);
   }
   await writeTask;
-  return { id: artboard.id, name: artboard.name, folder: pre.folder, at: pre.at, freshIds: freshIdsOf(artboard), problems: pkg.problems.map((p) => `${artboard.name}: ${p}`) };
+  return { id: artboard.id, name: artboard.name, folder: pre.folder, at: pre.at, freshIds: freshIdsOf(ctx, artboard), problems: pkg.problems.map((p) => `${artboard.name}: ${p}`) };
 }
 
 async function commitBatchState(get: () => BuilderActionContext, completed: readonly CompletedExport[], usageSession: UsageBatchSession | null): Promise<void> {
@@ -184,7 +184,7 @@ async function runExportLoop(get: () => BuilderActionContext, targets: readonly 
   const rawRoot = sheetsRoot(get(), true);
   if (rawRoot === null) return { done: 0, problems: ["Export folder is unavailable"], folders: [] };
   const settings = sheetSettings();
-  const lastByIcon = buildLastIconTargets(targets);
+  const lastByIcon = buildLastIconTargets(get(), targets);
   const usageSession = startUsageSession(get(), lastByIcon);
   const [texts] = await Promise.all([svgTextsFor(get(), targets), ensureTemplateFolders(get, targets)]);
   const env: BatchEnv = { get, root: withDirCache(rawRoot), settings, texts, run, precomposed: new Map() };

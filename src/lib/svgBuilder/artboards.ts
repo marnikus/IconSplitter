@@ -101,17 +101,21 @@ export function artboardIcons(artboard: Pick<FinalArtboard, "placedIds">): strin
 export const drawnIcons = (a: Pick<FinalArtboard, "placedIds" | "heroIconId">): string[] =>
   [...new Set([...artboardIcons(a), ...(a.heroIconId === null ? [] : [a.heroIconId])])];
 
+/** The icons it draws whose use was not counted yet, each once. One past the drawn `cells` is on no sheet and never counts (2026-12-26). */
+export function uncounted(a: FinalArtboard, cells: number): string[] {
+  const counted = new Set(a.countedIds);
+  return [...new Set(artboardIcons({ placedIds: a.placedIds.slice(0, cells) }))].filter((id) => !counted.has(id));
+}
+
 /**
  * Icons on artboards whose use is not saved yet — not exported, or added after
  * the last export — counted per icon: the "pending" use. Removing an icon from an
  * artboard takes it off; exporting the artboard turns it into saved use.
+ * `cells`: how many an artboard draws (artboardcells.ts `cellsIn`).
  */
-export function pendingUse(artboards: readonly FinalArtboard[]): Map<string, number> {
+export function pendingUse(artboards: readonly FinalArtboard[], cells: (a: FinalArtboard) => number = (a) => a.placedIds.length): Map<string, number> {
   const out = new Map<string, number>();
-  for (const a of artboards) {
-    const counted = new Set(a.countedIds);
-    for (const id of new Set(artboardIcons(a))) if (!counted.has(id)) out.set(id, (out.get(id) ?? 0) + 1);
-  }
+  for (const a of artboards) for (const id of uncounted(a, cells(a))) out.set(id, (out.get(id) ?? 0) + 1);
   return out;
 }
 

@@ -19,7 +19,7 @@ import { previewDemand } from "./previewdemand";
 
 /** How many library icons the template pictures draw from. */
 const TEMPLATE_SAMPLE = 64;
-import { idsOf } from "../lib/svgBuilder/artboardcells";
+import { cellsIn, idsOf } from "../lib/svgBuilder/artboardcells";
 import { artboardIcons, pendingUse as pendingOf } from "../lib/svgBuilder/artboards";
 
 export interface BuilderComputed extends IconIndexView {
@@ -66,8 +66,9 @@ export function useBuilderComputed(
     : builderAuditLine(model.discovery), [model.discovery]);
   const indexView = useIconIndex(assets, model.discovery?.index, { placed: placedIds, locked: model.lockedIds, textWeight: model.recipe.textWeight });
   // The open artboard counts with what its stage shows now, saved or not (2026-11-14: edits are a draft until saved).
-  const pendingUse = useMemo(() => pendingOf(model.artboards.map((a) => (a.id === model.editingArtboardId ? { ...a, placedIds: [...placedIds] } : a))),
-    [model.artboards, model.editingArtboardId, placedIds]);
+  const cells = useMemo(() => cellsIn(model.templates), [model.templates]);
+  const pendingUse = useMemo(() => pendingOf(model.artboards.map((a) => (a.id === model.editingArtboardId ? { ...a, placedIds: [...placedIds] } : a)),
+    (a) => (a.id === model.editingArtboardId ? placedIds.length : cells(a))), [model.artboards, model.editingArtboardId, placedIds, cells]);
   const knownIds = idsOf(assets);
   return { assets, ...styles, visibleAssets, categories, profiles, layout, repository, document, auditLine, pendingUse, templateSampleIds, knownIds, ...indexView };
 }

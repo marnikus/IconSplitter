@@ -4,6 +4,7 @@
 import type { FinalArtboard } from "./artboards";
 import { activeMerges } from "./merges";
 import { isEmptySlot } from "./slots";
+import type { SheetTemplate } from "./templates";
 import type { SheetConfig } from "./types";
 
 /** How many cells the grid draws: each big icon stands for four. */
@@ -13,6 +14,23 @@ export const drawnCells = (grid: Pick<SheetConfig["grid"], "columns" | "rows" | 
 /** How many of the drawn cells show an icon. `known`: every icon of the library; null = none was read yet, so none counts as missing. */
 export const iconsShown = (a: Pick<FinalArtboard, "placedIds">, cells: number, known: ReadonlySet<string> | null): number =>
   a.placedIds.slice(0, cells).filter((id) => !isEmptySlot(id) && (known === null || known.has(id))).length;
+
+const counted = new WeakMap<FinalArtboard, { template: SheetTemplate; cells: number }>();
+
+/** The cells an artboard draws: its template's grid with its own changes; worked out once per artboard, the lists ask at every redraw. */
+export function cellsOn(template: SheetTemplate, a: FinalArtboard): number {
+  const had = counted.get(a);
+  if (had?.template === template) return had.cells;
+  const cells = drawnCells({ ...template.config.grid, ...a.overrides.grid });
+  counted.set(a, { template, cells });
+  return cells;
+}
+
+/** The same by the artboard alone; without its template there is no grid to ask: every entry counts. */
+export function cellsIn(templates: readonly SheetTemplate[]): (a: FinalArtboard) => number {
+  const byId = new Map(templates.map((t) => [t.id, t]));
+  return (a) => { const t = byId.get(a.templateId); return t === undefined ? a.placedIds.length : cellsOn(t, a); };
+}
 
 const sets = new WeakMap<readonly { id: string }[], ReadonlySet<string>>();
 

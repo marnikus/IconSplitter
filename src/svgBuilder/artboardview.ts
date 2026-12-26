@@ -4,8 +4,8 @@
 // one result for the rows, the header checkbox, the gestures and the bulk scope.
 import { checkedInView } from "../lib/reviewselect";
 import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
-import { drawnCells, idsOf } from "../lib/svgBuilder/artboardcells";
-import { artboardConfig, type FinalArtboard } from "../lib/svgBuilder/artboards";
+import { cellsOn, idsOf } from "../lib/svgBuilder/artboardcells";
+import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import type { BuilderModel } from "./model";
@@ -52,10 +52,7 @@ export function artboardGroups(m: View): ArtboardGroup[] {
 /** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
 function passerOf(filter: ArtboardFilter, m: Partial<Pick<BuilderModel, "discovery">>): (template: SheetTemplate, a: FinalArtboard) => boolean {
   const names = getUploadNames(), known = m.discovery == null ? null : idsOf(m.discovery.assets);
-  return (template, a) => {
-    const cells = drawnCells(artboardConfig(template, a).grid);
-    return matchesArtboard(a, filter, { cells, known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
-  };
+  return (template, a) => matchesArtboard(a, filter, { cells: cellsOn(template, a), known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
 }
 
 /** The visible order the gestures (Shift range, arrows, header checkbox) use. */

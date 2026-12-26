@@ -93,7 +93,8 @@ afterEach(() => {
 
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
-import { artboardConfig, artboardName, newArtboard, parseArtboards, pendingUse, withSheetAnswer } from "../src/lib/svgBuilder/artboards";
+import { cellsIn } from "../src/lib/svgBuilder/artboardcells";
+import { artboardConfig, artboardName, newArtboard, parseArtboards, pendingUse, uncounted, withSheetAnswer } from "../src/lib/svgBuilder/artboards";
 import { acceptSheetMetadata } from "../src/lib/svgBuilder/metadata";
 import { composeSheet } from "../src/lib/svgBuilder/compose";
 import { computeLayout } from "../src/lib/svgBuilder/layout";
@@ -160,6 +161,18 @@ describe("final artboards — the pure part", () => {
     const done = { ...newArtboard(tpl, [a, b], { now: "t", id: "c" }), placedIds: ["p2", "p3"], exportedAt: "2026-11-13", countedIds: ["p2"] };
     // p2 was counted when "c" was exported; p3 was added to it afterwards, so it is pending until the next export
     expect(Object.fromEntries(pendingUse([a, b, done]))).toEqual({ p1: 2, p2: 1, p3: 1 });
+  });
+
+  it("an icon past the drawn cells is on no sheet: its use is neither pending nor counted on export (2026-12-26)", () => {
+    const grid = { ...tpl.config.grid, columns: 3, rows: 2, merges: [{ col: 0, row: 0, pick: 0, strokeWidth: 0 }] }; // 3 drawn cells
+    const big = { ...tpl, id: "big", config: { ...tpl.config, grid } };
+    const a = { ...newArtboard(big, [], { now: "t", id: "a" }), placedIds: ["p1", "~empty:0", "p2", "p3", "p4"] };
+    const cells = cellsIn([tpl, big]);
+    expect(cells(a)).toBe(3);
+    expect(uncounted(a, cells(a))).toEqual(["p1", "p2"]);
+    expect([...pendingUse([a], cells).keys()]).toEqual(["p1", "p2"]);
+    expect(uncounted({ ...a, countedIds: ["p1"] }, 3)).toEqual(["p2"]);
+    expect(cells({ ...a, templateId: "gone" })).toBe(5); // no template to ask: all of them, as before
   });
 
   it("reads the saved list field by field and drops artboards of removed templates", () => {

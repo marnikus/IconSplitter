@@ -73,8 +73,23 @@ describe("＋ N Artboards", () => {
     expect(said.join(" ")).toMatch(/only 4 of 10/i);
   });
 
+  // 2026-12-26, user: "yes fix. do not count it": 3 × 2 cells with a big icon over 2 × 2 of them draw 3 icons, and 6 were picked
+  it("a template with a big icon: as many icons as cells are drawn, so none is taken that nobody sees", () => {
+    const big = (c: SheetConfig): SheetConfig => ({ ...c, grid: { ...c.grid, columns: 3, rows: 2, merges: [{ col: 0, row: 0, pick: 0, strokeWidth: 0 }] } });
+    const { ctx, model, said } = fakeCtx(10, big(DEFAULT_CONFIG));
+    expect(addArtboards(ctx, "t1")).toHaveLength(2); // 8 different objects → 2 full sheets of 3
+    expect(made(model).map((a) => icons(a).length)).toEqual([3, 3]);
+    expect(said.join(" ")).toMatch(/fill all 3 cells/);
+    const one = fakeCtx(1, applyPresetConfig(DEFAULT_CONFIG, "styles"));
+    const config = { ...applyPresetConfig(DEFAULT_CONFIG, "styles") }; config.grid = { ...config.grid, columns: 2, rows: 2, merges: [{ col: 0, row: 0, pick: 0, strokeWidth: 0 }] };
+    const set = fakeCtx(1, config);
+    addArtboards(one.ctx, "t1"); addArtboards(set.ctx, "t1");
+    expect(icons(made(one.model)[0])).toHaveLength(2); // an object's two styles
+    expect(icons(made(set.model)[0])).toHaveLength(1); // one drawn cell
+  });
+
   it("there is no artboard limit (2026-12-08; was 400): a batch beside 399 listed artboards is made whole", () => {
-    const full = Array.from({ length: 399 }, (_, i) => ({ id: `x${i}`, templateId: "t1", name: `x${i}`, placedIds: [], countedIds: [] }) as unknown as FinalArtboard);
+    const full = Array.from({ length: 399 }, (_, i) => ({ id: `x${i}`, templateId: "t1", name: `x${i}`, placedIds: [], countedIds: [], overrides: {} }) as unknown as FinalArtboard);
     const { ctx, said } = fakeCtx(5, grid2(DEFAULT_CONFIG), full);
     expect(addArtboards(ctx, "t1").length).toBeGreaterThan(1);
     expect(said.join(" ")).not.toMatch(/limit|at most/i);

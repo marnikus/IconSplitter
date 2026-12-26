@@ -28,7 +28,10 @@ many. The leave dialog's Save / Discard continues with the same count.
 - Every icon in the batch is **different**, and one object appears in one
   style at most (`apple` and `apple~colored_wiggle` count as the same object).
 - **Least used first**: saved use (`<svg>.usage.json`, exported artboards)
-  plus pending use (icons on artboards not exported yet).
+  plus pending use (icons on artboards not exported yet). As many icons as the
+  sheet **draws**: a big icon over 2 × 2 is one cell (`artboardcells.ts`
+  `drawnCells`). An icon past the drawn cells (the template got a big icon
+  later) is on no sheet: neither pending nor counted on export (`uncounted`).
 - On equal use, the icon **least like** the icons already on that sheet wins:
   greedy max cosine of the indexed image vectors (Icons indexing). Unindexed
   icons count as the average closeness of the indexed ones.
