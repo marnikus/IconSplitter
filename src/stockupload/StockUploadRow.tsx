@@ -9,6 +9,7 @@ import type { PreviewBackground } from "../lib/svgbackground";
 import type { IconMetadata } from "../lib/upload/meta";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
+import { useRowShown } from "../ui/rowwindow";
 import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
@@ -54,7 +55,7 @@ function handleRowKey(e: React.KeyboardEvent, itemId: string, a: StockRowPresent
 function StockUploadRowView({ item, a, active = false, register }: {
   item: ExportedItem; a: StockRowPresentation; active?: boolean; register: RegisterCheckedRow;
 }) {
-  const ref = useRowBinding(item.id, register);
+  const ref = useRowBinding(item.id, register), shown = useRowShown(ref, a.thumb, active);
   const [renameOpen, setRenameOpen] = useState(false);
   return (
     <div ref={ref} role="listitem" data-testid={`stock-row-${item.id}`} tabIndex={-1}
@@ -64,17 +65,23 @@ function StockUploadRowView({ item, a, active = false, register }: {
       <input type="checkbox" className="up-check" data-testid={`stock-check-${item.id}`}
         aria-label={`Select ${item.stem}`} onClick={(e) => e.stopPropagation()}
         onChange={() => a.toggleCheck(item.id)} />
-      <LazyPreview size={a.thumb}>
-        <StockUploadPreview rootRef={a.rootRef} rootToken={a.rootToken} item={item} thumb={a.thumb} bg={a.bg} />
-      </LazyPreview>
-      <FileIdentityCell item={item} a={a} />
-      <FormatsCell item={item} />
-      <MetadataSummaryCell item={item} draft={a.metaDraftOf(item)} />
-      <RowActionsCell item={item} a={a} onToggleRename={() => setRenameOpen((v) => !v)} />
+      {shown && <RowContent item={item} a={a} onToggleRename={() => setRenameOpen((v) => !v)} />}
       {renameOpen && <ExpandedRowRename item={item} a={a} />}
       {active && <ExpandedRowMeta item={item} a={a} />}
     </div>
   );
+}
+
+function RowContent({ item, a, onToggleRename }: { item: ExportedItem; a: StockRowPresentation; onToggleRename: () => void }) {
+  return <>
+    <LazyPreview size={a.thumb}>
+      <StockUploadPreview rootRef={a.rootRef} rootToken={a.rootToken} item={item} thumb={a.thumb} bg={a.bg} />
+    </LazyPreview>
+    <FileIdentityCell item={item} a={a} />
+    <FormatsCell item={item} />
+    <MetadataSummaryCell item={item} draft={a.metaDraftOf(item)} />
+    <RowActionsCell item={item} a={a} onToggleRename={onToggleRename} />
+  </>;
 }
 
 function ExpandedRowRename({ item, a }: { item: ExportedItem; a: StockRowPresentation }) {

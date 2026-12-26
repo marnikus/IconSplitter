@@ -6,6 +6,7 @@
 
 import { memo, useState } from "react";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
+import { useRowShown } from "../ui/rowwindow";
 import { attentionInfo } from "../lib/pairing";
 import type { Decision, ViewPair } from "../lib/reviewfilter";
 import { statusInfo } from "../lib/reviewmeta";
@@ -16,7 +17,7 @@ import type { ReviewPresentation } from "./ReviewList";
 import LazyPreview from "../ui/LazyPreview";
 
 function ReviewRow({ row, p, register }: { row: ViewPair; p: ReviewPresentation; register: RegisterCheckedRow }) {
-  const ref = useRowBinding(row.pairId, register);
+  const ref = useRowBinding(row.pairId, register), shown = useRowShown(ref, p.thumb);
   return (
     <div ref={ref} role="listitem" data-testid={`v2-row-${row.pairId}`} tabIndex={-1} className={rowClass(row.decision)}
       onClick={(e) => { if (isRowGestureClick(e)) p.onRowClick(row.pairId, e); }}
@@ -24,7 +25,7 @@ function ReviewRow({ row, p, register }: { row: ViewPair; p: ReviewPresentation;
       <input type="checkbox" className="v2-check" data-testid={`v2-check-${row.pairId}`}
         aria-label={`Select ${row.base}`} title="Ctrl+click a row to add it, Shift+click to select a range"
         onClick={(e) => e.stopPropagation()} onChange={() => p.toggleCheck(row.pairId)} />
-      <RowContent row={row} p={p} />
+      {shown && <RowContent row={row} p={p} />}
     </div>
   );
 }

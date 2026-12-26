@@ -9,6 +9,7 @@
 import { paddingLabel } from "../lib/upload/padding";
 import { memo, useCallback, useState } from "react";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
+import { useRowShown } from "../ui/rowwindow";
 import UploadNameField from "../ui/UploadNameField";
 import { selectIntent, type SelectIntent } from "../lib/reviewselect";
 import { isRowGestureClick } from "../ui/rowgesture";
@@ -68,7 +69,7 @@ export type UploadRowPresentation = Omit<UploadRowActions, "checked" | "activeId
  * the projection registry, never from this prop.
  */
 function UploadRowView({ row, a, active = false, register }: { row: UploadRow; a: UploadRowPresentation; active?: boolean; register: RegisterCheckedRow }) {
-  const ref = useRowBinding(row.source.id, register);
+  const ref = useRowBinding(row.source.id, register), shown = useRowShown(ref, a.thumb, active);
   const [renameOpen, setRenameOpen] = useState(false);
   const toggleRename = useCallback(() => setRenameOpen((v) => !v), []);
   const id = row.source.id;
@@ -81,7 +82,7 @@ function UploadRowView({ row, a, active = false, register }: { row: UploadRow; a
       <input type="checkbox" className="up-check" data-testid={`upload-check-${id}`}
         aria-label={`Select ${row.source.svgName}`} onClick={(e) => e.stopPropagation()}
         onChange={() => a.toggleCheck(id)} />
-      <RowContent row={row} a={a} onToggleRename={a.setRowUploadName ? toggleRename : undefined} />
+      {shown && <RowContent row={row} a={a} onToggleRename={a.setRowUploadName ? toggleRename : undefined} />}
       {renameOpen && a.setRowUploadName && <RowRenamePanel id={id} row={row} a={a} />}
       {active && <RowDetail id={id} row={row} a={a} />}
     </div>

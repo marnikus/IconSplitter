@@ -11,6 +11,7 @@
 
 import { memo, useCallback, useMemo } from "react";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
+import { useRowShown } from "../ui/rowwindow";
 import { selectIntent, type SelectIntent } from "../lib/reviewselect";
 import { isRowGestureClick } from "../ui/rowgesture";
 import type { ReviewStatus } from "../lib/svgfile";
@@ -66,7 +67,7 @@ export interface SvgRowProps {
 }
 
 function SvgRowView({ row, thumb, bg, imgBusy, a, register }: SvgRowProps) {
-  const ref = useRowBinding(row.source.id, register);
+  const ref = useRowBinding(row.source.id, register), shown = useRowShown(ref, thumb);
   const id = row.source.id;
   return (
     <div ref={ref} role="listitem" data-testid={`svg-row-${id}`} tabIndex={-1}
@@ -76,8 +77,8 @@ function SvgRowView({ row, thumb, bg, imgBusy, a, register }: SvgRowProps) {
       <input type="checkbox" className="svg-check" data-testid={`svg-check-${id}`}
         aria-label={`Select ${row.source.name}`} onClick={(e) => e.stopPropagation()}
         onChange={() => a.toggleCheck(id)} />
-      <RowPreview row={row} thumb={thumb} bg={bg} imgBusy={imgBusy} a={a} />
-      <RowDetails row={row} imgBusy={imgBusy} a={a} />
+      {shown && <RowPreview row={row} thumb={thumb} bg={bg} imgBusy={imgBusy} a={a} />}
+      {shown && <RowDetails row={row} imgBusy={imgBusy} a={a} />}
     </div>
   );
 }

@@ -2351,6 +2351,9 @@
 .stock-test-banner.busy { background: rgba(94, 158, 255, 0.14); border-color: rgba(94, 158, 255, 0.45); color: #9cc4ff; }
 
 /* A row preview waiting to come near (ui/LazyPreview): same size, deliberately quiet. */
+/* A row far from the screen (ui/rowwindow.ts, 2026-12-26): its place stays, the browser does nothing for it. */
+[role="listitem"][data-far] { display: block; content-visibility: hidden; transition: none; }
+[role="listitem"][data-far]::after { display: none; }
 .lazy-preview { display: inline-block; flex: none; border-radius: 6px; background: rgba(127, 127, 127, 0.08); }
 
 /* Multi-choice filter dropdown (ui/MultiSelect, 2026-11-06). */
