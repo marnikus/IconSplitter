@@ -113,7 +113,7 @@ export interface BuilderModel {
   /** True until the remembered folder is restored (or there is none, 2026-11-15): pictures wait instead of composing twice. */
   booting: boolean;
   /** Database mode (2026-12-18, librarysource.ts): the icons are read from the helper's database through this — null on Folders. */
-  libraryRepo: import("./repository").AssetRepository | null;
+  libraryRepo: import("./librarysource").LibraryRepository | null;
 }
 
 export interface BuilderAction { type: "patch"; patch: Partial<BuilderModel> }

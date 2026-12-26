@@ -65,6 +65,20 @@ export function discoveryFromLibrary(rows: readonly LibraryIconSummary[], indexe
   };
 }
 
+const byPlace = (a: BuilderIconAsset, b: BuilderIconAsset): number => (a.svgPath < b.svgPath ? -1 : a.svgPath > b.svgPath ? 1 : a.id < b.id ? -1 : 1);
+const without = <T>(map: ReadonlyMap<string, T>, ids: ReadonlySet<string>): Array<[string, T]> => [...map].filter(([id]) => !ids.has(id));
+
+/** The library with some icons as the database has them now (2026-12-26): a changed one is exchanged, a new one goes to its place. */
+export function discoveryWith(before: BuilderDiscovery, rows: readonly LibraryIconSummary[], indexes: Readonly<Record<string, unknown>>): BuilderDiscovery {
+  const now = discoveryFromLibrary(rows, indexes), ids = new Set(rows.map((r) => r.id)), known = new Set(before.assets.map((a) => a.id));
+  const assets = [...before.assets.filter((a) => !ids.has(a.id)), ...now.assets].sort(byPlace), n = assets.length;
+  return {
+    ...before, assets, usage: new Map([...without(before.usage, ids), ...now.usage]), index: new Map([...without(before.index, ids), ...now.index]),
+    withMetadata: before.withMetadata + rows.filter((r) => !known.has(r.id) && (r.exported || r.title !== "")).length,
+    audit: { ...before.audit, files: n, svgFiles: n, sidecars: n, pairs: n, rows: n },
+  };
+}
+
 export type FetchSvgs = (ids: readonly string[]) => Promise<Readonly<Record<string, string>>>;
 
 const failed = (error: string): AssetRender => ({ ok: false, html: "", viewBox: "", ratio: 1, error });
@@ -75,8 +89,10 @@ function usableSvg(code: unknown): string | null {
   try { return typeof code === "string" && validateSvg(code).ok ? code : null; } catch { return null; }
 }
 
+interface Reader { read: (id: string) => Promise<string | null>; forget: (ids: Iterable<string>) => void; forgetAll: () => void }
+
 /** Every id asked for in one tick goes out as ONE request; an answer is kept for the session. */
-function batchedReader(fetchSvgs: FetchSvgs): (id: string) => Promise<string | null> {
+function batchedReader(fetchSvgs: FetchSvgs): Reader {
   const kept = new Map<string, Promise<string | null>>();
   let waiting: Array<{ id: string; done: (text: string | null) => void }> = [];
   const flush = () => {
@@ -86,21 +102,28 @@ function batchedReader(fetchSvgs: FetchSvgs): (id: string) => Promise<string | n
       for (const w of batch) w.done(usableSvg(svgs[w.id]));
     });
   };
-  return (id) => {
+  const read = (id: string): Promise<string | null> => {
     const hit = kept.get(id);
     if (hit !== undefined) return hit;
-    const read = new Promise<string | null>((done) => { if (waiting.length === 0) queueMicrotask(flush); waiting.push({ id, done }); });
-    kept.set(id, read);
-    return read;
+    const asked = new Promise<string | null>((done) => { if (waiting.length === 0) queueMicrotask(flush); waiting.push({ id, done }); });
+    kept.set(id, asked);
+    return asked;
   };
+  return { read, forget: (ids) => { for (const id of ids) kept.delete(id); }, forgetAll: () => kept.clear() };
+}
+
+export interface LibraryRepository extends AssetRepository {
+  /** The same repository over other icons (2026-12-26): the drawings of the `changed` ones are read again, every other one is kept. */
+  renewed(assets: readonly BuilderIconAsset[], changed: ReadonlySet<string>): LibraryRepository;
 }
 
 /** A repository over the database's icons — the same reads a folder repository answers, with no folder. */
-export function createLibraryRepository(assets: readonly BuilderIconAsset[], fetchSvgs: FetchSvgs): AssetRepository {
+export const createLibraryRepository = (assets: readonly BuilderIconAsset[], fetchSvgs: FetchSvgs): LibraryRepository =>
+  repositoryOver(assets, batchedReader(fetchSvgs), new Map());
+
+function repositoryOver(assets: readonly BuilderIconAsset[], reader: Reader, previews: Map<string, SvgPreview>): LibraryRepository {
   const byId = new Map(assets.map((a) => [a.id, a]));
-  let read = batchedReader(fetchSvgs);
-  const previews = new Map<string, SvgPreview>();
-  const readSvg = (id: string): Promise<string | null> => (byId.has(id) ? read(id) : Promise.resolve(null));
+  const readSvg = (id: string): Promise<string | null> => (byId.has(id) ? reader.read(id) : Promise.resolve(null));
   return {
     list: () => assets,
     byId: (id) => byId.get(id) ?? null,
@@ -115,7 +138,12 @@ export function createLibraryRepository(assets: readonly BuilderIconAsset[], fet
       previews.set(id, preview);
       return shown(preview);
     },
-    invalidate: () => { read = batchedReader(fetchSvgs); previews.clear(); },
+    invalidate: () => { reader.forgetAll(); previews.clear(); },
+    renewed: (now, changed) => {
+      reader.forget(changed);
+      for (const id of changed) previews.delete(id);
+      return repositoryOver(now, reader, previews);
+    },
   };
 }
 

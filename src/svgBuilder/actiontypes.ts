@@ -208,6 +208,8 @@ export interface BuilderActions {
   importToLibrary: () => void;
   /** Database mode (2026-12-18, actions/librarysource.ts): load the library from the database; let it go again; send list changes to it. */
   loadFromLibrary: () => void;
+  /** These icons as the database has them now (2026-12-26); the rest of the library stays as it is. */
+  loadLibraryIcons: (ids: readonly string[]) => void;
   leaveLibrary: () => void;
   pushLibraryLists: () => Promise<boolean>;
   /** The app's newer state into its JSON files (2026-11-22): every file ("all") or the given artboards'; never over an outside edit. */

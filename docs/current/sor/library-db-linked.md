@@ -33,9 +33,23 @@ artboard is put.
 New tables are made, new columns added, all rows kept. Below schema 6 `linkFirst` links the artboards there are and takes the
 removed icons from the journal; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
 
+## A new drawing on its artboards
+
+User: *"if in the sheet artboard is an icon I change to a new version, does it change it automatically in this sheet artboard?"* Yes, in Database
+mode without a refresh:
+
+1. The approved icon changes → it is [saved by itself](library-db-note.md) → `onLibraryChanged({ saved: [id] })`.
+2. The builder (`useLibrarySource.ts` → `loadLibraryIcons`) asks `icons/list` and `icons/indexes` for **these ids** (~2 KB, not the 3.6 MB list), exchanges them in
+   its library (`discoveryWith`) and forgets only their drawings (`LibraryRepository.renewed`).
+3. The open stage, the artboards' pictures and the next export draw with it; the toast says on how many artboards. The artboards themselves are not written.
+
+The **finished files** (SVG, EPS) of an artboard are not made again by themselves: its row says *↻ Changed · save to DB* ([Save to DB](library-save-to-db.md)).
+On 📁 Folders the builder sees a new version after ↻ Rescan.
+
 ## An empty cell that remembers its icon
 
 `~empty:gone:<icon id>` in an artboard's `placedIds` is an empty cell whose icon was taken out. It still belongs to that icon
 in `artboard_icons`.
 
-Tests: `bridge_library_speed` ("icons, their earlier drawings…", the upgrade), `bridge_library_db`, `bridge_library_db2`.
+Tests: `bridge_library_speed` ("icons, their earlier drawings…", the upgrade), `bridge_library_db`, `bridge_library_db2`, `svg_builder_database_mode`
+("an icon with a new version…"), `svg_builder_library_source`.

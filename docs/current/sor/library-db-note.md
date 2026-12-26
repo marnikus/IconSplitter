@@ -50,7 +50,7 @@ decision told all tabs only "something changed", so the hidden SVG builder and t
 | Who | An icon saved or removed | `"all"` |
 |---|---|---|
 | this note (`useDbNotes.ts`) | asks for these ids | asks for everything |
-| SVG builder (`svgBuilder/useLibrarySource.ts`) | shown: reloads, but not for a removed icon it no longer lists; hidden: once, when it is come back to | reloads at once (a new database gets the app's templates) |
+| SVG builder (`svgBuilder/useLibrarySource.ts`) | asks for these icons only and [draws their artboards anew](library-db-linked.md#a-new-drawing-on-its-artboards); hidden: once, when it is come back to; a removed icon leaves without a question | reloads at once (a new database gets the app's templates) |
 | Upload tab (`useStockUpload.ts` `useDatabasePackages`) | nothing: packages are not icons | lists again; hidden: once, when it is shown (⏱ Auto upload on: at once) |
 | finished files' notes (`usePackageNotes.ts`) | nothing | asks again |
 | the top bar's counts | counts again | counts again |

@@ -2,12 +2,12 @@
 // start is over, the library is loaded from the database — also when the top bar's switch turns to Database later; back
 // on Folders it is let go. Every change of the templates / artboards is sent to the database after a short pause.
 //
-// Following the database's own changes costs a whole list (3.7 MB for 1,700 icons), so (2026-12-25; user: "after changing
-// or deleting icons it start rereading reloading icons from the DB again?") a hidden builder loads once, when it is come
-// back to, and a removed icon that already left the library (declineasset.ts) loads nothing.
+// An icon saved to the database is asked for alone (2026-12-26; before, the whole list was: 3.7 MB for 1,700 icons), and
+// the artboards that have it are drawn with it. A hidden builder asks once, when it is come back to (2026-12-25; user:
+// "after changing or deleting icons it start rereading reloading icons from the DB again?").
 import { useEffect, useRef } from "react";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
-import { onLibraryChanged, type LibraryNews } from "../library/approvalsync";
+import { onLibraryChanged } from "../library/approvalsync";
 import { beforeDatabaseSwitch } from "../library/switchdb";
 import { useLibraryMode } from "../state/librarymode";
 import type { BuilderActions } from "./actiontypes";
@@ -38,25 +38,25 @@ export function useLibrarySource(model: BuilderModel, actions: BuilderActions, a
 
 interface Now { assets: readonly BuilderIconAsset[]; active: boolean }
 
-/** Is the builder's list another one now? */
-const concerns = (news: Exclude<LibraryNews, "all">, assets: Now["assets"]): boolean =>
-  news.saved.length > 0 || news.removed.some((id) => assets.some((a) => a.id === id));
-
 /** An approval followed into the database (library/approvalsync.ts) shows here at once, or when the tab is come back to. */
 function useDatabaseNews(live: boolean, now: Now, actions: BuilderActions): void {
-  const latest = useRef(now), waiting = useRef(false);
+  const latest = useRef(now), waiting = useRef(new Set<string>());
   latest.current = now;
   useEffect(() => {
     if (!live) return undefined;
     return onLibraryChanged((news) => {
-      if (news !== "all" && !concerns(news, latest.current.assets)) return;
-      waiting.current = news !== "all" && !latest.current.active; // another database takes the app's templates at once
-      if (!waiting.current) actions.loadFromLibrary();
+      if (news === "all") { waiting.current.clear(); return actions.loadFromLibrary(); } // another database takes the app's templates at once
+      const known = new Set(latest.current.assets.map((a) => a.id)), left = news.removed.filter((id) => known.has(id));
+      if (left.length > 0) actions.dropAssets(left); // most left already, with the decision itself (declineasset.ts)
+      if (news.saved.length === 0) return;
+      if (latest.current.active) actions.loadLibraryIcons(news.saved);
+      else for (const id of news.saved) waiting.current.add(id);
     });
   }, [live, actions]);
   useEffect(() => {
-    if (!now.active || !waiting.current) return;
-    waiting.current = false;
-    if (live) actions.loadFromLibrary();
+    if (!now.active || waiting.current.size === 0) return;
+    const ids = [...waiting.current];
+    waiting.current.clear();
+    if (live) actions.loadLibraryIcons(ids);
   }, [now.active, live, actions]);
 }

@@ -43,6 +43,10 @@ type Call = { path: string; body: Record<string, unknown> };
 let calls: Call[] = [];
 let dbTemplates: unknown[] = [];
 let dbIds: string[] = IDS;
+/** Icons that were drawn anew: id → [version, the drawing]. */
+let redrawn: Record<string, [number, string]> = {};
+const nowOf = (id: string) => { const row = rowOf(id), r = redrawn[id]; return r === undefined ? row : { ...row, version: r[0], fingerprint: `24:${r[0]}`, asset: { ...row.asset, version: r[0], fingerprint: `24:${r[0]}` } }; };
+let dbArtboards: unknown[] = [];
 function helper(): void {
   calls = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -52,12 +56,12 @@ function helper(): void {
     calls.push({ path: at, body });
     const answers: Record<string, unknown> = {
       "/library/status": { ok: true, available: true, path: "x.sqlite", schema: 2, counts: { icons: dbIds.length, templates: dbTemplates.length, artboards: 0, usage: 0 } },
-      "/library/icons/list": { ok: true, icons: dbIds.map(rowOf) },
+      "/library/icons/list": { ok: true, icons: dbIds.filter((id) => (body.ids as string[] | undefined)?.includes(id) ?? true).map(nowOf) },
       "/library/icons/indexes": { ok: true, indexes: {} },
-      "/library/icons/svg": { ok: true, svgs: Object.fromEntries(((body.ids as string[] | undefined) ?? []).map((id) => [id, SVG])) },
+      "/library/icons/svg": { ok: true, svgs: Object.fromEntries(((body.ids as string[] | undefined) ?? []).map((id) => [id, redrawn[id]?.[1] ?? SVG])) },
       "/library/icons/remove": { ok: true, removed: 1 },
       "/library/templates/list": { ok: true, templates: dbTemplates },
-      "/library/artboards/list": { ok: true, artboards: [] },
+      "/library/artboards/list": { ok: true, artboards: dbArtboards },
       "/library/templates/put": { ok: true, saved: 1 },
       "/library/artboards/put": { ok: true, saved: 0 },
     };
@@ -83,7 +87,7 @@ async function start(): Promise<void> {
   await click("tab-svg-builder");
 }
 
-beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; dbIds = IDS; helper(); });
+beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; dbArtboards = []; dbIds = IDS; redrawn = {}; helper(); });
 afterEach(() => {
   act(() => ui.unmount());
   host.remove();
@@ -159,7 +163,8 @@ describe("the SVG builder on Database", () => {
   // 2026-12-25, user: "after changing or deleting icons it start rereading reloading icons from the DB again? why"
   const listed = () => calls.filter((c) => c.path === "/library/icons/list").length;
   const tell = async (news: LibraryNews) => { await act(async () => { announceLibraryChanged(news); }); await settle(150); };
-  it("while another tab is shown a decision loads nothing; the builder reads the database once when it is come back to", async () => {
+  const lastAsked = () => calls.filter((c) => c.path === "/library/icons/list").at(-1)?.body.ids;
+  it("while another tab is shown a decision loads nothing; the builder asks once, for these icons only, when it is come back to", async () => {
     setLibraryMode("database");
     await start();
     await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
@@ -172,6 +177,7 @@ describe("the SVG builder on Database", () => {
     await click("tab-svg-builder");
     await waitUntil(() => text("builder-library-count") === "4", "the new icon is there");
     expect(listed()).toBe(2);
+    expect(lastAsked()).toEqual(["date"]);
     await settle(200);
     expect(calls.filter((c) => c.path === "/library/icons/svg").slice(before).flatMap((c) => c.body.ids as string[]).filter((id) => IDS.includes(id))).toEqual([]); // what it has is not read again
     await click("tab-generate-svg"); await click("tab-svg-builder"); await settle(150);
@@ -188,6 +194,33 @@ describe("the SVG builder on Database", () => {
     await tell({ saved: ["date"], removed: [] });
     await waitUntil(() => text("builder-library-count") === "4", "the new icon is there");
     expect(listed()).toBe(2);
+  });
+
+  // 2026-12-26, user: "if in sheet artboard is an icon I change to new version, does it change automatically in this sheet artboard?"
+  it("an icon with a new version is drawn new on every artboard at once: only this icon is read, the artboards stay as they are", async () => {
+    const tpl = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "2026-12-01T00:00:00.000Z", "tpl-db");
+    dbTemplates = [{ id: tpl.id, name: tpl.name, folder: null, json: tpl }];
+    dbArtboards = [["art-1", ["apple", "bread"]], ["art-2", ["cake", "apple"]], ["art-3", ["bread"]]].map(([id, placedIds]) => {
+      const json = newArtboard(tpl, [], { now: "2026-12-01T00:00:00.000Z", id: id as string, placedIds: placedIds as string[] });
+      return { id, templateId: tpl.id, name: json.name, folder: null, exportedAt: null, uploadName: null, json };
+    });
+    setLibraryMode("database");
+    await start();
+    await click(`builder-template-${tpl.id}`);
+    await click("builder-artboard-art-1");
+    const stage = () => q("builder-artboard")?.querySelector(".bld-artboard-svg")?.shadowRoot?.innerHTML ?? "", picture = (id: string) => decodeURIComponent(q(`builder-artboard-preview-${id}`)?.getAttribute("src") ?? "");
+    await waitUntil(() => stage().includes("<path") && picture("art-2").includes("<path"), "the artboard is drawn");
+    expect(stage()).not.toContain("<ellipse");
+    const kept = localStorage.getItem(BUILDER_ARTBOARDS_KEY);
+    calls = [];
+    redrawn = { apple: [2, SVG.replace(/<path.*\/>/, '<ellipse cx="12" cy="12" rx="9" ry="7"/>')] };
+    await tell({ saved: ["apple"], removed: [] });
+    await waitUntil(() => stage().includes("<ellipse"), "the open artboard shows the new drawing");
+    await waitUntil(() => picture("art-1").includes("<ellipse") && picture("art-2").includes("<ellipse"), "so do the pictures of both artboards that have it");
+    expect(picture("art-3")).not.toContain("<ellipse");
+    await waitUntil(() => /“apple” .*2 artboards/.test(text("builder-toast")), "it is said where");
+    expect(calls.filter((c) => c.path.startsWith("/library/icons/")).map((c) => [c.path, c.body.ids])).toEqual([["/library/icons/list", ["apple"]], ["/library/icons/indexes", ["apple"]], ["/library/icons/svg", ["apple"]]]);
+    expect(localStorage.getItem(BUILDER_ARTBOARDS_KEY)).toBe(kept);
   });
 
   it("an approval is not loaded before it is in the database", async () => {

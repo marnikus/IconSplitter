@@ -10,7 +10,7 @@
 //  - which templates / artboards changed since they were last sent.
 import { describe, expect, it, vi } from "vitest";
 import type { LibraryIconSummary } from "../src/lib/library/client";
-import { assetOfLibrary, createLibraryRepository, discoveryFromLibrary, listDiff, usageOfLibrary } from "../src/svgBuilder/librarysource";
+import { assetOfLibrary, createLibraryRepository, discoveryFromLibrary, discoveryWith, listDiff, usageOfLibrary } from "../src/svgBuilder/librarysource";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg>';
 const row = (id: string, over: Partial<LibraryIconSummary> = {}): LibraryIconSummary => ({
@@ -69,6 +69,32 @@ describe("icon SVG code from the database", () => {
     expect((await repo.render("bread")).ok).toBe(false);
     const down = createLibraryRepository(assets, async () => { throw new Error("helper down"); });
     expect(await down.readSvg("apple")).toBeNull();
+  });
+});
+
+// 2026-12-26, user: "if in sheet artboard is an icon I change to new version, does it change automatically in this sheet artboard?"
+describe("some icons are other ones in the database now", () => {
+  const at = (id: string, over: object = {}, path = `ui/${id}_AI.svg`) => { const r = row(id); return { ...r, sourcePath: path, asset: { ...(r.asset as object), svgPath: path, ...over } }; };
+  it("only they are exchanged; a new one goes to its place; everything else is the same object", () => {
+    const before = discoveryFromLibrary([at("apple", { version: 1 }), at("bread"), { ...at("date"), usage: [{ artboardId: "art-1", at: "t1" }] }], {});
+    const now = discoveryWith(before, [{ ...at("apple", { version: 2, fingerprint: "9:9" }), usage: [{ artboardId: "art-2", at: "t2" }] }, at("cake")], {});
+    expect(now.assets.map((a) => [a.id, a.version])).toEqual([["apple", 2], ["bread", 3], ["cake", 3], ["date", 3]]);
+    expect(now.assets[1]).toBe(before.assets[1]);
+    expect([...now.usage.keys()].sort()).toEqual(["apple", "date"]);
+    expect(now.audit.svgFiles).toBe(4);
+  });
+  it("their drawings are read again, no other one", async () => {
+    let drawn = 1;
+    const fetchSvgs = vi.fn(async (ids: readonly string[]) => Object.fromEntries(ids.map((id) => [id, SVG.replace("M3 3", `M${drawn} 3`)])));
+    const assets = [assetOfLibrary(row("apple")), assetOfLibrary(row("bread"))], first = createLibraryRepository(assets, fetchSvgs);
+    await Promise.all([first.render("apple"), first.render("bread")]);
+    drawn = 2;
+    const next = first.renewed(assets, new Set(["apple"]));
+    expect(await next.readSvg("apple")).toContain("M2 3");
+    expect(await next.readSvg("bread")).toContain("M1 3");
+    expect((await next.render("apple")).html).toContain("M2 3");
+    expect((await next.render("bread")).html).toContain("M1 3");
+    expect(fetchSvgs.mock.calls.map((c) => c[0])).toEqual([["apple", "bread"], ["apple"]]);
   });
 });
 
