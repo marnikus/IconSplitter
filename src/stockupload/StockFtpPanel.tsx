@@ -117,7 +117,7 @@ function PresetActionButtons({ active, actions, onDownloadGettyCsv }: {
       )}
       {active.template === "123rf" && (
         <a className="svg-btn tiny" data-testid="stock-open-123rf" href="https://www.123rf.com" target="_blank" rel="noopener noreferrer"
-          title="Open 123RF: Contributor Dashboard → Upload Content → Upload via FTP takes the sent files in">↗ 123RF</a>
+          title="Open 123RF. ✔ 123RF submit does it for you: Upload content → Vectors → Commercial → Upload via FTP takes the sent files in">↗ 123RF</a>
       )}
       {(active.template === "getty-images" || active.template === "getty-web") && (
         <GettyPortalButtons onDownloadGettyCsv={active.template === "getty-images" ? onDownloadGettyCsv : undefined} />

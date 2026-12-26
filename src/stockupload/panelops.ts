@@ -38,6 +38,8 @@ export interface StockPanelOps {
   openAdobeSubmit: () => void;
   /** ✔ Shutterstock submit (2026-12-23): the window that starts the Shutterstock run. */
   openShutterSubmit: () => void;
+  /** ✔ 123RF submit (2026-12-26): the window that starts the 123RF run. */
+  openRf123Submit: () => void;
   openDeclined: () => void;
   /** ⏱ Auto upload (2026-12-23): its window, and the factory run it starts by itself. */
   /** ⏱ Auto upload, with this stock's settings shown. */
@@ -139,13 +141,13 @@ function buildMetaAndUploadOps(ref: { current: OpsCtx }): Pick<
 
 /** The tab's windows: which one is open, and what 🏭 Factory starts. */
 function buildWindowOps(ref: { current: OpsCtx }): Pick<
-  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openShutterSubmit" | "openDeclined" | "openAuto" | "closeDialog" | "runFactory" | "autoUpload"
+  StockPanelOps, "openRowBadges" | "openUploadHistory" | "openRejectedUploads" | "openFactories" | "openAdobeSubmit" | "openShutterSubmit" | "openRf123Submit" | "openDeclined" | "openAuto" | "closeDialog" | "runFactory" | "autoUpload"
 > {
   const show = (dialog: StockDialog) => () => ref.current.dispatch({ type: "patch", patch: { dialog } });
   return {
     openRowBadges: show({ kind: "rowBadges" }), openUploadHistory: show({ kind: "uploadHistory" }),
     openRejectedUploads: show({ kind: "rejectedUploads" }), openFactories: show({ kind: "factory" }),
-    openAdobeSubmit: show({ kind: "adobe" }), openShutterSubmit: show({ kind: "shutterstock" }), openDeclined: show({ kind: "declined" }), closeDialog: show(null),
+    openAdobeSubmit: show({ kind: "adobe" }), openShutterSubmit: show({ kind: "shutterstock" }), openRf123Submit: show({ kind: "rf123" }), openDeclined: show({ kind: "declined" }), closeDialog: show(null),
     openAuto: (stock) => show({ kind: "auto", stock })(),
     runFactory: (factory, plan) => { void runFactory(ref.current, factory, plan); },
     autoUpload: (factory, plan) => runFactory(ref.current, factory, plan, true),

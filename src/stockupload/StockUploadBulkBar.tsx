@@ -184,6 +184,16 @@ export function ShutterSubmitButton({ g }: { g: StockUploadApi }) {
   );
 }
 
+/** ✔ 123RF submit (2026-12-26): takes the files out of 123RF's FTP folder, then submits its tab Draft in a browser window. */
+export function Rf123SubmitButton({ g }: { g: StockUploadApi }) {
+  return (
+    <button type="button" className="svg-btn" data-testid="stock-rf123-open" onClick={g.openRf123Submit}
+      title="123RF, after the FTP upload: opens a browser, takes the files in from FTP, waits for them in tab Draft, selects all and submits them">
+      ✔ 123RF submit
+    </button>
+  );
+}
+
 /** ✕ Adobe declined (2026-12-23): why Adobe Stock did not accept files, and how many. */
 function AdobeDeclinedButton({ g }: { g: StockUploadApi }) {
   return (
@@ -196,7 +206,7 @@ function AdobeDeclinedButton({ g }: { g: StockUploadApi }) {
 
 /** What a robot does on the stocks' websites after an upload. */
 function WebsiteButtons({ g }: { g: StockUploadApi }) {
-  return <><AdobeSubmitButton g={g} /><AdobeDeclinedButton g={g} /><ShutterSubmitButton g={g} /></>;
+  return <><AdobeSubmitButton g={g} /><AdobeDeclinedButton g={g} /><ShutterSubmitButton g={g} /><Rf123SubmitButton g={g} /></>;
 }
 
 function UploadButtons({ g }: { g: StockUploadApi }) {

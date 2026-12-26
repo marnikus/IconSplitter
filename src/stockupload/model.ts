@@ -15,7 +15,7 @@ import type { UploadProgressStep } from "./runupload";
 import type { AutoStockId } from "./automodel";
 import { loadStockListView } from "./listview";
 
-export type StockDialog = null | { kind: "rowBadges" } | { kind: "uploadHistory" } | { kind: "rejectedUploads" } | { kind: "factory" } | { kind: "adobe" } | { kind: "shutterstock" } | { kind: "declined" } | { kind: "auto"; /** Whose settings it opens with. */ stock?: AutoStockId } | { kind: "confirmUpload"; plan: StockUploadPlan };
+export type StockDialog = null | { kind: "rowBadges" } | { kind: "uploadHistory" } | { kind: "rejectedUploads" } | { kind: "factory" } | { kind: "adobe" } | { kind: "shutterstock" } | { kind: "rf123" } | { kind: "declined" } | { kind: "auto"; /** Whose settings it opens with. */ stock?: AutoStockId } | { kind: "confirmUpload"; plan: StockUploadPlan };
 
 export interface StockUploadModel {
   rootName: string;

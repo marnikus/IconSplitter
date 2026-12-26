@@ -64,7 +64,7 @@ describe("the 123RF stock", () => {
 
 describe("what 123RF wants, said before anything is sent", () => {
   it("names the category for AI images, for 123RF only", () => {
-    expect(warningsOf(ITEMS)).toMatch(/only in its category “Ai Generated Images”/);
+    expect(warningsOf(ITEMS)).toMatch(/only original, manually created vector artwork/);
     expect(warningsOf(ITEMS, ADOBE_STOCK_PRESET)).not.toMatch(/123RF/);
   });
 
@@ -129,7 +129,7 @@ describe("a run to 123RF", () => {
   });
 
   it("ends with what is left to do on the website, when something arrived", () => {
-    expect(rf123AfterRun(RF123_PRESET, 4)).toMatch(/Upload via FTP/);
+    expect(rf123AfterRun(RF123_PRESET, 4)).toMatch(/now press ✔ 123RF submit/);
     expect(rf123AfterRun(RF123_PRESET, 0)).toBe("");
     expect(rf123AfterRun(SHUTTERSTOCK_PRESET, 4)).toBe("");
   });

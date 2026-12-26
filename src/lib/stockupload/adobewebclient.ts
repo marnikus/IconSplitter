@@ -1,12 +1,13 @@
-// adobewebclient.ts — the loopback helper's /adobe-web and /shutter-web routes (2026-12-22):
+// adobewebclient.ts — the loopback helper's /adobe-web, /shutter-web and /rf123-web routes (2026-12-22):
 // start a run on a stock's website (Adobe: submit tab New, or read why files were declined;
-// Shutterstock: submit; both: count the files in review), look at it, cancel it. Only the answers
-// of the window travel, for Shutterstock with the icons' titles and keywords; no
+// Shutterstock and 123RF: submit; the first two: count the files in review), look at it, cancel it. Only the answers
+// of the window travel, for Shutterstock with the icons' titles and keywords, for 123RF with the uploaded files' names; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
 import type { DeclinedFile } from "./declined";
+import type { Rf123Want } from "./rf123submit";
 import type { ShutterWant } from "./shutterstock";
 
 /** "yes" ticks Adobe's AI box for all files; "keep" never touches it (new files have it off). */
@@ -19,10 +20,13 @@ export interface AdobeLive {
   checked: number;
   /** Shutterstock: files whose missing texts were filled in. */
   filled?: number;
+  /** 123RF: files it took out of its FTP folder. */
+  taken?: number;
   /** It waits for the person (sign-in, human check), up to this time; null = it works. */
   waitUntil: number | null;
 }
-export interface AdobeLeft { id: string; name: string; reason: string }
+/** `away`: the file is not in the stock's tab at all (123RF: FTP did not give it, or it has not come yet). */
+export interface AdobeLeft { id: string; name: string; reason: string; away?: boolean }
 export interface AdobeEnd {
   ok: boolean; code: string; reason: string; submitted: number; shortened: number; submits: number; tried: number | null; unsure: number; stuck: AdobeLeft[];
   /** A test run: everything but the last Submit. */
@@ -34,15 +38,20 @@ export interface AdobeEnd {
   /** Shutterstock: files filled in, and the pop-ups the person had to answer. */
   filled?: number;
   asked?: string[];
+  /** 123RF: files it took out of its FTP folder. */
+  taken?: number;
   /** Only the reading of tab Not accepted has it. */
   check?: DeclinedCheck;
   /** Only the look at In review and New has it. */
   counts?: AdobeCounts;
 }
-/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted. */
-export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts";
-const JOBS: readonly AdobeJob[] = ["submit", "declined", "counts", "shutterstock", "shutter-counts"];
-export const isShutterJob = (job: AdobeJob): boolean => job === "shutterstock" || job === "shutter-counts";
+/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted; on 123RF from its FTP folder to review. */
+export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts" | "123rf";
+/** Each stock's run has its own routes in the helper. */
+const BASES: Readonly<Record<AdobeJob, string>> = {
+  submit: "adobe-web", declined: "adobe-web", counts: "adobe-web", shutterstock: "shutter-web", "shutter-counts": "shutter-web", "123rf": "rf123-web",
+};
+const JOBS = Object.keys(BASES) as readonly AdobeJob[];
 /** The short look of ⏱ Auto upload. */
 export const isCount = (job: AdobeJob): boolean => job === "counts" || job === "shutter-counts";
 /** Files in review and files not submitted yet, null = not read; `blocked` = why this account may not submit now. */
@@ -66,7 +75,7 @@ function liveOf(raw: unknown): AdobeLive | null {
   return {
     phase: text(raw.phase), round: num(raw.round), total: numOrNull(raw.total), onPage: num(raw.onPage), submitted: num(raw.submitted),
     shortened: num(raw.shortened), stuck: num(raw.stuck), name: text(raw.name), checked: num(raw.checked), waitUntil: numOrNull(raw.waitUntil),
-    ...(raw.filled === undefined ? {} : { filled: num(raw.filled) }),
+    ...(raw.filled === undefined ? {} : { filled: num(raw.filled) }), ...(raw.taken === undefined ? {} : { taken: num(raw.taken) }),
   };
 }
 
@@ -86,29 +95,27 @@ function checkOf(raw: Record<string, unknown>): DeclinedCheck {
 const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
   ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
 
-/** What only Shutterstock's result has: files filled in, and what its pop-ups said (with their buttons). */
-function shutterOf(raw: Record<string, unknown>): Pick<AdobeEnd, "filled" | "asked"> {
+/** What only Shutterstock's or 123RF's result has: files filled in or taken in, and what its pop-ups said (with their buttons). */
+function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked"> {
+  if (job !== "shutterstock" && job !== "123rf") return {};
   const pressable = (a: Record<string, unknown>) => (Array.isArray(a.buttons) ? a.buttons : []).filter(isRecord).map((b) => text(b.text)).filter((name) => name !== "");
   const asked = (Array.isArray(raw.asked) ? raw.asked : []).filter(isRecord)
     .map((a) => [text(a.text).slice(0, 400), ...pressable(a).map((name) => `[${name}]`)].filter((part) => part !== "").join(" ")).filter((words) => words !== "");
-  return { filled: num(raw.filled), asked };
+  return job === "123rf" ? { taken: num(raw.taken), asked } : { filled: num(raw.filled), asked };
 }
 
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
   if (!isRecord(raw)) return null;
   const stuck = (Array.isArray(raw.stuck) ? raw.stuck : []).filter(isRecord)
-    .map((s) => ({ id: text(s.id), name: text(s.name), reason: text(s.reason) }));
+    .map((s) => ({ id: text(s.id), name: text(s.name), reason: text(s.reason), ...(s.away === true ? { away: true } : {}) }));
   return {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,
     trial: raw.trial === true, steps: Array.isArray(raw.steps) ? raw.steps.filter((s) => typeof s === "string") : null, inNew: numOrNull(raw.inNew),
     ...(job === "declined" ? { check: checkOf(raw) } : {}), ...(isCount(job) ? { counts: countsOf(raw) } : {}),
-    ...(job === "shutterstock" ? shutterOf(raw) : {}),
+    ...ownOf(raw, job),
   };
 }
-
-/** Each stock's run has its own routes in the helper. */
-const baseOf = (job: AdobeJob): string => (isShutterJob(job) ? "shutter-web" : "adobe-web");
 
 async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ status: number; body: Record<string, unknown> } | null> {
   try {
@@ -125,6 +132,8 @@ async function ask(bridgeUrl: string, path: string, body?: unknown): Promise<{ s
 export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/start", want);
 /** Fills in and submits what waits in Shutterstock's tab Not submitted. */
 export const startShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<AdobeStart> => start(bridgeUrl, "shutter-web/start", want);
+/** Takes the files out of 123RF's FTP folder, waits for them in Draft and submits them. */
+export const startRf123Run = (bridgeUrl: string, want: Rf123Want): Promise<AdobeStart> => start(bridgeUrl, "rf123-web/start", want);
 /** Reads why the newest `count` files of tab Not accepted were declined. */
 export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/declined", { count });
 
@@ -145,7 +154,7 @@ async function start(bridgeUrl: string, path: string, want: unknown): Promise<Ad
 
 /** The run by its name: null once the helper no longer knows it (it was restarted). */
 export async function lookAtAdobeRun(bridgeUrl: string, runId: string, of: AdobeJob = "submit"): Promise<AdobeLook> {
-  const got = await ask(bridgeUrl, `${baseOf(of)}/progress?runId=${encodeURIComponent(runId)}`);
+  const got = await ask(bridgeUrl, `${BASES[of]}/progress?runId=${encodeURIComponent(runId)}`);
   if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
@@ -155,9 +164,9 @@ export async function lookAtAdobeRun(bridgeUrl: string, runId: string, of: Adobe
 
 /** Brings the run's browser window to the front. */
 export async function showAdobeWindow(bridgeUrl: string, job: AdobeJob = "submit"): Promise<void> {
-  await ask(bridgeUrl, `${baseOf(job)}/show`, {});
+  await ask(bridgeUrl, `${BASES[job]}/show`, {});
 }
 
 export async function cancelAdobeRun(bridgeUrl: string, runId: string, job: AdobeJob = "submit"): Promise<void> {
-  await ask(bridgeUrl, `${baseOf(job)}/cancel`, { runId });
+  await ask(bridgeUrl, `${BASES[job]}/cancel`, { runId });
 }

@@ -2,7 +2,7 @@
 // names, tabs, steps, and what only the person can do there. The bar (adobewords.ts), the
 // warning and the end window (adoberesult.ts) are the same for all of them.
 
-import { isShutterJob, type AdobeJob, type AdobeLive } from "../lib/stockupload/adobewebclient";
+import type { AdobeJob, AdobeLive } from "../lib/stockupload/adobewebclient";
 
 export type YourTurn = readonly [title: string, what: string];
 /** `skip` = what it means when the stock did not need the step; `only` = the kind of run that has it. */
@@ -15,6 +15,8 @@ export interface RunSite {
   phases: Record<string, string>; turn: Record<string, YourTurn>; steps: readonly SiteStep[];
   /** What a test run leaves unchecked. */
   onePage: string;
+  /** A question of this stock is one the app does not know: its words are shown. */
+  quotes?: true;
 }
 
 export const ADOBE_SITE: RunSite = {
@@ -53,7 +55,7 @@ export const ADOBE_SITE: RunSite = {
 };
 
 export const SHUTTER_SITE: RunSite = {
-  name: "Shutterstock", short: "Shutterstock", tab: "tab Not submitted", review: "tab Pending", onePage: "one page",
+  name: "Shutterstock", short: "Shutterstock", tab: "tab Not submitted", review: "tab Pending", onePage: "one page", quotes: true,
   phases: {
     opening: "Opening the browser",
     "sign-in": "Waiting for your sign-in",
@@ -81,13 +83,50 @@ export const SHUTTER_SITE: RunSite = {
   ],
 };
 
-export const siteOf = (job: AdobeJob): RunSite => (isShutterJob(job) ? SHUTTER_SITE : ADOBE_SITE);
+export const RF123_SITE: RunSite = {
+  name: "123RF", short: "123RF", tab: "tab Draft", review: "tab Pending", onePage: "one page", quotes: true,
+  phases: {
+    opening: "Opening the browser",
+    "sign-in": "Waiting for your sign-in",
+    loading: "Opening tab Draft",
+    ftp: "Upload content · Vectors · Commercial",
+    queue: "Checking 123RF’s list of files",
+    arriving: "Waiting for the files in tab Draft (1–3 minutes)",
+    choosing: "Selecting all files on the page",
+    submitting: "Pressing Submit",
+    human: "Waiting for your answer",
+    verifying: "Checking what 123RF took",
+  },
+  turn: {
+    "sign-in": ["Your turn: sign in at 123RF", "Press Log in in the browser window that opened and sign in to 123RF. The run goes on by itself."],
+    human: ["Your turn: 123RF asks something", "The app does not know this question yet: answer it in the browser window. The run then goes on by itself."],
+  },
+  steps: [
+    { step: "signed-in", text: "Signed in to 123RF" },
+    { step: "opened", text: "Tab Draft opened" },
+    { step: "vectors", text: "Upload content, Vectors, Commercial, Proceed" },
+    { step: "via-ftp", text: "Upload via FTP pressed" },
+    { step: "queue", text: "123RF’s list of files checked", skip: "the FTP folder was empty" },
+    { step: "proceed", text: "Proceed pressed", skip: "nothing was taken in" },
+    { step: "arrived", text: "Files arrived in tab Draft", skip: "none were on their way" },
+    { step: "chosen", text: "All files on the page selected" },
+    { step: "last-ready", text: "Submit button works" },
+    { step: "last-sent", text: "Submit pressed", only: "real" },
+    { step: "human", text: "123RF’s question answered by you", skip: "123RF did not ask", only: "real" },
+    { step: "counted", text: "Files gone from tab Draft", only: "real" },
+  ],
+};
+
+const SITES: Readonly<Record<AdobeJob, RunSite>> = {
+  submit: ADOBE_SITE, declined: ADOBE_SITE, counts: ADOBE_SITE, shutterstock: SHUTTER_SITE, "shutter-counts": SHUTTER_SITE, "123rf": RF123_SITE,
+};
+export const siteOf = (job: AdobeJob): RunSite => SITES[job];
 
 /** What the person must do now; null while the run works. A question the app does not know is quoted. */
 export function yourTurn(site: RunSite, live: AdobeLive | null): YourTurn | null {
   const words = site.turn[live?.phase ?? ""];
   if (words === undefined) return null;
-  return site === SHUTTER_SITE && live?.phase === "human" && live.name !== "" ? [words[0], `${words[1]} It says: “${live.name}”`] : words;
+  return site.quotes === true && live?.phase === "human" && live.name !== "" ? [words[0], `${words[1]} It says: “${live.name}”`] : words;
 }
 
 /** At the start of a sentence. */

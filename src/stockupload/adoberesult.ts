@@ -7,7 +7,7 @@ import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import { files } from "./adobewords";
 import { ADOBE_SITE, upper, type RunSite, type SiteStep } from "./runsites";
 
-export interface ResultNumber { key: "ready" | "sent" | "stayed"; label: string; value: string }
+export interface ResultNumber { key: "taken" | "ready" | "sent" | "stayed"; label: string; value: string }
 export interface ResultReason { reason: string; count: number; names: string[] }
 export type StepState = "done" | "skipped" | "failed" | "open";
 export interface ResultStep { step: string; text: string; state: StepState }
@@ -41,7 +41,7 @@ function stepsOf(end: AdobeEnd, site: RunSite): ResultStep[] | null {
 
 /** Files in the tab that have no problem of their own: the run did not get to them, or the stock took no more. */
 function restOf(end: AdobeEnd, site: RunSite): ResultReason | null {
-  const count = (end.inNew ?? 0) - end.stuck.length - (end.trial ? end.tried ?? 0 : 0);
+  const count = (end.inNew ?? 0) - end.stuck.filter((file) => file.away !== true).length - (end.trial ? end.tried ?? 0 : 0);
   if (count <= 0) return null;
   if (end.code === "cancelled") return { count, reason: "you cancelled before the robot got to them", names: [] };
   if (!end.ok) return { count, reason: end.reason, names: [] };
@@ -67,7 +67,8 @@ function sentOf(end: AdobeEnd): string {
 function numbersOf(end: AdobeEnd, { tab }: RunSite): ResultNumber[] {
   const sent: ResultNumber = { key: "sent", label: "sent to review", value: sentOf(end) };
   const stayed: ResultNumber = { key: "stayed", label: end.trial ? `in ${tab}` : `stayed in ${tab}, not sent`, value: end.inNew === null ? NOT_KNOWN : String(end.inNew) };
-  return end.trial ? [{ key: "ready", label: "ready to submit", value: String(end.tried ?? 0) }, sent, stayed] : [sent, stayed];
+  const taken: ResultNumber[] = end.taken === undefined ? [] : [{ key: "taken", label: "taken in from FTP", value: String(end.taken) }];
+  return end.trial ? [...taken, { key: "ready", label: "ready to submit", value: String(end.tried ?? 0) }, sent, stayed] : [...taken, sent, stayed];
 }
 
 function testTitle(end: AdobeEnd, { tab, short }: RunSite): string {

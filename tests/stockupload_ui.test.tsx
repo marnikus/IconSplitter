@@ -752,9 +752,9 @@ describe("Upload (stockUpload) tab UI", () => {
     await clickEl(q("stock-check-item-star")!);
     await clickEl(q("stock-upload-start")!);
     await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "confirmation open");
-    expect(q("stock-upload-confirm-dialog")?.textContent).toContain("Ai Generated Images");
+    expect(q("stock-upload-confirm-dialog")?.textContent).toContain("manually created vector artwork");
     await clickEl(q("stock-upload-confirm-go")!);
-    await waitUntil(() => q("stock-toast")?.textContent?.includes("Upload via FTP") === true, "next step told");
+    await waitUntil(() => q("stock-toast")?.textContent?.includes("✔ 123RF submit") === true, "next step told");
     expect(sent.map((s) => [s.protocol, s.host, s.remoteDir, s.fileName])).toEqual([["ftp", "ftp.123rf.com", "/vector", "star_icon.jpg"], ["ftp", "ftp.123rf.com", "/vector", "star_icon.eps"]]);
     expect(getRowBadgeState().assigned["item-star"]).toEqual(["123rf"]);
     expect(host.innerHTML).not.toContain("SitePass#42");

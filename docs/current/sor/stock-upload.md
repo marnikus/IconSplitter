@@ -22,7 +22,7 @@ Unrecorded files inside `export/`, uncommitted records, and source files outside
 ## 3. Stock presets, Getty Images ESP rules & local-only credentials
 
 - **Presets (`src/lib/stockupload/presets.ts`, `iconSplitter.stockUpload.presets.v1`)**: built-in stock sites:
-  - **123RF** (`ftp.123rf.com`, port `21`): [its own page](stock-upload-123rf.md).
+  - **123RF** (`ftp.123rf.com`, port `21`): [its own page](stock-upload-123rf.md), [submit](stock-upload-123rf-web.md).
   - **Shutterstock** (`ftps.shutterstock.com`, port `21`, `ftps-explicit` / `AUTH TLS`, remote folder `/`, `EPS`): [its own page](stock-upload-shutterstock.md).
   - **Adobe Stock** (`sftp.contributor.adobestock.com`, port `22`, `sftp` SSH-2 / SFTP v3, remote folder `/`; SFTP Member ID + generated SFTP password; standalone `SVG`/`EPS`/`JPG`/`PNG`, max `45 MB`, `1–200` char title, `5–49` keywords, no `.zip` or subfolders).
   - **Getty Images (web upload)** (`getty-web`, `esp.gettyimages.com/contribute`): the loopback helper launches Chrome/Edge headless, signs in with the saved contributor e-mail (or numeric contributor ID) and password, then creates one batch per 100 icons and hands each JPEG (+ optional EPS) to the site's own uploader. See [Getty web upload](stock-upload-getty-web.md).

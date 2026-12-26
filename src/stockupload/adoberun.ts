@@ -1,13 +1,14 @@
 // adoberun.ts — a run on a stock's website as the app sees it (2026-12-22: Adobe Stock;
 // since 2026-12-23 also the check of tab "Not accepted", the looks of ⏱ Auto upload, and
-// ✔ Shutterstock submit; one at a time): it is started
+// ✔ Shutterstock submit, since 2026-12-26 ✔ 123RF submit; one at a time): it is started
 // in the local helper, which goes on by itself; this side only asks how far it is.
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import {
-  cancelAdobeRun, isCount, isShutterJob, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
+  cancelAdobeRun, isCount, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startRf123Run, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
 } from "../lib/stockupload/adobewebclient";
 import type { DeclinedMatch } from "../lib/stockupload/declined";
+import type { Rf123Want } from "../lib/stockupload/rf123submit";
 import type { ShutterWant } from "../lib/stockupload/shutterstock";
 import { isRecord } from "../lib/isrecord";
 import { createProcessSlot, publishProcess, subscribeProcess } from "../lib/processslot";
@@ -19,7 +20,7 @@ import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
 import { siteOf, type RunSite } from "./runsites";
 import {
-  adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
+  adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, rf123FinishedSpec, rf123StartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
 } from "./stockuploadlog";
 
 export const ADOBE_RUN_KEY = "iconSplitter.stockUpload.adobeRun.v1";
@@ -49,7 +50,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 interface StoredRun { runId: string; ended: boolean; auto: boolean; job: AdobeJob }
 
 /** Kept to know which stock's run to ask for after a reload; which of its jobs it is, the helper tells. */
-const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" || raw === "shutter-counts" ? raw : "submit");
+const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" || raw === "shutter-counts" || raw === "123rf" ? raw : "submit");
 
 function storedRun(): StoredRun | null {
   try {
@@ -70,11 +71,13 @@ const shownJob = (): AdobeJob => adobeSlot.value?.job ?? "submit";
 
 const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefined ? null : applyDeclined(end.check.files));
 
+/** Each stock's own line in the log. */
+const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec };
+
 function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
   const job = shownJob();
   if (job !== "declined") {
-    const spec = isShutterJob(job) ? shutterFinishedSpec : adobeFinishedSpec;
-    return spec({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end, siteOf(job)) });
+    return FINISHED[job]({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end, siteOf(job)) });
   }
   return declinedFinishedSpec({ ok: end.ok, checked: end.check?.checked ?? 0, found: matched?.found ?? 0, detail: declinedDetail({ end, matched }) });
 }
@@ -144,6 +147,9 @@ export const beginAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<strin
 
 export const beginShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<string | null> =>
   begin(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want), shutterStartedSpec({ trial: want.stopBeforeSubmit, vision: want.vision }));
+
+export const beginRf123Run = (bridgeUrl: string, want: Rf123Want): Promise<string | null> =>
+  begin(bridgeUrl, "123rf", () => startRf123Run(bridgeUrl, want), rf123StartedSpec({ trial: want.stopBeforeSubmit }));
 
 export const beginDeclinedCheck = (bridgeUrl: string, count: number): Promise<string | null> =>
   begin(bridgeUrl, "declined", () => startDeclinedCheck(bridgeUrl, count), declinedStartedSpec({ count }));

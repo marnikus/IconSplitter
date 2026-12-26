@@ -9,15 +9,16 @@ import { ADOBE_SITE, siteOf, yourTurn, type RunSite } from "./runsites";
 
 export const files = (n: number): string => `${n} ${n === 1 ? "file" : "files"}`;
 
+/** What is counted while the run works, in the order it is told. */
+const COUNTED = [["shortened", "titles shortened"], ["filled", "filled in"], ["taken", "taken in from FTP"], ["stuck", "left out so far"]] as const;
+
 function runningDetail(live: AdobeLive | null, { phases }: RunSite): string {
   if (live === null) return phases.opening;
   const parts = [phases[live.phase] ?? "Working"];
   if (live.name !== "") parts.push(live.name);
   if (live.round > 0) parts.push(`round ${live.round} · ${files(live.onPage)} on this page`);
-  if (live.shortened > 0) parts.push(`${live.shortened} titles shortened`);
-  if ((live.filled ?? 0) > 0) parts.push(`${live.filled} filled in`);
-  if (live.stuck > 0) parts.push(`${live.stuck} left out so far`);
-  return parts.join(" · ");
+  const counted = COUNTED.filter(([key]) => (live[key] ?? 0) > 0).map(([key, words]) => `${live[key]} ${words}`);
+  return [...parts, ...counted].join(" · ");
 }
 
 function endTitle(end: AdobeEnd, { name, tab }: RunSite): string {
@@ -37,10 +38,10 @@ function sentWords(end: AdobeEnd): string {
   return end.submitted > 0 ? `at least ${files(end.submitted)} submitted` : "how many files went is not known";
 }
 
-/** What the robot had to change in the files. */
+/** What the robot had to do to the files, or to get them. */
 function changedWords(end: AdobeEnd): string[] {
-  const { shortened, filled = 0 } = end;
-  return [...(shortened > 0 ? [`${shortened} titles shortened`] : []), ...(filled > 0 ? [`${files(filled)} filled in`] : [])];
+  const { shortened, filled = 0, taken = 0 } = end;
+  return [...(taken > 0 ? [`${files(taken)} taken in from FTP`] : []), ...(shortened > 0 ? [`${shortened} titles shortened`] : []), ...(filled > 0 ? [`${files(filled)} filled in`] : [])];
 }
 
 export function endDetail(end: AdobeEnd, site: RunSite = ADOBE_SITE): string {

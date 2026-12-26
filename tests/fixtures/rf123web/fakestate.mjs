@@ -1,0 +1,43 @@
+// fakestate.mjs — the server side of the stand-in 123RF: its FTP folder, tab Draft, and what
+// the test wants to go wrong. Nothing here reaches 123RF.
+
+export const fakeFile = (n, patch = {}) => ({ id: `author2612${String(n).padStart(5, "0")}`, name: `${String(n).padStart(4, "0")}-Icon_set_number_${String(n).padStart(3, "0")}`, complete: true, ...patch });
+export const fakeFiles = (count, from = 1, patchOf = () => ({})) => Array.from({ length: count }, (_, k) => fakeFile(from + k, patchOf(from + k)));
+
+/** What the app's upload history says about these files: an EPS and a JPG of each. */
+export const sentFor = (files, at = 1000) => files.flatMap((f) => ["eps", "jpg"].map((ext) => ({ name: `${f.name}.${ext}`, at })));
+
+export function createRf123State({ ftp = [], draft = [] } = {}, flags = {}) {
+  let coming = [], wait = 0;
+  const site = {
+    ftp: [...ftp], draft: [...draft], listed: [], refused: [], pending: flags.pending ?? 0, flags, loads: 0, submits: [], notes: [], terms: 0,
+    load(n) {
+      site.loads += 1;
+      if ((flags.signedOutLoads ?? 0) >= site.loads) return { signedOut: true };
+      if ((flags.homeLoads ?? 0) >= site.loads) return { home: true };
+      if (coming.length > 0 && (wait -= 1) <= 0) site.draft.unshift(...coming.splice(0, flags.arrivePerLoad ?? coming.length));
+      const size = flags.pageSize ?? 100;
+      return { files: site.draft.slice((n - 1) * size, n * size), draft: site.draft.length, pending: site.pending, of: Math.max(1, Math.ceil(site.draft.length / size)) };
+    },
+    /** The queue page looks how far the server is. */
+    take() {
+      for (const file of site.ftp.splice(0, flags.takeAtOnce ?? site.ftp.length)) ((flags.refusedOnFtp ?? []).includes(file.name) ? site.refused : site.listed).push(file);
+      const done = site.ftp.length === 0 && flags.queueStatus === undefined && (site.listed.length > 0 || flags.nothing === "completed");
+      return { status: flags.queueStatus ?? (done ? "Completed" : "0%"), done, names: site.listed.map((f) => f.name), refused: site.refused.map((f) => f.name) };
+    },
+    refresh() { site.notes.push("Refresh FTP"); site.ftp.push(...(flags.afterRefresh ?? []).splice(0)); },
+    proceed() {
+      site.terms += 1;
+      coming = site.listed.splice(0).slice(flags.lost ?? 0);
+      wait = flags.arriveLoads ?? 1;
+    },
+    submit(ids) {
+      const gone = site.draft.filter((f) => ids.includes(f.id) && f.complete && !(flags.refuse ?? []).includes(f.id));
+      site.submits.push(ids);
+      site.draft = site.draft.filter((f) => !gone.includes(f));
+      site.pending += gone.length;
+      return { notice: "Your photo has been submitted for approval." };
+    },
+  };
+  return site;
+}

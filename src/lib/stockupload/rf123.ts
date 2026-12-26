@@ -39,13 +39,13 @@ export function collectRf123Warnings(targets: readonly StockFtpPreset[], tasks: 
   if (stock === undefined || mine.length === 0) return [];
   const warns = ["eps", "raster"].every((format) => mine.some((t) => t.format === format)) ? [] : [PAIR_OFF];
   if (mine.reduce((sum, t) => sum + t.estimatedBytes, 0) > RF123_QUOTA_BYTES) {
-    warns.push("123RF’s FTP folder holds 4 GB: send less at once (Limit), press “Upload via FTP” on its website, then send the rest. A full folder is closed for up to 24 hours.");
+    warns.push("123RF’s FTP folder holds 4 GB: send less at once (Limit), press ✔ 123RF submit, then send the rest. A full folder is closed for up to 24 hours.");
   }
   if (mine.some((t) => t.format === "zip")) warns.push("123RF takes EPS, JPG and SVG files, no ZIP.");
   if (/^\/free\b/i.test(stock.remoteDir)) warns.push("Files in the 123RF folder “free” are offered free of charge — use “/vector” to sell them.");
   if (stock.remoteDir === "/") warns.push("The files go to the top of 123RF’s FTP, not into its folder “vector” — set Remote folder to “/vector” in the stock panel.");
-  // Its blog, "123RF Guidelines for AI Generated Content".
-  return [...warns, "123RF takes AI-generated images only in its category “Ai Generated Images” — choose it on the website for icons made with AI."];
+  // The red line on its upload page for vectors, seen 2026-12-26.
+  return [...warns, "123RF takes only original, manually created vector artwork: AI-generated or auto-vectorized files are not permitted as vectors."];
 }
 
 /** Why no other file of this run can arrive at 123RF either; null = only this file was refused. */
@@ -55,10 +55,10 @@ export function rf123StopReason(stock: StockFtpPreset, failure: { code?: string;
   if (failure.code === "auth") return `123RF refused the sign-in — save your 123RF user name and website password again (${failure.reason})`;
   if (/^CWD /.test(failure.reason)) return `123RF did not open its folder “${stock.remoteDir}” — check Remote folder in the stock panel (${failure.reason})`;
   if (!/: (?:452|552)\b|quota/i.test(failure.reason)) return null;
-  return `123RF’s FTP folder is full — press “Upload via FTP” on its website, wait until the files are taken in (up to 24 hours), then send the rest (${failure.reason})`;
+  return `123RF’s FTP folder is full — press ✔ 123RF submit, wait until the files are taken in (up to 24 hours), then send the rest (${failure.reason})`;
 }
 
 /** Said after a run: files on the FTP server are not in the account yet. */
 export function rf123AfterRun(stock: StockFtpPreset, arrived: number): string {
-  return isRf123(stock) && arrived > 0 ? " — now press “Upload via FTP” on 123RF’s upload page, so that it takes the files in" : "";
+  return isRf123(stock) && arrived > 0 ? " — now press ✔ 123RF submit: 123RF takes the files in, and they go to review" : "";
 }

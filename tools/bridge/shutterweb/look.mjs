@@ -1,10 +1,9 @@
-// look.mjs — how the Shutterstock run looks at the page: until something is true, and
-// never past a pop-up it does not know. What such a pop-up asks was not known when this
-// was built (2026-12-23), so it is never answered by guess: the person answers, in the
-// window, and the run goes on. Its words are kept for the result (`o.asked`).
+// look.mjs — how the Shutterstock run looks at the page (../webdriver/looking.mjs: a pop-up
+// it does not know is answered by the person), opens a page of the tab, and ticks files.
 
-import { checkCancel, PERSON_MS, StopRun, until, untilCalm } from "../webdriver/waits.mjs";
+import { createLook } from "../webdriver/looking.mjs";
 import { waitSignedIn } from "../webdriver/session.mjs";
+import { checkCancel, PERSON_MS, StopRun } from "../webdriver/waits.mjs";
 
 export const DEFAULTS = Object.freeze({
   pollMs: 400, calmReads: 3, loginMs: PERSON_MS, humanMs: PERSON_MS, loadMs: 60_000, emptyMs: 6_000, reopenMs: 8_000, arriveMs: 15_000,
@@ -13,32 +12,8 @@ export const DEFAULTS = Object.freeze({
 
 /** After the sign-in Shutterstock shows its home page. Its pages build themselves: an empty one is no sign-in page yet. */
 const SITE = { name: "Shutterstock", elsewhere: (r) => r.onSite && r.home, arriving: (r) => r.onSite && !r.path.includes("/login") };
-const NOBODY = "Shutterstock asked something in the browser window and nobody answered";
 
-/** The person answers a pop-up. The step before it is then given its full time again. */
-async function answered(page, dialog, o) {
-  const before = o.tally.phaseNow();
-  o.asked.push(dialog);
-  o.phase("human");
-  o.tally.now(dialog.text.slice(0, 160));
-  if (await until(page.read, (r) => r.dialog === null, o.humanMs, o) === null) throw new StopRun("human", NOBODY);
-  o.tally.done("human");
-  o.phase(before);
-}
-
-async function lookWith(how, page, test, ms, o) {
-  for (;;) {
-    let dialog = null;
-    const seen = await how(page.read, (r) => { dialog = r.dialog; return dialog !== null || test(r); }, ms, o);
-    if (seen === null || dialog === null) return seen;
-    await answered(page, dialog, o);
-  }
-}
-
-/** The first reading that passes `test`; null after `ms`. */
-export const look = (page, test, ms, o) => lookWith(until, page, test, ms, o);
-/** The same, once the page has stopped changing. */
-export const lookCalm = (page, test, ms, o) => lookWith(untilCalm, page, test, ms, o);
+export const { look, lookCalm } = createLook("Shutterstock");
 
 /** True once files are shown; an empty tab only after a while, for the list arrives late. */
 function filled(o) {

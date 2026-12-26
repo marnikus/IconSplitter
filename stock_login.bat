@@ -2,7 +2,7 @@
 rem ============================================================
 rem  Icon Splitter - Sign in to the stock sites (normal Chrome)
 rem  Opens the profile the app uses (Adobe Stock, Getty Images,
-rem  Shutterstock) in an ordinary Chrome window. Sign in there,
+rem  Shutterstock, 123RF) in an ordinary Chrome window. Sign in there,
 rem  close it, then go on in the app. The helper may keep running.
 rem ============================================================
 setlocal

@@ -1843,6 +1843,8 @@
 .stock-shutter-how legend { margin-bottom: 6px; padding: 0; }
 .stock-adobe-terms { padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-adobe-terms ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
+.stock-adobe-terms ul + p { margin-top: 8px; }
+.stock-adobe-terms a { text-decoration: underline; }
 .stock-adobe-foot { display: flex; align-items: center; justify-content: flex-end; gap: 12px; padding: 10px 16px 14px; }
 .stock-attention { width: min(560px, 94vw); border: 2px solid #ffc45c; }
 .stock-attention h2 { color: #ffc45c; }

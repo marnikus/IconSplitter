@@ -1,4 +1,4 @@
-// StockAdobeResult.tsx — the window at the end of a submit on Adobe or Shutterstock (user, 2026-12-22:
+// StockAdobeResult.tsx — the window at the end of a submit on Adobe, Shutterstock or 123RF (user, 2026-12-22:
 // "say user in popup how many files were able to send for review, how many stay
 // in tab New"). It lies on the page itself, not inside the Upload tab, which is
 // hidden while another tab is open. The bar's "Review results" opens it again.

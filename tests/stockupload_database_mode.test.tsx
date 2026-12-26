@@ -133,6 +133,14 @@ describe("Upload tab — import to the database (on Folders)", () => {
 
 // 2026-12-23: the files to submit wait on Shutterstock's page, not in a folder.
 describe("Upload tab — no folder open", () => {
+  it("offers 123RF submit as well, and its window can start", async () => {
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-pick-root") !== null, "no folder is open");
+    await click("stock-rf123-open");
+    expect(text("stock-rf123-dialog")).toMatch(/Upload via FTP/);
+    expect((q("stock-rf123-start") as HTMLButtonElement).disabled).toBe(false);
+  });
+
   it("offers Shutterstock submit all the same, and its window can start", async () => {
     act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
     await waitUntil(() => q("stock-pick-root") !== null, "no folder is open");

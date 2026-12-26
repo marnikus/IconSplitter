@@ -14,7 +14,7 @@ export const STOCKUPLOAD_FEATURE = "stockupload";
 export const STOCKUPLOAD_LOG_ACTIONS = [
   "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
   "run-finished", "adobe-run-started", "adobe-run-finished", "auto-upload",
-  "shutterstock-run-started", "shutterstock-run-finished",
+  "shutterstock-run-started", "shutterstock-run-finished", "123rf-run-started", "123rf-run-finished",
 ] as const;
 
 export type StockUploadLogAction = (typeof STOCKUPLOAD_LOG_ACTIONS)[number];
@@ -65,6 +65,22 @@ export function shutterFinishedSpec(input: { ok: boolean; submitted: number; lef
   return {
     level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "shutterstock-run-finished",
     ids: { submitted: input.submitted, left: input.left }, detail: `Shutterstock: ${input.detail}`,
+  };
+}
+
+/** ✔ 123RF submit started. */
+export function rf123StartedSpec(input: { trial: boolean }): StockUploadLogSpec {
+  return {
+    level: "info", feature: STOCKUPLOAD_FEATURE, action: "123rf-run-started",
+    detail: input.trial ? "123RF test run started: every step but Submit" : "123RF submit started: from its FTP folder to review",
+  };
+}
+
+/** ✔ 123RF submit ended: counts only, never a file name. */
+export function rf123FinishedSpec(input: { ok: boolean; submitted: number; left: number; detail: string }): StockUploadLogSpec {
+  return {
+    level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "123rf-run-finished",
+    ids: { submitted: input.submitted, left: input.left }, detail: `123RF: ${input.detail}`,
   };
 }
 

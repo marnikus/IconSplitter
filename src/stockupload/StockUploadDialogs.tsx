@@ -1,7 +1,7 @@
 // StockUploadDialogs.tsx — row-badge catalog dialog, FTPS/SFTP preflight
 // confirmation modal, and cross-tab portal progress header.
 
-import { useState } from "react";
+import { useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
 import { fileNames, incompleteRows } from "../lib/stockupload/filegate";
 import { gettyWebBatchSummaryOf, gettyWebIconSizes } from "../lib/stockupload/gettyweb";
@@ -17,6 +17,7 @@ import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
 import StockAdobeDialog from "./StockAdobeDialog";
 import StockAdobeProgress from "./StockAdobeProgress";
 import StockAutoDialog from "./StockAutoDialog";
+import StockRf123Dialog from "./StockRf123Dialog";
 import StockShutterDialog from "./StockShutterDialog";
 import StockDeclinedDialog from "./StockDeclinedDialog";
 import StockFactoryDialog from "./StockFactoryDialog";
@@ -30,15 +31,16 @@ function gettyTargetIds(plan: StockUploadPlan): ReadonlySet<string> {
 }
 
 /** The tab's windows that need nothing but the tab itself. */
+const OWN_WINDOWS: Readonly<Record<string, ComponentType<{ g: StockUploadApi }> | undefined>> = {
+  uploadHistory: StockUploadHistoryDialog, rejectedUploads: StockRejectedUploadsDialog, adobe: StockAdobeDialog, shutterstock: StockShutterDialog,
+  rf123: StockRf123Dialog, declined: StockDeclinedDialog, factory: StockFactoryDialog,
+};
+
 function OwnWindow({ g }: { g: StockUploadApi }) {
-  const { dialog } = g.model, kind = dialog?.kind;
-  if (kind === "uploadHistory") return <StockUploadHistoryDialog g={g} />;
-  if (kind === "rejectedUploads") return <StockRejectedUploadsDialog g={g} />;
-  if (kind === "adobe") return <StockAdobeDialog g={g} />;
-  if (kind === "shutterstock") return <StockShutterDialog g={g} />;
+  const { dialog } = g.model;
   if (dialog?.kind === "auto") return <StockAutoDialog g={g} stock={dialog.stock} />;
-  if (kind === "declined") return <StockDeclinedDialog g={g} />;
-  return kind === "factory" ? <StockFactoryDialog g={g} /> : null;
+  const Window = OWN_WINDOWS[dialog?.kind ?? ""];
+  return Window === undefined ? null : <Window g={g} />;
 }
 
 export default function StockUploadDialogs({ g }: { g: StockUploadApi }) {

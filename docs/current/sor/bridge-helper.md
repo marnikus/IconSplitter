@@ -1,12 +1,12 @@
 # The loopback helper (`tools/bridge/`) — one window, kept current
 
 [Upload](stock-upload.md); sites: [Getty](stock-upload-getty-web.md) ·
-[Adobe](stock-upload-adobe-web.md) · [Shutterstock](stock-upload-shutterstock-web.md). [Handles](../selectors/stock-upload.md).
+[Adobe](stock-upload-adobe-web.md) · [Shutterstock](stock-upload-shutterstock-web.md) · [123RF](stock-upload-123rf-web.md). [Handles](../selectors/stock-upload.md).
 
 ## 1. What it is
 
 `tools/bridge/server.mjs` is one dependency-free Node process on `127.0.0.1:47391`
-(loopback only) that the Upload tab calls for everything the browser cannot do:
+that the Upload tab calls for what the browser cannot do:
 FTPS/SFTP transfers, Inkscape EPS conversion, Getty ESP OAuth and the Getty web upload
 driving Chrome/Edge. It also serves `dist/index.html`, so `run_app_ftp.bat` opens the
 app from the same origin. `GET /health` is the probe.
