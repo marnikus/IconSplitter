@@ -85,6 +85,8 @@ export const SHUTTER_SITE: RunSite = {
   ],
 };
 
+const IN_DRAFT = "all uploaded files were in tab Draft already";
+
 export const RF123_SITE: RunSite = {
   name: "123RF", short: "123RF", tab: "tab Draft", review: "tab Pending", onePage: "one page", quotes: true, takesIn: true,
   phases: {
@@ -106,8 +108,8 @@ export const RF123_SITE: RunSite = {
   steps: [
     { step: "signed-in", text: "Signed in to 123RF" },
     { step: "opened", text: "Tab Draft opened" },
-    { step: "vectors", text: "Upload content, Vectors, Commercial, Proceed" },
-    { step: "via-ftp", text: "Upload via FTP pressed" },
+    { step: "vectors", text: "Upload content, Vectors, Commercial, Proceed", skip: IN_DRAFT },
+    { step: "via-ftp", text: "Upload via FTP pressed", skip: IN_DRAFT },
     { step: "queue", text: "123RF’s list of files checked", skip: "the FTP folder was empty" },
     { step: "proceed", text: "Proceed pressed", skip: "nothing was taken in" },
     { step: "arrived", text: "Files arrived in tab Draft", skip: "none were on their way" },

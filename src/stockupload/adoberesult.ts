@@ -7,7 +7,7 @@ import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import { files } from "./adobewords";
 import { ADOBE_SITE, upper, type RunSite, type SiteStep } from "./runsites";
 
-export interface ResultNumber { key: "taken" | "ready" | "sent" | "stayed"; label: string; value: string }
+export interface ResultNumber { key: "due" | "taken" | "ready" | "sent" | "stayed"; label: string; value: string }
 export interface ResultReason { reason: string; count: number; names: string[] }
 export type StepState = "done" | "skipped" | "failed" | "open";
 export interface ResultStep { step: string; text: string; state: StepState }
@@ -67,7 +67,9 @@ function sentOf(end: AdobeEnd): string {
 function numbersOf(end: AdobeEnd, { tab }: RunSite): ResultNumber[] {
   const sent: ResultNumber = { key: "sent", label: "sent to review", value: sentOf(end) };
   const stayed: ResultNumber = { key: "stayed", label: end.trial ? `in ${tab}` : `stayed in ${tab}, not sent`, value: end.inNew === null ? NOT_KNOWN : String(end.inNew) };
-  const taken: ResultNumber[] = end.taken === undefined ? [] : [{ key: "taken", label: "taken in from FTP", value: String(end.taken) }];
+  const due: ResultNumber[] = end.due ? [{ key: "due", label: "uploaded from here since the last submit", value: String(end.due) }] : [];
+  const noFtp = end.ok && end.steps?.includes("vectors") === false; // everything was in Draft already
+  const taken: ResultNumber[] = end.taken === undefined || noFtp ? due : [...due, { key: "taken", label: "taken in from FTP", value: String(end.taken) }];
   return end.trial ? [...taken, { key: "ready", label: "ready to submit", value: String(end.tried ?? 0) }, sent, stayed] : [...taken, sent, stayed];
 }
 
@@ -94,12 +96,16 @@ function realTitle(end: AdobeEnd, { tab, short }: RunSite): string {
 /** What a pop-up said that the person had to answer: the next version of the robot can learn it. */
 const askedWords = (end: AdobeEnd, site: RunSite): string[] => (end.asked ?? []).map((words) => `${site.short} asked: “${words}”.`);
 
+/** The numbers agree (user, 2026-12-26: "if number of sended files same as submitted than it was success"). */
+const allWentWords = (end: AdobeEnd): string[] =>
+  (end.ok && end.due && end.submitted >= end.due && end.stuck.length === 0 && !end.inNew ? [`All ${files(end.due)} uploaded from here are submitted.`] : []);
+
 function hintOf(end: AdobeEnd, site: RunSite): string | null {
   const parts: string[] = [];
   if (!end.ok && end.code !== "cancelled" && restOf(end, site) === null && end.reason !== "") parts.push(`${end.reason}.`);
   if (end.unsure > 0) parts.push(`${files(end.unsure)} were handed over right before the stop: look in ${site.short}’s ${site.review} whether they arrived.`);
   if (end.shortened > 0) parts.push(`${end.shortened === 1 ? "1 title was" : `${end.shortened} titles were`} shortened to 200 characters.`);
-  parts.push(...askedWords(end, site));
+  parts.push(...allWentWords(end), ...askedWords(end, site));
   return parts.length > 0 ? parts.join(" ") : null;
 }
 

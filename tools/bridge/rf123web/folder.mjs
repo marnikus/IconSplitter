@@ -79,13 +79,16 @@ async function readList(page, o) {
   return { screen: seen.screen, names: shown?.names ?? [], refused: shown?.refused ?? [] };
 }
 
-/** The list, looked at again with "Refresh FTP" while files of the app are missing in it. */
-async function fullList(page, sent, o) {
+/**
+ * The list, looked at again with "Refresh FTP" while files of the app are missing in it. `rest` = how many should be in it
+ * (null = not known): files that 123RF brought to Draft by itself are not missing, and Draft shows no names.
+ */
+async function fullList(page, sent, rest, o) {
   for (let i = 0; ; i += 1) {
     const { screen, names, refused } = await readList(page, o);
-    const missing = missingOf(sent, [...names, ...refused]);
-    const enough = names.length === 0 ? i >= 1 : missing.length === 0 || i >= o.refreshes;
-    if (enough || screen !== "queue") return { screen, names, refused, missing };
+    const missing = missingOf(sent, [...names, ...refused]), short = rest === null ? missing.length : rest - names.length - refused.length;
+    const enough = names.length === 0 ? i >= 1 : missing.length === 0 || short <= 0 || i >= o.refreshes;
+    if (enough || screen !== "queue") return { screen, names, refused, missing: missing.length <= short ? missing : [] };
     checkCancel(o);
     await page.refresh();
     await sleep(o.refreshMs, o.signal);
@@ -93,13 +96,13 @@ async function fullList(page, sent, o) {
 }
 
 /** Takes the files in from the FTP folder; answers how many. 0 = the folder was empty, and nothing was agreed to. */
-export async function takeIn(page, sent, o) {
+export async function takeIn(page, sent, rest, o) {
   await toUpload(page, o);
   checkCancel(o);
   o.phase("queue");
   await page.viaFtp();
   if (await look(page, (r) => r.screen === "queue", o.idleMs, o) === null) await page.viaFtp();
-  const { screen, names, refused, missing } = await fullList(page, sent, o);
+  const { screen, names, refused, missing } = await fullList(page, sent, rest, o);
   o.tally.done("via-ftp");
   if (names.length + refused.length > 0) o.tally.done("queue");
   const left = [...refused.map((name) => [name, REFUSED]), ...missing.map((name) => [name, NOT_LISTED])];
@@ -114,19 +117,19 @@ export async function takeIn(page, sent, o) {
 }
 
 /**
- * Loads Draft again until it holds `goal` files, or until no more have come for a while. While 123RF works on the
+ * Loads Draft again until it holds `goal` files, `coming` of them new, or until no more have come for `ms`. While 123RF works on the
  * files the tab may not get ready at all: that is no end, only "not yet" (user, 2026-12-26: "it wait not enough").
  */
-export async function waitForDraft(page, goal, taken, o) {
+export async function waitForDraft(page, { goal, coming, ms }, o) {
   let most = -1, since = Date.now();
   for (;;) {
     const { shown, why } = await loadDraft(page, o, "arriving"), now = shown?.counts.draft ?? -1;
-    if (now > goal - taken) o.tally.done("arrived");
+    if (now > goal - coming) o.tally.done("arrived");
     if (now > most) { most = now; since = Date.now(); }
-    const over = Date.now() - since >= o.draftMs;
+    const over = Date.now() - since >= ms;
     if (shown !== null && (over || now >= goal)) return shown;
     if (over) throw new StopRun("page", why);
-    o.tally.now(`${Math.max(0, most - goal + taken)} of ${taken}`);
+    o.tally.now(`${Math.max(0, most - goal + coming)} of ${coming}`);
     await sleep(o.reloadMs, o.signal);
     checkCancel(o);
   }

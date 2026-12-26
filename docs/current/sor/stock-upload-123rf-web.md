@@ -5,7 +5,8 @@
 User: "add automatic submit for 123rf on page. after the content was added vs FTP it more complicated to submit it vs page",
 with the six steps below, 123RF's pages and pictures of them.
 
-Files that arrived over FTP are in no tab of 123RF: they come to **Draft** only after somebody went through "Upload content".
+Files that arrived over FTP come to **Draft** once somebody went through "Upload content" — or by themselves: 123RF may have taken
+them in already (user, 2026-12-26: "if … the[y] are already in drafts do not need do step in ftp process").
 
 ## The run
 
@@ -13,8 +14,10 @@ Files that arrived over FTP are in no tab of 123RF: they come to **Draft** only 
 |---|---|---|
 | browser, sign-in | as for the other stocks: visible window, one Chrome profile for every stock, **the user signs in by hand** (30 min) | tab Draft is shown and its files counted |
 | what waits already | a real run first selects and submits what is in Draft (user's run of 2026-12-26: 13 ready files stood behind an empty FTP folder) | as below |
+| the short way | Draft held as many files as were uploaded from here since the last submit (`due`): the run ends here, FTP is left out | their number, and that they are gone |
 | to the queue | Upload content → Vectors → Commercial → Proceed → Upload via FTP | each pop-up or page is there; the licence says Commercial |
 | "check if all images were upload" | 123RF's list is read until it is through, and compared with the upload history; while a file is missing, "Refresh FTP" up to 4 times | — (what is missing is named at the end) |
+| an empty FTP folder | "Refresh FTP" once, then back to Draft: what is there is sent; while fewer than `due` were seen, Draft is loaded again until none has come for 3 minutes | — (how many are nowhere is told at the end) |
 | Proceed | pressed once, with files in the list only | Manage Content is shown |
 | "wait in draft" | Draft is loaded again every 20 s until all files taken in are there, or none has come for 10 minutes; a tab that does not get ready is "not yet", no failure | the number of Draft |
 | "select all on page and submit" | "Select all on this page", then Submit | exactly these are ticked; Submit says their number |
@@ -36,10 +39,15 @@ Then from the first page again, until nothing in Draft can go.
   user's name: 123RF's statements word for word, the link to its agreement, and its rule for vectors. Nothing is opened before
   ▶ Start. The password is never asked for, stored or typed; the FTP sign-in is not used.
 - **No folder has to be open**, and every file waiting in Draft is meant, also an older one.
-- **An empty FTP folder is no error**: 123RF is asked once more, nothing is agreed to, and what is in Draft is sent. So the real
-  run after a test run works.
+- **An empty FTP folder is no error**: nothing is agreed to, and what is in Draft is sent. So the real run after a test run works.
+- **By number, for Draft shows no names** (`due`): icons uploaded from here (an EPS and its JPG are one) after the upload the last
+  submit knew, and what it left. The note about that (`rf123mark.ts`) moves at the end of every real run; a cancelled or
+  failed one keeps what it did not send. As many sent as uploaded = "All N files … are submitted".
+- **Rather too many than too few**: `due` too high costs a look into the FTP folder, too low would leave files in it. So without a
+  note (first run) FTP is looked into, and files that were nowhere last time (`maybe`) must be in Draft on top of `due`.
 - **What was missing** (`missingOf`): the history does not say what 123RF took in before. The oldest upload with a
   file in the list is the start; every icon sent since then must be in it. Without any match nobody can tell, and nothing is said.
+  Files that came to Draft by themselves are not missing: names are told only when the numbers say that so many are.
 - **Test run** (never remembered): everything but Submit. 123RF really takes the files in; they stay in Draft.
 - **No load while 123RF still answers**: 20 s of rest after Proceed; after Submit the run waits for a new message, a
   smaller number or files that left. A load before that could cut the request off.
@@ -55,16 +63,17 @@ Then from the first page again, until nothing in Draft can go.
 
 Helper `tools/bridge/rf123web/`: `steps` (inside the page), `page`, `look` (Draft, ticking), `folder` (from FTP to Draft), `send`,
 `flow`, `counts` (Pending and Draft, for [Auto upload](stock-upload-auto.md), which starts this run by itself), `run`, `browser`, `routes` (`/rf123-web/…`); shared parts in `webdriver/`, since this run also `looking`. App:
-`rf123submit.ts`, `rf123want.ts` (what is sent, 123RF's words), `StockRf123Dialog.tsx`, `StockRf123Terms.tsx`, `runsites.ts` (`RF123_SITE`); run, bar, warning and end
+`rf123submit.ts`, `rf123want.ts` (what is sent, 123RF's words), `rf123mark.ts` (how far the last submit got), `StockRf123Dialog.tsx`, `StockRf123Terms.tsx`, `runsites.ts` (`RF123_SITE`); run, bar, warning and end
 window are those of [Adobe submit](stock-upload-adobe-web.md). One robot at a time.
 
 ## Known limits
 
 - Built on the pages the user pasted. **First live run, 2026-12-26**: 14 files taken in; it stood still at "Dokončeno", then gave up on
   a Draft that did not get ready within a minute while 123RF was "Processing 1 of 1 Photos". Second run: its tutorial stopped it twice, then the
-  user cancelled at an empty queue. All mended, **Submit not yet seen live**.
-  Not seen, so guessed: an empty FTP folder, files 123RF refuses in its queue, a second page of Draft (its number field and Enter),
+  user cancelled at an empty queue. Third run, 15:23: **14 taken in, 14 submitted, 0 left**, in about a minute.
+  Not seen, so guessed: an empty FTP folder, files that come to Draft by themselves, files 123RF refuses in its queue, a second page of Draft (its number field and Enter),
   123RF under an address per language (`cz.123rf.com`).
+- Files the user submits by hand on 123RF stay in `due` until the next run: that one waits its 3 minutes once and tells that they were nowhere.
 - On 2026-12-26, by hand, 14 of 15 files went; one with a green tick stayed in Draft, without a word from 123RF.
 
 - A real run that stops while it selects the first files marks "Upload content …" as the failed step; its reason is right.

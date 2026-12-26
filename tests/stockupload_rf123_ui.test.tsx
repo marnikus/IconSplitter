@@ -6,10 +6,11 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { StockUploadBatch } from "../src/lib/stockupload/batchhistory";
-import { RF123_STATEMENTS, rf123SentOf } from "../src/lib/stockupload/rf123submit";
+import { RF123_STATEMENTS, rf123DueOf, rf123SentOf } from "../src/lib/stockupload/rf123submit";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { ADOBE_RUN_KEY, adobeSlot, resetAdobeRun } from "../src/stockupload/adoberun";
 import { appendStockUploadBatch, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
+import { loadRf123Mark, RF123_MARK_KEY } from "../src/stockupload/rf123mark";
 import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import StockRf123Dialog from "../src/stockupload/StockRf123Dialog";
 import type { StockUploadApi } from "../src/stockupload/useStockUpload";
@@ -83,6 +84,22 @@ describe("the files to check 123RF's list against", () => {
   });
 });
 
+describe("how many of them are not submitted yet", () => {
+  const SENT = [...["a.eps", "a.jpg", "b.eps"].map((name) => ({ name, at: 10 })), ...["0001-c.eps", "0001-c.jpg", "0002-c.eps"].map((name) => ({ name, at: 20 }))];
+
+  it("counts icons, not files: those uploaded after the last submit, and those left over from it", () => {
+    expect(rf123DueOf(SENT, { at: 10, left: 1, maybe: 0 })).toBe(3);
+    expect(rf123DueOf(SENT, { at: 20, left: 0, maybe: 0 })).toBe(0);
+  });
+
+  it("is not known before the first submit", () => { expect(rf123DueOf(SENT, null)).toBeNull(); });
+
+  it.each(["", "{", "{}", '{"v":1,"at":"x","left":0,"maybe":0}', '{"v":1,"at":5,"left":-1,"maybe":0}', '{"v":1,"at":5,"left":0}'])("a damaged note counts as none: %s", (text) => {
+    localStorage.setItem(RF123_MARK_KEY, text);
+    expect(loadRf123Mark()).toBeNull();
+  });
+});
+
 describe("the window", () => {
   it("says what it does and what you agree to, sends nothing by itself, then the files of the history", async () => {
     appendStockUploadBatch(batch("b", 5, ["apple.eps", "apple.jpg"]));
@@ -93,8 +110,18 @@ describe("the window", () => {
     for (const line of RF123_STATEMENTS) expect(words("stock-rf123-terms")).toContain(line);
     expect(words("stock-rf123-terms")).toMatch(/only original, manually created vector artwork/);
     await press("stock-rf123-start");
-    expect(calls[0]).toEqual({ path: "/rf123-web/start", body: { sent: [{ name: "apple.eps", at: NOW - 5 * HOUR }, { name: "apple.jpg", at: NOW - 5 * HOUR }], stopBeforeSubmit: false } });
+    expect(calls[0]).toEqual({ path: "/rf123-web/start", body: { sent: [{ name: "apple.eps", at: NOW - 5 * HOUR }, { name: "apple.jpg", at: NOW - 5 * HOUR }], due: null, maybe: 0, stopBeforeSubmit: false } });
     expect(g.closeDialog).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells the robot how many files were uploaded since the last submit, so that it may leave FTP out", async () => {
+    localStorage.setItem(RF123_MARK_KEY, JSON.stringify({ v: 1, at: NOW - 6 * HOUR, left: 1, maybe: 2 }));
+    appendStockUploadBatch(batch("a", 7, ["old.eps"]));
+    appendStockUploadBatch(batch("b", 5, ["apple.eps", "apple.jpg", "pear.eps"]));
+    await show();
+    expect(words("stock-rf123-dialog")).toMatch(/all files uploaded from here are there already.*leaves out steps 3–5.*FTP folder is empty.*back to.*Draft/s);
+    await press("stock-rf123-start");
+    expect(calls[0].body).toMatchObject({ due: 3, maybe: 2 });
   });
 
   it("makes a test run when it is ticked", async () => {
@@ -102,7 +129,7 @@ describe("the window", () => {
     await press("stock-rf123-trial");
     expect(words("stock-rf123-start")).toMatch(/test run/);
     await press("stock-rf123-start");
-    expect(calls[0].body).toEqual({ sent: [], stopBeforeSubmit: true });
+    expect(calls[0].body).toEqual({ sent: [], due: null, maybe: 0, stopBeforeSubmit: true });
     expect(getLogState().entries[0]).toMatchObject({ action: "123rf-run-started", detail: expect.stringMatching(/test run/) });
   });
 
@@ -138,6 +165,26 @@ describe("the bar, the warning and the result", () => {
     expect(document.body.textContent).not.toMatch(/Adobe|Shutterstock/);
     expect(getLogState().entries.map((e) => e.action)).toEqual(["123rf-run-started", "123rf-run-finished"]);
     expect(JSON.stringify(getLogState().entries)).not.toMatch(/author2612/);
+  });
+
+  it("says that all uploaded files went when the numbers are the same, and remembers it for the next submit", async () => {
+    await begin();
+    answer = ended({ taken: 0, due: 14, inNew: 0, stuck: [], steps: ["signed-in", "opened", "chosen", "last-ready", "last-sent", "counted"], settled: { at: NOW, left: 0, maybe: 0 } });
+    await tick();
+    expect(words("stock-adobe-result-due")).toBe("14 uploaded from here since the last submit");
+    expect(words("stock-adobe-result-sent")).toBe("14 sent to review");
+    expect(byId("stock-adobe-result-taken")).toBeNull(); // FTP was not needed
+    expect(words("stock-adobe-result")).toMatch(/All 14 files uploaded from here are submitted/);
+    expect(loadRf123Mark()).toEqual({ at: NOW, left: 0, maybe: 0 });
+  });
+
+  it.each([[{ settled: null }], [{}], [{ settled: { at: "x", left: 1, maybe: 0 } }]])("keeps what it remembered when the run says nothing about it: %j", async (patch) => {
+    localStorage.setItem(RF123_MARK_KEY, JSON.stringify({ v: 1, at: 5, left: 3, maybe: 0 }));
+    await begin();
+    answer = ended(patch);
+    await tick();
+    expect(loadRf123Mark()).toEqual({ at: 5, left: 3, maybe: 0 });
+    expect(byId("stock-adobe-result-due")).toBeNull();
   });
 
   it("names files that FTP did not give, apart from those in Draft", async () => {

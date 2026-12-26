@@ -8,7 +8,7 @@ Behavior: [123RF submit](../sor/stock-upload-123rf-web.md) · Main Upload contro
 - `stock-rf123-backdrop`, `stock-rf123-dialog`, `stock-rf123-close` — the window; it closes itself once the run has started.
 - `stock-rf123-terms` — what "Proceed" agrees to; `stock-rf123-trial` — the test-run checkbox.
 - `stock-rf123-why` — why Start is off; `stock-rf123-problem` — why the run did not start; `stock-rf123-start`.
-- Bar, end window and warning are shared with Adobe: `stock-adobe-progress-*`, `stock-adobe-result*` (here also `-taken`), `stock-adobe-step-<step>`, `stock-attention*`, see [Adobe submit selectors](stock-upload-adobe-web.md).
+- Bar, end window and warning are shared with Adobe: `stock-adobe-progress-*`, `stock-adobe-result*` (here also `-due`, and `-taken` unless FTP was left out), `stock-adobe-step-<step>`, `stock-attention*`, see [Adobe submit selectors](stock-upload-adobe-web.md).
 
 ## 123RF's pages (`tools/bridge/rf123web/steps.mjs`)
 

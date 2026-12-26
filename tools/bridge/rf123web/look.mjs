@@ -10,10 +10,12 @@ export const DEFAULTS = Object.freeze({
   loads: 3,
   // One press on the way to the queue; a queue with files that stands still: for ever, or with all files and a word the robot does
   // not know; one that stays empty; between two looks into the FTP folder.
-  stepMs: 30_000, queueMs: 600_000, settleMs: 25_000, idleMs: 30_000, refreshMs: 15_000, refreshes: 4,
+  stepMs: 30_000, queueMs: 600_000, settleMs: 25_000, idleMs: 20_000, refreshMs: 15_000, refreshes: 4,
   // The files need 1 to 3 minutes to come to Draft (user, 2026-12-26): it is loaded again until none has come for ten: on that
   // day 123RF was still "Processing 1 of 1" when a shorter wait gave up. A load right after Proceed could cut off what its page sends.
   proceedMs: 20_000, reloadMs: 20_000, draftMs: 600_000,
+  // The same when the FTP folder was empty: the files are there within the user's 3 minutes, or they were sent before.
+  restMs: 180_000,
   fieldMs: 30_000, barMs: 4_000, againMs: 5_000, tickMs: 100, sendMs: 60_000, lagMs: 4_000, lagTries: 4, maxRounds: 200,
 });
 

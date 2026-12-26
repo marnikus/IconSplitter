@@ -92,6 +92,17 @@ describe.skipIf(!findBrowser(process.env, RF123_NAMING).found)("the 123RF run in
     expect(new Set(site.notes)).toEqual(new Set(["tutorial: skip"]));
   }, 60_000);
 
+  it("leaves the FTP folder out when all uploaded files are in Draft already, and comes back from an empty one", async () => {
+    const files = fakeFiles(4);
+    reset({ draft: files });
+    expect((await runToEnd(files, { due: 4 })).result).toMatchObject({ ok: true, taken: 0, submitted: 4, stuck: [], inNew: 0, due: 4, settled: { at: 1000, left: 0, maybe: 0 } });
+    expect([site.notes, site.terms]).toEqual([[], 0]);
+    reset({ draft: files.slice(0, 1) });
+    const { result } = await runToEnd(files.slice(0, 2), { due: 2 });
+    expect(result).toMatchObject({ ok: true, taken: 0, submitted: 1, inNew: 0, settled: { left: 0, maybe: 1 }, stuck: [{ away: true }] });
+    expect(site.notes).toEqual(["Refresh FTP"]);
+  }, 60_000);
+
   it("only counts for Auto upload: files in review and files in Draft, nothing pressed", async () => {
     reset({ draft: fakeFiles(2), ftp: fakeFiles(3, 20) });
     site.pending = 212;

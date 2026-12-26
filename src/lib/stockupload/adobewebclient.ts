@@ -7,7 +7,7 @@
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
 import type { DeclinedFile } from "./declined";
-import type { Rf123Want } from "./rf123submit";
+import { rf123MarkOf, type Rf123Mark, type Rf123Want } from "./rf123submit";
 import type { ShutterWant } from "./shutterstock";
 
 /** "yes" ticks Adobe's AI box for all files; "keep" never touches it (new files have it off). */
@@ -40,6 +40,9 @@ export interface AdobeEnd {
   asked?: string[];
   /** 123RF: files it took out of its FTP folder. */
   taken?: number;
+  /** 123RF: icons uploaded from here that waited to be submitted, null = not known; and what the next run must know. */
+  due?: number | null;
+  settled?: Rf123Mark | null;
   /** Only the reading of tab Not accepted has it. */
   check?: DeclinedCheck;
   /** Only the look at In review and New has it. */
@@ -96,12 +99,12 @@ const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
   ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
 
 /** What only Shutterstock's or 123RF's result has: files filled in or taken in, and what its pop-ups said (with their buttons). */
-function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked"> {
+function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked" | "due" | "settled"> {
   if (job !== "shutterstock" && job !== "123rf") return {};
   const pressable = (a: Record<string, unknown>) => (Array.isArray(a.buttons) ? a.buttons : []).filter(isRecord).map((b) => text(b.text)).filter((name) => name !== "");
   const asked = (Array.isArray(raw.asked) ? raw.asked : []).filter(isRecord)
     .map((a) => [text(a.text).slice(0, 400), ...pressable(a).map((name) => `[${name}]`)].filter((part) => part !== "").join(" ")).filter((words) => words !== "");
-  return job === "123rf" ? { taken: num(raw.taken), asked } : { filled: num(raw.filled), asked };
+  return job === "123rf" ? { taken: num(raw.taken), asked, due: numOrNull(raw.due), settled: rf123MarkOf(raw.settled) } : { filled: num(raw.filled), asked };
 }
 
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {

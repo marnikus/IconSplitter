@@ -18,6 +18,7 @@ import { readKey, removeKey, writeKey } from "../state/safestorage";
 import { endDetail } from "./adobewords";
 import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
+import { saveRf123Mark } from "./rf123mark";
 import { siteOf, type RunSite } from "./runsites";
 import {
   adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, rf123FinishedSpec, rf123StartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
@@ -87,6 +88,7 @@ function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUpload
 function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   const matched = matchedOf(end), run = adobeSlot.value;
   if (run === null) return;
+  if (end.settled) saveRf123Mark(end.settled);
   publish({ end, matched, open: !run.auto, ...(live ? { live } : {}) });
   if (isCount(run.job)) { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
   storeRun({ runId: run.runId, ended: true, auto: run.auto, job: run.job });

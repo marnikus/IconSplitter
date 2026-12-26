@@ -8,7 +8,7 @@ export const fakeFiles = (count, from = 1, patchOf = () => ({})) => Array.from({
 export const sentFor = (files, at = 1000) => files.flatMap((f) => ["eps", "jpg"].map((ext) => ({ name: `${f.name}.${ext}`, at })));
 
 export function createRf123State({ ftp = [], draft = [] } = {}, flags = {}) {
-  let coming = [], wait = 0;
+  let coming = [...(flags.underway ?? [])], wait = flags.arriveLoads ?? 1;
   const words = { completed: "Completed", total: "Total: # files", submit: "Submit (#) Photos", ...flags.words };
   const site = {
     words, ftp: [...ftp], draft: [...draft], listed: [], refused: [], pending: flags.pending ?? 0, flags, loads: 0, submits: [], notes: [], terms: 0, slowed: 0,

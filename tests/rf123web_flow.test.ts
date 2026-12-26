@@ -88,6 +88,71 @@ describe("the user's six steps", () => {
   });
 });
 
+describe("the shorter way (user, 2026-12-26: \"already in drafts … do not need do step in ftp process\")", () => {
+  const FTP = ["pressUpload", "pressVectors", "pressFtp"];
+  const wentToFtp = (calls: string[]) => FTP.some((step) => calls.includes(step));
+
+  it("submits at once when all files uploaded from here are in Draft already, and never looks into the FTP folder", async () => {
+    const draft = fakeFiles(14);
+    const { page, site, calls } = localRf123({ draft });
+    const out = await runRf123Submit(page, want(draft, { due: 14 }), FAST);
+    expect(out).toMatchObject({ ok: true, taken: 0, submitted: 14, submits: 1, stuck: [], inNew: 0, due: 14, settled: { at: 1000, left: 0, maybe: 0 } });
+    expect([wentToFtp(calls), site.terms]).toEqual([false, 0]);
+    expect(out.steps).toEqual(["signed-in", "opened", "chosen", "last-ready", "last-sent", "counted"]);
+  });
+
+  it("a test run needs no FTP folder then either", async () => {
+    const draft = fakeFiles(3);
+    const { page, site, calls } = localRf123({ draft });
+    expect(await runRf123Submit(page, want(draft, { due: 3, stopBeforeSubmit: true }), FAST)).toMatchObject({ ok: true, trial: true, tried: 3, submitted: 0, settled: null });
+    expect([wentToFtp(calls), site.submits]).toEqual([false, []]);
+  });
+
+  it("takes the others in when only some are in Draft; those are not called missing, and nobody waits for them", async () => {
+    const files = fakeFiles(14);
+    const { page, site } = localRf123({ draft: files.slice(0, 5), ftp: files.slice(5) });
+    expect(await runRf123Submit(page, want(files, { due: 14 }), FAST)).toMatchObject({ ok: true, taken: 9, submitted: 14, stuck: [], inNew: 0, settled: { left: 0, maybe: 0 } });
+    expect(site.notes).toEqual([]); // no "Refresh FTP" for files that are in Draft
+  });
+
+  it("looks into the FTP folder when what is in Draft may be left from before", async () => {
+    const old = fakeFiles(2), ftp = fakeFiles(2, 20);
+    const { page } = localRf123({ draft: old, ftp });
+    expect(await runRf123Submit(page, want(ftp, { due: 2, maybe: 1 }), FAST)).toMatchObject({ ok: true, taken: 2, submitted: 4, stuck: [] });
+  });
+
+  it("does not stop at an empty FTP folder: one more look, back to Draft, and it waits there for what 123RF took by itself", async () => {
+    const files = fakeFiles(6);
+    const { page, site, calls } = localRf123({ draft: files.slice(0, 2) }, { underway: files.slice(2), arriveLoads: 6, arrivePerLoad: 3 });
+    expect(await runRf123Submit(page, want(files, { due: 6 }), FAST)).toMatchObject({ ok: true, taken: 0, submitted: 6, stuck: [], inNew: 0, settled: { left: 0, maybe: 0 } });
+    expect([site.notes, site.terms, calls.filter((c) => c === "pressFtp").length]).toEqual([["Refresh FTP"], 0, 1]);
+  });
+
+  it("sends what is there and says how many of the uploaded files are nowhere", async () => {
+    const files = fakeFiles(5);
+    const { page } = localRf123({ draft: files.slice(0, 2) });
+    const out = await runRf123Submit(page, want(files, { due: 5 }), FAST);
+    expect(out).toMatchObject({ ok: true, submitted: 2, inNew: 0, due: 5, settled: { at: 1000, left: 0, maybe: 3 } });
+    expect(out.stuck).toHaveLength(3);
+    expect(out.stuck[0]).toMatchObject({ away: true, name: "", reason: expect.stringMatching(/neither in 123RF’s FTP folder nor in tab Draft/) });
+  });
+
+  it("remembers what still has to go: files that came late, and after a stop those not sent", async () => {
+    const ftp = fakeFiles(4);
+    const late = await runRf123Submit(localRf123({ ftp }, { lost: 1 }).page, want(ftp, { due: 4 }), FAST);
+    expect([late.submitted, late.stuck.length, late.settled]).toEqual([3, 1, { at: 1000, left: 1, maybe: 0 }]);
+    const stopped = await runRf123Submit(localRf123({ draft: ftp }, { deadSubmit: true }).page, want(ftp, { due: 4 }), { ...FAST, fieldMs: 60 });
+    expect(stopped).toMatchObject({ ok: false, settled: { at: 1000, left: 4, maybe: 0 } });
+  });
+
+  it("without a number from the app it looks into the FTP folder, waits for nobody and misses nothing", async () => {
+    const { page, calls } = localRf123({ draft: fakeFiles(2) });
+    const from = Date.now();
+    expect(await runRf123Submit(page, want([], { due: null }), { ...FAST, restMs: 60_000 })).toMatchObject({ ok: true, submitted: 2, stuck: [], due: null, settled: { at: 0, left: 0, maybe: 0 } });
+    expect([wentToFtp(calls), Date.now() - from < 20_000]).toEqual([true, true]);
+  });
+});
+
 describe("in another language (user, 2026-12-26: \"can be also in cz language\")", () => {
   const CZECH = { completed: "Dokončeno", total: "Celkem: # souborů", submit: "Odeslat (#) fotografií" };
 

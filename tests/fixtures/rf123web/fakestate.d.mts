@@ -18,6 +18,8 @@ export interface Rf123Flags {
   words?: { completed?: string; total?: string; submit?: string };
   /** After Proceed so many loads of Draft do not get ready: they show no number, or only that. */
   slowLoads?: number; slowShows?: "number";
+  /** 123RF took these out of the FTP folder by itself and still works on them. */
+  underway?: FakeFile[];
   /** Taken in, but not in Draft before so many loads, so many with each; so many never come. */
   arriveLoads?: number; arrivePerLoad?: number; lost?: number;
   /** These stay in Draft although they are complete. */

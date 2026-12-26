@@ -50,8 +50,13 @@ describe("createRf123Runs", () => {
 
 describe("the request", () => {
   it("takes the files of the upload history, which may be none", () => {
-    expect(parseStart(JSON.stringify(WANT))).toEqual({ ok: true, want: { ...WANT, stopBeforeSubmit: false } });
-    expect(parseStart(JSON.stringify({ sent: [], stopBeforeSubmit: true }))).toEqual({ ok: true, want: { sent: [], stopBeforeSubmit: true } });
+    expect(parseStart(JSON.stringify(WANT))).toEqual({ ok: true, want: { ...WANT, due: null, maybe: 0, stopBeforeSubmit: false } });
+    expect(parseStart(JSON.stringify({ sent: [], stopBeforeSubmit: true }))).toEqual({ ok: true, want: { sent: [], due: null, maybe: 0, stopBeforeSubmit: true } });
+  });
+
+  it("takes how many of them are not submitted yet; anything but a whole number is not known", () => {
+    const due = (raw: unknown, maybe?: unknown) => { const got = parseStart(JSON.stringify({ sent: [], due: raw, maybe })); return got.ok ? [got.want.due, got.want.maybe] : null; };
+    expect([due(14, 2), due(0), due(-1), due(1.5), due("14"), due(null, "x")]).toEqual([[14, 2], [0, 0], [null, 0], [null, 0], [null, 0], [null, 0]]);
   });
 
   it.each([
