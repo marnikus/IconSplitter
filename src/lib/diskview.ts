@@ -47,14 +47,22 @@ type Ask = (files: string[]) => Promise<Array<DiskText | null> | null>;
 /** Two such requests are on their way at once (`readsAtOnce`): the page works on one while the helper reads the next. */
 const PER_REQUEST = 200;
 
-/** The texts asked for in one moment go as one request. After a request without an answer nothing more is asked. */
+/** The texts asked for in one moment go as one request. After a request without an answer nothing more is asked. `keep`: a text asked for again is the one read before. */
 class Texts {
   private waiting: Array<{ path: string; done: (text: DiskText | null) => void }> = [];
   private readonly turn = new MessageChannel(); // not a timer: those are slowed down in a tab in the background
   off = false;
-  constructor(private readonly ask: Ask) { this.turn.port1.onmessage = () => { void this.send(); }; }
+  private readonly kept = new Map<string, Promise<DiskText | null>>();
+  constructor(private readonly ask: Ask, private readonly keep: boolean) { this.turn.port1.onmessage = () => { void this.send(); }; }
   get(path: string): Promise<DiskText | null> {
     if (this.off) return Promise.resolve(null);
+    const known = this.kept.get(path);
+    if (known !== undefined) return known;
+    const next = this.next(path);
+    if (this.keep) this.kept.set(path, next);
+    return next;
+  }
+  private next(path: string): Promise<DiskText | null> {
     return new Promise((done) => { if (this.waiting.push({ path, done }) === 1) this.turn.port2.postMessage(0); });
   }
   private async send(): Promise<void> {
@@ -73,9 +81,10 @@ class Disk {
   listing: Listing | null = null;
   texts: Texts | null = null;
   scans = 0;
-  start(listing: Listing, ask: Ask): void {
+  /** `keep` for a look at some folders, which is short: a file changed meanwhile announces itself. */
+  start(listing: Listing, ask: Ask, keep: boolean): void {
     this.listing = listing;
-    if (this.texts === null || this.texts.off) this.texts = new Texts(ask); // another scan of this folder may be on: it goes on with its own
+    if (this.texts === null || this.texts.off) this.texts = new Texts(ask, keep); // another scan of this folder may be on: it goes on with its own
     this.scans += 1;
   }
   end(): void {
@@ -199,7 +208,7 @@ async function openOne(root: DirHandleLike, io: ViewIo, dirs?: readonly string[]
     const key = known.key!, list = await io.client.list(key, dirs);
     if (list === null) { known.key = null; continue; }
     const home = dirs === undefined ? known : newHome(root);
-    home.disk.start(new Listing(list, dirs), (files) => io.client.read(known.key ?? key, files));
+    home.disk.start(new Listing(list, dirs), (files) => io.client.read(known.key ?? key, files), dirs !== undefined);
     let open = true;
     return { ok: true, root: home.view, close: () => { if (open) { open = false; home.disk.end(); } } };
   }

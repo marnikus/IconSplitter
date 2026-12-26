@@ -107,6 +107,25 @@ describe("decisions followed into the database", () => {
     expect(calls.some((c) => c.path === "/library/icons/put")).toBe(false);
   });
 
+  it("a style in a folder inside its icon's own is read with the icon, not once more", async () => {
+    setLibraryMode("database");
+    const lib = library(["apple"]), apple = (lib.root.children.get("day") as FakeDir).children.get("apple") as FakeDir;
+    const wiggle = new FakeDir("_wiggle"), entries = wiggle.entries.bind(wiggle);
+    wiggle.entries = async function* () { lib.listed.push("_wiggle"); yield* entries(); } as typeof wiggle.entries;
+    apple.children.set("_wiggle", wiggle);
+    const styled = pairFile("day/apple/_wiggle", "apple_wiggle.png", { versions: [svgVersion("day/apple/_wiggle/apple_wiggle.svg", { version: 1, review: "approved" })] }), text = serializePairMeta(styled);
+    for (const f of [new FakeFile("apple_wiggle.png", 20, 3100, "ai"), new FakeFile("apple_wiggle.svg", SVG.length, 3400, SVG), new FakeFile("apple_wiggle.svg.json", text.length, 3500, text)]) wiggle.children.set(f.name, f);
+    const at = (metaPath: string) => ({ handleKey: "x", metaPath });
+    // the style first: the order of the clicks does not matter
+    const recs = [{ id: styled.id, review: "approved" as const, at: at("day/apple/_wiggle/apple_wiggle.svg.json") }, { id: lib.id("apple"), review: "approved" as const, at: at(lib.metaPath("apple")) }];
+    lib.listed.length = 0;
+    const out = await syncReviewsToLibrary(recs, { placeOf: async (rec) => ({ root: lib.root, metaPath: rec.at!.metaPath }) });
+    expect(out).toMatchObject({ saved: 2, notReady: 0, failed: null });
+    expect(lib.listed.filter((n) => n === "_wiggle")).toHaveLength(1);
+    const icons = calls.filter((c) => c.path === "/library/icons/put").flatMap((c) => c.body.icons as Array<{ id: string; sourcePath: string }>);
+    expect(icons.map((i) => i.sourcePath).sort()).toEqual(["day/apple/_wiggle/apple_wiggle.svg", "day/apple/apple_AI.svg"]);
+  });
+
   it("many at once: each folder is read once, icons are sent in groups, and the rows hear of every group", async () => {
     setLibraryMode("database");
     const lib = library(Array.from({ length: 60 }, (_, i) => `icon${i}`)), day = lib.root.children.get("day") as FakeDir;

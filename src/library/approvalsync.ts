@@ -20,6 +20,7 @@ import { mapLimited } from "../lib/limiter";
 import { narrowRoot } from "../lib/narrowroot";
 import { exportDirOf } from "../lib/upload/export";
 import { log } from "../log/logstore";
+import { openFolder } from "../state/folderscan";
 import { libraryMode } from "../state/librarymode";
 import { onSvgReviewsWritten, reviewPlaceOf, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
@@ -52,9 +53,8 @@ async function docAt(root: DirHandleLike, path: string): Promise<unknown> {
 /** The approved items of one folder: the folder is read once, however many of its icons were approved. */
 interface FolderJob { root: DirHandleLike; dir: string; ids: string[] }
 
-/** Folders read at a time, and folders per group: a group is saved before the next is read. */
-const AT_ONCE = 6;
-const GROUP = 24;
+/** Folders read at a time, and folders per group: a group is saved while the next is read, never two. `fast` = through the helper (2026-12-26, state/folderscan). */
+const PACE = { slow: { atOnce: 6, group: 24 }, fast: { atOnce: 200, group: 200 } };
 
 async function foldersOf(recs: readonly SvgReviewRec[], io: SyncIo): Promise<{ jobs: FolderJob[]; notReady: number }> {
   const jobs = new Map<string, FolderJob>();
@@ -78,9 +78,29 @@ async function iconOf(id: string, root: DirHandleLike, found: BuilderDiscovery):
   return libraryIconOf(asset, { svg, root: root.name, pair, exportRecord, index: found.index.get(id) ?? null, usage: found.usage.get(id) });
 }
 
-async function iconsOf(job: FolderJob): Promise<(LibraryIcon | null)[]> {
-  const found = await discoverBuilderAssets(narrowRoot(job.root, job.dir)).catch(() => null);
-  return Promise.all(job.ids.map((id) => (found === null ? null : iconOf(id, job.root, found).catch(() => null))));
+/** `from`: the job's root as it is read now. */
+async function iconsOf(job: FolderJob, from: DirHandleLike): Promise<(LibraryIcon | null)[]> {
+  const found = await discoverBuilderAssets(narrowRoot(from, job.dir)).catch(() => null);
+  return Promise.all(job.ids.map((id) => (found === null ? null : iconOf(id, from, found).catch(() => null))));
+}
+
+/** A folder inside another one that is read anyway is read with it: an icon's styles lie in folders of its own (2026-12-26). */
+function joined(jobs: readonly FolderJob[]): FolderJob[] {
+  const at = new Map(jobs.map((job) => [job.dir, job]));
+  const outer = (dir: string): FolderJob | undefined => {
+    const parts = dir.split("/");
+    for (let n = 0; n < parts.length; n++) { const job = at.get(parts.slice(0, n).join("/")); if (job !== undefined && job.dir !== dir) return job; }
+    return undefined;
+  };
+  return jobs.filter((job) => { const around = outer(job.dir); around?.ids.push(...job.ids); return around === undefined; });
+}
+
+/** The jobs of one root after another: its folders are listed together. */
+function byRoot(jobs: readonly FolderJob[]): Map<DirHandleLike, FolderJob[]> {
+  const out = new Map<DirHandleLike, FolderJob[]>();
+  for (const job of jobs) { const own = out.get(job.root); if (own === undefined) out.set(job.root, [job]); else own.push(job); }
+  for (const [root, own] of out) out.set(root, joined(own));
+  return out;
 }
 
 /** `untold`: icons just removed that no listener heard of yet — the first saved group tells of them too. */
@@ -92,15 +112,28 @@ async function saveApproved(recs: readonly SvgReviewRec[], io: SyncIo, base: str
   const out: Saving = { saved: 0, notReady, failed: null, untold };
   const load = beginFileLoad("library", "Saving approved icons to the database", { total: recs.length - notReady, delayMs: 400 });
   try {
-    for (let i = 0; i < jobs.length && out.failed === null; i += GROUP) {
-      const read = (await mapLimited(jobs.slice(i, i + GROUP), AT_ONCE, async (job) => { const got = await iconsOf(job); load.settle(got.length); return got; })).flat();
-      out.notReady += read.filter((icon) => icon === null).length;
-      await putAll(read.filter((icon): icon is LibraryIcon => icon !== null), base, out);
-    }
+    for (const [root, own] of byRoot(jobs)) await saveFrom(root, own, { base, out, read: (n) => load.settle(n) });
   } finally {
     load.end();
   }
   return out;
+}
+
+async function saveFrom(root: DirHandleLike, jobs: readonly FolderJob[], to: { base: string; out: Saving; read: (icons: number) => void }): Promise<void> {
+  if (to.out.failed !== null) return;
+  const folder = await openFolder(root, jobs.map((job) => job.dir)), pace = folder.fast ? PACE.fast : PACE.slow;
+  let saving = Promise.resolve();
+  try {
+    for (let i = 0; i < jobs.length && to.out.failed === null; i += pace.group) {
+      const read = (await mapLimited(jobs.slice(i, i + pace.group), pace.atOnce, async (job) => { const got = await iconsOf(job, folder.from); to.read(got.length); return got; })).flat();
+      to.out.notReady += read.filter((icon) => icon === null).length;
+      await saving;
+      if (to.out.failed === null) saving = putAll(read.filter((icon): icon is LibraryIcon => icon !== null), to.base, to.out);
+    }
+  } finally {
+    await saving;
+    folder.close();
+  }
 }
 
 async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving): Promise<void> {

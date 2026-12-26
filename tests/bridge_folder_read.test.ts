@@ -76,6 +76,12 @@ describe("listing", () => {
     expect((dirs as [string, unknown[]][]).map((d) => d[0]).sort()).toEqual(["a/one", "a/one/export"]);
   });
 
+  it("of asked folders, only the texts are asked for their size", async () => {
+    put("a/x.svg", "12"); put("a/x.png", "picture");
+    const reader = createFolderReader(), { key } = await proven(reader) as { key: string };
+    expect((await reader.list(key, ["a"])).dirs).toEqual([["a", ["x.png", -2, 0, "x.svg", 2, 1_793_576_411_940]]]);
+  });
+
   it("leaves out what the browser never shows a page", async () => {
     for (const n of ["desktop.ini", "Thumbs.db", "go.lnk", "site.url", "ok.svg"]) put(n, "x");
     const reader = createFolderReader(), { key } = await proven(reader) as { key: string };
@@ -90,6 +96,7 @@ describe("listing", () => {
       const reader = createFolderReader(), { key } = await proven(reader) as { key: string };
       await expect(reader.list(key)).rejects.toThrow(/link/);
       expect(await reader.read(key, ["link/hidden.json"])).toEqual([null]);
+      expect((await reader.list(key, ["link"])).dirs).toEqual([]); // asked for by name it is not there
     } finally { rmSync(other, { recursive: true, force: true }); }
   });
 });

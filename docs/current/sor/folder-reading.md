@@ -27,6 +27,15 @@ remembered per folder (`paircache`, `scancache`) stays valid.
 Used by Generate SVG, SVG to upload (with its row assembly, `nowReading`), SVG
 builder, Upload and Selection V2. A combined root: each member by itself.
 
+## Approvals and the import into the database
+
+`library/approvalsync.ts` and 🗄 Import approved to database
+(`svgBuilder/actions/libraryimport.ts`) read the same way. For approvals only the
+asked folders are listed (`openFolder(root, dirs)`; of their pictures just the
+names), 200 at a time, and one group is saved while the next is read. A folder
+inside another asked one is read with it: an icon's styles lie in folders of its
+own. A text asked for twice in such a look is read once.
+
 ## Whose folder it is
 
 The app often knows a folder's path only by its name, and a copy may have the
@@ -65,6 +74,14 @@ a file is the slow step on Windows. C++ was not needed.
 | … browser calls | ~107,000 | ~1,900, all for the pictures in sight |
 | … longest freeze | 1.1 s | 0.3 s |
 | SVG to upload: rows there after | — | 4.4 s; a rescan 1.5 s |
+| Approved icons into the database | 57 a second | 730 a second (1,743 icons in 2.4 s; reading alone 1,800 a second) |
+
+🗄 Import approved to database, the whole library in the real browser: 1,743 icons,
+58 templates and 611 artboards in 6 s, never blocked longer than 0.07 s.
+
+The last line is the app's own code outside the browser, each browser call taken
+as 0.3 ms. What is left there is the documents: ~35 KB per icon are read and
+saved with it.
 
 Checked on the whole copy: each of the five scans finds the very same through the
 helper as through the browser.
@@ -73,4 +90,4 @@ Found on the way, and gone: `selectRows` searched all records again for every
 pair (0.4 s), and `loadMetaCache` parsed the whole metadata cache again for every
 row (870 times, 2.8 s; one freeze was 1.2 s, now 0.25 s).
 
-Tests: `bridge_folder_read`, `disk_view`, `upload_metacache`.
+Tests: `bridge_folder_read`, `disk_view`, `upload_metacache`, `library_approval_sync`.

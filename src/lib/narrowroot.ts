@@ -31,6 +31,9 @@ class NarrowDir implements DirHandleLike {
   }
 }
 
+/** Made for one look: nothing is remembered for it (selection/paircache). */
+export const isNarrow = (root: DirHandleLike): boolean => root instanceof NarrowDir;
+
 /** `root` with only `dirPath` in it ("" = the root itself). */
 export function narrowRoot(root: DirHandleLike, dirPath: string): DirHandleLike {
   const parts = dirPath.split("/").filter((p) => p !== "");

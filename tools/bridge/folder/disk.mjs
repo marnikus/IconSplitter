@@ -25,6 +25,7 @@ async function each(list, atOnce, work) {
 
 /** "a/b/c" that stays inside its root. */
 const isInside = (rel) => typeof rel === "string" && rel !== "" && !rel.includes("\\") && !rel.includes(":") && rel.split("/").every((p) => p !== "" && p !== "." && p !== "..");
+const dirOf = (rel) => (rel.includes("/") ? rel.slice(0, rel.lastIndexOf("/")) : "");
 const failed = (status, message) => Object.assign(new Error(message), { status });
 
 /** One folder's entries as `[name, size, time, …]`; a folder has the size -1, a file that cannot be asked -2. */
@@ -39,7 +40,8 @@ async function entriesOf(root, rel, files) {
   return { row, subs };
 }
 
-async function listing(root, starts) {
+/** `wanted`: the names whose size and time are asked for; the others say -2. */
+async function listing(root, starts, wanted = /./) {
   const dirs = [], files = [];
   for (let level = starts; level.length > 0;) {
     const next = [];
@@ -50,29 +52,34 @@ async function listing(root, starts) {
     });
     level = next;
   }
-  await each(files, FILES_AT_ONCE, async ([row, i, at]) => {
+  await each(files.filter(([row, i]) => wanted.test(row[i - 1])), FILES_AT_ONCE, async ([row, i, at]) => {
     const s = await stat(path.join(root, at)).catch(() => null);
     if (s !== null) { row[i] = s.size; row[i + 1] = Math.floor(s.mtimeMs); } // the browser cuts the time to whole milliseconds too
   });
   return dirs;
 }
 
-/** The asked folders that are there and really inside. */
+/** Those of the asked folders that are there and really inside: no link leads to them. */
 async function present(root, asked) {
-  const found = await Promise.all(asked.filter(isInside).map(async (rel) => ((await stat(path.join(root, rel)).catch(() => null))?.isDirectory() ? rel : null)));
-  return found.filter((rel) => rel !== null);
+  const real = await realpath(root), found = [];
+  await each([...new Set(asked.filter(isInside))], DIRS_AT_ONCE, async (rel) => {
+    if (await realpath(path.join(root, rel)).catch(() => null) !== path.join(real, rel)) return;
+    if ((await stat(path.join(root, rel)).catch(() => null))?.isDirectory()) found.push(rel);
+  });
+  return found;
 }
 
 export function createFolderReader({ now = Date.now } = {}) {
+  /** key → the root, and its folders the last listing found to be real ones (not behind a link). */
   const keys = new Map();
-  const rootOf = (key) => {
-    const root = keys.get(key);
-    if (root === undefined) throw failed(410, "this folder is not open (any more)");
-    return root;
+  const opened = (key) => {
+    const at = keys.get(key);
+    if (at === undefined) throw failed(410, "this folder is not open (any more)");
+    return at;
   };
-  /** One text as it is now; null for anything else. A link inside the folder never leads out of it. */
+  /** One text as it is now; null for anything else. */
   async function textOf(root, rel) {
-    if (!isInside(rel) || !TEXT.test(rel) || NEVER.test(rel)) return null;
+    if (!TEXT.test(rel) || NEVER.test(rel)) return null;
     const at = path.join(root, rel);
     try {
       const s = await stat(at);
@@ -80,14 +87,10 @@ export function createFolderReader({ now = Date.now } = {}) {
       return { size: s.size, mtime: Math.floor(s.mtimeMs), bytes: await readFile(at) };
     } catch { return null; }
   }
-  /** The asked files' folders that a link leads out of the root: none of their files is given. */
-  async function strays(root, files) {
-    const dirs = [...new Set(files.filter(isInside).map((f) => path.posix.dirname(f)))], real = await realpath(root), out = new Set();
-    await each(dirs, DIRS_AT_ONCE, async (rel) => {
-      const at = await realpath(path.join(root, rel)).catch(() => null);
-      if (at !== null && at !== path.join(real, rel)) out.add(rel);
-    });
-    return out;
+  /** The asked files' folders that are really inside; what no listing has seen is looked at now. */
+  async function insideOf({ root, plain }, files) {
+    const dirs = [...new Set(files.filter(isInside).map(dirOf))], seen = dirs.filter((d) => plain.has(d)), rest = dirs.filter((d) => !plain.has(d));
+    return new Set([...seen, ...(rest.includes("") ? [""] : []), ...(rest.length === 0 ? [] : await present(root, rest))]);
   }
 
   return {
@@ -97,19 +100,20 @@ export function createFolderReader({ now = Date.now } = {}) {
       const s = typeof proof === "string" && PROOF.test(proof) ? await stat(path.join(got.path, proof)).catch(() => null) : null;
       if (s === null || !s.isFile() || s.size !== 0 || Math.abs(now() - s.mtimeMs) > PROOF_MS) return { ok: false, reason: "this is not the folder the page has open" };
       const key = randomBytes(16).toString("hex");
-      keys.set(key, got.path);
+      keys.set(key, { root: got.path, plain: new Set() });
       if (keys.size > KEYS) keys.delete(keys.keys().next().value);
       return { ok: true, key };
     },
-    /** `dirs`: only these folders, with all that is in them. */
+    /** `dirs`: only these folders, with all that is in them; of their pictures only the names. */
     async list(key, dirs) {
-      const root = rootOf(key);
-      return { dirs: await listing(root, dirs === undefined ? [""] : await present(root, dirs)) };
+      const at = opened(key), found = dirs === undefined ? await listing(at.root, [""]) : await listing(at.root, await present(at.root, dirs), TEXT);
+      at.plain = new Set(found.map(([dir]) => dir));
+      return { dirs: found };
     },
     /** Per asked file `{ size, mtime, bytes }`, or null: gone, too large, or none of the app's texts. */
     async read(key, files) {
-      const root = rootOf(key), stray = await strays(root, files), out = files.map(() => null);
-      await each(files, READS_AT_ONCE, async (rel, i) => { if (typeof rel === "string" && !stray.has(path.posix.dirname(rel))) out[i] = await textOf(root, rel); });
+      const at = opened(key), inside = await insideOf(at, files), out = files.map(() => null);
+      await each(files, READS_AT_ONCE, async (rel, i) => { if (isInside(rel) && inside.has(dirOf(rel))) out[i] = await textOf(at.root, rel); });
       return out;
     },
   };

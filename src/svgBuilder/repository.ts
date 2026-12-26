@@ -4,6 +4,7 @@
 import { buildSvgPreview, type SvgPreview } from "../lib/svgpreview";
 import { validateSvg } from "../lib/svgvalidate";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
+import { nowReading } from "../lib/diskview";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { readSvgText } from "../svg/svgfiles";
 import { dropSvgText, keepSvgText, keptSvgText } from "./scancache";
@@ -59,7 +60,8 @@ async function readText(
       const session = SESSION_ROOT.get(root) ?? root;
       const kept = keptSvgText(session, asset.svgPath, asset.fingerprint);
       if (kept !== null) { cache.set(asset.id, kept); return kept; }
-      const code = await readSvgText(root, asset.svgPath);
+      const now = nowReading(session); // an import has the folder open through the helper (lib/diskview)
+      const code = await readSvgText(now === session ? root : now, asset.svgPath);
       if (code === null || !validateSvg(code).ok) return null;
       cache.set(asset.id, code);
       keepSvgText(session, asset.svgPath, asset.fingerprint, code);

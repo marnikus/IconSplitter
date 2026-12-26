@@ -105,9 +105,12 @@ describe("a folder read through the helper", () => {
 
   it("only the asked folders are listed; the way to them needs no question", async () => {
     const { client, seen } = helper(), view = await opened(dirHandle(root), client, ["a"]);
-    const tree = await readDirTree(narrowRoot(view.root, "a"), []);
+    const tree = await readDirTree(narrowRoot(view.root, "a"), [], { stat: (name) => /\.(svg|json)$/.test(name) }); // as the scans ask: no picture's size
     expect(tree.children?.map((c) => [c.name, c.children?.length])).toEqual([["a", 4]]);
     expect(calls).toEqual([]);
+    expect(await Promise.all([1, 2].map(() => readTextAt(view.root, "a/x.svg.json")))).toEqual(["{\"n\":\"kůň\"}", "{\"n\":\"kůň\"}"]);
+    await readTextAt(view.root, "a/x.svg.json");
+    expect(seen.read).toEqual([1]); // an approval looks at a file twice: it is read once
     expect(await readTextAt(view.root, "top.json")).toBe("[]"); // not in the list: the browser
     expect(calls).toEqual(["file top.json", "getFile top.json"]);
     expect(seen.list).toBe(1);

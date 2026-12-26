@@ -16,6 +16,7 @@ import { rebaseMeta } from "../lib/pairrebase";
 import { parseDecisions, type ReviewRecord } from "../lib/reviewfile";
 import type { FileEntry } from "../lib/scan";
 import { mapLimited } from "../lib/limiter";
+import { isNarrow } from "../lib/narrowroot";
 import { cachedPairRead, forgetPairFile, rememberPairRead } from "./paircache";
 
 /** The one global file older builds wrote; read-only from here on. */
@@ -85,7 +86,7 @@ export async function loadPairFiles(root: DirHandleLike, entries: readonly FileE
     if (hit !== null) return hit;
     const known = handles?.get(e.relPath);
     const read = known === undefined ? await loadMetaAt(root, e.relPath) : await readMeta(known, e.relPath);
-    if (e.error === null) rememberPairRead(root, e.relPath, e, read);
+    if (e.error === null && !isNarrow(root)) rememberPairRead(root, e.relPath, e, read);
     return read;
   });
   return new Map(files.map((e, i) => [e.relPath, reads[i]]));

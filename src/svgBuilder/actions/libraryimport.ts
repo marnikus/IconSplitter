@@ -13,6 +13,7 @@ import { libraryStatus, putArtboards, putIcons, putTemplates, type LibraryIcon }
 import { importBatches, libraryArtboardOf, libraryIconOf, libraryTemplateOf } from "../../lib/library/importplan";
 import type { BuilderIconAsset } from "../../lib/svgBuilder/types";
 import { exportDirOf } from "../../lib/upload/export";
+import { openFolder } from "../../state/folderscan";
 import { loadBridgeConfig } from "../../upload/configstore";
 import { announceLibraryChanged } from "../../library/approvalsync";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
@@ -79,7 +80,8 @@ async function importToLibrary(get: Get): Promise<void> {
   const load = beginFileLoad("builder", "Importing approved icons into the database", { total: ctx.assets.length });
   let tally: Tally;
   markRunning("library-import", true); // no reload and no other database meanwhile (library/switchdb.ts)
-  try { tally = await sendIcons(ctx, root, { base, load }); } finally { load.end(); markRunning("library-import", false); }
+  const folder = await openFolder(root); // the repository reads the SVG code from it too (`nowReading`)
+  try { tally = await sendIcons(ctx, folder.from, { base, load }); } finally { folder.close(); load.end(); markRunning("library-import", false); }
   announceLibraryChanged(); // the rows of Generate SVG say what is in the database
   if (tally.stopped !== null) return get().say(`Import stopped after ${count(tally.saved, "icon")} — ${tally.stopped}`, true);
   const refused = await sendSheets(get(), base);
