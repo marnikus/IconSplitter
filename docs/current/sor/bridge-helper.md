@@ -6,7 +6,7 @@
 ## 1. What it is
 
 `tools/bridge/server.mjs` is one dependency-free Node process on `127.0.0.1:47391`
-that the Upload tab calls for what the browser cannot do:
+that the app calls for what the browser cannot do: [reading folders fast](folder-reading.md),
 FTPS/SFTP transfers, Inkscape EPS conversion, Getty ESP OAuth and the Getty web upload
 driving Chrome/Edge. It also serves `dist/index.html`, so `run_app_ftp.bat` opens the
 app from the same origin. `GET /health` is the probe.
@@ -27,8 +27,8 @@ minute stop the loop with a message, so a broken build is visible instead of spi
 
 ## 3. A `git pull` restarts it in place
 
-The problem: the helper reads its code once, at boot. A pull that brought new helper
-code used to leave the old code in memory until the window was closed by hand.
+The helper reads its code once, at boot: a pull used to leave the old code in
+memory until the window was closed by hand.
 
 - At boot the helper hashes its own files (`helperCodeStamp`, `updatewatch.mjs`, over
   `tools/bridge/`, `--watch-dir`) and looks again every `BRIDGE_UPDATE_CHECK_MS` (10 s);

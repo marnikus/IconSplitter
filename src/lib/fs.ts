@@ -14,11 +14,16 @@ export interface WritableLike {
   close(): Promise<void>;
 }
 
+/** A file's size and time of last change. */
+export interface Stamp { size: number; mtime: number }
+
 export interface FileHandleLike {
   kind: "file";
   name: string;
   getFile(): Promise<File>;
   createWritable(): Promise<WritableLike>;
+  /** What a listing already told (lib/diskview, a folder read through the helper): no file call. Null = not known. */
+  stamp?(): Stamp | null;
 }
 
 export interface DirHandleLike {
@@ -31,7 +36,12 @@ export interface DirHandleLike {
   removeEntry?(name: string, opts?: { recursive?: boolean }): Promise<void>;
   /** The platform's identity question — a captured path binds to a folder, not a name (I-63). */
   isSameEntry?(other: DirHandleLike): Promise<boolean>;
+  /** Reads asked for together are answered together (lib/diskview, a folder read through the helper). */
+  readonly together?: boolean;
 }
+
+/** Reads one scan keeps in flight: `browser` of them where each is a call of its own, many where they go as one request. */
+export const readsAtOnce = (root: DirHandleLike, browser: number): number => (root.together === true ? 400 : browser);
 
 /**
  * How many listings / file opens one walk keeps in flight (2026-11-06). The
@@ -86,6 +96,8 @@ async function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk
 const READ_ATTEMPTS = 2;
 
 async function fileNode(handle: FileHandleLike): Promise<TreeNode> {
+  const known = handle.stamp?.() ?? null;
+  if (known !== null) return { name: handle.name, dir: false, size: known.size, mtime: known.mtime, error: null };
   const f = await readFile(handle);
   if (f === null) return { name: handle.name, dir: false, size: 0, mtime: 0, error: "unreadable" };
   return { name: handle.name, dir: false, size: f.size, mtime: f.lastModified, error: null };

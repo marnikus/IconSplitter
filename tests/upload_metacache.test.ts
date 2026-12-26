@@ -4,7 +4,7 @@
 // without limit, and a corrupt payload must cost one ignored load (RULE 13).
 // RULE 8: the cache is exercised through its real readers — the row assembly
 // reads it, so the assertions are about the row the user sees.
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   META_CACHE_KEY, META_CACHE_LIMIT, META_CACHE_VERSION, cachedMeta, loadMetaCache,
   needsModelCall, parseMetaCache, rememberMeta, restoredMeta, saveMetaCache,
@@ -149,5 +149,19 @@ describe("an already exported package with an empty Icon Name (2026-11-08)", () 
 
   it("a package that has its Icon Name shows no warning", () => {
     expect(metaFromRecord(record(META), false).validation?.warnings).toEqual([]);
+  });
+});
+
+describe("many rows ask at once (2026-12-26: 870 rows parsed the whole cache 870 times, 2.8 s)", () => {
+  it("parses the saved cache once, and again only after it changed", () => {
+    rememberMeta("sha256:a", { state: "accepted", meta: META });
+    const parse = vi.spyOn(JSON, "parse");
+    for (let i = 0; i < 100; i++) expect(cachedMeta("sha256:a")?.meta.title).toBe(META.title);
+    expect(parse.mock.calls.length).toBeLessThanOrEqual(1);
+    rememberMeta("sha256:b", { state: "accepted", meta: { ...META, title: "Another" } });
+    expect(cachedMeta("sha256:b")?.meta.title).toBe("Another");
+    localStorage.removeItem(META_CACHE_KEY); // the storage speaks, not the memory
+    expect(cachedMeta("sha256:a")).toBeNull();
+    parse.mockRestore();
   });
 });

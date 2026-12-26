@@ -6,7 +6,8 @@
 // Pure except for the store write and the two file reads.
 
 import { metadataRights } from "../lib/upload/rights";
-import type { DirHandleLike } from "../lib/fs";
+import { nowReading } from "../lib/diskview";
+import { readsAtOnce, type DirHandleLike } from "../lib/fs";
 import { mapLimited } from "../lib/limiter";
 import { createRowReader, flushSourceHashes, type RowReader } from "./rowreads";
 import { embeddedMetadataFp, type ExportRecord } from "../lib/upload/export";
@@ -217,8 +218,8 @@ export async function assembleRows(
   },
 ): Promise<UploadRow[]> {
   // Parallel rows, shared folder lookups, hashes remembered across restarts (rowreads).
-  const reader = createRowReader(root);
-  const rows = await mapLimited(sources, ASSEMBLE_CONCURRENCY, (source) => assembleOne(reader, source, opts));
+  const from = nowReading(root), reader = createRowReader(from);
+  const rows = await mapLimited(sources, readsAtOnce(from, ASSEMBLE_CONCURRENCY), (source) => assembleOne(reader, source, opts));
   flushSourceHashes();
   return rows;
 }

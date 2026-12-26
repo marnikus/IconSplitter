@@ -9,7 +9,7 @@
 //     again; a changed fingerprint reads and hashes it anew.
 // The store is validated on read: anything malformed is ignored (RULE 13).
 
-import type { DirHandleLike, FileHandleLike } from "../lib/fs";
+import { readsAtOnce, type DirHandleLike, type FileHandleLike } from "../lib/fs";
 import { createLimiter } from "../lib/limiter";
 import { sha256HexText } from "../lib/upload/hash";
 import { exportDirOf, parseExportRecord, type ExportRecord } from "../lib/upload/export";
@@ -75,7 +75,7 @@ export interface RowReader {
  * READ_CONCURRENCY operations in flight. null = absent or unreadable.
  */
 function folderReader(root: DirHandleLike): (relPath: string) => Promise<Uint8Array | null> {
-  const limit = createLimiter(READ_CONCURRENCY);
+  const limit = createLimiter(readsAtOnce(root, READ_CONCURRENCY));
   const dirs = new Map<string, Promise<DirHandleLike | null>>([["", Promise.resolve(root)]]);
   const dirAt = (path: string): Promise<DirHandleLike | null> => {
     const hit = dirs.get(path);

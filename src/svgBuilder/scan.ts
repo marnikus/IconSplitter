@@ -4,6 +4,7 @@
 import type { DirHandleLike } from "../lib/fs";
 import { fnv1a32 } from "../lib/pairing";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
+import { inFolder } from "../state/folderscan";
 import { ROOT_KEYS } from "../state/tabroot";
 import { rememberListTargets } from "../state/listtargets";
 import { ALL_EMPTY_SLOTS } from "../lib/svgBuilder/slots";
@@ -36,7 +37,7 @@ export async function scanBuilderRoot(
   setters.setBusy(SCANNING_FOLDERS);
   try {
     // each phase says what it reads and how many files (RULE 28): the busy text is a bar at the top of the app
-    const found = await discoverBuilderAssets(root, (text) => { if (isCurrent(refs.seq, ticket.id)) setters.setBusy(text); });
+    const found = await inFolder(root, (from) => discoverBuilderAssets(from, (text) => { if (isCurrent(refs.seq, ticket.id)) setters.setBusy(text); }));
     if (!isCurrent(refs.seq, ticket.id)) return;
     const key = scanKeyOf(root.name, found);
     if (key === refs.scanKey.current) return;

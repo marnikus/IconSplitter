@@ -7,7 +7,7 @@
 // SVG to upload / Upload declines it there). The pair-file reader is injected
 // (`sourcePairs`) — this module stays pure.
 
-import { newWalkHandles, readDirTree, readTextAt, type DirHandleLike, type FileHandleLike, type WalkHandles } from "../fs";
+import { newWalkHandles, readDirTree, readsAtOnce, readTextAt, type DirHandleLike, type FileHandleLike, type WalkHandles } from "../fs";
 import { mapLimited } from "../limiter";
 import { extOfFile, safeRecordedFileName } from "./recordfiles";
 import { compareNames, walkTree, type FileEntry } from "../scan";
@@ -199,7 +199,7 @@ export async function discoverExportedItems(root: DirHandleLike, opts: StockDisc
   // the pair files and every folder's record are read side by side, a bounded number at once — then listed in path order
   const [pairs, prepared] = await Promise.all([
     opts.sourcePairs ? opts.sourcePairs(root, entries, walk.files) : null,
-    mapLimited(buckets, RECORD_READS, (bucket) => prepareBucket(root, bucket, walk)),
+    mapLimited(buckets, readsAtOnce(root, RECORD_READS), (bucket) => prepareBucket(root, bucket, walk)),
   ]);
   const items: ExportedItem[] = [];
   const corruptRecords: string[] = [];

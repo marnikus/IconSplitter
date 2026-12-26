@@ -29,6 +29,8 @@ class CombinedDir implements DirHandleLike {
   /** `parked` (2026-12-01): folders of the list that are unchecked — kept, remembered, never read. */
   constructor(readonly name: string, readonly members: readonly DirHandleLike[], readonly parked: readonly Parked[] = []) {}
 
+  get together(): boolean { return this.members.every((m) => m.together === true); }
+
   async getDirectoryHandle(name: string, opts?: Opts): Promise<DirHandleLike> {
     const found = (await Promise.all(this.members.map((m) => orNull(m.getDirectoryHandle(name))))).filter((d): d is DirHandleLike => d !== null);
     if (found.length > 1) return new CombinedDir(name, found);
@@ -110,6 +112,9 @@ export const isCombinedRoot = (root: DirHandleLike | null): boolean => root inst
 export function membersOf(root: DirHandleLike): readonly DirHandleLike[] {
   return root instanceof CombinedDir ? root.members : [root];
 }
+
+/** The same combined root over other handles of its members, in their order (lib/diskview: the ones a scan reads). */
+export const withMembers = (root: DirHandleLike, members: readonly DirHandleLike[]): DirHandleLike => new CombinedDir(root.name, members);
 
 /** `current` with `added` joined in (flat; a folder already in it is not added twice — the same root comes back). */
 export async function combineRoots(current: DirHandleLike, added: DirHandleLike): Promise<DirHandleLike> {

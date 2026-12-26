@@ -1,6 +1,7 @@
 // scan.ts — root handle persistence & strict export/+export.json scan (RULE 4/10).
 
 import type { DirHandleLike } from "../lib/fs";
+import { inFolder } from "../state/folderscan";
 import { ROOT_KEYS } from "../state/tabroot";
 import { fnv1a32 } from "../lib/pairing";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
@@ -55,7 +56,7 @@ export async function scanStockUpload(
   refs.seq = ticket.seq;
   setters.setBusy("Scanning export/ folders…");
   try {
-    const found = await discoverExportedItems(root, { sourcePairs: sourcePairsOf });
+    const found = await inFolder(root, (from) => discoverExportedItems(from, { sourcePairs: sourcePairsOf }));
     if (!isCurrent(refs.seq, ticket.id)) return;
     const key = scanFingerprint(root.name, found);
     if (key === refs.scanKey.current) return;

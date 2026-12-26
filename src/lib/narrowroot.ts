@@ -12,6 +12,7 @@ class NarrowDir implements DirHandleLike {
   readonly kind = "directory" as const;
   constructor(private readonly real: DirHandleLike, private readonly rest: readonly string[]) {}
   get name(): string { return this.real.name; }
+  get together(): boolean { return this.real.together === true; }
 
   getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<DirHandleLike> {
     return this.real.getDirectoryHandle(name, opts);

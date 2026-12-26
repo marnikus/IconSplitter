@@ -10,8 +10,9 @@ import { hasJobs } from "./jobstate";
 import { retryCapture } from "../ui/rootcapture";
 import { log } from "../log/logstore";
 import { jobDone } from "../perf/pagework";
-import type { DirHandleLike } from "../lib/fs";
+import { readsAtOnce, type DirHandleLike } from "../lib/fs";
 import { beginScan, isCurrent } from "../lib/scanseq";
+import { inFolder } from "../state/folderscan";
 import { bootTabRoot, rememberTabRoot, rescanTabRoot } from "../state/tabroot";
 import { discoverApprovedSources, type Discovery, type SvgSource } from "./sources";
 import { auditText, exclusionSummary } from "./sourcelist";
@@ -60,10 +61,7 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
   refs.seq.current = ticket.seq;
   s.setBusy("Scanning approved sources…");
   try {
-    const found = await discoverApprovedSources(root);
-    adoptDiskStyles(found.metas, found.sources.length); // the style list is the folders' (2026-11-30)
-    const styles = stylePrefs().styles;
-    if (styles.length > 0) await loadStyleMetas(root, found, styles);
+    const found = await inFolder(root, readSources);
     const loaded = loadRows(found);
     if (!scanMayCommit(refs, ticket.id)) return; // a newer scan took over
     setScannedStamps(root, found.fileIndex); // also when nothing else changed: an SVG edited in another program
@@ -78,6 +76,15 @@ export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false
     if (isCurrent(refs.seq.current, ticket.id)) s.setBusy(null);
     finish(!scanMayCommit(refs, ticket.id));
   }
+}
+
+/** Everything a scan reads from the disk, in one go (state/folderscan: through the helper when it can). */
+async function readSources(from: DirHandleLike): Promise<Discovery> {
+  const found = await discoverApprovedSources(from);
+  adoptDiskStyles(found.metas, found.sources.length); // the style list is the folders' (2026-11-30)
+  const styles = stylePrefs().styles;
+  if (styles.length > 0) await loadStyleMetas(from, found, styles);
+  return found;
 }
 
 /** Report only the current scan's failure, never a stale scan's error toast. */
@@ -103,7 +110,7 @@ interface LoadedRows {
     version, so a restart lost the style rows until re-registered). */
 async function loadStyleMetas(root: DirHandleLike, found: Discovery, styles: readonly string[]): Promise<void> {
   const plans = found.sources.flatMap((source) => styles.map((style) => ({ source, style })));
-  const CONCURRENCY = 16;
+  const CONCURRENCY = readsAtOnce(root, 16);
   let next = 0;
   const worker = async () => {
     while (next < plans.length) {

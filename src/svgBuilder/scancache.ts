@@ -48,12 +48,12 @@ const textRoots = new Set<DirHandleLike>();
  * `undefined` when the file is gone or unreadable; `null` when it is not JSON.
  */
 export async function cachedJson(root: DirHandleLike, path: string, handle: FileHandleLike): Promise<unknown> {
-  const kept = mapOf(json, root);
+  const kept = mapOf(json, root), listed = handle.stamp?.() ?? null, before = kept.get(path);
+  if (listed !== null && before?.key === `${listed.size}:${listed.mtime}`) return before.value; // a listing told it: no file call
   let file: File;
   try { file = await handle.getFile(); } catch { kept.delete(path); return undefined; }
   const key = `${file.size}:${file.lastModified}`;
-  const hit = kept.get(path);
-  if (hit !== undefined && hit.key === key) return hit.value;
+  if (before?.key === key) return before.value;
   let value: unknown;
   try { value = JSON.parse(await file.text()) as unknown; } catch { value = null; }
   kept.set(path, { key, value });

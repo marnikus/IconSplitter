@@ -21,6 +21,7 @@
 // one real cycle runs end to end: exit 75 -> supervisor rebuilds the app -> the open
 // page sees the new `served` stamp on /health -> it reloads itself and says so.
 
+import "./threads.mjs"; // first: before anything reads a file
 import { createServer, request as httpRequest } from "node:http";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
@@ -53,6 +54,7 @@ import { createDatabases } from "./library/databases.mjs";
 import { createPerf } from "./perf/routes.mjs";
 import { handleOpenFolder } from "./openfolder.mjs";
 import { handleFindFolder } from "./findfolder.mjs";
+import { handleFolder } from "./folder/routes.mjs";
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(HERE, "..", "..");
@@ -300,6 +302,7 @@ async function route(req, res, port) {
   if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
   if (url.startsWith("/shutter-web/")) return handleShutterWeb(req, res, url, { readBody, json });
   if (url.startsWith("/rf123-web/")) return handleRf123Web(req, res, url, { readBody, json });
+  if (url.startsWith("/folder/")) return handleFolder(req, res, url, { readBody, json });
   if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, bytes, databases });
   if (url.startsWith("/perf/")) return perf.handle(req, res, url, { readBody, json });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
@@ -336,7 +339,7 @@ function startUpdateWatchers() {
 }
 
 function logLine(req, res, started, bytes) {
-  if (req.url === "/perf/beat" && res.statusCode === 200) return; // the page reports every few seconds: the window stays readable
+  if ((req.url === "/perf/beat" || req.url === "/folder/read") && res.statusCode === 200) return; // every few seconds, and many in one scan: the window stays readable
   const ms = Date.now() - started;
   console.log(`${new Date().toISOString()} ${req.method} ${(req.url ?? "/").split("?")[0]} → ${res.statusCode} · ${ms} ms · ${bytes} B`);
 }

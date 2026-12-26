@@ -1,0 +1,76 @@
+# Folders are read through the helper (2026-12-26)
+
+[Shared shell](shared.md) · [Scan performance](scan-performance.md) · [Helper](bridge-helper.md) · [Root paths](invariants/paths.md)
+
+User: "it should be able read 1000 icons per second". The database could already
+(27,000 icons a second); the **folder** could not. A browser answers one folder,
+one size, one file per call: the user's 38,033 files (2,952 rows) were ~107,000
+calls. The helper is a plain program on the same PC: it lists all of them in
+0.9 s and reads 10,000 texts a second.
+
+## How a scan reads
+
+`state/folderscan.ts` `openFolder(root)` → `lib/diskview.ts` gives a **view**: a
+folder like any other (`DirHandleLike`), so every rule of every scan is
+unchanged. While the scan runs:
+
+| What | Comes from |
+|---|---|
+| folders, names, sizes, times | one listing by the helper (`stamp()` on a file: no call) |
+| `.json` and `.svg` texts | the helper; what is asked in one moment is one request (200 files, two at a time) |
+| pictures, writing, a name in other capitals, any doubt | the browser's own handle |
+
+`close()` ends it: the same objects then read through the browser again, so a
+handle kept from a scan never shows an old size. One view per folder, so what is
+remembered per folder (`paircache`, `scancache`) stays valid.
+
+Used by Generate SVG, SVG to upload (with its row assembly, `nowReading`), SVG
+builder, Upload and Selection V2. A combined root: each member by itself.
+
+## Whose folder it is
+
+The app often knows a folder's path only by its name, and a copy may have the
+same one. So the page **makes an empty file** `.check-<32 random signs>.tmp`
+through the browser, the helper has to find it (empty, under a minute old), and
+it is removed. Once per folder and page load. That is also the permission: the
+helper reads for a page only a folder the browser lets that page write in.
+
+- The key it answers with is random and lives until the helper restarts (then
+  the page proves again).
+- Only `.json` and `.svg` inside that folder, up to 8 MB, never `secrets.json`,
+  never through a link that leads out. A folder with links in it is not listed.
+- The helper never writes, and its log names no file.
+
+## When it cannot
+
+Then the browser reads as before, and the log says why (`read-by-browser`): path
+not known (a new folder waits up to 1.5 s for it), no right to write yet, helper
+not running, another folder of that name. A helper that stops in the middle: the
+rest of that scan is read by the browser.
+
+## The helper's side
+
+`tools/bridge/folder/`: `disk.mjs` reads, `routes.mjs` speaks
+(`/folder/open`, `/folder/list`, `/folder/read`). Times are cut to whole
+milliseconds, as Chrome does: `size:time` is saved in pair files and in the
+database, and a rounded one would make every file look changed (checked on
+38,033 files). `threads.mjs`: 16 reading threads instead of Node's 4 — opening
+a file is the slow step on Windows. C++ was not needed.
+
+## Measured (copy of the user's folder, hidden Chrome, Database mode)
+
+| | Browser | Helper |
+|---|---|---|
+| Generate SVG: rows there after | 31.7 s (20.8 s with nothing else running) | 4.0 s (3.4 s) |
+| … browser calls | ~107,000 | ~1,900, all for the pictures in sight |
+| … longest freeze | 1.1 s | 0.3 s |
+| SVG to upload: rows there after | — | 4.4 s; a rescan 1.5 s |
+
+Checked on the whole copy: each of the five scans finds the very same through the
+helper as through the browser.
+
+Found on the way, and gone: `selectRows` searched all records again for every
+pair (0.4 s), and `loadMetaCache` parsed the whole metadata cache again for every
+row (870 times, 2.8 s; one freeze was 1.2 s, now 0.25 s).
+
+Tests: `bridge_folder_read`, `disk_view`, `upload_metacache`.

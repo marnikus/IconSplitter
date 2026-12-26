@@ -22,6 +22,7 @@ import { retryCapture } from "../ui/rootcapture";
 import { getAppState, patchV2, patchView } from "../state/appstore";
 import type { HistoryActions } from "../state/HistoryProvider";
 import { loadPairDecisions, type PairLoad } from "./pairstore";
+import { inFolder } from "../state/folderscan";
 import { bootTabRoot, rememberTabRoot, rescanTabRoot } from "../state/tabroot";
 import { applyScan, type SelState } from "./state";
 import { saveSourceIndex } from "../state/sourceindex";
@@ -77,7 +78,7 @@ export async function rescan(ctx: Ctx, setS: Setter, say: Say, audible = false):
   ctx.seq.current = ticket.seq;
   setS((p) => ({ ...p, busy: "Scanning folders…" }));
   try {
-    const walked = await walkAndLoad(root);
+    const walked = await inFolder(root, walkAndLoad);
     if (!isCurrent(ctx.seq.current, ticket.id)) return; // a newer scan took over
     // The root's name comes from the handle that was just walked, never from a
     // state snapshot taken before the pick: React may batch a scan commit with

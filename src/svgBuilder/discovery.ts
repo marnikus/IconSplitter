@@ -4,7 +4,7 @@
 import { readUsage } from "./usagestore";
 import type { UsageRecord } from "../lib/svgBuilder/usage";
 import { cleanName } from "../lib/upload/meta";
-import { newWalkHandles, readTextAt, type DirHandleLike, type WalkHandles } from "../lib/fs";
+import { newWalkHandles, readsAtOnce, readTextAt, type DirHandleLike, type WalkHandles } from "../lib/fs";
 import { cachedJson, exportFileOf, forgetExportFile } from "./scancache";
 import { isRecord } from "../lib/isrecord";
 import { countedLabel } from "../lib/fileload";
@@ -63,8 +63,9 @@ export async function discoverBuilderAssets(root: DirHandleLike, progress?: (tex
  */
 export async function readExportMeta(root: DirHandleLike, rows: readonly UploadRowSource[], walk?: WalkHandles, tick?: (n: number) => void): Promise<Map<string, ExportMeta>> {
   const out = new Map<string, ExportMeta>();
-  for (let i = 0; i < rows.length; i += READ_BATCH) {
-    const batch = rows.slice(i, i + READ_BATCH);
+  const size = readsAtOnce(root, READ_BATCH);
+  for (let i = 0; i < rows.length; i += size) {
+    const batch = rows.slice(i, i + size);
     const metas = await Promise.all(batch.map((row) => (walk === undefined ? exportMetaOf(root, row) : walkedExportMeta(root, row, walk))));
     metas.forEach((m, k) => { if (m !== null) out.set(batch[k].id, m); });
     tick?.(batch.length);

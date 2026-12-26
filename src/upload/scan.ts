@@ -8,6 +8,7 @@ import { startCompletionSound } from "../ui/completionSound";
 import type { DirHandleLike } from "../lib/fs";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { fnv1a32 } from "../lib/pairing";
+import { openFolder } from "../state/folderscan";
 import { ROOT_KEYS } from "../state/tabroot";
 import { discoverUploadSources, type UploadDiscovery, type UploadRowSource } from "./discovery";
 
@@ -41,8 +42,9 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
   const ticket = beginScan(refs.seq);
   refs.seq = ticket.seq;
   setters.setBusy("Scanning approved SVGs…");
+  const folder = await openFolder(root); // open until the rows are there: they read their records through it too (rowmodel)
   try {
-    const found = await discoverUploadSources(root);
+    const found = await discoverUploadSources(folder.from);
     if (!isCurrent(refs.seq, ticket.id)) return; // a newer scan took over
     const key = scanKeyOf(root.name, found);
     if (key === refs.scanKey.current) return; // same folder, same snapshot: nothing to do
@@ -57,6 +59,7 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
       setters.say("Rescan failed — the folder may be unreadable", true);
     }
   } finally {
+    folder.close();
     if (isCurrent(refs.seq, ticket.id)) setters.setBusy(null);
     finish(!isCurrent(refs.seq, ticket.id));
   }

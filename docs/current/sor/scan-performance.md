@@ -1,6 +1,6 @@
 # Folder scan performance (2026-11-06)
 
-[Shared shell](shared.md) · [Storage](STORAGE.md)
+[Shared shell](shared.md) · [Storage](STORAGE.md) · since 2026-12-26 a scan reads [through the helper](folder-reading.md); this page is the browser's way
 
 Every tab's scan (Batch, Selection V2, Generate SVG, SVG to upload, Upload)
 walked the folder **one file at a time** (a `getFile()` per file just for size

@@ -92,7 +92,8 @@ export function fileTally(entries: readonly FileEntry[], rootName: string): Pick
 /** The rows, the exclusions and the dedupe counts for one scan. */
 export function selectRows(pairs: readonly ReviewPair[], records: readonly ReviewRecord[], hideOutside = false): ListSelection {
   const sink: Sink = { rows: [], excluded: [], claimed: new Map(), approver: new Map(), represented: new Set(), existing: new Set() };
-  for (const pair of pairs) addPair(pair, decide(pair, records), sink, hideOutside && !pairInSplitScope(pair));
+  const decided = decisionsOf(records);
+  for (const pair of pairs) addPair(pair, decide(pair, decided), sink, hideOutside && !pairInSplitScope(pair));
   for (const r of records) addRecord(r, sink);
   const sorted = [...sink.excluded].sort(byPlace);
   return {
@@ -103,13 +104,23 @@ export function selectRows(pairs: readonly ReviewPair[], records: readonly Revie
   };
 }
 
+/** The records by pair (the first one speaks) and the approved AI paths: looked up, not searched for every pair (2026-12-26). */
+interface Decisions { byPair: Map<string, ReviewRecord>; approvedPaths: Set<string> }
+
+function decisionsOf(records: readonly ReviewRecord[]): Decisions {
+  const byPair = new Map<string, ReviewRecord>(), approvedPaths = new Set<string>();
+  for (const r of records) {
+    if (!byPair.has(r.pair_id)) byPair.set(r.pair_id, r);
+    if (r.decision === "approved" && r.ai_result !== null) approvedPaths.add(key(r.ai_result));
+  }
+  return { byPair, approvedPaths };
+}
+
 /** The exact pair id wins; otherwise any approved record naming the AI path. */
-function decide(pair: ReviewPair, records: readonly ReviewRecord[]): boolean {
-  const own = records.find((r) => r.pair_id === pair.pairId);
-  if (own) return own.decision === "approved";
-  if (pair.ai === null) return false;
-  const path = key(pair.ai.relPath);
-  return records.some((r) => r.decision === "approved" && r.ai_result !== null && key(r.ai_result) === path);
+function decide(pair: ReviewPair, decided: Decisions): boolean {
+  const own = decided.byPair.get(pair.pairId);
+  if (own !== undefined) return own.decision === "approved";
+  return pair.ai !== null && decided.approvedPaths.has(key(pair.ai.relPath));
 }
 
 interface Sink {
