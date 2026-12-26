@@ -6,6 +6,7 @@
 // A JPG counts as there when the package has an SVG: it is drawn from it for the upload, with the metadata, and kept
 // nowhere (2026-12-25, user: "if EPS exists or SVG, you are able to create this JPG …, upload it, than delete it").
 
+import { losesParts } from "../upload/damagedexports";
 import type { SkippedFormat } from "./plan";
 import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "./types";
 
@@ -31,8 +32,10 @@ function jpgOf({ files: { raster, svg }, stem }: ExportedItem, stock: Pick<Stock
   return svg === null ? null : { fileName: `${stem}.jpg`, relPath: null, bytes: DRAWN_BYTES, drawnFrom: svg.relPath };
 }
 
-/** The file this stock would get in this format; null = the item has none. A ZIP is packed from whatever there is. */
+/** The file this stock would get in this format; null = the item has none — or only one that lost parts of the drawing
+ *  (damagedexports.ts, 2026-12-26). A ZIP is packed from whatever there is. */
 export function fileFor(item: ExportedItem, format: UploadFormatKey, stock: Pick<StockFtpPreset, "template">): FormatFile | null {
+  if (losesParts(item.record)) return null;
   if (format === "zip") return zipOf(item);
   return format === "raster" ? jpgOf(item, stock) : item.files[format];
 }

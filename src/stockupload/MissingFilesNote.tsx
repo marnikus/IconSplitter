@@ -4,6 +4,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { fileNames, formatsOf, missingFormats } from "../lib/stockupload/filegate";
 import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "../lib/stockupload/types";
+import { losesParts } from "../lib/upload/damagedexports";
 import { badgesOf, type RowBadgeState } from "../lib/upload/rowbadge";
 import { ownBadgeIds } from "./factorydraw";
 import { getStockFactories, subscribeStockFactories } from "./factorystore";
@@ -42,6 +43,7 @@ function howTo(lacks: readonly UploadFormatKey[]): string {
 }
 
 export default function MissingFilesNote({ item, wanted, rowBadges }: { item: ExportedItem; wanted: readonly WantedFiles[]; rowBadges: RowBadgeState }) {
+  if (losesParts(item.record)) return null; // the row says so itself (FileStateNotes.tsx)
   return lacksOf(item, wanted, rowBadges).map(({ lacks, stocks }) => (
     <div key={lacks.join()} className="svg-error stock-incomplete" data-testid={`stock-incomplete-${item.id}`} title={howTo(lacks)}>
       ✗ No {fileNames(lacks)} — it will not be uploaded to {stocks.join(", ")}

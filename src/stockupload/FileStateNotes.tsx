@@ -1,9 +1,20 @@
 // FileStateNotes.tsx — what is wrong with a package's files, said on its row and before a run (2026-12-26): a sheet that
 // shows a deleted icon goes to no stock (lib/stockupload/deletedgate.ts); files older than the drawing are only a warning
-// (lib/stockupload/oldfiles.ts).
+// (lib/stockupload/oldfiles.ts); files that lost parts of the drawing go nowhere (lib/upload/damagedexports.ts).
 import type { StockUploadPlan } from "../lib/stockupload/plan";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { deletedWords } from "../lib/svgBuilder/losticons";
+import { losesParts } from "../lib/upload/damagedexports";
+
+export function DamagedFilesNote({ item }: { item: ExportedItem }) {
+  if (!losesParts(item.record)) return null;
+  return (
+    <div className="svg-error stock-incomplete" data-testid={`stock-damaged-${item.id}`}
+      title="An older version of the app lost lines of this drawing while exporting. The drawing itself is whole: export it again in SVG to upload (it is marked Stale there), or 🗄 Save it to DB">
+      ✗ Parts of the drawing are missing in these files — export it again. It will not be uploaded
+    </div>
+  );
+}
 
 export function DeletedIconNote({ item }: { item: ExportedItem }) {
   if (item.deletedIcons === undefined) return null;

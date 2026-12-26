@@ -6,6 +6,7 @@ import { hasOutputFormats, outputFormats } from "./formats";
 import type { ExportRecord } from "./export";
 import type { EpsConverterId } from "./epsconv/types";
 import { BUILTIN_WRITER } from "./epsconv/builtin";
+import { losesParts } from "./damagedexports";
 
 export type Stage = "prepare" | "render" | "optimize" | "embed" | "eps" | "validate" | "commit";
 
@@ -62,13 +63,10 @@ export function planStages(record: ExportRecord | null, input: PlanInput): Stage
   const need = new Set<Stage>();
   const rebuild = { svg: false, jpg: false, eps: false };
   if (!hasOutputFormats(input)) return { stages: [], rebuild };
-  const regeometry = record === null
-    || record.source.fingerprint !== input.sourceHash
-    || record.settings.fingerprint !== input.settingsFp;
-  if (regeometry) {
+  if (record === null || !sameGeometry(record, input)) {
     planGeometry(input, need, rebuild);
   } else {
-    planDeltas(record as ExportRecord, input, need, rebuild);
+    planDeltas(record, input, need, rebuild);
   }
   if (record !== null && hasDisabledOutputs(record, input)) need.add("commit");
   if (need.size > 0) {
@@ -76,6 +74,11 @@ export function planStages(record: ExportRecord | null, input: PlanInput): Stage
     need.add("commit");
   }
   return { stages: STAGE_ORDER.filter((stage) => need.has(stage)), rebuild };
+}
+
+/** The files show this drawing in these settings — and all of it (damagedexports.ts, 2026-12-26). */
+function sameGeometry(record: ExportRecord, input: PlanInput): boolean {
+  return record.source.fingerprint === input.sourceHash && record.settings.fingerprint === input.settingsFp && !losesParts(record);
 }
 
 /** Geometry is shared, but rendering and delivered files follow requested formats. */

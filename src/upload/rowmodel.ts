@@ -10,6 +10,7 @@ import type { DirHandleLike } from "../lib/fs";
 import { mapLimited } from "../lib/limiter";
 import { createRowReader, flushSourceHashes, type RowReader } from "./rowreads";
 import { embeddedMetadataFp, type ExportRecord } from "../lib/upload/export";
+import { losesParts } from "../lib/upload/damagedexports";
 import { rowSettings, type AppliedMap } from "../lib/upload/decorations";
 import { settingsFingerprint, type SettingsOverrides, type UploadSettings } from "../lib/upload/settings";
 import { cleanMetadata, metadataFingerprint, warnIfNameEmpty } from "../lib/upload/meta";
@@ -93,13 +94,15 @@ export interface StaleInput {
 /**
  * Stale = a fingerprint moved since the last commit (design §4.2): the source
  * file (exact sha256), the path/version the record names, the effective
- * settings, or the accepted metadata text.
+ * settings, or the accepted metadata text. Files that lost parts of the
+ * drawing (damagedexports.ts, 2026-12-26) are stale whatever they say.
  */
 export function staleOf(input: StaleInput): boolean {
   if (input.record === null) return false;
   return sourceMoved(input.record, input.source, input.sourceHash)
     || settingsMoved(input.record, input.effective)
-    || metadataMoved(input.record, input.meta);
+    || metadataMoved(input.record, input.meta)
+    || losesParts(input.record);
 }
 
 /** The record names another file, or the source's content hash moved. */

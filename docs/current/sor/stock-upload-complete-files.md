@@ -21,6 +21,8 @@ full only", with 123RF's page refusing ten artboards that had arrived as an EPS 
   upload factory, unless the row already has that stock's badge. For a JPG this means: no SVG either. Its tooltip says what to export.
 - **The confirmation names them** per stock; when nothing complete is left it does not open and the reason is shown. A
   factory line counts them ("2 without JPG") and draws others.
+- **Files that lost parts of the drawing** in an old export count as missing for every stock; the row says that instead
+  ([reading paths](upload-path-reading.md)).
 - **While sending** (`icontransfer.ts`): all files of an icon are read before its first one goes. A file that is gone by
   then, or a first file the stock refuses, keeps the rest of that icon here ("not sent: …").
 - **Cancel** finishes the icon under way and starts no other.

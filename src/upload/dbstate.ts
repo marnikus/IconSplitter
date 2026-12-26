@@ -3,6 +3,7 @@
 // drawing, the settings, the text — and the file name, which the stock sites see.
 import type { PackageState } from "../library/PackageNote";
 import type { SavedPackage } from "../library/packagenotes";
+import { madeDamaged } from "../lib/upload/damagedexports";
 import { stemOf } from "../lib/upload/export";
 import { metadataFingerprint } from "../lib/upload/meta";
 import { settingsFingerprint, type UploadSettings } from "../lib/upload/settings";
@@ -42,6 +43,7 @@ export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | 
   const { row, saved } = p;
   if (saved === undefined) return null;
   if (saved === null) return "out";
+  if (madeDamaged(saved.source.fingerprint, saved.at)) return "changed"; // parts of the drawing are missing in them
   if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !sameSettings(saved, p.settings)) return "changed";
   return saved.eps ? "in" : "no-eps";
 }
