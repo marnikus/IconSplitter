@@ -7,7 +7,8 @@
 // small one floats the whole artboard beside it (ui/HoverPreview).
 import { Fragment, memo, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
 import { checkState, checkedInView, nextVisibleId, selectIntent } from "../lib/reviewselect";
-import { artboardConfig, artboardIcons, artboardPreviewSvg, type FinalArtboard } from "../lib/svgBuilder/artboards";
+import { drawnCells, iconsShown } from "../lib/svgBuilder/artboardcells";
+import { artboardConfig, artboardPreviewSvg, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { overrideCount } from "../lib/svgBuilder/lookoverrides";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
@@ -146,7 +147,7 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
   const checked = b.artboardSel.checked.includes(artboard.id);
   const open = b.editingArtboardId === artboard.id;
   const look = artboardConfig(template, artboard);
-  const cells = look.grid.columns * look.grid.rows;
+  const cells = drawnCells(look.grid);
   const own = overrideCount(artboard.overrides);
   const onClick = (e: MouseEvent<HTMLDivElement>) => { if (isRowGestureClick(e)) b.actions.artboardGesture(artboard.id, selectIntent(e)); };
   return <div className={`bld-artboard-row${active ? " is-active" : ""}${open ? " is-open" : ""}`} data-testid={`builder-artboard-${artboard.id}`}
@@ -187,7 +188,7 @@ function ArtboardFacts({ b, artboard, cells }: { b: BuilderApi; artboard: FinalA
   return (
     <span className="bld-artboard-facts">
       <code data-testid={`builder-artboard-id-${artboard.id}`}>{artboard.id}</code>
-      {` · ${artboardIcons(artboard).length}/${cells} icons · ${artboard.title === "" ? "no title yet" : artboard.title}`}
+      {` · ${iconsShown(artboard, cells, b.discovery === null ? null : b.knownIds)}/${cells} icons · ${artboard.title === "" ? "no title yet" : artboard.title}`}
       {custom !== null && (
         <> · <span data-testid={`builder-artboard-upload-name-${artboard.id}`} title={`Upload file name: ${custom}`}>upload → {custom}</span></>
       )}

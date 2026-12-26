@@ -8,9 +8,11 @@ import { newArtboard, type FinalArtboard } from "../src/lib/svgBuilder/artboards
 import {
   DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, parseArtboardFilter, type ArtboardFacts, type ArtboardFilter,
 } from "../src/lib/svgBuilder/artboardfilter";
+import { drawnCells, iconsShown } from "../src/lib/svgBuilder/artboardcells";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import type { SheetMetadata } from "../src/lib/svgBuilder/types";
 import { artboardGroups, listedArtboardCount, visibleArtboards } from "../src/svgBuilder/artboardview";
+import type { BuilderDiscovery } from "../src/svgBuilder/discovery";
 import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
 
 const tpl = newTemplate(parseSheetConfig({ ...DEFAULT_CONFIG, grid: { ...DEFAULT_CONFIG.grid, columns: 4, rows: 1 } }), [], "t0", "tpl-1");
@@ -77,6 +79,37 @@ describe("the artboard filter rule", () => {
     expect(parseArtboardFilter(null)).toEqual(DEFAULT_ARTBOARD_FILTER);
     expect(parseArtboardFilter({ metadata: ["draft", "bogus"], exported: "maybe", icons: ["gaps", "none"], fileName: 7, search: "cafe" }))
       .toEqual({ metadata: "draft", exported: "all", icons: ["gaps", "none"], fileName: "all", search: "cafe" });
+  });
+});
+
+// 2026-12-26, user: "sorting of empty cells work incorrect- some of the filled but still are under filters": 7 × 3 cells
+// with a big icon over 2 × 2 of them draw 18, and 18 icons were compared with 21.
+describe("cells as they are drawn", () => {
+  const big = newTemplate(parseSheetConfig({ ...DEFAULT_CONFIG, grid: { ...DEFAULT_CONFIG.grid, columns: 7, rows: 3, merges: [{ col: 0, row: 0, pick: 2, strokeWidth: 5 }] } }), [], "t0", "tpl-big");
+  const icons = Array.from({ length: 18 }, (_, i) => `i${i}`);
+  const sheet = (id: string, placedIds: string[]): FinalArtboard => ({ ...board(id, { placedIds }), templateId: big.id });
+  const sheets = [
+    sheet("full", icons), sheet("hole", icons.map((x, i) => (i === 4 ? "~empty:0" : x))), sheet("short", icons.slice(0, 17)),
+    sheet("missing", [...icons.slice(0, 17), "gone"]), sheet("over", [...icons.slice(0, 17), "~empty:0", "i17"]), sheet("bare", []), sheet("away", ["gone"]),
+  ];
+  const library = { assets: icons.map((id) => ({ id })) } as unknown as BuilderDiscovery;
+  const ids = (icons: ArtboardFilter["icons"], discovery: BuilderDiscovery | null) => visibleArtboards({
+    templates: [big], templateSel: { active: big.id, anchor: null, checked: [] }, artboards: sheets, artboardFilter: filter({ icons }), discovery,
+  }).map((a) => a.id);
+
+  it("a big icon is one cell: 18 icons fill 7 × 3 with one of 2 × 2", () => {
+    expect(drawnCells(big.config.grid)).toBe(18);
+    expect(ids("full", library)).toEqual(["full"]);
+  });
+
+  it("an icon the library does not have leaves its cell empty, and one past the drawn cells fills none", () => {
+    expect(ids("gaps", library)).toEqual(["hole", "short", "missing", "over", "away"]);
+    expect(ids("none", library)).toEqual(["bare"]);
+    expect(iconsShown(sheets[3], 18, new Set(icons))).toBe(17);
+  });
+
+  it("nothing read yet: no icon counts as missing", () => {
+    expect(ids("full", null)).toEqual(["full", "missing"]);
   });
 });
 

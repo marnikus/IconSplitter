@@ -36,7 +36,7 @@ file the app compares by it.
 
 | To know when names or drawings are changed from outside | Why |
 |---|---|
-| A finished file knows its drawing by the sha256 of the drawing's text: a changed title needs the new checksum in `export.json`, `icons.export_json`, `icon_rows.mark` (its first 16) and the document `upload.sourceHash` | `upload/hash.ts`, `library/drawingmark.ts` |
+| A finished file knows its drawing by the sha256 of the drawing's text: a changed title needs the new checksum in `export.json`, `icons.export_json`, the document `upload.sourceHash`, and its first 16 letters in `icon_rows.mark`, `package_icons.drawing` and a sheet record's `icons` | `upload/hash.ts`, `library/drawingmark.ts` |
 | The database keeps the drawing before as a version whenever `icons.svg` changes: its triggers are put away for that one step | `tools/bridge/library/links.mjs`, trigger `icon_redrawn` |
 | A folder cannot be renamed while an Explorer window shows one below it | Windows |
 

@@ -14,6 +14,7 @@
 import { isRecord } from "../isrecord";
 import { anyOf, isAllPicked, parseMulti, type Multi } from "../multifilter";
 import { matchesSearch } from "../textsearch";
+import { iconsShown } from "./artboardcells";
 import { artboardIcons, type FinalArtboard } from "./artboards";
 
 export type ArtboardMetaPick = "all" | "none" | "draft" | "edited" | "invalid" | "accepted";
@@ -31,7 +32,10 @@ export interface ArtboardFilter {
 
 /** What the filter needs beside the artboard itself (its template's grid and name, the name its files will carry). */
 export interface ArtboardFacts {
+  /** The cells its picture draws (artboardcells.ts `drawnCells`). */
   cells: number;
+  /** Every icon of the library; null or absent = nothing read yet. */
+  known?: ReadonlySet<string> | null;
   uploadName: string | null;
   templateName: string;
 }
@@ -78,10 +82,10 @@ function metaPickOf(a: FinalArtboard): ArtboardMetaPick {
   return state === "empty" ? "none" : state;
 }
 
-function iconsPickOf(a: FinalArtboard, cells: number): ArtboardIconsPick {
-  const n = artboardIcons(a).length;
-  if (n === 0) return "none";
-  return n >= cells ? "full" : "gaps";
+/** As the picture shows it: a cell whose icon the library does not have is empty; "none" = no icon was ever placed. */
+function iconsPickOf(a: FinalArtboard, { cells, known }: ArtboardFacts): ArtboardIconsPick {
+  if (artboardIcons(a).length === 0) return "none";
+  return iconsShown(a, cells, known ?? null) >= cells ? "full" : "gaps";
 }
 
 function inSearch(a: FinalArtboard, query: string, facts: ArtboardFacts): boolean {
@@ -92,7 +96,7 @@ function inSearch(a: FinalArtboard, query: string, facts: ArtboardFacts): boolea
 export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
   return anyOf(f.metadata, "all", (w) => metaPickOf(a) === w)
     && anyOf(f.exported, "all", (w) => (a.exportedAt !== null) === (w === "yes"))
-    && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts.cells) === w)
+    && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts) === w)
     && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
     && inSearch(a, f.search, facts);
 }

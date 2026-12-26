@@ -19,6 +19,7 @@ import { previewDemand } from "./previewdemand";
 
 /** How many library icons the template pictures draw from. */
 const TEMPLATE_SAMPLE = 64;
+import { idsOf } from "../lib/svgBuilder/artboardcells";
 import { artboardIcons, pendingUse as pendingOf } from "../lib/svgBuilder/artboards";
 
 export interface BuilderComputed extends IconIndexView {
@@ -67,7 +68,7 @@ export function useBuilderComputed(
   // The open artboard counts with what its stage shows now, saved or not (2026-11-14: edits are a draft until saved).
   const pendingUse = useMemo(() => pendingOf(model.artboards.map((a) => (a.id === model.editingArtboardId ? { ...a, placedIds: [...placedIds] } : a))),
     [model.artboards, model.editingArtboardId, placedIds]);
-  const knownIds = useMemo(() => new Set(assets.map((a) => a.id)), [assets]);
+  const knownIds = idsOf(assets);
   return { assets, ...styles, visibleAssets, categories, profiles, layout, repository, document, auditLine, pendingUse, templateSampleIds, knownIds, ...indexView };
 }
 
@@ -95,7 +96,7 @@ function useStageDocument({ model, placedIds, patch, assets, sample, layout, rep
   // the list's AND the stage strip's pictures (2026-11-26): after a folder change only these icons are read again
   // …and of those only the pictures mounted now (2026-12-16, previewdemand.ts): a list of 750 artboards reads the icons of its first rows, not all 3 000
   const wanted = useSyncExternalStore(previewDemand.subscribe, previewDemand.wanted, previewDemand.wanted);
-  const shownIcons = useMemo(() => previewedArtboards(model, wanted).flatMap(artboardIcons), [model.templates, model.templateSel, model.artboards, model.artboardFilter, model.editingTemplateId, model.editingArtboardId, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shownIcons = useMemo(() => previewedArtboards(model, wanted).flatMap(artboardIcons), [model.templates, model.templateSel, model.artboards, model.artboardFilter, model.discovery, model.editingTemplateId, model.editingArtboardId, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
   // Template pictures draw a STABLE sample of the (style-allowed) library: changing the stage's icons never redraws them all.
   const templateSampleIds = useMemo(() => (model.templates.length === 0 ? [] : sample.slice(0, TEMPLATE_SAMPLE).map((a) => a.id)), [sample, model.templates.length]);
   const stageIds = useMemo(() => withHero(realIds, model.config.banner.heroIconId), [realIds, model.config.banner.heroIconId]);

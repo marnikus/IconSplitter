@@ -4,6 +4,7 @@
 // one result for the rows, the header checkbox, the gestures and the bulk scope.
 import { checkedInView } from "../lib/reviewselect";
 import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
+import { drawnCells, idsOf } from "../lib/svgBuilder/artboardcells";
 import { artboardConfig, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
@@ -11,7 +12,7 @@ import type { BuilderModel } from "./model";
 
 export interface ArtboardGroup { template: SheetTemplate; artboards: FinalArtboard[] }
 
-type View = Pick<BuilderModel, "templates" | "templateSel" | "artboards"> & Partial<Pick<BuilderModel, "artboardFilter">>;
+type View = Pick<BuilderModel, "templates" | "templateSel" | "artboards"> & Partial<Pick<BuilderModel, "artboardFilter" | "discovery">>;
 
 export function shownTemplateIds(m: View): string[] {
   if (m.templateSel.checked.length > 0) return m.templates.filter((t) => m.templateSel.checked.includes(t.id)).map((t) => t.id);
@@ -44,16 +45,16 @@ export function artboardGroups(m: View): ArtboardGroup[] {
   const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
   const groups = listedGroups(m);
   if (!isFilteringArtboards(filter)) return groups;
-  const passes = passerOf(filter);
+  const passes = passerOf(filter, m);
   return groups.map((g) => ({ template: g.template, artboards: g.artboards.filter((a) => passes(g.template, a)) })).filter((g) => g.artboards.length > 0);
 }
 
 /** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
-function passerOf(filter: ArtboardFilter): (template: SheetTemplate, a: FinalArtboard) => boolean {
-  const names = getUploadNames();
+function passerOf(filter: ArtboardFilter, m: Partial<Pick<BuilderModel, "discovery">>): (template: SheetTemplate, a: FinalArtboard) => boolean {
+  const names = getUploadNames(), known = m.discovery == null ? null : idsOf(m.discovery.assets);
   return (template, a) => {
-    const grid = artboardConfig(template, a).grid;
-    return matchesArtboard(a, filter, { cells: grid.columns * grid.rows, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
+    const cells = drawnCells(artboardConfig(template, a).grid);
+    return matchesArtboard(a, filter, { cells, known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
   };
 }
 
@@ -69,7 +70,7 @@ export function stageTemplateId(m: StageView): string | null {
   return m.editingTemplateId ?? m.artboards.find((a) => a.id === m.editingArtboardId)?.templateId ?? null;
 }
 
-export type StripView = StageView & Pick<BuilderModel, "templates"> & Partial<Pick<BuilderModel, "artboardFilter" | "prefs">>;
+export type StripView = StageView & Pick<BuilderModel, "templates"> & Partial<Pick<BuilderModel, "artboardFilter" | "prefs" | "discovery">>;
 
 /** Every artboard of a template, whatever the filters ("2 of 6" beside the strip's checkbox). */
 export function templateArtboards(m: Pick<BuilderModel, "artboards">, templateId: string | null): FinalArtboard[] {
@@ -86,7 +87,7 @@ export function stripArtboardsOf(m: StripView, templateId: string | null): Final
   const template = m.templates.find((t) => t.id === templateId);
   const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
   if (template === undefined || m.prefs?.stripFiltered !== true || !isFilteringArtboards(filter)) return mine;
-  const passes = passerOf(filter);
+  const passes = passerOf(filter, m);
   return mine.filter((a) => a.id === m.editingArtboardId || passes(template, a));
 }
 
