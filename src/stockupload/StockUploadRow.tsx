@@ -42,6 +42,7 @@ export interface StockRowPresentation {
   renameItem: (id: string, nextUploadName: string | null) => void;
   uploading: boolean;
   removeItems: (ids: string[]) => void;
+  updateFiles: (id: string) => void;
 }
 
 function handleRowKey(e: React.KeyboardEvent, itemId: string, a: StockRowPresentation): void {

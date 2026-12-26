@@ -5,13 +5,19 @@
 // (no re-parse, no row re-render). Default empties the sheet so each file's own
 // widths show again. Saved files never change.
 import { describe, expect, it } from "vitest";
-import { clampStroke, parseStoredStroke, parseStrokeInput, strokeCss, strokeLabel } from "../src/lib/previewstroke";
+import { clampStroke, parseStoredStroke, parseStrokeInput, seenAt, strokeCss, strokeLabel } from "../src/lib/previewstroke";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { FOG, SAVED_SVG, click, installSvgPanelHooks, makeRoot, mount, q, settle, type, unmountPanel, renderPanel } from "./helpers/svgpanel";
 
 installSvgPanelHooks();
 
 describe("lib/previewstroke", () => {
+  it("a hairline is raised for a small picture; a line that is seen, own widths and a drawing without lines stay (2026-12-26)", () => {
+    const thin = '<svg viewBox="0 0 1024 1024" stroke="#000" stroke-width="1px"><path stroke-width="3" d="M0 0h9"/></svg>';
+    expect(seenAt(thin, 56)).toBe(thin.replace('"1px"', '"21.94"'));
+    for (const same of [thin.replace('"1px"', '"60"'), thin.replace(' stroke-width="1px"', ""), '<svg stroke-width="1"/>', "not a drawing"]) expect(seenAt(same, 56)).toBe(same);
+  });
+
   it("clamps to 0–50 and rounds to 0.1", () => {
     expect(clampStroke(-1)).toBe(0);
     expect(clampStroke(60)).toBe(50);

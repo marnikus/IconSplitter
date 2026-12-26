@@ -3,6 +3,7 @@
 
 import { useEffect, type CSSProperties } from "react";
 import { useSelectShortcuts } from "../lib/selectshortcuts";
+import FileLinksBar from "../library/FileLinksBar";
 import { OpenFolderButton } from "../ui/FolderBar";
 import StockAutoStrip from "./StockAutoStrip";
 import StockUploadBulkBar, { Rf123SubmitButton, ShutterSubmitButton } from "./StockUploadBulkBar";
@@ -68,6 +69,7 @@ function MountedPanel({ g, autoMine, active }: { g: StockUploadApi; autoMine: bo
     <div className="svg up" data-testid="stock-upload-panel" style={thumbCss(g.model.prefs.thumb)}>
       <StockUploadControls g={g} />
       <DiscoveryWarnings g={g} />
+      <FileLinksBar on={active} ids="stock" say={g.say} />
       <StockAutoStrip g={g} mine={autoMine} />
       {g.model.rootName === "" ? (
         <div className="svg-empty-root" data-testid="stock-pick-root">

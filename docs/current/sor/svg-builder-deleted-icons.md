@@ -32,7 +32,7 @@ stock until it fixed."*
 
 `lostsheets.ts` tells the Upload tab which artboards have a note. The tab's list is marked once (`deletedIcons`), so ⇪ Upload, the
 [factory](stock-upload-factory.md) and [Auto upload](stock-upload-auto.md) all leave such a sheet out: a row error, a line in the confirmation,
-"2 with a deleted icon" on a factory line.
+"2 with a deleted or declined icon" on a factory line.
 
 ## Handles
 

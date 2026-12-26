@@ -47,6 +47,7 @@ export type UploadApi = UploadModel & UploadActions & {
   refs: UploadRefs;
   dispatch: Dispatch<UploadAction>;
   rowBadges: RowBadgeState;
+  say: UploadCtx["say"];
 };
 
 const rowId = (row: UploadRow): string => row.source.id;
@@ -78,8 +79,8 @@ export function useUpload(): UploadApi {
     ...model, ...actions, supported: fsSupported(),
     checked, activeId: upload.activeId,
     header: derived.header, visible: derived.visible, counts: derived.counts,
-    refs, dispatch, rowBadges: derived.rowBadges,
-  }), [model, actions, checked, upload.activeId, derived, refs, dispatch]);
+    refs, dispatch, rowBadges: derived.rowBadges, say,
+  }), [model, actions, checked, upload.activeId, derived, refs, dispatch, say]);
 }
 
 interface CtxParts {

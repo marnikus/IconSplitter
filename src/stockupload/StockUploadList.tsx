@@ -28,6 +28,7 @@ export function toRowPresentation(g: StockUploadApi, wanted: readonly WantedFile
     renameItem: g.renameItem,
     uploading: g.model.uploading,
     removeItems: g.removeItems,
+    updateFiles: g.updateFiles,
   };
 }
 

@@ -117,7 +117,7 @@ function createIconTexts(db, memory) {
       if (r === null) { line?.delete(id); mark?.delete(id); memory.peek("icon usage")?.delete(id); }
       else { line?.set(id, { id, place: r.source_path, json: lineOf(r), index: r.index_json }); mark?.set(id, now); }
       svgs?.texts.delete(id);
-      memory.drop("icon order", "icon list", "icon indexes", "icon saved");
+      memory.drop("icon order", "icon list", "icon indexes", "icon saved", "file links");
     },
     /** An icon came or left: the artboards' list names the ones that left (links.mjs). */
     cameOrLeft: () => memory.drop("artboard list"),
@@ -134,6 +134,9 @@ export function createIcons({ db, memory, settings, journal, step }) {
   const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
   const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
   const putLine = db.prepare("INSERT OR REPLACE INTO icon_rows (id, place, at, json, mark, index_json) VALUES (?, ?, ?, ?, ?, ?)");
+  // an icon the database never had, but its finished files (2026-12-26, filelinks.mjs): that it was taken out is noted all the same
+  const gone = db.prepare("INSERT OR IGNORE INTO removed_icons (icon_id, label, at) SELECT id, stem, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM packages WHERE id = ? AND EXISTS (SELECT 1 FROM package_icons WHERE icon_id = ?)");
+  const leftFiles = () => { memory.drop("file links", "artboard list"); return 0; };
   const texts = createIconTexts(db, memory);
   const line = (r) => { const mark = markOf(r); putLine.run(r.id, r.source_path, r.updated_at, lineOf(r), mark, r.index_json); return mark; };
   /** The same drawing, words, documents and usage: nothing is written, and "saved at" stays what it was. */
@@ -153,7 +156,7 @@ export function createIcons({ db, memory, settings, journal, step }) {
   };
   const removeOne = (id) => {
     const old = get.get(id);
-    if (old === undefined) return 0;
+    if (old === undefined) return gone.run(id, id).changes > 0 ? leftFiles() : 0;
     const had = texts.usageOf(id);
     drop.run(id);
     unuse.run(id);

@@ -12,6 +12,7 @@ import { metaFileName } from "../lib/pairpath";
 import { pairDirOf } from "../lib/stockupload/discovery";
 import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem } from "../lib/stockupload/types";
+import { onPackagesChanged } from "../library/packagenotes";
 import { getAppState, patchStockUpload } from "../state/appstore";
 import { libraryMode } from "../state/librarymode";
 import { declineItems, plural, type DeclineCtx, type DeclineTarget } from "../svg/declineitems";
@@ -24,7 +25,7 @@ export interface StockRemoveCtx extends DeclineCtx {
 }
 
 const SPEC = {
-  handleKey: STOCK_UPLOAD_HANDLE_KEY, from: "Upload", activity: "stock", alsoGone: ", so it also left SVG to upload",
+  handleKey: STOCK_UPLOAD_HANDLE_KEY, from: "Upload", activity: "stock", alsoGone: ", so it also left SVG to upload", withFiles: true,
 };
 
 /** Why these items cannot be removed now, or null. */
@@ -58,9 +59,18 @@ interface FollowParts {
   setItems: (items: ExportedItem[]) => void;
 }
 
+/** An icon that was only declined keeps its finished files in the database: their row stays and says so (2026-12-26, library/filelinks.ts). */
+const leaves = (r: Pick<SvgReviewRec, "review" | "withFiles">): boolean => r.review !== "approved" && (libraryMode() !== "database" || r.withFiles === true);
+
 /** Items whose source was declined leave the list and the selection; a re-approved one needs a rescan. */
-export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgReviewRec, "id" | "review">[]): { rescan: boolean } {
-  const gone = new Set(recs.filter((r) => r.review !== "approved").map((r) => r.id));
+export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgReviewRec, "id" | "review" | "withFiles">[]): { rescan: boolean } {
+  dropStockItems(c, new Set(recs.filter(leaves).map((r) => r.id)));
+  const listed = (id: string) => c.items.some((it) => it.id === id || it.source?.id === id);
+  return { rescan: recs.some((r) => r.review === "approved" && !listed(r.id)) };
+}
+
+/** These leave the list and the selection. */
+export function dropStockItems(c: FollowParts, gone: ReadonlySet<string>): void {
   const hit = (it: ExportedItem) => gone.has(it.id) || (it.source ? gone.has(it.source.id) : false);
   const leaving = c.items.filter(hit).map((it) => it.id);
   if (leaving.length > 0) {
@@ -73,8 +83,6 @@ export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgRevie
       anchorId: anchorId !== null && out.has(anchorId) ? null : anchorId,
     });
   }
-  const listed = (id: string) => c.items.some((it) => it.id === id || it.source?.id === id);
-  return { rescan: recs.some((r) => r.review === "approved" && !listed(r.id)) };
 }
 
 interface FollowCtx extends FollowParts {
@@ -88,6 +96,9 @@ export function useStockReviewFollower(c: FollowCtx): void {
   latest.current = c;
   useEffect(() => onSvgReviewsWritten((recs) => {
     if (reactToStockReviews(latest.current, recs).rescan) latest.current.rescanIfOpen();
+  }), []);
+  useEffect(() => onPackagesChanged((news) => { // their finished files left the database (2026-12-26)
+    if (news.removed.length > 0 && libraryMode() === "database") dropStockItems(latest.current, new Set(news.removed));
   }), []);
 }
 

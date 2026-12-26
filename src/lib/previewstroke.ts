@@ -42,3 +42,16 @@ export function strokeLabel(px: number | null): string {
 export function strokeCss(px: number | null): string {
   return px === null ? "" : `svg, svg * { stroke-width: ${px}px !important; vector-effect: non-scaling-stroke !important; }`;
 }
+
+const THINNEST_SEEN = 1.2;
+const attr = (tag: string, name: string): string => new RegExp(`\\b${name}="([^"]+)"`, "i").exec(tag)?.[1] ?? "";
+/**
+ * An approved icon keeps a 1 px line on a 1024 canvas until it is exported: in a picture of 56 px nothing of it is seen.
+ * The same drawing with its one root width raised to what shows at `shown` pixels; own widths inside are left as they are.
+ */
+export function seenAt(svg: string, shown: number): string {
+  const root = /<svg\b[^>]*>/i.exec(svg)?.[0] ?? "", [, , w = 0, h = 0] = attr(root, "viewBox").trim().split(/[\s,]+/).map(Number);
+  const width = Number.parseFloat(attr(root, "stroke-width")), least = (Math.max(w, h) / shown) * THINNEST_SEEN;
+  if (!(width > 0 && width < least)) return svg;
+  return svg.replace(root, () => root.replace(/\bstroke-width="[^"]+"/i, `stroke-width="${Math.round(least * 100) / 100}"`));
+}

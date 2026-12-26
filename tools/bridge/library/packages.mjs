@@ -67,7 +67,7 @@ function createPackageTexts(db, memory, settings) {
     changed(id, line) {
       const had = memory.peek("package lines");
       if (line === null) had?.delete(id); else had?.set(id, line);
-      memory.drop("package list", "package saved");
+      memory.drop("package list", "package saved", "file links");
     },
   };
 }

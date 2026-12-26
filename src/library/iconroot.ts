@@ -72,15 +72,28 @@ const sizeOf = (fingerprint: string): { size: number; mtime: number } => {
   return { size: size > 0 ? size : 1, mtime: mtime > 0 ? mtime : 0 };
 };
 
+/** These icons' drawings alone, each at its own path, and their rows by id: for making finished files again (upload/filesupdate.ts). */
+export async function openIconsRoot(ids: readonly string[]): Promise<{ ok: true; root: DirHandleLike; rows: Map<string, UploadRowSource> } | { ok: false; reason: string }> {
+  const base = loadBridgeConfig().url, icons = await listIcons(base, ids);
+  if (!icons.ok) return { ok: false, reason: icons.reason };
+  const root = packageRootOf([], base), rows = icons.value.icons.map((icon) => rowOf(assetOfLibrary(icon)));
+  addDrawings(root, rows, base);
+  return { ok: true, root, rows: new Map(rows.map((row) => [row.id, row])) };
+}
+
+function addDrawings(root: DirHandleLike, rows: readonly UploadRowSource[], base: string): void {
+  const drawing = drawingReader(async (ids) => { const got = await iconSvgs(ids, base); return got.ok ? got.value.svgs : {}; });
+  for (const row of rows) addSourceFile(root, row.svgPath, sizeOf(row.fingerprint), () => drawing(row.id));
+}
+
 export async function openIconRoot(): Promise<{ ok: true; root: DirHandleLike } | { ok: false; reason: string }> {
   const base = loadBridgeConfig().url;
   const [icons, packages] = await Promise.all([listIcons(base), listPackages(base)]);
   if (!icons.ok) return { ok: false, reason: icons.reason };
   if (!packages.ok) return { ok: false, reason: packages.reason };
   const finished = packages.value.packages.filter((p) => p.kind === "icon"), root = packageRootOf(finished, base);
-  const drawing = drawingReader(async (ids) => { const got = await iconSvgs(ids, base); return got.ok ? got.value.svgs : {}; });
   const rows = icons.value.icons.map((icon) => rowOf(assetOfLibrary(icon)));
-  for (const row of rows) addSourceFile(root, row.svgPath, sizeOf(row.fingerprint), () => drawing(row.id));
+  addDrawings(root, rows, base);
   found.set(root, discoveryOf(rows, fnv1a32(finished.map((p) => `${p.id} ${p.updatedAt}`).sort().join("\n")).toString(16)));
   return { ok: true, root };
 }

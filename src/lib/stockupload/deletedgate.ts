@@ -1,5 +1,5 @@
 // deletedgate.ts — a sheet that shows a deleted icon goes to no stock (2026-12-26, lib/svgBuilder/losticons.ts; user: "not
-// allowed to … upload on stock until it fixed"). The list's sheets are marked by what their artboards remember and by the
+// allowed to … upload on stock until it fixed"), nor do the files of a single icon that was declined (oldfiles.ts). The list's sheets are marked by what their artboards remember and by the
 // time their files were made; ⇪ Upload, the factory and Auto upload leave a marked one out, like a row without metadata
 // (metadatagate.ts), and say so. Pure.
 import { deletedSince } from "../svgBuilder/losticons";
@@ -12,9 +12,9 @@ export type LostSheets = ReadonlyMap<string, Pick<FinalArtboard, "placedIds" | "
 export interface SkippedDeleted { itemId: string; stem: string; icons: readonly string[] }
 
 export const DELETED_ICON_ERROR =
-  "The selected sheets show a deleted icon. Put another icon in its place in the SVG builder, then export the sheet or 🗄 Save it to DB again.";
+  "The selected rows show a deleted icon, or one that was declined: nothing is sent. A sheet: put another icon in its place in the SVG builder, then 🗄 Save it to DB again. A single icon: approve it again, or remove its files.";
 
-export const showsDeletedIcon = (item: ExportedItem): boolean => item.deletedIcons !== undefined;
+export const showsDeletedIcon = (item: ExportedItem): boolean => item.deletedIcons !== undefined || item.iconDeclined === true;
 
 function marked(item: ExportedItem, lost: LostSheets): ExportedItem {
   const sheet = lost.get(item.id), icons = sheet === undefined ? [] : deletedSince(sheet, item.record.timestamps?.committedAt ?? "");
@@ -26,7 +26,7 @@ function marked(item: ExportedItem, lost: LostSheets): ExportedItem {
 
 /** The list with its sheets marked; the same list when no artboard lost an icon. */
 export const withDeletedIcons = (items: readonly ExportedItem[], lost: LostSheets): readonly ExportedItem[] =>
-  (lost.size === 0 && !items.some(showsDeletedIcon) ? items : items.map((item) => marked(item, lost)));
+  (lost.size === 0 && !items.some((i) => i.deletedIcons !== undefined) ? items : items.map((item) => marked(item, lost)));
 
 /** The checked rows that may be uploaded, and the ones left out. */
 export function splitByDeleted(items: readonly ExportedItem[], checkedIds: readonly string[]): { uploadable: string[]; skipped: SkippedDeleted[] } {

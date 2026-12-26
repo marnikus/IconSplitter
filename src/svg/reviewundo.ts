@@ -35,6 +35,8 @@ export interface SvgReviewRec {
   at?: ReviewAt;
   /** There was no pair file when the item was removed (2026-12-26): the lists and the database follow all the same, also on Undo. */
   noFile?: boolean;
+  /** Declined from a list of finished work (Remove): its finished files leave the database with it. A plain ✕ keeps them; the app asks (2026-12-26, library/filelinks.ts). */
+  withFiles?: boolean;
 }
 
 /**

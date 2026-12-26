@@ -1,31 +1,21 @@
-// oldfiles.ts — finished files that are older than the drawing (2026-12-26, docs/current/sor/stock-upload-old-files.md). An
-// approved icon that changes is saved to the database by itself; its SVG + EPS, and the ones of the sheets it is on, are made
-// again only by the user. A warning on the row and before the run, no stop: the older drawing was approved too. What cannot be
-// known — an icon the database does not have, a sheet made before its record named the drawings — is not said. Pure.
-import { isRecord } from "../isrecord";
-import { MARK_LETTERS } from "../library/drawingmark";
+// oldfiles.ts — what the list's packages are of, beside their icons as they are now (2026-12-26,
+// docs/current/sor/library-file-links.md). The database links each package to its icon and the drawing it shows; here the
+// rows get their marks. Older than the drawing is a warning on the row and before the run, no stop: the older drawing was
+// approved too. A single icon that was declined, or whose approval was taken back, goes to no stock: ⇪ Upload, the factory
+// and Auto upload leave it out like a sheet with a deleted icon (deletedgate.ts). Pure.
+import { problemOf, type FileLink } from "../library/filelinks";
 import type { ExportedItem } from "./types";
 
-/** Icon id → its drawing's mark in the database; null = not on Database, or it has not answered. */
-export type Drawings = ReadonlyMap<string, string>;
-const HASH = "sha256:";
+/** Package id → its link; only those that are not of the icon as it is now. null = not on Database, or it has not answered. */
+export type FileLinkMap = ReadonlyMap<string, FileLink>;
 
-/** The drawings the files were made of: [icon id, mark]. */
-function madeOf({ id, record }: ExportedItem): Array<[string, unknown]> {
-  if (isRecord(record.icons)) return Object.entries(record.icons);
-  const hash = record.source.fingerprint;
-  return typeof hash === "string" && hash.startsWith(HASH) ? [[id, hash.slice(HASH.length, HASH.length + MARK_LETTERS)]] : [];
+function marked(item: ExportedItem, links: FileLinkMap): ExportedItem {
+  const link = links.get(item.id), state = link?.state, old = state === "older", declined = link !== undefined && problemOf(link) === "declined";
+  if (old === (item.olderThanDrawing === true) && declined === (item.iconDeclined === true)) return item;
+  const { olderThanDrawing: _was, iconDeclined: _had, ...rest } = item;
+  return { ...rest, ...(old ? { olderThanDrawing: true as const } : {}), ...(declined ? { iconDeclined: true as const } : {}) };
 }
 
-const isOld = (item: ExportedItem, now: Drawings): boolean => madeOf(item).some(([id, mark]) => { const cur = now.get(id); return cur !== undefined && cur !== mark; });
-
-function marked(item: ExportedItem, now: Drawings): ExportedItem {
-  const old = isOld(item, now);
-  if (old === (item.olderThanDrawing === true)) return item;
-  const { olderThanDrawing: _was, ...rest } = item;
-  return old ? { ...rest, olderThanDrawing: true } : rest;
-}
-
-/** The list with the older ones marked. */
-export const withOldFiles = (items: readonly ExportedItem[], now: Drawings | null): readonly ExportedItem[] =>
-  (now === null ? items : items.map((item) => marked(item, now)));
+/** The list with the older ones and the ones of declined icons marked. */
+export const withFileLinks = (items: readonly ExportedItem[], links: FileLinkMap | null): readonly ExportedItem[] =>
+  (links === null ? items : items.map((item) => marked(item, links)));

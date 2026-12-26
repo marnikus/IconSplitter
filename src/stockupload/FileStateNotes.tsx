@@ -17,6 +17,14 @@ export function DamagedFilesNote({ item }: { item: ExportedItem }) {
 }
 
 export function DeletedIconNote({ item }: { item: ExportedItem }) {
+  if (item.iconDeclined === true) {
+    return (
+      <div className="svg-error stock-incomplete" data-testid={`stock-declined-icon-${item.id}`}
+        title="The icon was declined in Generate SVG, or its approval was taken back, after these files were made. Approve it again, or remove the files (🗑 above the list, or Remove on this row)">
+        ✗ Its icon was declined — it will not be uploaded
+      </div>
+    );
+  }
   if (item.deletedIcons === undefined) return null;
   return (
     <div className="svg-error stock-incomplete" data-testid={`stock-deleted-icon-${item.id}`}
@@ -26,13 +34,20 @@ export function DeletedIconNote({ item }: { item: ExportedItem }) {
   );
 }
 
-export function OldFilesNote({ item }: { item: ExportedItem }) {
+export function OldFilesNote({ item, onUpdate }: { item: ExportedItem; onUpdate: (id: string) => void }) {
   if (item.olderThanDrawing !== true || item.deletedIcons !== undefined) return null; // that one is said first: it stops the row
   const sheet = item.record.icons !== undefined;
+  if (!sheet) {
+    return (
+      <div className="stock-old-files" data-testid={`stock-old-files-${item.id}`} title="The approved drawing was changed after these files were made. ↻ Update makes them again from the current one: badges, text, name and history stay">
+        ⚠ Older than the icon’s drawing <button type="button" className="svg-btn tiny" data-testid={`stock-old-files-update-${item.id}`} onClick={(e) => { e.stopPropagation(); onUpdate(item.id); }}>↻ Update</button>
+      </div>
+    );
+  }
   return (
     <div className="stock-old-files" data-testid={`stock-old-files-${item.id}`}
-      title={`The approved drawing${sheet ? " of an icon on it" : ""} was changed after these files were made. To send the current one: ${sheet ? "export the artboard in the SVG builder" : "export the icon in SVG to upload"}, or 🗄 Save it to DB there`}>
-      ⚠ Older than {sheet ? "a drawing on it" : "the icon’s drawing"} — export it or 🗄 Save it to DB again
+      title="The approved drawing of an icon on it was changed after these files were made. To send the current one: export the artboard in the SVG builder, or 🗄 Save it to DB there">
+      ⚠ Older than a drawing on it — export it or 🗄 Save it to DB again
     </div>
   );
 }
@@ -53,7 +68,7 @@ export function SkippedDeletedNote({ plan }: { plan: StockUploadPlan }) {
   if (skipped.length === 0) return null;
   return (
     <p className="svg-warning" data-testid="stock-upload-skipped-deleted">
-      ⚠ {skipped.length} selected row(s) show a deleted icon and will not be uploaded: {skipped.slice(0, 3).map((s) => s.stem).join(", ")}{skipped.length > 3 ? " …" : ""}
+      ⚠ {skipped.length} selected row(s) show a deleted or declined icon and will not be uploaded: {skipped.slice(0, 3).map((s) => s.stem).join(", ")}{skipped.length > 3 ? " …" : ""}
     </p>
   );
 }

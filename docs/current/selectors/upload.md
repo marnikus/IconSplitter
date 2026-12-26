@@ -91,3 +91,7 @@ On an artboard row of the SVG builder: `builder-db-{id}`, the header button `bui
 
 Small preview (2026-12-26, [contract](../sor/upload-small-preview.md)): `upload-sheet-toggle` (`aria-pressed`) opens `upload-sheet`; its bar and sheet have the ids of [Generate SVG's](svg-generation-list.md)
 under `upload-sheet-` (`-size-{96…512}`). Tools of the pointed icon: `upload-sheet-tools` with the row's ids under `upload-sheet-`, and `upload-sheet-show-{id}` (☰ Row).
+
+## Files that are not of the current icon
+
+`upload-links` and its parts, `file-links-list`: [finished files linked to their icon](../sor/library-file-links.md).

@@ -32,6 +32,8 @@ export interface DeclineSpec {
   activity: string;
   /** What else the item leaves, said after "declined in Generate SVG". */
   alsoGone: string;
+  /** A list of finished work: the finished files leave the database at once. */
+  withFiles?: boolean;
 }
 
 export interface DeclineCtx {
@@ -42,9 +44,10 @@ export interface DeclineCtx {
 export const plural = (n: number): string => `${n} item${n === 1 ? "" : "s"}`;
 
 function recsOf(targets: readonly DeclineTarget[], spec: DeclineSpec): SvgReviewRec[] {
+  const how = { review: "declined" as const, ...(spec.withFiles === true ? { withFiles: true } : {}) };
   return targets.flatMap((t) => [
-    { id: t.id, review: "declined" as const, ...(t.metaPath === "" ? {} : { at: { handleKey: spec.handleKey, metaPath: t.metaPath } }) },
-    ...(t.packageId === undefined ? [] : [{ id: t.packageId, review: "declined" as const }]),
+    { id: t.id, ...how, ...(t.metaPath === "" ? {} : { at: { handleKey: spec.handleKey, metaPath: t.metaPath } }) },
+    ...(t.packageId === undefined ? [] : [{ id: t.packageId, ...how }]),
   ]);
 }
 

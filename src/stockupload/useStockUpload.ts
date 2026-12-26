@@ -9,7 +9,7 @@ import { useShownChecks } from "../ui/useShownChecks";
 import { dropFromMulti } from "../lib/multifilter";
 import type { StockDiscovery } from "../lib/stockupload/discovery";
 import { withDeletedIcons } from "../lib/stockupload/deletedgate";
-import { withOldFiles } from "../lib/stockupload/oldfiles";
+import { withFileLinks } from "../lib/stockupload/oldfiles";
 import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
 import { ensureHardcodedBadges, ensureNamedBadge, type RowBadgeState } from "../lib/upload/rowbadge";
 import { useHistoryActions } from "../state/HistoryProvider";
@@ -31,7 +31,8 @@ import { filterAndSortItems, stockHeaderState } from "./rowlist";
 import { scanFingerprint, scanStockUpload } from "./scan";
 import { loadScanSnapshot } from "./scansnapshot";
 import { libraryMode, useLibraryMode } from "../state/librarymode";
-import { useDrawings } from "../library/drawings";
+import { useFileLinks } from "../library/filelinks";
+import { updateFiles } from "../library/filework";
 import { openPackageRoot } from "../library/packagestore";
 import { isPackageRoot } from "../library/packageroot";
 import { onLibraryChanged } from "../library/approvalsync";
@@ -57,6 +58,9 @@ export interface StockUploadApi extends StockSelectionApi, StockBadgeApi, StockF
   header: "none" | "some" | "all";
   /** Remove from this list = decline the source item in Generate SVG (Undo brings it back). */
   removeItems: (ids: string[]) => void;
+  /** Makes an item's files again from its icon as it is now (library/filework.ts). */
+  updateFiles: (id: string) => void;
+  say: (msg: string, err?: boolean) => void;
 }
 
 /**
@@ -175,10 +179,10 @@ function useToast(r: StockRefs, dispatch: (a: StockModelAction) => void) {
 
 const itemId = (item: ExportedItem): string => item.id;
 
-/** The packages of the scan with what is wrong with their files (2026-12-26): a deleted icon on a sheet, a drawing changed since. */
+/** The packages of the scan with what is wrong with their files (2026-12-26): a deleted icon on a sheet, a declined icon, a drawing changed since. */
 function useListedItems(model: StockUploadModel, active: boolean): ExportedItem[] {
-  const lost = useLostSheets(), drawings = useDrawings(active);
-  return useMemo(() => [...withOldFiles(withDeletedIcons(model.discovery?.items ?? [], lost), drawings)], [model.discovery, lost, drawings]);
+  const lost = useLostSheets(), known = useFileLinks(active, autoUploadIsOn), links = known?.links ?? null;
+  return useMemo(() => [...withFileLinks(withDeletedIcons(model.discovery?.items ?? [], lost), links)], [model.discovery, lost, links]);
 }
 
 function useDerivedList(
@@ -251,9 +255,11 @@ export function useStockUpload(active = true): StockUploadApi {
   return {
     supported: fsSupported(), model, rootRef: r.root, presetState, rowBadges,
     items, visible, checked, activeId: selSlice.activeId, header,
-    ...selection, ...badges, ...ftp, ...ops, ...rename, removeItems,
+    ...selection, ...badges, ...ftp, ...ops, ...rename, removeItems, updateFiles: useUpdateFiles(say), say,
   };
 }
+
+const useUpdateFiles = (say: StockUploadApi["say"]) => useCallback((id: string) => { void updateFiles([id], say); }, [say]);
 
 interface RemoveParts {
   model: StockUploadModel;

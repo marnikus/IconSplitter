@@ -71,8 +71,18 @@ async function askSaved(): Promise<void> {
   tell();
 }
 
+/** Finished files were saved (their ids) or taken out: the links to their icons are asked for again (filelinks.ts), and a list drops what left. */
+export interface PackageNews { saved: readonly string[]; removed: readonly string[] }
+const changes = new Set<(news: PackageNews) => void>();
+export function onPackagesChanged(fn: (news: PackageNews) => void): () => void {
+  changes.add(fn);
+  return () => { changes.delete(fn); };
+}
+const tellChanges = (news: PackageNews): void => { for (const fn of [...changes]) fn(news); };
+
 /** These items' files just left the database: nothing has to be asked. */
 export function packagesRemoved(ids: readonly string[]): void {
+  if (ids.length > 0) tellChanges({ saved: [], removed: ids });
   if (saved === null || !ids.some((id) => saved!.has(id))) return;
   saves += 1;
   const gone = new Set(ids);
@@ -93,6 +103,7 @@ export function packagesSaved(ids: readonly string[]): void {
   for (const id of ids) gathered.add(id);
   timer ??= setTimeout(() => { void askSaved(); }, GATHER_MS);
   tellArrivals();
+  tellChanges({ saved: ids, removed: [] });
 }
 
 export function onPackagesArrived(fn: () => void): () => void {

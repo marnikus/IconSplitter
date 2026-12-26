@@ -38,9 +38,10 @@ and those that stayed are one line in the log (`remove-left-out`).
 
 `library/approvalsync.ts` follows every decision:
 
-- `declined` takes out the icon **and its finished files**; "needs review" and
-  "pending" take out the icon only. The "In DB" notes follow
-  (`packagesRemoved`).
+- Remove in SVG to upload or Upload takes out the icon **and its finished files**
+  (`withFiles`). Any other decline, "needs review" and "pending" take out the
+  icon only: [the app asks about the files](library-file-links.md). The "In DB"
+  notes follow (`packagesRemoved`).
 - `approved` again brings back finished files that were removed last. An icon
   with `noFile` also comes back from the database's own history; every other
   icon is read from its folder.

@@ -6,8 +6,10 @@
 //   * approved  → finds the item's icon by a scan of ITS OWN folder only
 //                 (lib/narrowroot; the same rules as a full scan) and saves it
 //                 whole: SVG code, words, pair / export / index documents;
-//   * otherwise → removes the item from the database; a declined one with its
-//                 finished files (2026-12-26, remove-without-file.md).
+//   * otherwise → removes the item from the database. Its finished files stay,
+//                 no stock gets them, and the app asks what to do with them
+//                 (2026-12-26, library/filelinks.ts); Remove in a list of finished
+//                 work (`withFiles`) takes them out too (remove-without-file.md).
 // An approval brings back finished files that were removed last; one whose file
 // is not in a folder (`noFile`, the Undo of its Remove) comes back whole that way.
 // So taking an approval back — also by Undo — takes the icon out again, and the
@@ -152,12 +154,12 @@ async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving):
   if (saved.length > 0) announceLibraryChanged({ saved, removed: out.untold.splice(0) });
 }
 
-/** Takes the items that are no longer approved out of the database; a declined one's finished files too, or they could still be uploaded. */
+/** Takes the items that are no longer approved out of the database; those removed from a list of finished work with their files. */
 async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Pick<SyncResult, "removed" | "failed">> {
   if (recs.length === 0) return { removed: 0, failed: null };
   const cut = await removeIcons(recs.map((r) => r.id), base);
   if (!cut.ok) return { removed: 0, failed: cut.reason };
-  const declined = recs.filter((r) => r.review === "declined").map((r) => r.id);
+  const declined = recs.filter((r) => r.review === "declined" && r.withFiles === true).map((r) => r.id);
   const files = declined.length === 0 ? null : await putPackages([], declined, base);
   if (files !== null && files.ok) packagesRemoved(declined);
   return { removed: recs.length, failed: files === null || files.ok ? null : files.reason };

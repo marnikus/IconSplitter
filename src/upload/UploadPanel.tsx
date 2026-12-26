@@ -9,6 +9,7 @@ import type { KeySource } from "../lib/keyvault";
 import { useMemo, type CSSProperties } from "react";
 import { PROVIDER_NAME } from "../lib/upload/gemini";
 import type { DirHandleLike } from "../lib/fs";
+import FileLinksBar from "../library/FileLinksBar";
 import { OpenFolderButton } from "../ui/FolderBar";
 import { useUpload, type UploadApi } from "./useUpload";
 import { uploadBulkSummary } from "./bulksummary";
@@ -50,7 +51,7 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
       onSaveKey={g.saveKey} onForgetKey={g.forgetKey}
         onFilter={g.setFilter} onSort={g.setSort} onClearFilters={g.clearFilters}
         badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} />
-      <Banners g={g} />
+      <Banners g={g} active={active} />
       <Body g={g} rootRef={rootRef} active={active} />
       <UploadProgressHeaders g={g} />
       <UploadDbWatch g={g} active={active} />
@@ -131,13 +132,14 @@ function PinnedBulkBar({ g }: { g: UploadApi }) {
 }
 
 /** What the scan could not use — said out loud, and never by removing a row. */
-function Banners({ g }: { g: UploadApi }) {
+function Banners({ g, active }: { g: UploadApi; active: boolean }) {
   const notes = bannerNotes(g);
   return (
     <>
       {notes.map((n) => (
         <p key={n.id} className="svg-warning" data-testid={`upload-warn-${n.id}`}>⚠ <strong>{n.strong}</strong>{n.rest}</p>
       ))}
+      <FileLinksBar on={active} ids="upload" say={g.say} />
     </>
   );
 }

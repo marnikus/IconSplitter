@@ -4,13 +4,17 @@ import type { ReactNode } from "react";
 import { isRenamedForUpload } from "../lib/stockupload/namegate";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { losesParts } from "../lib/upload/damagedexports";
+import { libraryMode } from "../state/librarymode";
 import { DamagedFilesNote, DeletedIconNote, OldFilesNote } from "./FileStateNotes";
 import MissingFilesNote from "./MissingFilesNote";
 import type { StockRowPresentation } from "./StockUploadRow";
 
+/** In Database mode the packages come without their pair files: the item is found by its record (removerows.ts), so it can go. */
+const canRemove = (item: ExportedItem): boolean => !!item.source || libraryMode() === "database";
+
 function removeTitle(item: ExportedItem, uploading: boolean): string {
   if (uploading) return "An upload is running — wait, or cancel it first";
-  if (!item.source) return "No pair file for this export under the opened folder — open the folder that holds the sources";
+  if (!canRemove(item)) return "No pair file for this export under the opened folder — open the folder that holds the sources";
   return "Remove from this list: declines the source item in Generate SVG, so it also leaves SVG to upload (Undo brings it back)";
 }
 
@@ -25,7 +29,7 @@ export function StockRowButtons({ item, a, ids = "stock", first }: { item: Expor
         Location
       </button>
       <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-remove-${item.id}`}
-        disabled={a.uploading || !item.source} title={removeTitle(item, a.uploading)}
+        disabled={a.uploading || !canRemove(item)} title={removeTitle(item, a.uploading)}
         onClick={(e) => { e.stopPropagation(); a.removeItems([item.id]); }}>
         Remove
       </button>
@@ -44,7 +48,7 @@ export function StockRowNotes({ item, a }: { item: ExportedItem; a: StockRowPres
       )}
       <DeletedIconNote item={item} />
       <DamagedFilesNote item={item} />
-      <OldFilesNote item={item} />
+      <OldFilesNote item={item} onUpdate={a.updateFiles} />
       <MissingFilesNote item={item} wanted={a.wanted} rowBadges={a.rowBadges} />
     </>
   );
@@ -52,6 +56,7 @@ export function StockRowNotes({ item, a }: { item: ExportedItem; a: StockRowPres
 
 /** Why no stock gets it, in a few words; null when it can go. The notes above say it at length. */
 export function stoppedWhy(item: ExportedItem): string | null {
+  if (item.iconDeclined === true) return "Its icon was declined — it will not be uploaded";
   if (item.deletedIcons !== undefined) return "Shows a deleted icon — it will not be uploaded";
   if (losesParts(item.record)) return "Parts of the drawing are missing — it will not be uploaded";
   return isRenamedForUpload(item) ? null : "Not renamed for upload — it will not be uploaded";

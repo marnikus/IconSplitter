@@ -8,9 +8,10 @@ older drawing. The user said yes to being told.
 
 ## Contract
 
-- **On the row**: "⚠ Older than the icon's drawing — export it or 🗄 Save it to DB again"; on a sheet "a drawing on it".
+- **On the row**: "⚠ Older than the icon's drawing" with **↻ Update**, which [makes its files again](library-file-links.md); on a sheet
+  "Older than a drawing on it — export it or 🗄 Save it to DB again".
 - **Before a run**: "2 selected row(s) have files older than the approved drawing and are sent as they are".
-- A sheet that shows a deleted icon says only that: it is not sent at all.
+- A sheet that shows a deleted icon, and a single icon that was declined, say only that: they are not sent at all.
 - **A warning, not a stop.** The older drawing was approved too. The factory and ⏱ Auto upload send such files as well.
 - **Database mode only.** On Folders the tab does not know the current drawing without reading every icon's SVG.
 - **What cannot be known is not said**: an icon the database does not have; a sheet whose files were made before this day,
@@ -18,18 +19,18 @@ older drawing. The user said yes to being told.
 
 ## How it is known
 
-- A drawing's **mark** is the first 16 letters of its SVG text's sha256. `icons/saved` gives it for every icon as the 4th value
-  (~60 bytes an icon, `tools/bridge/library`).
+- A drawing's **mark** is the first 16 letters of its SVG text's sha256. The database links each package to its icons and
+  their marks, and answers which are not of the drawing now ([finished files linked to their icon](library-file-links.md)).
 - An icon's record has the whole hash of the SVG it was made of: `source.fingerprint`.
 - A sheet's record names its drawings: `icons: { <icon id>: <mark> }`, the banner's icon too. Written by an export and by
   🗄 Save to DB (`lib/library/drawingmark.ts` `drawingsOf`).
-- `library/drawings.ts` asks when the tab is shown, and after a saved icon for that icon only. `lib/stockupload/oldfiles.ts`
-  compares and marks the list once (`olderThanDrawing`), beside the mark of a [deleted icon](svg-builder-deleted-icons.md).
+- `library/filelinks.ts` asks when the tab is shown and after each save. `lib/stockupload/oldfiles.ts` marks the list
+  (`olderThanDrawing`, `iconDeclined`), beside the mark of a [deleted icon](svg-builder-deleted-icons.md).
 - Changed settings, words or places on a sheet are not this note's matter: the builder's row says "↻ Changed · save to DB".
 
 ## Handles
 
-`stock-old-files-<id>` (row), `stock-upload-old-files` (confirmation); `src/stockupload/FileStateNotes.tsx`.
+`stock-old-files-<id>` (row), `stock-old-files-update-<id>`, `stock-upload-old-files` (confirmation); `src/stockupload/FileStateNotes.tsx`.
 
 ## Tests
 

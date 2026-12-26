@@ -82,6 +82,8 @@ const POSTS = {
   "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
   "/library/packages/texts": (lib, b) => ({ texts: lib.packageTexts(list(b.ids)) }),
+  "/library/packages/links": (lib, b) => lib.openLinks({ pairs: b.pairs === true, also: list(b.also) }),
+  "/library/packages/records": (lib, b) => ({ records: lib.packageRecords(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
 };

@@ -138,14 +138,14 @@ it("a sheet that shows a deleted icon goes to no stock until its files are made 
   await click("stock-check-board");
   await click("stock-upload-start");
   expect(q("stock-upload-confirm-dialog")).toBeNull();
-  expect(host.textContent).toContain("The selected sheets show a deleted icon");
+  expect(host.textContent).toContain("The selected rows show a deleted icon, or one that was declined: nothing is sent.");
 
   await act(async () => { saveArtboards([{ ...board, placedIds: ["cake", "bread"] }]); }); // another icon is there: the files are still the old ones
   expect(q("stock-deleted-icon-board")).not.toBeNull();
   await click("stock-check-star");
   await click("stock-upload-start");
   await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "the confirmation");
-  expect(q("stock-upload-skipped-deleted")?.textContent).toMatch(/1 selected row\(s\) show a deleted icon and will not be uploaded: board$/);
+  expect(q("stock-upload-skipped-deleted")?.textContent).toMatch(/1 selected row\(s\) show a deleted or declined icon and will not be uploaded: board$/);
   await click("stock-upload-confirm-go");
   await waitUntil(() => q("stock-upload-progress-dismiss") !== null, "the end of the run");
   expect(sent).toEqual(["star.jpg", "star.eps"]);

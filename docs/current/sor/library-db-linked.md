@@ -1,4 +1,4 @@
-# Library database — tables, and what belongs to what (schema 6, 2026-12-26)
+# Library database — tables, and what belongs to what (schema 7, 2026-12-26)
 
 [Database](library-db.md) · [Speed](library-db-speed.md) · [Packages](library-db-packages.md)
 
@@ -17,6 +17,7 @@ from an artboard is drawn with the current drawings.
 | `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first) | `links.mjs` |
 | `artboard_icons` | (`icon_id`, `artboard_id`) — which icon is on which artboard, its hero icon too; asked from both sides (key + index) | `links.mjs` |
 | `removed_icons` | icons that were taken out (declined, not approved any more): id, label, time. An icon that comes back leaves it | `links.mjs` |
+| `package_icons` | which icon, and which drawing of it, each finished file was made from; view `package_links` ([finished files linked](library-file-links.md)) | `filelinks.mjs` |
 | `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which **exported** artboard counts an icon as used | `icons.mjs`, written by `sheets.mjs` |
 | `templates`, `artboards` | the whole document as `json`, beside `name`, `folder`, `template_id`, `exported_at`, `upload_name` | `sheets.mjs` |
 | `packages` | finished files: record, SVG, EPS, a sheet's `sheet_json` | `packages.mjs` |
@@ -24,14 +25,14 @@ from an artboard is drawn with the current drawings.
 | `changes` | the journal ([history](library-db.md#history--every-write-can-be-undone-2026-12-18)) | `journal.mjs` |
 | `meta` | `schema` | `db.mjs` |
 
-`icon_versions`, `artboard_icons` and `removed_icons` are kept true by **triggers**, whatever writes to the file. In a trigger
+`icon_versions`, `artboard_icons`, `package_icons` and `removed_icons` are kept true by **triggers**, whatever writes to the file. In a trigger
 the statement that fired it decides what happens to a double row, so none of them relies on `OR REPLACE` when an icon or an
 artboard is put.
 
 ## Opening an older file
 
 New tables are made, new columns added, all rows kept. Below schema 6 `linkFirst` links the artboards there are and takes the
-removed icons from the journal; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
+removed icons from the journal; below schema 7 `linkFilesFirst` links the finished files; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
 
 ## A new drawing on its artboards
 
