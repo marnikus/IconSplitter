@@ -15,6 +15,7 @@ import { announceBatchRename, type RenameItemOutcome } from "../../upload/rename
 import { getUploadName, setUploadName, setUploadNamesBatch } from "../../upload/uploadnamestore";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
+import { onDatabase } from "../sheetworld";
 import { ROOT_KEYS, storedRoot } from "../../state/tabroot";
 import { isSplitOutput, sheetsRoot } from "./sheetsroot";
 
@@ -60,7 +61,7 @@ interface ArtboardBatch { root: DirHandleLike | null; names: Map<string, string 
 async function resolveRoot(ctx: BuilderActionContext, silent: boolean): Promise<DirHandleLike | null> {
   const cur = sheetsRoot(ctx, silent);
   if (cur !== null) return cur;
-  if (ctx.model.root !== null) return null;
+  if (ctx.model.root !== null || onDatabase()) return null;
   const booted = await storedRoot(ROOT_KEYS.builder);
   return booted !== null && !isSplitOutput(booted) ? booted : null;
 }

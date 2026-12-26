@@ -11,6 +11,7 @@ import { idbGetAll, type StoredHandles } from "../../batch/store";
 import { keepRoot, storedRoot } from "../../state/tabroot";
 import { ensurePermission, pickDirectory } from "../../batch/picker";
 import type { BuilderActionContext } from "../actiontypes";
+import { onDatabase } from "../sheetworld";
 
 export const SHEETS_BESIDE_SPLIT = `Open the folder that holds ${OUTPUT_DIR} — _artboard_sheets is saved beside it, never inside it`;
 const PARENT_KEY = "__svgBuilderSheets__";
@@ -23,9 +24,16 @@ export const isSplitOutput = (root: DirHandleLike | null): boolean => root !== n
 /** Forgets the found parent (tests, a new folder). */
 export function forgetSheetsParent(): void { known = null; }
 
-/** The folder sheets are written into, or null (no folder, or _split_output open without its parent — then the user is told). */
+/** What a click that is about folders says on 🗄 Database. */
+export const SHEETS_IN_DATABASE = "On 🗄 Database the sheets are in the database only — 📁 Folders is the switch for sheets in folders";
+
+/**
+ * The folder sheets are written into, or null (no folder, or _split_output open without its parent — then the user is told).
+ * Always null on 🗄 Database (2026-12-26, sheetworld.ts): its sheets have no files in a folder.
+ */
 export function sheetsRoot(ctx: BuilderActionContext, quiet = false): DirHandleLike | null {
   const root = ctx.model.root;
+  if (onDatabase()) return null;
   if (!isSplitOutput(root)) return root;
   if (known !== null && known.root === root) return known.parent;
   if (!quiet) ctx.say(SHEETS_BESIDE_SPLIT, true);

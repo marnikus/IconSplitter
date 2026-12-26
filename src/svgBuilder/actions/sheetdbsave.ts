@@ -1,8 +1,10 @@
 // actions/sheetdbsave.ts — 🗄 Save to DB in the SVG builder (2026-12-25, docs/current/sor/library-save-to-db.md; user:
 // "add option Save to DB — it save it in EPS + SVG versions"). The picked artboards' finished SVG + EPS go to the library
-// database: no folder has to be open, nothing is written into one, and the artboard is not "exported" — its folder, its
-// date and its icons' use stay as they are. Artboards the database already has as they are now are left alone.
-import { artboardIcons, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+// database: no folder has to be open and nothing is written into one. Artboards the database already has as they are now are
+// left alone. Since 2026-12-26 (sheetworld.ts) only on 🗄 Database, where it IS the export: the date is noted, and the use of
+// its icons is counted. An artboard on 📁 Folders is another one with the same id, and is never saved over the database's.
+import { cellsIn } from "../../lib/svgBuilder/artboardcells";
+import { artboardIcons, uncounted, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { drawingsOf } from "../../lib/library/drawingmark";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
 import { artboardSheetJson } from "../../lib/svgBuilder/sheetsync";
@@ -17,9 +19,12 @@ import { artboardDbState } from "../artboarddbstate";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { beginBuilderExport, SAVING_TO_DB } from "../exportprogress";
 import { buildSheetPackage } from "../sheetpackage";
+import { onDatabase } from "../sheetworld";
 import { svgTextsFor } from "./artboardmeta";
+import { storeArtboards } from "./artboards";
 import { whyIncomplete } from "./losticons";
 import { epsOf, sheetDocumentOf, sheetKeyOf, sheetSettings, wantedStemOf } from "./sheetmake";
+import { withUse } from "./usage";
 
 type Get = () => BuilderActionContext;
 
@@ -75,6 +80,15 @@ async function lackingOf(ctx: BuilderActionContext, asked: readonly FinalArtboar
   return asked.filter((artboard) => artboardDbState({ artboard, artboards: ctx.model.artboards, templates: ctx.model.templates, assets: ctx.assets, saved: savedPackageOf(artboard.id) }) !== "in");
 }
 
+/** These artboards are finished — when, and which icons count as used by them from now on. */
+function noteFinished(get: Get, ids: readonly string[]): void {
+  const ctx = get(), { artboards, discovery, templates } = ctx.model, at = new Date().toISOString(), cells = cellsIn(templates);
+  const fresh = new Map(artboards.filter((a) => ids.includes(a.id)).map((a) => [a.id, uncounted(a, cells(a))]));
+  if (fresh.size === 0) return;
+  storeArtboards(ctx, artboards.map((a) => (fresh.has(a.id) ? { ...a, exportedAt: at, countedIds: [...a.countedIds, ...fresh.get(a.id)!] } : a)));
+  if (discovery !== null) ctx.dispatch({ discovery: withUse(discovery, ctx.assets, [...fresh].map(([artboard, icons]) => ({ ids: icons, artboard, at }))) });
+}
+
 async function saveThem(get: Get, asked: readonly FinalArtboard[]): Promise<void> {
   const todo = await lackingOf(get(), asked), names = new Map(todo.map((a) => [a.id, a.name])), settings = dbSettings();
   const run = todo.length === 0 ? null : beginBuilderExport(todo.length, "database");
@@ -84,6 +98,7 @@ async function saveThem(get: Get, asked: readonly FinalArtboard[]): Promise<void
     const { saved, failed } = await saveItems({ ids: [...names.keys()], lanes: settings.epsConverter === "inkscape" ? 1 : LANES, signal,
       make: (id) => { run?.startItem(names.get(id) ?? id); return packageOf({ get, settings, texts, signal }, id); },
       step: (id, reason) => run?.advance(reason === null ? [] : [`${names.get(id) ?? id}: ${reason}`]) });
+    noteFinished(get, saved);
     const line = saveLine({ what: "artboard", saved: saved.length, failed, already: asked.length - todo.length, stopped: signal.aborted });
     if (run !== null) logSaved(line, failed > 0);
     get().say(line, failed > 0);
@@ -92,8 +107,9 @@ async function saveThem(get: Get, asked: readonly FinalArtboard[]): Promise<void
   }
 }
 
-async function saveArtboardsToDb(get: Get, ids: readonly string[]): Promise<void> {
+export async function saveArtboardsToDb(get: Get, ids: readonly string[]): Promise<void> {
   const ctx = get(), asked = ctx.model.artboards.filter((a) => ids.includes(a.id));
+  if (!onDatabase()) return ctx.say("The database has its own artboards — switch to 🗄 Database to save their finished files", true);
   if (asked.length === 0) return ctx.say("Check the artboards to save first", true);
   if (ctx.model.busy !== null) return ctx.say("The builder is busy — save to the database when it is done", true);
   if (ctx.model.discovery === null) return ctx.say("The icons are not loaded yet — open the folder or the database first", true);

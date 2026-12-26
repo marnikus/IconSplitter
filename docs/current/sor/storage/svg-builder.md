@@ -12,6 +12,7 @@ Back to the [storage map](../STORAGE.md) and [behaviour contract](../svg-builder
 | localStorage `iconSplitter.svgBuilder.prompt.v1` | sheet metadata prompt | `parseBuilderPrompt`; default restored on junk, key never stored here |
 | localStorage `iconSplitter.svgBuilder.prompts.v1` | prompt preset list | shared `presetStore`; validated on read |
 | localStorage `iconSplitter.svgBuilder.templates.v1` | saved templates: `id`, `name` (1–60 chars), look-only `config` (banner title/subtitle/hero blank), `created`, `updated`; no count limit (2026-11-23) | `parseTemplates`; junk entries dropped, duplicate ids keep the first; `templatestore.ts` |
+| localStorage `iconSplitter.svgBuilder.stageFrom.v1` | which side the stage came from: `database` or nothing (📁 Folders); `templates.v1` and `artboards.v1` are the lists of 📁 Folders, 🗄 Database has [its own](../library-db-sheets.md) (2026-12-26) | anything else = Folders; `sheetworld.ts` |
 | localStorage `iconSplitter.svgBuilder.listView.v1` | library query, category, sort | `parseBuilderListView`; display-only |
 | localStorage `iconSplitter.upload.gemini.v1` | shared Gemini endpoint/model/limits | read on boot and written by `setGemini`; the builder does not own a second config |
 | IndexedDB `iconSplitter/keys` | shared Gemini API key | `src/upload/keystore.ts`; key vault only, masked in UI and redacted from logs |

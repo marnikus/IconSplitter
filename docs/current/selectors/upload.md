@@ -87,7 +87,7 @@ or the rescaled px while the rescale box is on.
 The finished files in the library database (2026-12-25, [contract](../sor/library-save-to-db.md)): `upload-db-{id}` in the
 Package cell — "✓ In DB" (text), "Not in DB · save", "↻ Changed · save to DB", "↻ No EPS · save to DB", "Not saved — …" (buttons);
 `upload-save-db` "🗄 Save to DB (N)" after `upload-export-selected`; its bar `upload-database-progress-*`.
-On an artboard row of the SVG builder: `builder-db-{id}`, the header button `builder-save-db`, the bar `builder-export-*`.
+On an artboard row of the SVG builder, on 🗄 Database only: `builder-db-{id}`, the header button `builder-save-db`, the bar `builder-export-*`.
 
 Small preview (2026-12-26, [contract](../sor/upload-small-preview.md)): `upload-sheet-toggle` (`aria-pressed`) opens `upload-sheet`; its bar and sheet have the ids of [Generate SVG's](svg-generation-list.md)
 under `upload-sheet-` (`-size-{96…512}`). Tools of the pointed icon: `upload-sheet-tools` with the row's ids under `upload-sheet-`, and `upload-sheet-show-{id}` (☰ Row).

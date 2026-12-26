@@ -148,6 +148,7 @@ async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving):
   for (const batch of importBatches(icons)) {
     const put = await putIcons(batch, base);
     if (!put.ok) { out.failed = put.reason; break; }
+    if (put.value.saved === 0) { out.failed = "the database has these icons already, from the folder they were made in — change them there"; break; } // aliases.mjs (2026-12-26)
     saved.push(...batch.map((icon) => icon.id));
   }
   out.saved += saved.length;

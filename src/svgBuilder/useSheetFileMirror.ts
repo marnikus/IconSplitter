@@ -48,9 +48,9 @@ export function useSheetFileMirror(model: BuilderModel, actions: BuilderActions)
   const pending = useRef(new Set<string>());
   const { root, artboards, templates, editingArtboardId } = model;
   const hasDiscovery = model.discovery !== null;
-  const isBusy = model.busy !== null;
+  const isBusy = model.busy !== null, noFolder = model.libraryRepo !== null; // 🗄 Database: its sheets have no files (2026-12-26)
   useEffect(() => {
-    if (!hasDiscovery) return; // icons are named from the scanned library
+    if (!hasDiscovery || noFolder) return; // icons are named from the scanned library
     const next = seenOf(root, artboards, templates, editingArtboardId);
     const prev = seen.current;
     seen.current = next;
@@ -59,5 +59,5 @@ export function useSheetFileMirror(model: BuilderModel, actions: BuilderActions)
     if (isBusy || pending.current.size === 0) return;
     const timer = setTimeout(() => { const ids = [...pending.current]; pending.current.clear(); actions.syncSheetFiles(ids); }, 600);
     return () => clearTimeout(timer);
-  }, [hasDiscovery, isBusy, root, artboards, templates, editingArtboardId, actions]);
+  }, [hasDiscovery, noFolder, isBusy, root, artboards, templates, editingArtboardId, actions]);
 }

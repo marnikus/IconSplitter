@@ -45,6 +45,8 @@ export interface HistoryEntry {
    * tip's `after` must not lose the first step's edit.
    */
   gesture?: string;
+  /** Done on 🗄 Database's sheets (svgBuilder/sheetworld.ts, 2026-12-26); absent = 📁 Folders', or no matter of sheets. */
+  world?: "database";
   /** Minimal state to restore on undo. */
   before: unknown;
   /** Minimal state to re-apply on redo. */
@@ -175,5 +177,6 @@ function isEntry(value: unknown): value is HistoryEntry {
   if (!isRecord(value) || typeof value.v !== "number" || !READ_VERSIONS.includes(value.v)) return false;
   if (!Array.isArray(value.ids) || !value.ids.every((id) => typeof id === "string")) return false;
   if (value.gesture !== undefined && typeof value.gesture !== "string") return false;
+  if (value.world !== undefined && value.world !== "database") return false;
   return TEXT_KEYS.every((key) => typeof value[key] === "string");
 }

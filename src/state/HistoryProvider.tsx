@@ -21,6 +21,7 @@ import { applyEntry } from "./apply";
 import { holdRowScroll } from "../ui/checkedrows";
 import { flushHistory, loadHistory, scheduleSaveHistory } from "./historystore";
 import { beginFileLoad, withFileLoad } from "../lib/fileload";
+import { stepElsewhere, stepWorld } from "../svgBuilder/sheetworld";
 
 /** An action as the caller knows it; id/timestamp/version are added here. */
 export type NewEntry = Omit<HistoryEntry, "id" | "at" | "v">;
@@ -167,11 +168,12 @@ function useApply(ref: { current: Timeline }, commit: (next: Timeline) => void, 
     if (busy.current) return; // one apply at a time; a second click must not race it
     const step = dir === "undo" ? stepBack(ref.current) : stepForward(ref.current);
     if (!step.entry) return;
+    const elsewhere = stepElsewhere(step.entry); // Folders' sheets and Database's: each side's steps on its own side (2026-12-26)
+    if (elsewhere !== null) return setError(elsewhere);
     busy.current = true;
-    holdRowScroll(); // an undo / redo never moves the page to the row it puts back
+    holdRowScroll(); // never moves the page to the row it puts back
     log({ feature: "history", action: dir, ids: targetIds(step.entry.ids), detail: step.entry.label, data: { type: step.entry.type } });
-    // an undo of a bulk decision rewrites one pair file per item: said at the top while it takes long (RULE 28)
-    const entry = step.entry;
+    const entry = step.entry; // a bulk decision's undo rewrites one pair file per item: said at the top while it takes long (RULE 28)
     const ok = await withFileLoad(beginFileLoad("history", `${dir === "undo" ? "Undoing" : "Redoing"}: ${entry.label}`, { delayMs: 250 }),
       () => applyEntry(entry, dir === "undo" ? entry.before : entry.after));
     busy.current = false;
@@ -229,5 +231,5 @@ let seq = 0;
 /** Unique per action, stable once created, never a row index (I-10). */
 function stamp(entry: NewEntry): HistoryEntry {
   seq += 1;
-  return { ...entry, id: `h${Date.now().toString(36)}-${seq}`, at: new Date().toISOString(), v: HISTORY_VERSION };
+  return { ...entry, ...stepWorld(entry.type), id: `h${Date.now().toString(36)}-${seq}`, at: new Date().toISOString(), v: HISTORY_VERSION };
 }

@@ -33,7 +33,7 @@ the browser's storage.
 
 ## Tables
 
-[Tables, links and icon versions](library-db-linked.md) (schema 7, `db.mjs` joins the modules); [why the lists answer at once](library-db-speed.md).
+[Tables, links and icon versions](library-db-linked.md) (schema 8, `db.mjs` joins the modules), [the database's own sheets](library-db-sheets.md); [why the lists answer at once](library-db-speed.md).
 A second save of an id replaces its row (a newer approved version). A request is written whole or not at all. A file of an
 older schema is brought up to date when it is opened; its rows are kept.
 
@@ -59,8 +59,8 @@ so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
   choice is checked again at start.
 - `src/svgBuilder/actions/libraryimport.ts` — **🗄 Import approved to
   database** (`builder-import-library`): every approved icon of the scanned
-  folder (SVG, words, pair / export / index documents, usage), then templates
-  and artboards. Counted bar (RULE 28); one result message.
+  folder (SVG, words, pair / export / index documents, usage), then the templates
+  and artboards it does not have. Counted bar (RULE 28); one result message.
 
 ## History — every write can be undone (2026-12-18)
 
@@ -113,17 +113,15 @@ A refusal is logged with its reason; each row says [if it is in the database](li
   sends every id asked in one tick as ONE `icons/svg` request and keeps the
   answers. No folder is read; the start's folder scan is skipped, Rescan
   reloads the database, Open folder only sets the export folder.
-- The database's templates / artboards replace the app's — unless it has no
-  template yet: then the app's lists are kept and sent up.
+- The database's templates / artboards take the screen, [the folder's stay as they are](library-db-sheets.md);
+  a database without a template is given the app's.
 - Every change of the lists is sent after 400 ms (`pushLibraryLists`,
   `listDiff`: only new / changed items and removed ids). A refusal is said and
-  retried with the next change. localStorage and the folder's JSON files are
-  still written as before.
+  retried with the next change. localStorage and the folder's files are not written.
 - Back on Folders (`leaveLibrary`): the database's library is let go; Rescan
   reads the opened folder again. Automatic register is off in Database mode.
 
-Still folder-only in Database mode (stage 3–4): exporting an artboard's files,
-🗂 Register, 📂 Location, the icon map, declining an icon, and every other tab.
+Folder-only: 🗂 Register, 📂 Location, the icon map.
 
 ## Tests
 

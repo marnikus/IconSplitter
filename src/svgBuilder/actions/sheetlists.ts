@@ -68,9 +68,8 @@ async function removeNow(get: Get, r: Removal): Promise<void> {
 }
 
 /**
- * Database mode with no folder open (2026-12-18, docs/current/sor/library-db.md "History"): the database holds the
- * lists, so a removal, its Undo and its Redo change the lists alone — a folder an imported item still names stays
- * where it is on disk, untouched.
+ * Database mode (2026-12-18, docs/current/sor/library-db.md "History"): the database holds the lists, so a removal, its
+ * Undo and its Redo change the lists alone — a folder a sheet still names stays where it is on disk, untouched.
  */
 const listsOnly = (ctx: BuilderActionContext): boolean => ctx.model.libraryRepo !== null && sheetsRoot(ctx, true) === null;
 
@@ -105,7 +104,7 @@ export async function applyListsSide(get: Get, side: ListsDelta, preferred: read
 type ListsPatch = Pick<BuilderModel, "templates" | "artboards" | "templateSel" | "artboardSel" | "editingTemplateId" | "editingArtboardId">;
 
 /** The new lists and every selection without what left. */
-function listsPatch(m: BuilderModel, lists: { templates: SheetTemplate[]; artboards: FinalArtboard[] }): ListsPatch {
+export function listsPatch(m: BuilderModel, lists: { templates: SheetTemplate[]; artboards: FinalArtboard[] }): ListsPatch {
   const templateIds = new Set(lists.templates.map((t) => t.id));
   const artboardIds = new Set(lists.artboards.map((a) => a.id));
   return {
@@ -126,7 +125,7 @@ function keptSel(sel: RowSelection, ids: ReadonlySet<string>): RowSelection {
  * template, else that template or the nearest one left; a removed template on
  * the stage gives way to the nearest template left (the one above first).
  */
-function moveStage(before: BuilderModel, ctx: BuilderActionContext, preferred: readonly string[]): void {
+export function moveStage(before: BuilderModel, ctx: BuilderActionContext, preferred: readonly string[]): void {
   const m = ctx.model;
   if (before.editingArtboardId !== null && m.editingArtboardId === null) {
     const templateId = before.artboards.find((a) => a.id === before.editingArtboardId)?.templateId ?? null;

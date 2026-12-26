@@ -17,8 +17,8 @@ Generate SVG's own note ([library-db-note](library-db-note.md)) is about the **d
 | **↻ No EPS · save to DB** | it has the SVG only (an export with the EPS off) |
 | **Saving… / Not saved — reason** | the last save of this row |
 
-The note is a button except on "In DB". On 📁 Folders and on 🗄 Database alike; none while the database does not answer, and in the builder none before
-the icons are loaded. SVG to upload: `upload-db-{id}` in the Package cell. SVG builder: `builder-db-{id}` on the artboard row.
+The note is a button except on "In DB"; none while the database does not answer. SVG to upload: on 📁 Folders and 🗄 Database alike. SVG builder: on 🗄 Database
+only, once the icons are loaded — the database's artboards are [its own](library-db-sheets.md), and one of a folder with the same id would be saved over them. SVG to upload: `upload-db-{id}` in the Package cell. SVG builder: `builder-db-{id}` on the artboard row.
 
 ## 🗄 Save to DB
 
@@ -27,7 +27,8 @@ folder has to be open). What is "In DB" already is left alone. A counted bar wit
 
 - **Always SVG + EPS**, whatever the export settings tick; everything else follows them. An item is saved whole or not at all: an EPS that
   cannot be made is the reason on the row (a sheet with words needs "Expand text to fills" for the built-in EPS).
-- **Not an export**: nothing is written into a folder, no AI request is made, an artboard's folder, export date and icon use stay as they are.
+- Nothing is written into a folder and no AI request is made. For an artboard this **is** the export on 🗄 Database: ⇪ Export package does the same, the
+  export date is noted and the use of its icons counted (`noteFinished`).
 - **No picture is stored.** The record promises a JPG (`outputs.jpg` with 0 bytes, `jpeg` = its size); the Upload tab draws it from the SVG when it is shown
   or sent (`packagejpeg.ts`). An artboard gets one too — a JPG, which every stock takes (`library/sheetpicture.ts`), also when a folder's package is imported.
 - Icons without accepted metadata are saved and counted in the closing line; the Upload tab says what they lack.

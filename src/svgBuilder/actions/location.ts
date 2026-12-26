@@ -10,7 +10,8 @@ import { probePath } from "../../lib/fs";
 import { boundRootPathInfo } from "../../lib/knownroots";
 import { homeRootOf, isCombinedRoot, memberHolding } from "../../lib/combinedroot";
 import { seedArtboardFolder } from "./sheetexport";
-import { ensureSheetsParent, sheetsRoot, sheetsRootPath } from "./sheetsroot";
+import { onDatabase } from "../sheetworld";
+import { ensureSheetsParent, SHEETS_IN_DATABASE, sheetsRoot, sheetsRootPath } from "./sheetsroot";
 import { writeTemplateFolder } from "./templatefolder";
 
 /** The folder's full path: the opened folder's captured path + the relative `_artboard_sheets/…` folder. */
@@ -50,6 +51,7 @@ async function ensureLocation(get: () => BuilderActionContext): Promise<string |
 
 /** The shared Location (ui/locate.ts): the full path copied and opened in Explorer through the helper. */
 async function openLocation(get: () => BuilderActionContext): Promise<void> {
+  if (onDatabase()) return get().say(SHEETS_IN_DATABASE);
   if (!(await ensureSheetsParent(get()))) return;
   const made = await ensureLocation(get);
   const ctx = get();

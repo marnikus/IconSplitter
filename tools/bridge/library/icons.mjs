@@ -130,7 +130,7 @@ function createIconTexts(db, memory) {
   };
 }
 
-export function createIcons({ db, memory, settings, journal, step }) {
+export function createIcons({ db, memory, settings, journal, step, aliases }) {
   const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
   const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
   const putLine = db.prepare("INSERT OR REPLACE INTO icon_rows (id, place, at, json, mark, index_json) VALUES (?, ?, ?, ?, ?, ?)");
@@ -172,9 +172,10 @@ export function createIcons({ db, memory, settings, journal, step }) {
       for (const { id } of db.prepare("SELECT i.id FROM icons i LEFT JOIN icon_rows r ON r.id = i.id WHERE r.at IS NOT i.updated_at").all()) line(get.get(id));
       db.exec("DELETE FROM icon_rows WHERE id NOT IN (SELECT id FROM icons)");
     },
+    /** An icon that comes under another id of one the database has (aliases.mjs) is no second icon: left out, and not in the count answered. */
     putIcons(list) {
       const now = new Date().toISOString();
-      const items = list.map(checkIcon).map((i) => ({ given: i, now: columnsOf(i, now, settings), usage: usageGiven(i.usage, now) }));
+      const items = list.map(checkIcon).filter((i) => !aliases.has(i.id)).map((i) => ({ given: i, now: columnsOf(i, now, settings), usage: usageGiven(i.usage, now) }));
       return step(() => { for (const item of items) putOne(item); return items.length; });
     },
     /** Icons leave with their usage (an approval taken back); answers how many were there. */

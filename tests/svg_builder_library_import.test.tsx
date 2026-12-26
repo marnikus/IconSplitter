@@ -49,6 +49,7 @@ function helper(available: boolean): void {
     const body = init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown>;
     calls.push({ path: at, body });
     if (at === "/library/status") return new Response(JSON.stringify(available ? { ok: true, available: true, path: "x.sqlite", schema: 1, counts: { icons: 0, templates: 0, artboards: 0, usage: 0 } } : { ok: true, available: false, reason: "this Node.js has no built-in SQLite" }), { status: 200 });
+    if (at.endsWith("/list")) return new Response(JSON.stringify({ ok: true, templates: [], artboards: [] }), { status: 200 });
     const n = Array.isArray(body.icons) ? body.icons.length : Array.isArray(body.items) ? body.items.length : 0;
     return new Response(JSON.stringify({ ok: true, saved: n }), { status: 200 });
   }));

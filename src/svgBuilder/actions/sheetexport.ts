@@ -27,6 +27,8 @@ import { svgTextsFor } from "./artboardmeta";
 import { beginBuilderExport, type BuilderExportRun } from "../exportprogress";
 import { fitStemToDir } from "../../lib/upload/stemfit";
 import { followExports } from "../../library/exportsync";
+import { onDatabase } from "../sheetworld";
+import { saveArtboardsToDb } from "./sheetdbsave";
 
 export function sheetExportActions(get: () => BuilderActionContext): Pick<BuilderActions, "exportSelectedArtboards" | "syncSheetJson"> {
   return { exportSelectedArtboards: () => { void exportSelected(get); }, syncSheetJson: () => { void writeSheetJson(get); } };
@@ -207,6 +209,7 @@ function completeOnes(ctx: BuilderActionContext, asked: readonly FinalArtboard[]
 
 async function exportSelected(get: () => BuilderActionContext): Promise<void> {
   const ctx = get();
+  if (onDatabase()) return saveArtboardsToDb(get, targetsOf(ctx).map((a) => a.id)); // there the finished files are in the database (2026-12-26)
   if (ctx.model.root === null) return ctx.say("Open the folder first — sheets are saved inside it", true);
   if (sheetsRoot(ctx) === null) return;
   const asked = targetsOf(ctx);

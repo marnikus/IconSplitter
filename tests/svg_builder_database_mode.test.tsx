@@ -111,11 +111,12 @@ describe("the SVG builder on Database", () => {
     await start();
     await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
     await click("builder-template-save");
-    const [tpl] = JSON.parse(localStorage.getItem(BUILDER_TEMPLATES_KEY) ?? "[]") as Array<{ id: string }>;
     await waitUntil(() => calls.some((c) => c.path === "/library/templates/put"), "the template was sent", 6000);
     const put = calls.find((c) => c.path === "/library/templates/put")!.body as { items: Array<{ id: string; json: { id: string } }>; remove: string[] };
-    expect(put.items.map((t) => [t.id, t.json.id])).toEqual([[tpl.id, tpl.id]]);
+    expect(put.items.map((t) => t.json.id)).toEqual([put.items[0].id]);
+    expect(q(`builder-template-${put.items[0].id}`)).not.toBeNull();
     expect(put.remove).toEqual([]);
+    expect(localStorage.getItem(BUILDER_TEMPLATES_KEY)).toBeNull(); // the list of 📁 Folders does not get it (2026-12-26)
   });
 
   it("the database's own templates are the ones shown", async () => {
@@ -258,7 +259,7 @@ describe("the SVG builder on Database", () => {
   });
 
   // 2026-12-25: the app's artboards must survive a database that answers or takes only half
-  it("when the artboards cannot be listed the app keeps its own; when they are refused, the templates are not sent before them", async () => {
+  it("when the artboards cannot be listed nothing of the database is shown and the folder's stay kept; when they are refused, the templates are not sent before them", async () => {
     const own = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "2026-12-01T00:00:00.000Z", "tpl-own"), art = newArtboard(own, [], { now: "2026-12-01T00:00:00.000Z", id: "art-own", placedIds: ["apple"] });
     const keep = () => { localStorage.setItem(BUILDER_TEMPLATES_KEY, JSON.stringify([own])); localStorage.setItem(BUILDER_ARTBOARDS_KEY, JSON.stringify([art])); };
     const refusing = (route: string) => { helper(); const ok = globalThis.fetch;
@@ -266,7 +267,9 @@ describe("the SVG builder on Database", () => {
     setLibraryMode("database");
     keep(); dbTemplates = [{ id: own.id, name: own.name, folder: null, json: own }]; refusing("/artboards/list");
     await start();
-    await waitUntil(() => /3 approved icons loaded/.test(text("builder-toast")), "the icons are loaded");
+    await waitUntil(() => /Database not available — busy/.test(text("builder-toast")), "it says why");
+    await settle(600);
+    expect(calls.some((c) => c.path.endsWith("/put"))).toBe(false); // a half answer never makes the app send, or take out, anything
     expect(localStorage.getItem(BUILDER_ARTBOARDS_KEY)).toContain("art-own");
     act(() => ui.unmount()); host.remove();
 

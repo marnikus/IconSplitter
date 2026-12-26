@@ -72,12 +72,13 @@ export function StyleFilterControl({ b }: { b: BuilderApi }) {
 
 /** Register hand-added template / artboard folders (2026-11-16): now, or after every scan. */
 export function RegisterControl({ b }: { b: BuilderApi }) {
+  const noFolder = b.root === null || b.libraryRepo !== null; // 🗄 Database: its sheets are in no folder (2026-12-26)
   return <>
-    <button type="button" className="svg-btn" data-testid="builder-register" disabled={b.root === null}
+    <button type="button" className="svg-btn" data-testid="builder-register" disabled={noFolder}
       title="Find template folders (template.json) and artboard folders (sheet.json / metadata.json) added or changed by hand under _artboard_sheets. Check templates first to read THEIR files and their artboards' files again, whatever changed"
       onClick={() => b.actions.registerSheets()}>🗂 Register templates and artboards</button>
-    <button type="button" className="svg-btn" data-testid="builder-import-library" disabled={b.root === null || b.discovery === null}
-      title="Copy every approved icon of this folder (its SVG, metadata and usage), the templates and the artboards into the database on this computer (the local helper keeps it). The folder is only read. Use the 📁 Folders / 🗄 Database switch at the top to work from it."
+    <button type="button" className="svg-btn" data-testid="builder-import-library" disabled={noFolder || b.discovery === null}
+      title="Copy every approved icon of this folder (its SVG, metadata and usage), the templates and the artboards the database does not have yet into the database on this computer (the local helper keeps it). The folder is only read. Use the 📁 Folders / 🗄 Database switch at the top to work from it."
       onClick={b.actions.importToLibrary}>🗄 Import approved to database</button>
     <label className="v2-chip" title="Register them after every scan of the folder">
       <input type="checkbox" data-testid="builder-auto-register" checked={b.autoRegister} onChange={(e) => b.actions.setAutoRegister(e.target.checked)} /> Automatic register

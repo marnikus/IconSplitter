@@ -52,17 +52,24 @@ function GenerateSelected({ b }: { b: BuilderApi }) {
     onClick={run}>✦ Generate metadata{ids.length > 0 ? ` (${ids.length})` : ""}</button>;
 }
 
-/** Export package (2026-11-14; named like the Export menu's item 2026-12-01 — both run `exportSelectedArtboards`): the checked artboards (else the open one) into `_artboard_sheets` in the folder. */
+const EXPORT_TITLES = {
+  folder: "Save each checked artboard (else the open one) as SVG + JPG + EPS + PNG + export.json under _artboard_sheets in the folder",
+  database: "Make the finished files (SVG + EPS) of each checked artboard (else the open one) and keep them in the database — the same as 🗄 Save to DB",
+};
+
+/** What the button says: how many, and while it runs how far it is (not while ＋ N Artboards writes folders). */
+function useExportLabel(count: number): string {
+  const exp = useProcessSlot(builderExportSlot);
+  if (exp?.status === "running" && exp.total > 0 && exp.kind === "export") return `⇪ Exporting ${exp.done}/${exp.total} (${Math.max(0, exp.total - exp.done)} left)`;
+  return `⇪ Export package${count > 0 ? ` (${count})` : ""}`;
+}
+
+/** Export package (2026-11-14; named like the Export menu's item 2026-12-01 — both run `exportSelectedArtboards`): the checked artboards (else the open one) into `_artboard_sheets` in the folder; on 🗄 Database into the database (2026-12-26). */
 function ExportSelected({ b }: { b: BuilderApi }) {
   const count = b.artboardSel.checked.length > 0 ? b.artboardSel.checked.length : b.editingArtboardId !== null ? 1 : 0;
-  const exp = useProcessSlot(builderExportSlot);
-  const running = exp?.status === "running" && exp.total > 0 && exp.kind === "export"; // not while ＋ N Artboards writes folders
-  const label = running
-    ? `⇪ Exporting ${exp.done}/${exp.total} (${Math.max(0, exp.total - exp.done)} left)`
-    : `⇪ Export package${count > 0 ? ` (${count})` : ""}`;
-  return <button type="button" className="svg-btn primary" data-testid="builder-export-selected" disabled={count === 0 || b.root === null || b.busy !== null}
-    title="Save each checked artboard (else the open one) as SVG + JPG + EPS + PNG + export.json under _artboard_sheets in the folder"
-    onClick={b.actions.exportSelectedArtboards}>{label}</button>;
+  const to = b.libraryRepo !== null ? "database" : b.root !== null ? "folder" : null, label = useExportLabel(count);
+  return <button type="button" className="svg-btn primary" data-testid="builder-export-selected" disabled={count === 0 || to === null || b.busy !== null}
+    title={EXPORT_TITLES[to ?? "folder"]} onClick={b.actions.exportSelectedArtboards}>{label}</button>;
 }
 
 function UndoRedo({ b }: { b: BuilderApi }) {

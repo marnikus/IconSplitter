@@ -38,10 +38,10 @@ function usedIconsOf(exportedAt, doc) {
   return [...new Set((Array.isArray(ids) ? ids : []).filter((id) => typeof id === "string" && id !== "" && !id.startsWith("~empty:")))];
 }
 
-/** One of the two lists: saved item by item, listed as one ready text. */
-function createList({ db, memory, journal, step }, shape, after = () => {}) {
+/** One of the two lists: saved item by item, listed as one ready text. `linked(item)`: the item as it is saved; `after(item, row, old)`: what follows a saved one. */
+function createList({ db, memory, journal, step }, shape, { linked = (item) => item, after = () => {} } = {}) {
   const set = shape.columns.slice(1).map((c) => `${c} = excluded.${c}`).join(", ");
-  const get = db.prepare(`SELECT * FROM ${shape.table} WHERE id = ?`), drop = db.prepare(`DELETE FROM ${shape.table} WHERE id = ?`);
+  const get = db.prepare(`SELECT ${shape.columns.join(", ")} FROM ${shape.table} WHERE id = ?`), drop = db.prepare(`DELETE FROM ${shape.table} WHERE id = ?`);
   const put = db.prepare(`INSERT INTO ${shape.table} (${shape.columns.join(", ")}) VALUES (${shape.columns.map((c) => `$${c}`).join(", ")}) ON CONFLICT (id) DO UPDATE SET ${set}`);
   const all = db.prepare(`SELECT ${shape.columns.slice(0, -1).join(", ")} FROM ${shape.table} ORDER BY rowid`);
   const putOne = ({ item, row }) => {
@@ -61,7 +61,7 @@ function createList({ db, memory, journal, step }, shape, after = () => {}) {
     /** `more`: further members of the answer, as text. */
     list: (more = () => "") => memory.get(`${shape.kind} list`, () => answer(shape.table, "list", all.all().map(shape.text), more())),
     put({ items = [], remove = [] }) {
-      const now = new Date().toISOString(), list = items.map((t) => checkItem(t, shape.what)).map((item) => ({ item, row: shape.row(item, now) }));
+      const now = new Date().toISOString(), list = items.map((t) => linked(checkItem(t, shape.what))).map((item) => ({ item, row: shape.row(item, now) }));
       return step(() => {
         for (const one of list) putOne(one);
         for (const id of idsOf(remove) ?? []) removeOne(id);
@@ -84,5 +84,6 @@ export function createSheets(ctx, usageChanged) {
     for (const id of now) use.run(id, row.id, row.exported_at);
     usageChanged([...had, ...now]);
   };
-  return { templates: createList(ctx, TEMPLATE), artboards: createList(ctx, ARTBOARD, countUse) };
+  const linked = (item) => ({ ...item, json: ctx.aliases.onSheet(item.json) }); // its icons by the database's ids (aliases.mjs)
+  return { templates: createList(ctx, TEMPLATE), artboards: createList(ctx, ARTBOARD, { linked, after: countUse }) };
 }

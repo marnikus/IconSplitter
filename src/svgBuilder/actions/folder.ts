@@ -9,19 +9,20 @@ import { leaveLibrary, loadFromLibrary } from "./librarysource";
 
 export function folderActions(get: () => BuilderActionContext): Pick<BuilderActions, "openFolder" | "rescan"> {
   return {
-    openFolder: () => { void open(get()); },
+    openFolder: () => { void open(get); },
     // Database mode (2026-12-18): "rescan" reads the database again — the folder is not the source
     rescan: () => { if (libraryMode() === "database") void loadFromLibrary(get); else void rescan(get()); },
   };
 }
 
-async function open(ctx: BuilderActionContext): Promise<void> {
+async function open(get: () => BuilderActionContext): Promise<void> {
+  const ctx = get();
   try {
     const picked = await pickFolderFor(async (handle) => {
       await rememberTabRoot("builder", handle);
       ctx.setRoot(handle);
-      if (libraryMode() === "database" && databaseIsEmpty(ctx)) { leaveLibrary(ctx); workFromFolder(handle.name); }
-      if (libraryMode() === "database") return ctx.say("Database mode: this folder is used for exports — the icons still come from the database");
+      if (libraryMode() === "database" && databaseIsEmpty(ctx)) { leaveLibrary(get); workFromFolder(handle.name); }
+      if (libraryMode() === "database") return ctx.say("On 🗄 Database everything comes from the database — 📁 Folders is the switch for this folder");
       await scanBuilderRoot(ctx.scanRefs, handle, setters(ctx));
     });
     if (picked?.message) ctx.say(picked.message);

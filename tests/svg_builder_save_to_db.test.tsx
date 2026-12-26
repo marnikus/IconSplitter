@@ -112,10 +112,14 @@ describe("an artboard's row and the database", () => {
     expect(JSON.stringify(saved.sheet)).toContain("apple");
     expect(saved.record.icons).toEqual(Object.fromEntries(IDS.map((id) => [id, MARK]))); // the drawings it shows, as the database names them (2026-12-26)
     expect(JSON.stringify(saved)).not.toMatch(/data:image|iVBOR|\/9j\//); // no picture is stored
-    // it is not an export: the artboard is as it was
-    const kept = (JSON.parse(localStorage.getItem(BUILDER_ARTBOARDS_KEY) ?? "[]") as FinalArtboard[]).find((a) => a.id === "art-1");
-    expect([kept?.exportedAt ?? null, kept?.folder ?? null, kept?.countedIds ?? []]).toEqual([null, null, []]);
-    expect(q("builder-artboard-exported-art-1")).toBeNull();
+    // on 🗄 Database this is the export (2026-12-26): the date, and its icons count as used — in the database only
+    await waitUntil(() => sentBoards.some((a) => a.id === "art-1"), "the artboard is sent", 6000);
+    const sent = sentBoards.filter((a) => a.id === "art-1").at(-1)!;
+    expect([Date.parse(sent.exportedAt ?? "") > 0, sent.folder, sent.countedIds]).toEqual([true, null, IDS]);
+    expect(q("builder-artboard-exported-art-1")).not.toBeNull();
+    expect(q("builder-artboard-exported-art-2")).toBeNull();
+    expect(["apple", "bread"].map((id) => text(`builder-used-${id}`))).toEqual(["×1", "×1 +1"]); // bread is on art-2 too, not finished
+    expect(localStorage.getItem(BUILDER_ARTBOARDS_KEY)).toBeNull();
     expect(text("builder-toast")).toBe("Saved 1 artboard to the database (SVG + EPS)");
     await waitUntil(() => / 1 packages /.test(text("library-mode-note")), "the top bar counts it", 4000);
 
@@ -196,9 +200,9 @@ describe("an artboard's row and the database", () => {
     expect(db.packages.size).toBe(0);
   });
 
-  it("an artboard that was exported is in the database as well: nothing is left to save", async () => {
-    saveBuilderFormats({ ...ALL_ON, includeEps: true });
-    (window as unknown as { showDirectoryPicker: () => Promise<BinDir> }).showDirectoryPicker = async () => new BinDir("my_folder");
+  it("⇪ Export package on 🗄 Database makes the files into the database — an opened folder gets nothing", async () => {
+    const folder = new BinDir("my_folder");
+    (window as unknown as { showDirectoryPicker: () => Promise<BinDir> }).showDirectoryPicker = async () => folder;
     await start();
     await click("builder-open-folder");
     await click("builder-artboard-check-art-1");
@@ -207,6 +211,7 @@ describe("an artboard's row and the database", () => {
     await says("art-1", "✓ In DB");
     expect(db.packages.get("art-1")!.record.outputs.jpg).toMatchObject({ bytes: 0 });
     expect(db.packages.get("art-1")!.record.icons).toEqual(Object.fromEntries(IDS.map((id) => [id, MARK])));
+    expect([...folder.children.keys()]).toEqual([]);
   });
 });
 

@@ -6,6 +6,7 @@
 //   package_links  the same beside what is known of the icon NOW: 'current' | 'older' (it was redrawn) | 'declined' (it was
 //                  taken out, removed_icons) | 'unlinked' (the database never had it) | 'unknown' (no drawing named)
 // The database keeps the table true itself (triggers, as in links.mjs), whatever writes to it.
+import { ICON_OF } from "./aliases.mjs";
 import { idsOf } from "./memory.mjs";
 
 const DRAWING = (hash) => `CASE WHEN ${hash} LIKE 'sha256:%' THEN substr(${hash}, 8, 16) ELSE '' END`;
@@ -13,10 +14,10 @@ const read = (json, path) => `json_extract(${json}, '$.${path}')`;
 
 /** The links of a package's row (`r` = NEW, or the table's name), as rows for the table. A record that names no icons has one line with its own id. */
 const LINKS_OF = (r, from = "", where = "") => `
-  SELECT ${r}.id, ${r}.id, ${read(`${r}.record_json`, "source.version")}, ${DRAWING(read(`${r}.record_json`, "source.fingerprint"))}, coalesce(${read(`${r}.record_json`, "timestamps.committedAt")}, '')
+  SELECT ${r}.id, ${ICON_OF(`${r}.id`)}, ${read(`${r}.record_json`, "source.version")}, ${DRAWING(read(`${r}.record_json`, "source.fingerprint"))}, coalesce(${read(`${r}.record_json`, "timestamps.committedAt")}, '')
     ${from} WHERE json_type(${r}.record_json, '$.icons') IS NOT 'object' ${where}`;
 const SHEET_LINKS_OF = (r, from) => `
-  SELECT ${r}.id, j.key, NULL, coalesce(j.value, ''), coalesce(${read(`${r}.record_json`, "timestamps.committedAt")}, '')
+  SELECT ${r}.id, ${ICON_OF("j.key")}, NULL, coalesce(j.value, ''), coalesce(${read(`${r}.record_json`, "timestamps.committedAt")}, '')
     FROM ${from}json_each(${r}.record_json, '$.icons') j WHERE json_type(${r}.record_json, '$.icons') = 'object'`;
 const INTO = "INSERT OR IGNORE INTO package_icons (package_id, icon_id, version, drawing, made_at)";
 

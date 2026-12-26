@@ -9,6 +9,7 @@ import { saveBuilderPrompt } from "./promptstore";
 import { useSaveBuilderListView } from "./listview";
 import { bindBuilderConfigApplier } from "./undoBinding";
 import { getAppState, patchBuilder } from "../state/appstore";
+import { onDatabase } from "./sheetworld";
 
 export function useBuilderPersistence(model: BuilderModel, patch: (value: Partial<BuilderModel>) => void): void {
   useEffect(() => { saveSheetConfig(model.config); }, [model.config]);
@@ -18,7 +19,8 @@ export function useBuilderPersistence(model: BuilderModel, patch: (value: Partia
   // Locks and exclusions live in the session's builder slice, so the autosave stores them at once (a selection slice).
   useEffect(() => { syncBuilderMarks(model.lockedIds, model.excludedIds); }, [model.lockedIds, model.excludedIds]);
   // What is open on the stage survives a reload (2026-11-14).
-  useEffect(() => { syncOpenOnStage(model.editingArtboardId, model.editingTemplateId); }, [model.editingArtboardId, model.editingTemplateId]);
+  const waiting = onDatabase() && model.libraryRepo === null; // its lists have not arrived: nothing CAN be open yet, and what was open is not forgotten (2026-12-26)
+  useEffect(() => { if (!waiting) syncOpenOnStage(model.editingArtboardId, model.editingTemplateId); }, [waiting, model.editingArtboardId, model.editingTemplateId]);
   useEffect(() => bindBuilderConfigApplier((value) => {
     const parsed = parseBuilderUndoPatch(value);
     if (parsed === null) return false;

@@ -25,6 +25,8 @@ import { loadArtboards } from "./artboardstore";
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import type { RowSelection } from "../lib/reviewselect";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
+import { libraryMode } from "../state/librarymode";
+import { setSheetWorld } from "./sheetworld";
 
 export type BuilderDialog = "none" | "metadata" | "brief" | "preset" | "artboards-metadata" | "leave-template" | "export-formats"
   /** Not shown (2026-11-30): "leave-auto" = Auto-save saves, then leaves; "leave-go" = saved, go on once the store shows it. */
@@ -119,6 +121,7 @@ export interface BuilderModel {
 export interface BuilderAction { type: "patch"; patch: Partial<BuilderModel> }
 
 export function initialBuilderModel(): BuilderModel {
+  const lists = startLists();
   return {
     supported: hasFolderPicker(), autoRegister: loadAutoRegister(), root: null, discovery: null, busy: null,
     status: "Open a folder to build from approved SVGs", statusSeq: 0, error: false,
@@ -128,9 +131,9 @@ export function initialBuilderModel(): BuilderModel {
     gemini: loadGeminiConfig(), key: emptyKeyInfo(),
     modelCheck: { state: "idle", detail: "" }, metadata: null, draft: null, draftTitle: "",
     preview: null, dialog: "none", svgTexts: {}, indexing: null,
-    ...savedLists(), editingTemplateId: null, iconMap: null,
+    ...lists, editingTemplateId: null, iconMap: null,
     editingArtboardId: null, templateSel: EMPTY_SEL, artboardSel: EMPTY_SEL, artboardFilter: loadArtboardFilter(), artboardMeta: null, leaveTo: null, editingIconId: null, booting: hasFolderPicker(), libraryRepo: null,
-    ...reopened(savedLists()),
+    ...reopened(lists),
   };
 }
 
@@ -153,8 +156,15 @@ export function reopened(lists: Pick<BuilderModel, "templates" | "artboards">): 
 
 const EMPTY_SEL: RowSelection = { checked: [], active: null, anchor: null };
 
-/** Templates, then their artboards (an artboard of a removed template is dropped). */
-function savedLists(): Pick<BuilderModel, "templates" | "artboards"> {
+/** 📁 Folders: the kept lists. 🗄 Database: none until the database has answered (actions/librarysource.ts, 2026-12-26). */
+function startLists(): Pick<BuilderModel, "templates" | "artboards"> {
+  const mode = libraryMode();
+  setSheetWorld(mode);
+  return mode === "database" ? { templates: [], artboards: [] } : savedLists();
+}
+
+/** The lists of 📁 Folders: templates, then their artboards (an artboard of a removed template is dropped). */
+export function savedLists(): Pick<BuilderModel, "templates" | "artboards"> {
   const templates = loadTemplates();
   return { templates, artboards: loadArtboards(new Set(templates.map((t) => t.id))) };
 }

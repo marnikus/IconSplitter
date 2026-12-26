@@ -1,6 +1,6 @@
-# Library database — tables, and what belongs to what (schema 7, 2026-12-26)
+# Library database — tables, and what belongs to what (schema 8, 2026-12-26)
 
-[Database](library-db.md) · [Speed](library-db-speed.md) · [Packages](library-db-packages.md)
+[Database](library-db.md) · [Sheets in the database](library-db-sheets.md) · [Speed](library-db-speed.md) · [Packages](library-db-packages.md)
 
 User, 2026-12-26: *"have dynamic linked sheets, so it DB has correct designed table with optimized sorting of it, and the
 item rows with all versions of one icon update the final approved current icon. So the sheet artboard then has the most
@@ -15,7 +15,8 @@ from an artboard is drawn with the current drawings.
 |---|---|---|
 | `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row); source root + path; approved / updated time | `icons.mjs` |
 | `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first) | `links.mjs` |
-| `artboard_icons` | (`icon_id`, `artboard_id`) — which icon is on which artboard, its hero icon too; asked from both sides (key + index) | `links.mjs` |
+| `artboard_cells` | which icon is in which cell of which artboard, its hero icon too; view `artboard_icons` = which icon is on which artboard ([sheets](library-db-sheets.md)) | `cells.mjs` |
+| `icon_aliases` | other ids of an icon (the folder was opened one level higher) | `aliases.mjs` |
 | `removed_icons` | icons that were taken out (declined, not approved any more): id, label, time. An icon that comes back leaves it | `links.mjs` |
 | `package_icons` | which icon, and which drawing of it, each finished file was made from; view `package_links` ([finished files linked](library-file-links.md)) | `filelinks.mjs` |
 | `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which **exported** artboard counts an icon as used | `icons.mjs`, written by `sheets.mjs` |
@@ -25,14 +26,14 @@ from an artboard is drawn with the current drawings.
 | `changes` | the journal ([history](library-db.md#history--every-write-can-be-undone-2026-12-18)) | `journal.mjs` |
 | `meta` | `schema` | `db.mjs` |
 
-`icon_versions`, `artboard_icons`, `package_icons` and `removed_icons` are kept true by **triggers**, whatever writes to the file. In a trigger
+`icon_versions`, `artboard_cells`, `package_icons` and `removed_icons` are kept true by **triggers**, whatever writes to the file. In a trigger
 the statement that fired it decides what happens to a double row, so none of them relies on `OR REPLACE` when an icon or an
 artboard is put.
 
 ## Opening an older file
 
 New tables are made, new columns added, all rows kept. Below schema 6 `linkFirst` links the artboards there are and takes the
-removed icons from the journal; below schema 7 `linkFilesFirst` links the finished files; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
+removed icons from the journal; below schema 7 `linkFilesFirst` links the finished files; below schema 8 `fillCellsFirst` makes the cells; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
 
 ## A new drawing on its artboards
 

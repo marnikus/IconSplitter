@@ -14,6 +14,7 @@ import { restoreNewerLists } from "./listbackup";
 import { loadArtboards } from "./artboardstore";
 import { loadTemplates } from "./templatestore";
 import type { BuilderDiscovery } from "./discovery";
+import { onDatabase } from "./sheetworld";
 
 export interface BuilderBoot {
   scanRefs: { current: BuilderScanRefs };
@@ -64,7 +65,7 @@ function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): 
 async function restoreLists(patch: (value: Partial<BuilderModel>) => void, alive: () => boolean): Promise<void> {
   const templates = loadTemplates();
   const lists = await restoreNewerLists({ templates, artboards: loadArtboards(new Set(templates.map((t) => t.id))) }).catch(() => null);
-  if (lists !== null && alive()) patch(lists);
+  if (lists !== null && alive() && !onDatabase()) patch(lists);
 }
 
 export function useBuilderBoot(patch: (value: Partial<BuilderModel>) => void, supported: boolean): BuilderBoot {

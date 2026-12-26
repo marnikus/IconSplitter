@@ -3,13 +3,16 @@
 // and templates"). The scanned folder's approved icons go to the helper-owned
 // database — each with its SVG code, its words, its whole pair / export / index
 // documents and its usage — then every template and artboard. The folder is
-// only read; an icon already in the database is replaced by this newer copy.
+// only read; an icon already in the database is replaced by this newer copy —
+// but not one it has from its own folder already (tools/bridge/library/aliases.mjs),
+// and a template or artboard it has stays as it is THERE: the database's sheets
+// live their own life (2026-12-26, sheetworld.ts).
 // A counted bar runs while it reads and sends (RULE 28); one message says what
 // was saved, what could not be read, and why it stopped when it did.
 import { beginFileLoad, type FileLoad } from "../../lib/fileload";
 import { markRunning } from "../../lib/runbusy";
 import { readTextAt, type DirHandleLike } from "../../lib/fs";
-import { libraryStatus, putArtboards, putIcons, putTemplates, type LibraryIcon } from "../../lib/library/client";
+import { libraryStatus, listArtboards, listTemplates, putArtboards, putIcons, putTemplates, type LibraryIcon } from "../../lib/library/client";
 import { importBatches, libraryArtboardOf, libraryIconOf, libraryTemplateOf } from "../../lib/library/importplan";
 import type { BuilderIconAsset } from "../../lib/svgBuilder/types";
 import { exportDirOf } from "../../lib/upload/export";
@@ -44,17 +47,20 @@ async function iconFor(ctx: BuilderActionContext, root: DirHandleLike, asset: Bu
   return libraryIconOf(asset, { svg, root: root.name, pair, exportRecord, index: ctx.index.get(asset.id) ?? null, usage: ctx.discovery?.usage.get(asset.id) });
 }
 
-interface Tally { saved: number; unread: number; stopped: string | null }
+/** `there`: icons the database has already, from the folder they were made in. */
+interface Tally { saved: number; there: number; unread: number; stopped: string | null }
 
 async function sendIcons(ctx: BuilderActionContext, root: DirHandleLike, at: { base: string; load: FileLoad }): Promise<Tally> {
-  const tally: Tally = { saved: 0, unread: 0, stopped: null };
+  const tally: Tally = { saved: 0, there: 0, unread: 0, stopped: null };
   for (const batch of importBatches(ctx.assets)) {
     const read = await Promise.all(batch.map((asset) => iconFor(ctx, root, asset)));
     const icons = read.filter((i): i is LibraryIcon => i !== null);
     tally.unread += read.length - icons.length;
     const out = icons.length === 0 ? null : await putIcons(icons, at.base);
     if (out !== null && !out.ok) { tally.stopped = out.reason; return tally; }
-    tally.saved += out?.value.saved ?? 0;
+    const saved = out?.value.saved ?? 0;
+    tally.saved += saved;
+    tally.there += Math.max(0, icons.length - saved);
     at.load.settle(batch.length);
   }
   return tally;
@@ -62,12 +68,28 @@ async function sendIcons(ctx: BuilderActionContext, root: DirHandleLike, at: { b
 
 const count = (n: number, word: string): string => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** Templates, then artboards; the reason when the helper refused either. */
-async function sendSheets(ctx: BuilderActionContext, base: string): Promise<string | null> {
-  const t = await putTemplates(ctx.model.templates.map(libraryTemplateOf), [], base);
+interface Sheets { sent: [templates: number, artboards: number]; there: [templates: number, artboards: number] }
+
+/** The templates, then the artboards the database does not have; the reason when the helper refused. */
+async function sendSheets({ model }: BuilderActionContext, base: string): Promise<Sheets | string> {
+  const [hasT, hasA] = await Promise.all([listTemplates(base), listArtboards(base)]);
+  if (!hasT.ok) return hasT.reason;
+  if (!hasA.ok) return hasA.reason;
+  const knownT = new Set(hasT.value.templates.map((t) => t.id)), knownA = new Set(hasA.value.artboards.map((a) => a.id));
+  const templates = model.templates.filter((t) => !knownT.has(t.id)), artboards = model.artboards.filter((a) => !knownA.has(a.id));
+  const t = await putTemplates(templates.map(libraryTemplateOf), [], base);
   if (!t.ok) return t.reason;
-  const a = await putArtboards(ctx.model.artboards.map(libraryArtboardOf), [], base);
-  return a.ok ? null : a.reason;
+  const a = await putArtboards(artboards.map(libraryArtboardOf), [], base);
+  if (!a.ok) return a.reason;
+  return { sent: [templates.length, artboards.length], there: [model.templates.length - templates.length, model.artboards.length - artboards.length] };
+}
+
+/** "Database: 3 icons, 1 template, 2 artboards saved · 5 artboards are there already and stay as they are there" */
+function importLine(tally: Tally, { sent, there }: Sheets): string {
+  const already = [...(there[1] > 0 ? [count(there[1], "artboard")] : []), ...(there[0] > 0 ? [count(there[0], "template")] : []), ...(tally.there > 0 ? [count(tally.there, "icon")] : [])];
+  return `Database: ${count(tally.saved, "icon")}, ${count(sent[0], "template")}, ${count(sent[1], "artboard")} saved`
+    + (already.length > 0 ? ` · ${already.join(", ")} in it already: they stay as they are there` : "")
+    + (tally.unread > 0 ? ` · ${count(tally.unread, "icon")} could not be read and were left out` : "");
 }
 
 async function importToLibrary(get: Get): Promise<void> {
@@ -84,9 +106,7 @@ async function importToLibrary(get: Get): Promise<void> {
   try { tally = await sendIcons(ctx, folder.from, { base, load }); } finally { folder.close(); load.end(); markRunning("library-import", false); }
   announceLibraryChanged(); // the rows of Generate SVG say what is in the database
   if (tally.stopped !== null) return get().say(`Import stopped after ${count(tally.saved, "icon")} — ${tally.stopped}`, true);
-  const refused = await sendSheets(get(), base);
-  if (refused !== null) return get().say(`${count(tally.saved, "icon")} saved, but the templates and artboards were not — ${refused}`, true);
-  const m = get().model;
-  const unread = tally.unread > 0 ? ` · ${count(tally.unread, "icon")} could not be read and were left out` : "";
-  get().say(`Database: ${count(tally.saved, "icon")}, ${count(m.templates.length, "template")}, ${count(m.artboards.length, "artboard")} saved${unread}`, tally.unread > 0);
+  const sheets = await sendSheets(get(), base);
+  if (typeof sheets === "string") return get().say(`${count(tally.saved, "icon")} saved, but the templates and artboards were not — ${sheets}`, true);
+  get().say(importLine(tally, sheets), tally.unread > 0);
 }

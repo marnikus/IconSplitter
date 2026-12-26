@@ -12,10 +12,12 @@
 // it gets a reason, never a crash. Nothing here logs a document's content.
 //
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
-// sheets.mjs, links.mjs and filelinks.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
+// sheets.mjs, cells.mjs, aliases.mjs, links.mjs and filelinks.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
+import { ALIAS_TABLE, createAliases } from "./aliases.mjs";
+import { CELL_TABLES, clearOldLinks, fillCellsFirst, SHEET_COLUMNS, SHEET_VIEWS } from "./cells.mjs";
 import { openFiles } from "./files.mjs";
 import { createFileLinks, FILE_LINK_TABLES, linkFilesFirst } from "./filelinks.mjs";
 import { createIcons, ICON_TABLES } from "./icons.mjs";
@@ -27,10 +29,10 @@ import { createSettings, SETTINGS_TABLE } from "./settings.mjs";
 import { createSheets, SHEET_TABLES } from "./sheets.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
-export const LIBRARY_SCHEMA = 7;
+export const LIBRARY_SCHEMA = 8;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
-const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"]];
+const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS];
 
 const META = "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);";
 /**
@@ -84,18 +86,22 @@ function status(db, file, state) {
 /** The tables as they are now; what an older file lacks is made from what it has. Answers the parts that read and write them. */
 function prepare(db) {
   db.exec(PRAGMAS);
-  db.exec(META + ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + LINK_TABLES + FILE_LINK_TABLES);
-  for (const [table, column, type] of ADDED_COLUMNS) {
-    if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+  db.exec(META);
+  const before = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value ?? 0);
+  clearOldLinks(db, before);
+  db.exec(ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + ALIAS_TABLE + LINK_TABLES + CELL_TABLES + FILE_LINK_TABLES);
+  for (const [table, column, type] of ADDED_COLUMNS) { // table_xinfo: generated columns too
+    if (!db.prepare(`PRAGMA table_xinfo(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
+  db.exec(SHEET_VIEWS);
   const memory = createMemory(db), settings = createSettings(db), journal = createJournal(db);
   const log = foldLater(db, journal), step = inOneStep(db, { wrote: log.wrote, forget: () => { memory.forget(); settings.forget(); } });
-  const ctx = { db, memory, settings, journal, step };
+  const ctx = { db, memory, settings, journal, step, aliases: createAliases({ db, memory, step }) };
   const icons = createIcons(ctx), packages = createPackages(ctx), sheets = createSheets(ctx, icons.texts.usageChanged), state = createState(db, journal, step);
   const catchUp = () => step(() => { icons.catchUp(); packages.catchUp(); });
   step(() => {
-    const before = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value ?? 0);
     linkFirst(db, before);
+    fillCellsFirst(db, before);
     linkFilesFirst(db, before);
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
   });
@@ -115,11 +121,11 @@ const readyLists = ({ icons, packages, sheets, links }) => ({
 const watched = (memory, functions) => Object.fromEntries(Object.entries(functions).map(([name, fn]) => [name, (...args) => { memory.fresh(); return fn(...args); }]));
 
 function libraryOf(parts, ready) {
-  const { icons, packages, sheets, state, journal, settings, links, fileLinks } = parts;
+  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
     putIcons: icons.putIcons, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
-    packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, ...links, ...fileLinks,
+    packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks,
     listIcons: (ids = null) => read(ready.icons(ids), "icons"), iconIndexes: (ids = null) => read(ready.indexes(ids), "indexes"), iconSvgs: (ids) => read(ready.svgs(idsOf(ids)), "svgs"),
     savedIcons: (ids = null) => read(ready.savedIcons(idsOf(ids)), "icons"), savedPackages: (ids = null) => read(ready.savedPackages(idsOf(ids)), "packages"),
     listPackages: () => read(ready.packages(), "packages").map((p) => ({ ...p, record: settings.whole(p.record) })),
