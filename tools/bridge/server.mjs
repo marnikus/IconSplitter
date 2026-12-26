@@ -160,14 +160,13 @@ function cors(req, res) {
   return true;
 }
 
-function json(res, status, body) {
-  const text = JSON.stringify(body);
-  res.writeHead(status, {
-    "content-type": "application/json; charset=utf-8", "content-length": Buffer.byteLength(text),
-    "cache-control": "no-store",
-  });
-  res.end(text);
-  return Buffer.byteLength(text);
+const json = (res, status, body) => bytes(res, status, Buffer.from(JSON.stringify(body)));
+
+/** An answer that is JSON already (the library's ready lists). */
+function bytes(res, status, body) {
+  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": body.length, "cache-control": "no-store" });
+  res.end(body);
+  return body.length;
 }
 
 /**
@@ -299,7 +298,7 @@ async function route(req, res, port) {
   if (req.method === "POST" && url === "/aichat/close") return handleAichatClose(req, res, readBody, json);
   if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
   if (url.startsWith("/shutter-web/")) return handleShutterWeb(req, res, url, { readBody, json });
-  if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, databases });
+  if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, bytes, databases });
   if (url.startsWith("/perf/")) return perf.handle(req, res, url, { readBody, json });
   if (req.method === "POST" && url === "/open-folder") return handleOpenFolder(req, res, readBody, json);
   if (req.method === "POST" && url === "/find-folder") return handleFindFolder(req, res, readBody, json);

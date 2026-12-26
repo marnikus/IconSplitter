@@ -31,20 +31,11 @@ the browser's storage.
 6. **Folder method stays** exactly as it is; the database is opt-in
    (`state/librarymode.ts`, default `folder`).
 
-## Tables (`db.mjs`, schema 2)
+## Tables
 
-| Table | Keeps |
-|---|---|
-| `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row, schema 2); source root + path; approved / updated time |
-| `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which exported artboard used an icon. Rewritten for an artboard whenever it is saved: its icons count once it has an export time |
-| `templates` | `id`, name, folder, `json` (the whole template) |
-| `artboards` | `id`, `template_id`, name, folder, `exported_at`, `upload_name`, `json` (the whole artboard, its metadata included) |
-| `meta` | `schema` |
-
-A second save of an id replaces the row (a newer approved version). Icons and
-sheets are written all-or-nothing per request. A file of an older schema gains
-the new columns when it is opened (`ADDED_COLUMNS`); its rows are kept. Planned with stage 3:
-`packages` (an exported package: its record, SVG, EPS) and `uploads` (history).
+[Tables, links and icon versions](library-db-linked.md) (schema 6, `db.mjs` joins the modules); [why the lists answer at once](library-db-speed.md).
+A second save of an id replaces its row (a newer approved version). A request is written whole or not at all. A file of an
+older schema is brought up to date when it is opened; its rows are kept.
 
 ## Helper API (`routes.mjs`, same origin guard as every route)
 
@@ -84,8 +75,7 @@ that was written."* Two layers, each tested:
    Undo / Redo change the lists alone (`sheetlists.ts` `listsOnly`): a folder an
    imported item still names is left on disk.
 2. **The database's own journal** (`journal.mjs`, table `changes`): for every
-   item a write really changed — whoever wrote it — its "before" and "after" in
-   `put` shape. `POST /library/changes/list` (newest first) and
+   item a write really changed — whoever wrote it — its "before" in `put` shape. `POST /library/changes/list` (newest first) and
    `/library/changes/revert { seq }` put a "before" back through the ordinary
    writers, so the revert is journaled too (revert of a revert = redo) and
    usage follows by itself. A save that changes nothing leaves no entry; the
@@ -141,6 +131,7 @@ Still folder-only in Database mode (stage 3–4): exporting an artboard's files,
 remove, all-or-nothing, routes), `library_mode.test.tsx` (client answers,
 import shapes, the switch), `svg_builder_library_import.test.tsx` (the import
 through the builder, and the "no database" answer), `bridge_library_db2.test.ts`
-(asset, usage by artboard, indexes, schema-1 upgrade),
+(asset, usage by artboard, indexes, schema-1 upgrade), `bridge_library_speed`
+([ready lists, links, schema-5 upgrade](library-db-speed.md)),
 `svg_builder_library_source.test.ts` (rows → discovery, batched SVG reads,
 `listDiff`), `svg_builder_database_mode.test.tsx` (the builder with no folder).

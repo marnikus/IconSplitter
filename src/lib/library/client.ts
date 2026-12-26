@@ -88,13 +88,25 @@ export const revertChange = (seq: number, base?: string) => ask<{ kind: string; 
 export const putDocuments = (items: ReadonlyArray<{ key: string; text: string }>, base?: string) => ask<{ saved: number; path?: string }>("/library/documents/put", { items }, base);
 export const getDocuments = (keys: readonly string[], base?: string) => ask<{ documents: Record<string, string>; path?: string }>("/library/documents/get", { keys }, base);
 export const putPackages = (items: readonly LibraryPackage[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/packages/put", { items, remove }, base);
-export const listPackages = (base?: string) => ask<{ packages: LibraryPackageRow[] }>("/library/packages/list", {}, base);
+/** A record is mostly its export settings, and hundreds share the same ones: the answer names them, here they are put back. */
+function wholeRecord(record: unknown, kept: Readonly<Record<string, unknown>>): unknown {
+  const s = isRecord(record) && isRecord(record.settings) ? record.settings : null;
+  return s !== null && typeof s.same === "string" && kept[s.same] !== undefined ? { ...(record as object), settings: kept[s.same] } : record;
+}
+
+/** Every finished package. An older helper sends the records whole. */
+export async function listPackages(base?: string): Promise<LibraryAnswer<{ packages: LibraryPackageRow[] }>> {
+  const got = await ask<{ packages: LibraryPackageRow[]; settings?: unknown }>("/library/packages/list", { shared: true }, base);
+  if (!got.ok) return got;
+  const kept = isRecord(got.value.settings) ? got.value.settings : {};
+  return { ok: true, value: { packages: got.value.packages.map((p) => ({ ...p, record: wholeRecord(p.record, kept) })) } };
+}
 export const packageFiles = (id: string, base?: string) => ask<{ files: { svg: string; epsBase64: string | null } | null }>("/library/packages/files", { id }, base);
 export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
 export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);
 export const putArtboards = (items: readonly LibraryArtboard[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/artboards/put", { items, remove }, base);
 export const listArtboards = (base?: string) => ask<{ artboards: LibraryArtboard[] }>("/library/artboards/list", {}, base);
-/** What the database's finished files of one item were made from, and when they were saved (tools/bridge/library/saved.mjs). */
+/** What the database's finished files of one item were made from, and when they were saved (tools/bridge/library/packages.mjs). */
 export interface SavedPackage {
   at: string;
   /** The upload file name its files carry. */

@@ -9,11 +9,11 @@
 //   POST /library/databases/{use,create,forget} { path } → the same list   (databases.mjs)
 //   POST /library/databases/backup {}                    → { ok, file }
 //   POST /library/icons/put       { icons: [...] }            → { ok, saved }
-//   POST /library/icons/list      {}                          → { ok, icons: [summary…] }   (no SVG code)
-//   POST /library/icons/saved     {}                          → { ok, icons: { id: [version, "size:time", saved at] } }
+//   POST /library/icons/list      { ids? }                    → { ok, icons: [summary…] }   (no SVG code)
+//   POST /library/icons/saved     { ids? }                    → { ok, icons: { id: [version, "size:time", saved at, sha256 of the drawing (16 signs)] } }
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
 //   POST /library/icons/docs      { id }                      → { ok, docs }
-//   POST /library/icons/indexes   {}                          → { ok, indexes: { id: index document } }
+//   POST /library/icons/indexes   { ids? }                    → { ok, indexes: { id: index document } }
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
 //   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
@@ -27,9 +27,9 @@
 //   POST /library/files/keep      { root }                    → { ok, root }       (the app works in this folder: filesync.mjs)
 //   POST /library/files/status {}, /library/files/restore { root } → { ok, roots: [{ root, files, missing, gone, checkedAt, note }], restored? }
 //   POST /library/packages/put    { items, remove? }          → { ok, saved }      (record + SVG + EPS base64; never an image)
-//   POST /library/packages/list   {}                          → { ok, packages }   (no SVG / EPS content)
+//   POST /library/packages/list   { shared? }                 → { ok, packages }   (no SVG / EPS content; shared: + settings { hash: settings }, named in the records)
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
-//   POST /library/packages/saved  { ids? }                    → { ok, packages: { id: what it was made from, when } }   (saved.mjs: brief)
+//   POST /library/packages/saved  { ids? }                    → { ok, packages: { id: what it was made from, when } }   (brief)
 //   POST /library/packages/texts  { ids }                     → { ok, texts: { id: metadata block } }
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
@@ -41,6 +41,7 @@ import path from "node:path";
 import { backUpToday } from "./autobackup.mjs";
 import { cacheAnswer } from "./cache.mjs";
 import { lease } from "./lease.mjs";
+import { idsOf } from "./memory.mjs";
 import { closeLibraries, libraryAt } from "./opened.mjs";
 
 export { closeLibraries };
@@ -69,11 +70,7 @@ const POSTS = {
   "/library/files/status": (lib) => ({ roots: lib.files.status() }),
   "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
-  "/library/icons/list": (lib) => ({ icons: lib.listIcons() }),
-  "/library/icons/saved": (lib, b) => ({ icons: lib.savedIcons(Array.isArray(b.ids) ? b.ids : null) }),
-  "/library/icons/svg": (lib, b) => ({ svgs: lib.iconSvgs(list(b.ids)) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
-  "/library/icons/indexes": (lib) => ({ indexes: lib.iconIndexes() }),
   "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
@@ -82,12 +79,22 @@ const POSTS = {
   "/library/packages/put": (lib, b) => ({ saved: lib.putPackages({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
-  "/library/packages/saved": (lib, b) => ({ packages: lib.savedPackages(Array.isArray(b.ids) ? b.ids : null) }),
   "/library/packages/texts": (lib, b) => ({ texts: lib.packageTexts(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
-  "/library/templates/list": (lib) => ({ templates: lib.listTemplates() }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
-  "/library/artboards/list": (lib) => ({ artboards: lib.listArtboards() }),
+};
+
+/** Lists that are kept ready as bytes (memory.mjs). `ids`: only those; without it all. */
+const READY = {
+  "/library/icons/list": (lib, b) => lib.ready.icons(idsOf(b.ids)),
+  "/library/icons/indexes": (lib, b) => lib.ready.indexes(idsOf(b.ids)),
+  "/library/icons/saved": (lib, b) => lib.ready.savedIcons(idsOf(b.ids)),
+  "/library/icons/svg": (lib, b) => lib.ready.svgs(idsOf(b.ids)),
+  // `shared`: the page puts the records' settings back itself (src/lib/library/client.ts); an older page gets them whole
+  "/library/packages/list": (lib, b) => (b.shared === true ? lib.ready.packages() : null),
+  "/library/packages/saved": (lib, b) => lib.ready.savedPackages(idsOf(b.ids)),
+  "/library/templates/list": (lib) => lib.ready.templates(),
+  "/library/artboards/list": (lib) => lib.ready.artboards(),
 };
 
 /** A revert that names no kept entry is a refusal with its reason (400). */
@@ -140,7 +147,13 @@ async function handleCache(req, res, url, io) {
   }
 }
 
-/** `io`: the server's `readBody` and `json`, and its `databases` (or one fixed database `file`). */
+/** A ready answer goes out as it is; any other is written as JSON. */
+function send(res, io, out) {
+  if (!Buffer.isBuffer(out)) return io.json(res, 200, out);
+  return io.bytes === undefined ? io.json(res, 200, JSON.parse(String(out))) : io.bytes(res, 200, out);
+}
+
+/** `io`: the server's `readBody`, `json` and `bytes`, and its `databases` (or one fixed database `file`). */
 export async function handleLibrary(req, res, url, io) {
   if (io.databases !== undefined && url.startsWith("/library/databases")) return handleDatabases(req, res, url, io);
   if (io.databases !== undefined && url.startsWith("/library/cache/")) return handleCache(req, res, url, io);
@@ -151,8 +164,7 @@ export async function handleLibrary(req, res, url, io) {
   if (req.method === "GET" && url === "/library/status") {
     return io.json(res, 200, got.ok ? { ok: true, available: true, ...got.lib.status() } : { ok: true, available: false, path: file, reason: got.reason });
   }
-  const work = req.method === "POST" ? POSTS[url] : undefined;
-  if (work === undefined) return io.json(res, 404, { reason: "not found" });
+  if (req.method !== "POST" || (POSTS[url] ?? READY[url]) === undefined) return io.json(res, 404, { reason: "not found" });
   if (!got.ok) return io.json(res, 503, { reason: got.reason });
   const body = await bodyOf(req, io);
   if (body.error !== undefined) return io.json(res, body.error[0], { reason: body.error[1] });
@@ -160,7 +172,7 @@ export async function handleLibrary(req, res, url, io) {
   if (current() !== file) return io.json(res, 409, { reason: "the database was switched meanwhile — try again" });
   let sent;
   try {
-    sent = io.json(res, 200, { ok: true, ...work(got.lib, body.value) });
+    sent = send(res, io, READY[url]?.(got.lib, body.value) ?? { ok: true, ...POSTS[url](got.lib, body.value) });
   } catch (err) {
     return io.json(res, err?.status ?? 400, { reason: err instanceof Error ? err.message : "the library refused the request" });
   }

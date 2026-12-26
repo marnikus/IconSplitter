@@ -58,5 +58,5 @@ The Upload tab on 🗄 Database lists new packages by itself, 1.5 s after the la
 
 `src/library/`: `packagenotes.ts` (answers), `usePackageNotes.ts` (when), `PackageNote.tsx`, `SaveToDbButton.tsx`, `saveitems.ts` (the run), `sheetpicture.ts`.
 `src/upload/`: `dbsave.ts`, `dbpackage.ts` (the export's own stages without a folder), `dbstate.ts`, `dbtexts.ts`, `exportargs.ts`, `UploadDbNote.tsx`.
-`src/svgBuilder/`: `actions/sheetdbsave.ts`, `actions/sheetmake.ts` (shared with the export), `artboarddbstate.ts`, `ArtboardDbNote.tsx`. Helper: `library/saved.mjs`.
+`src/svgBuilder/`: `actions/sheetdbsave.ts`, `actions/sheetmake.ts` (shared with the export), `artboarddbstate.ts`, `ArtboardDbNote.tsx`. Helper: `library/packages.mjs`.
 Tests: `upload_save_to_db`, `upload_db_state`, `svg_builder_save_to_db`, `library_package_notes`, `library_package_root`, `bridge_library_saved_packages`, `svg_builder_database_mode`.

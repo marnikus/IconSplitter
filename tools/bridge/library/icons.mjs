@@ -1,0 +1,184 @@
+// tools/bridge/library/icons.mjs — the approved icons of the library database (out of db.mjs 2026-12-26,
+// docs/current/sor/library-db.md, library-db-speed.md). `icons` has the whole icon. `icon_rows` has what lists need of it,
+// ready to be sent: an icon's row in `icons` is ~40 KB, the line of it in a list ~2 KB. A file that has rows without
+// their line, or an older one (another helper wrote it), gets them when it is opened (`catchUp`).
+import { createHash } from "node:crypto";
+import { answer, byPlace, idsOf, q } from "./memory.mjs";
+import { doc, text, undoc } from "./values.mjs";
+
+export const ICON_TABLES = `
+CREATE TABLE IF NOT EXISTS icons (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL, label TEXT NOT NULL, style TEXT NOT NULL, category TEXT NOT NULL,
+  svg TEXT NOT NULL, fingerprint TEXT NOT NULL, version INTEGER NOT NULL,
+  title TEXT NOT NULL, description TEXT NOT NULL, tags TEXT NOT NULL,
+  pair_json TEXT, export_json TEXT, index_json TEXT,
+  source_root TEXT NOT NULL, source_path TEXT NOT NULL, approved_at TEXT NOT NULL, updated_at TEXT NOT NULL, asset_json TEXT);
+CREATE TABLE IF NOT EXISTS icon_usage (
+  icon_id TEXT NOT NULL, artboard_id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY (icon_id, artboard_id));
+CREATE INDEX IF NOT EXISTS usage_by_artboard ON icon_usage (artboard_id);
+CREATE INDEX IF NOT EXISTS icons_when ON icons (id, updated_at);
+CREATE TABLE IF NOT EXISTS icon_rows (id TEXT PRIMARY KEY, place TEXT NOT NULL, at TEXT NOT NULL, json TEXT NOT NULL, mark TEXT NOT NULL, index_json TEXT);
+CREATE INDEX IF NOT EXISTS icon_rows_when ON icon_rows (id, at);
+CREATE TRIGGER IF NOT EXISTS icon_row_gone AFTER DELETE ON icons BEGIN DELETE FROM icon_rows WHERE id = OLD.id; END;
+`;
+
+const COLUMNS = ["id", "name", "label", "style", "category", "svg", "fingerprint", "version", "title", "description", "tags",
+  "pair_json", "export_json", "index_json", "source_root", "source_path", "approved_at", "updated_at", "asset_json"];
+const PUT = `INSERT INTO icons (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map((c) => `$${c}`).join(", ")})
+  ON CONFLICT (id) DO UPDATE SET ${COLUMNS.slice(1).map((c) => `${c} = excluded.${c}`).join(", ")}`;
+
+/** What an icon must be before a single row is written. */
+function checkIcon(raw) {
+  if (raw === null || typeof raw !== "object") throw new Error("an icon must be an object");
+  if (typeof raw.id !== "string" || raw.id === "" || raw.id.length > 300) throw new Error("an icon needs an id");
+  if (typeof raw.svg !== "string" || !/<svg[\s>]/.test(raw.svg)) throw new Error(`icon ${raw.id}: its SVG code is missing`);
+  return raw;
+}
+
+const tagsOf = (tags) => JSON.stringify(Array.isArray(tags) ? tags.filter((t) => typeof t === "string") : []);
+
+const columnsOf = (i, now, settings) => ({
+  id: i.id, name: text(i.name, i.id), label: text(i.label, i.id), style: text(i.style), category: text(i.category), svg: i.svg,
+  fingerprint: text(i.fingerprint), version: Number.isInteger(i.version) ? i.version : 1, title: text(i.title), description: text(i.description),
+  tags: tagsOf(i.tags), pair_json: doc(i.pair), export_json: doc(settings.slim(i.exportRecord)), index_json: doc(i.index), source_root: text(i.sourceRoot),
+  source_path: text(i.sourcePath), approved_at: text(i.approvedAt, now), updated_at: now, asset_json: doc(i.asset),
+});
+
+/** The usage a save gives, in the order it is listed; null = not given, what is known stays. */
+function usageGiven(usage, now) {
+  if (!Array.isArray(usage)) return null;
+  const at = new Map(usage.filter((u) => typeof u?.artboardId === "string").map((u) => [u.artboardId, text(u.at, now)]));
+  return [...at].map(([artboardId, when]) => ({ artboardId, at: when })).sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.artboardId < b.artboardId ? -1 : 1));
+}
+
+/** One icon in a list: everything but its SVG code and its documents — without the closing bracket, its usage follows. */
+const lineOf = (r) => `{"id":${q(r.id)},"name":${q(r.name)},"label":${q(r.label)},"style":${q(r.style)},"category":${q(r.category)},"svgBytes":${r.svg.length},`
+  + `"fingerprint":${q(r.fingerprint)},"version":${r.version},"title":${q(r.title)},"description":${q(r.description)},"tags":${r.tags},"sourceRoot":${q(r.source_root)},`
+  + `"sourcePath":${q(r.source_path)},"approvedAt":${q(r.approved_at)},"updatedAt":${q(r.updated_at)},"exported":${r.export_json !== null},"asset":${r.asset_json ?? "null"}`;
+
+/** In short: its version, its file's "size:time", when it was saved, and what the drawing is (sha256, 16 signs: finished files name the drawing they were made from by it). */
+const markOf = (r) => `${q(r.id)}:[${r.version},${q(r.fingerprint)},${q(r.updated_at)},${q(createHash("sha256").update(r.svg).digest("hex").slice(0, 16))}]`;
+
+/** An icon as `putIcons` takes it, as text: what the journal keeps. */
+const wholeOf = (r, usage) => `{"id":${q(r.id)},"name":${q(r.name)},"label":${q(r.label)},"style":${q(r.style)},"category":${q(r.category)},"svg":${q(r.svg)},`
+  + `"fingerprint":${q(r.fingerprint)},"version":${r.version},"title":${q(r.title)},"description":${q(r.description)},"tags":${r.tags},"pair":${r.pair_json ?? "null"},`
+  + `"exportRecord":${r.export_json ?? "null"},"index":${r.index_json ?? "null"},"usage":${q(usage)},"sourceRoot":${q(r.source_root)},"sourcePath":${q(r.source_path)},`
+  + `"approvedAt":${q(r.approved_at)},"asset":${r.asset_json ?? "null"}}`;
+
+/** SVG texts kept ready, at most this many characters. */
+const SVG_KEPT = 64 * 1024 * 1024;
+
+/** What is read again and again, kept in memory and changed with every write. */
+function createIconTexts(db, memory) {
+  const usageOne = db.prepare("SELECT artboard_id, at FROM icon_usage WHERE icon_id = ? ORDER BY at, artboard_id");
+  const svgOne = db.prepare("SELECT svg FROM icons WHERE id = ?");
+  const lines = () => memory.get("icon lines", () => new Map(db.prepare("SELECT id, place, json, index_json FROM icon_rows").all().map((r) => [r.id, { id: r.id, place: r.place, json: r.json, index: r.index_json }])));
+  const marks = () => memory.get("icon marks", () => new Map(db.prepare("SELECT id, mark FROM icon_rows ORDER BY id").all().map((r) => [r.id, r.mark])));
+  const usageText = (list) => `,"usage":${q(list)},"usedIn":${q(list.map((u) => u.artboardId))}}`;
+  const usageOf = (id) => usageOne.all(id).map((u) => ({ artboardId: u.artboard_id, at: u.at }));
+  const allUsage = () => {
+    const by = new Map();
+    for (const u of db.prepare("SELECT icon_id, artboard_id, at FROM icon_usage WHERE icon_id IN (SELECT id FROM icons) ORDER BY at, artboard_id").all()) {
+      const had = by.get(u.icon_id), one = { artboardId: u.artboard_id, at: u.at };
+      if (had === undefined) by.set(u.icon_id, [one]); else had.push(one);
+    }
+    return new Map([...lines().keys()].map((id) => [id, usageText(by.get(id) ?? [])]));
+  };
+  const used = (id) => {
+    const kept = memory.get("icon usage", allUsage);
+    if (!kept.has(id)) kept.set(id, usageText(usageOf(id)));
+    return kept.get(id);
+  };
+  const some = (kept, ids) => ids.flatMap((id) => { const hit = kept.get(id); return hit === undefined ? [] : [hit]; });
+  const sorted = () => memory.get("icon order", () => [...lines().values()].sort(byPlace));
+  const svgText = (id) => {
+    const kept = memory.get("icon svgs", () => ({ texts: new Map(), size: 0 }));
+    const had = kept.texts.get(id);
+    if (had !== undefined) return [had];
+    const row = svgOne.get(id);
+    if (row === undefined) return [];
+    const line = `${q(id)}:${q(row.svg)}`;
+    if (kept.size + line.length > SVG_KEPT) { kept.texts.clear(); kept.size = 0; }
+    kept.texts.set(id, line);
+    kept.size += line.length;
+    return [line];
+  };
+  const listed = (rows) => answer("icons", "list", rows.map((r) => r.json + used(r.id)));
+  const indexed = (rows) => answer("indexes", "map", rows.filter((r) => r.index !== null).map((r) => `${q(r.id)}:${r.index}`));
+  return {
+    usageOf,
+    list: (ids) => (ids === null ? memory.get("icon list", () => listed(sorted())) : listed(some(lines(), ids))),
+    indexes: (ids) => (ids === null ? memory.get("icon indexes", () => indexed([...lines().values()])) : indexed(some(lines(), ids))),
+    saved: (ids) => (ids === null ? memory.get("icon saved", () => answer("icons", "map", [...marks().values()])) : answer("icons", "map", some(marks(), ids))),
+    svgs: (ids) => answer("svgs", "map", [...new Set(ids ?? [])].flatMap(svgText)),
+    /** An icon was written (`r`, its new mark) or taken out (null): only its own texts change. */
+    changed(id, r, now) {
+      const line = memory.peek("icon lines"), mark = memory.peek("icon marks"), svgs = memory.peek("icon svgs");
+      if (r === null) { line?.delete(id); mark?.delete(id); memory.peek("icon usage")?.delete(id); }
+      else { line?.set(id, { id, place: r.source_path, json: lineOf(r), index: r.index_json }); mark?.set(id, now); }
+      svgs?.texts.delete(id);
+      memory.drop("icon order", "icon list", "icon indexes", "icon saved");
+    },
+    /** An icon came or left: the artboards' list names the ones that left (links.mjs). */
+    cameOrLeft: () => memory.drop("artboard list"),
+    /** These icons are used by other artboards than before. */
+    usageChanged(ids) {
+      const kept = memory.peek("icon usage");
+      for (const id of ids) kept?.delete(id);
+      memory.drop("icon list");
+    },
+  };
+}
+
+export function createIcons({ db, memory, settings, journal, step }) {
+  const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
+  const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
+  const putLine = db.prepare("INSERT OR REPLACE INTO icon_rows (id, place, at, json, mark, index_json) VALUES (?, ?, ?, ?, ?, ?)");
+  const texts = createIconTexts(db, memory);
+  const line = (r) => { const mark = markOf(r); putLine.run(r.id, r.source_path, r.updated_at, lineOf(r), mark, r.index_json); return mark; };
+  /** The same drawing, words, documents and usage: nothing is written, and "saved at" stays what it was. */
+  const same = (old, now, given) => COLUMNS.every((c) => old[c] === now[c] || c === "updated_at" || (c === "approved_at" && !given.approvedAt));
+
+  const putOne = ({ now, usage, given }) => {
+    const old = get.get(now.id), had = old === undefined ? [] : texts.usageOf(now.id);
+    const usageStays = usage === null || q(had) === q(usage);
+    if (old !== undefined && usageStays && same(old, now, given)) return;
+    put.run(now);
+    const mark = line(now);
+    if (!usageStays) { unuse.run(now.id); for (const u of usage) use.run(now.id, u.artboardId, u.at); }
+    journal.add("icon", now.id, { before: old === undefined ? null : wholeOf(old, had), name: now.label });
+    texts.changed(now.id, now, mark);
+    if (!usageStays || old === undefined) texts.usageChanged([now.id]);
+    if (old === undefined) texts.cameOrLeft();
+  };
+  const removeOne = (id) => {
+    const old = get.get(id);
+    if (old === undefined) return 0;
+    const had = texts.usageOf(id);
+    drop.run(id);
+    unuse.run(id);
+    journal.add("icon", id, { before: wholeOf(old, had), name: null });
+    texts.changed(id, null);
+    texts.cameOrLeft();
+    return 1;
+  };
+
+  return {
+    texts,
+    catchUp() {
+      for (const { id } of db.prepare("SELECT i.id FROM icons i LEFT JOIN icon_rows r ON r.id = i.id WHERE r.at IS NOT i.updated_at").all()) line(get.get(id));
+      db.exec("DELETE FROM icon_rows WHERE id NOT IN (SELECT id FROM icons)");
+    },
+    putIcons(list) {
+      const now = new Date().toISOString();
+      const items = list.map(checkIcon).map((i) => ({ given: i, now: columnsOf(i, now, settings), usage: usageGiven(i.usage, now) }));
+      return step(() => { for (const item of items) putOne(item); return items.length; });
+    },
+    /** Icons leave with their usage (an approval taken back); answers how many were there. */
+    removeIcons: (ids) => step(() => (idsOf(ids) ?? []).reduce((n, id) => n + removeOne(id), 0)),
+    iconDocs(id) {
+      const r = get.get(id);
+      return r === undefined ? null : { pair: undoc(r.pair_json), exportRecord: settings.whole(undoc(r.export_json)), index: undoc(r.index_json) };
+    },
+  };
+}
