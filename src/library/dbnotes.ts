@@ -105,10 +105,10 @@ async function compare(rows: readonly ShownSvg[], have: ReadonlyMap<string, Save
   return out;
 }
 
-/** Answers every row: at once where size and time say it, the rest group by group. A newer call ends an older one. */
-export async function noteRows(rows: readonly ShownSvg[], io: NoteIo): Promise<void> {
+/** Answers every row: at once where size and time say it, the rest group by group. A newer call ends an older one (false). */
+export async function noteRows(rows: readonly ShownSvg[], io: NoteIo): Promise<boolean> {
   const mine = ++judging, have = saved;
-  if (have === null) { if (notes.size > 0) publish(new Map()); return; }
+  if (have === null) { if (notes.size > 0) publish(new Map()); return false; }
   const next = new Map<string, DbNote>(), open: ShownSvg[] = [];
   for (const row of rows) {
     const had = have.get(row.id), state = known(row, had, row.stamp), old = notes.get(row.id);
@@ -118,7 +118,8 @@ export async function noteRows(rows: readonly ShownSvg[], io: NoteIo): Promise<v
   publish(next);
   for (let i = 0; i < open.length; i += GROUP) {
     const found = await compare(open.slice(i, i + GROUP), have, io);
-    if (mine !== judging) return;
+    if (mine !== judging) return false;
     publish(new Map([...notes, ...found]));
   }
+  return true;
 }

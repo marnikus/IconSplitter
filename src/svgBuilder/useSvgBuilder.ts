@@ -10,6 +10,7 @@ import { useBuilderBoot } from "./useBuilderBoot";
 import { useBuilderPersistence } from "./useBuilderPersistence";
 import { useBuilderComputed, type BuilderComputed } from "./useBuilderComputed";
 import { useBuilderActions } from "./useBuilderActions";
+import { followWritten } from "../library/autosave";
 import { bindBuilderSvgEdit } from "./iconedit";
 import { useArtboardUndo } from "./useArtboardUndo";
 import { useSheetFileMirror } from "./useSheetFileMirror";
@@ -108,9 +109,11 @@ function useIconEditBinding(model: BuilderModel, computed: { assets: readonly Bu
   useEffect(() => bindBuilderSvgEdit({
     root: () => live.current.model.root,
     written: (svgPath, markup) => {
-      const id = live.current.computed.assets.find((a) => a.svgPath === svgPath)?.id;
+      const asset = live.current.computed.assets.find((a) => a.svgPath === svgPath), { root, svgTexts } = live.current.model;
       live.current.computed.repository?.invalidate();
-      if (id !== undefined) patch({ svgTexts: { ...live.current.model.svgTexts, [id]: markup } });
+      if (asset === undefined) return;
+      patch({ svgTexts: { ...svgTexts, [asset.id]: markup } });
+      if (root !== null) followWritten(root, asset); // on 🗄 Database the icon is saved again (2026-12-26)
     },
   }), [patch]);
 }

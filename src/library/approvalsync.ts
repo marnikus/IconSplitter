@@ -137,6 +137,15 @@ export async function saveApprovedIcon(rec: SvgReviewRec, io?: SyncIo): Promise<
   return out.saved > 0 ? null : out.failed ?? "its approved SVG was not found in the folder";
 }
 
+/** Several approved icons saved now (library/autosave.ts): which of them are, and why the database refused the others. */
+export async function saveApprovedIcons(recs: readonly SvgReviewRec[], io: SyncIo): Promise<{ saved: ReadonlySet<string>; failed: string | null }> {
+  const saved = new Set<string>();
+  const stop = onLibraryChanged((news) => { if (news !== "all") for (const id of news.saved) saved.add(id); });
+  const out = await syncReviewsToLibrary(recs, io).finally(stop);
+  report(out);
+  return { saved, failed: out.failed };
+}
+
 function report(out: SyncResult): void {
   if (out.notReady > 0) log({ level: "warn", feature: "library", action: "approval-sync-left-out", detail: `Database: ${out.notReady} approved icon(s) not saved — no approved SVG found in the folder` });
   if (out.failed !== null) log({ level: "error", feature: "library", action: "approval-sync-failed", detail: `The database did not follow a decision — ${out.failed}` });

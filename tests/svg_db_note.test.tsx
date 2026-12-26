@@ -5,13 +5,17 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { styleRowId } from "../src/lib/svgstyles";
 import { parsePairMeta, serializePairMeta, withVersion } from "../src/lib/pairmeta";
+import { autoSaveTiming, resetAutoSave } from "../src/library/autosave";
 import { resetDbNotes } from "../src/library/dbnotes";
 import { setLibraryMode } from "../src/state/librarymode";
+import { HistoryProvider } from "../src/state/HistoryProvider";
+import { SVG_HANDLE_KEY } from "../src/state/handlekeys";
+import SvgPanel from "../src/svg/SvgPanel";
 import { resetStylePrefs } from "../src/svg/styles";
 import { writeReviewsToFiles } from "../src/svg/reviewundo";
 import { writeSvgMarkup } from "../src/svg/svgedit";
 import type { DirHandleLike } from "../src/lib/fs";
-import { useLibraryApprovalSync } from "../src/library/approvalsync";
+import { announceLibraryChanged, useLibraryApprovalSync } from "../src/library/approvalsync";
 import { createRoot } from "react-dom/client";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { svgVersion } from "./helpers/svgpair";
@@ -19,15 +23,15 @@ import { waitUntil } from "./helpers/quiet";
 
 installSvgPanelHooks();
 interface Kept { version: number; fingerprint: string; svg: string }
-let db: Map<string, Kept>, refuse: string | null, missing: boolean;
+let db: Map<string, Kept>, refuse: string | null, missing: boolean, puts: number;
 beforeEach(() => {
-  db = new Map(); refuse = null; missing = false; resetDbNotes(); resetStylePrefs(); setLibraryMode("database");
+  db = new Map(); refuse = null; missing = false; puts = 0; autoSaveTiming.quietMs = 40; resetAutoSave(); resetDbNotes(); resetStylePrefs(); setLibraryMode("database");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const at = new URL(url, "http://localhost").pathname, body = JSON.parse(String(init?.body ?? "{}")) as { icons?: (Kept & { id: string })[]; ids?: string[] };
     const say = (value: object, status = 200) => new Response(JSON.stringify({ ok: status === 200, ...value }), { status });
     if (at === "/library/icons/saved") return missing ? say({}, 404) : say({ icons: Object.fromEntries([...db].map(([id, i]) => [id, [i.version, i.fingerprint, "2026-12-24T19:42:03.780Z"]])) });
     if (at === "/library/icons/svg") return say({ svgs: Object.fromEntries(body.ids!.map((id) => [id, db.get(id)?.svg])) });
-    if (at === "/library/icons/put") { if (refuse !== null) return say({ reason: refuse }, 500); for (const i of body.icons!) db.set(i.id, i); return say({ saved: body.icons!.length }); }
+    if (at === "/library/icons/put") { if (refuse !== null) return say({ reason: refuse }, 500); puts += 1; for (const i of body.icons!) db.set(i.id, i); return say({ saved: body.icons!.length }); }
     if (at === "/library/icons/remove") { for (const id of body.ids!) db.delete(id); return say({ removed: 1 }); }
     return say({ data: [] });
   }));
@@ -49,7 +53,7 @@ const write = (root: FakeDir, markup: string) => act(async () => {
 });
 
 describe("the note on a row", () => {
-  it("not in the database → approved, it is in it → edited, it has changed → one click saves it again", async () => {
+  it("not in the database → approved, it is in it → edited, it has changed → it is saved again by itself", async () => {
     const root = await makeRoot();
     await withFollower(); await mount(root);
     await says("Not in DB"); await says("Not in DB", COURT);
@@ -59,10 +63,12 @@ describe("the note on a row", () => {
     expect(db.get(FOG)!.svg).toBe(SAVED_SVG);
     expect(note()!.title).toContain("v1");
     await write(root, SAVED_SVG.replace("M2 2h20", "M3 3h18"));
-    await says("↻ Changed · save to DB");
-    await click(note()!);
-    await says("✓ In DB");
+    await says("↻ Changed · saving to DB…"); // 2026-12-26, user: "if an approved icon was changed it should be updated in the DB automatically"
+    expect(note()!.className).toContain("changed");
+    await says("✓ Updated in DB");
+    expect(note()!.className).toContain("in");
     expect(db.get(FOG)!.svg).toContain("M3 3h18");
+    expect(puts).toBe(2); // the approval and the change, each once
     await click(q(`[data-testid="svg-decline-${FOG}"]`)!);
     await waitUntil(() => !db.has(FOG), "declined: out of the database");
   });
@@ -70,8 +76,69 @@ describe("the note on a row", () => {
     const root = await makeRoot();
     await withFollower(); await mount(root);
     await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
-    await write(root, SAVED_SVG.replace("24 24", "24 25")); await says("↻ Changed · save to DB");
+    autoSaveTiming.quietMs = 400;
+    await write(root, SAVED_SVG.replace("24 24", "24 25")); await says("↻ Changed · saving to DB…");
     await write(root, SAVED_SVG); await says("✓ In DB");
+    await act(async () => { await new Promise((r) => setTimeout(r, 600)); });
+    expect(puts).toBe(1); // only the approval
+  });
+  it("a change of an icon that is not approved waits for ✓ Approve", async () => {
+    const root = await makeRoot();
+    await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
+    const kept = db.get(FOG)!;
+    await click(q(`[data-testid="svg-needs-review-${FOG}"]`)!); await says("Not in DB");
+    db.set(FOG, kept); // as if another window had saved it
+    await write(root, SAVED_SVG.replace("M2 2h20", "M3 3h18"));
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(puts).toBe(1);
+  });
+  it("a folder with other, older files (a copy) never writes over the database by itself: the button stays", async () => {
+    const root = await makeRoot();
+    setLibraryMode("folder"); await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("Not in DB");
+    db.set(FOG, { version: 1, fingerprint: "9:9", svg: "<svg>newer in the database</svg>" });
+    await act(async () => setLibraryMode("database"));
+    await says("↻ Changed · save to DB");
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(puts).toBe(0);
+    expect(note()!.tagName).toBe("BUTTON");
+    await click(note()!); await says("✓ In DB");
+  });
+  it("several changes one after another are one save", async () => {
+    const root = await makeRoot();
+    await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
+    autoSaveTiming.quietMs = 300;
+    for (const n of [3, 4, 5]) await write(root, SAVED_SVG.replace("M2 2h20", `M${n} ${n}h18`));
+    await says("✓ Updated in DB");
+    expect(db.get(FOG)!.svg).toContain("M5 5h18");
+    expect(puts).toBe(2);
+  });
+  it("a change taken back in the database's history stays taken back", async () => {
+    const root = await makeRoot();
+    await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
+    const first = db.get(FOG)!;
+    await write(root, SAVED_SVG.replace("M2 2h20", "M3 3h18")); await says("✓ Updated in DB");
+    db.set(FOG, first); // 🕘 History → Revert, or another database
+    await act(async () => announceLibraryChanged());
+    await says("↻ Changed · save to DB");
+    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    expect(db.get(FOG)).toBe(first);
+    expect(puts).toBe(2);
+  });
+  it("a save that is refused is said on the row, and is tried again by itself", async () => {
+    const root = await makeRoot();
+    await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
+    refuse = "the disk is full"; autoSaveTiming.againMs = 500;
+    await write(root, SAVED_SVG.replace("M2 2h20", "M3 3h18"));
+    await waitUntil(() => /Changed · not saved — the disk is full/.test(note()?.textContent ?? ""), "the reason is on the row");
+    expect(note()!.tagName).toBe("BUTTON");
+    refuse = null;
+    await says("✓ Updated in DB");
+    expect(db.get(FOG)!.svg).toContain("M3 3h18");
   });
   it("an approved icon that was never saved offers it; a refusal is said on the row", async () => {
     const root = await makeRoot();
@@ -93,6 +160,40 @@ describe("the note on a row", () => {
     await mount(await makeRoot());
     await waitUntil(() => text(`[data-testid="svg-review-${FOG}"]`) !== "", "rows");
     expect(note()).toBeNull();
+  });
+});
+
+describe("an approved icon follows its changes into the database", () => {
+  it("another version is chosen: that drawing is saved", async () => {
+    const root = await makeRoot(), dir = arch(root), third = SAVED_SVG.replace("M2 2h20", "M7 7h7");
+    const pair = parsePairMeta((dir.children.get("fog_AI.svg.json") as FakeFile).text);
+    if (!pair.ok) throw new Error("the pair file is damaged");
+    dir.children.set("fog_AI_v3.svg", new FakeFile("fog_AI_v3.svg", third.length, 3300, third));
+    dir.children.set("fog_AI.svg.json", new FakeFile("fog_AI.svg.json", 10, 3300, serializePairMeta(withVersion(pair.meta, svgVersion("architecture/fog_AI_v3.svg", { version: 3 })))));
+    await withFollower(); await mount(root);
+    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("✓ In DB");
+    expect(db.get(FOG)).toMatchObject({ version: 3, svg: third });
+    await click(q(`[data-testid="svg-ver-chip-${FOG}-1"]`)!);
+    await says("✓ Updated in DB");
+    expect(db.get(FOG)).toMatchObject({ version: 1, svg: SAVED_SVG });
+    expect(note()!.title).toContain("v1");
+  });
+  it("a file written while another tab is shown (its Undo) is saved too", async () => {
+    const root = await makeRoot(), place = document.body.appendChild(document.createElement("div")), ui = createRoot(place);
+    stored.set(SVG_HANDLE_KEY, { source: root });
+    const show = (active: boolean) => act(async () => { ui.render(<HistoryProvider><SvgPanel active={active} /></HistoryProvider>); });
+    const inPlace = (sel: string) => place.querySelector(sel) as HTMLElement | null;
+    await withFollower(); await show(true);
+    await waitUntil(() => inPlace(`[data-testid="svg-approve-${FOG}"]`) !== null, "the rows");
+    await click(inPlace(`[data-testid="svg-approve-${FOG}"]`)!);
+    await waitUntil(() => inPlace(`[data-testid="svg-db-${FOG}"]`)?.textContent === "✓ In DB", "saved");
+    await show(false);
+    await write(root, SAVED_SVG.replace("M2 2h20", "M3 3h18"));
+    await waitUntil(() => db.get(FOG)!.svg.includes("M3 3h18"), "the hidden tab's icon is saved");
+    expect(puts).toBe(2);
+    await show(true);
+    await waitUntil(() => inPlace(`[data-testid="svg-db-${FOG}"]`)?.textContent === "✓ Updated in DB", "the row says so");
+    await act(async () => ui.unmount());
   });
 });
 
