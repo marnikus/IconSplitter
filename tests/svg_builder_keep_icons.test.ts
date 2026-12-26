@@ -16,6 +16,7 @@ import { DEFAULT_SELECTION_RECIPE } from "../src/lib/svgBuilder/selection";
 import { isEmptySlot } from "../src/lib/svgBuilder/slots";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 import type { UsageRecord } from "../src/lib/svgBuilder/usage";
+import { declineActions } from "../src/svgBuilder/actions/decline";
 import { selectionActions } from "../src/svgBuilder/actions/selection";
 import type { BuilderActionContext } from "../src/svgBuilder/actiontypes";
 import { DEFAULT_BUILDER_PREFS } from "../src/svgBuilder/prefsstore";
@@ -50,6 +51,24 @@ describe("a scan of another library", () => {
       setChecked: () => undefined, setCheckedQuiet: (ids: readonly string[]) => { placed = [...ids]; } } as unknown as BuilderActionContext;
     selectionActions(() => ctx).autoPlace();
     expect(placed).toEqual(["apple", "ghost"]);
+  });
+});
+
+// 2026-12-26: on 🗄 Database one 🗑 took from EVERY artboard all icons the database did not have — the user's 611
+// artboards were made from a folder that was never imported, so one decline would have emptied every one of them.
+describe("one declined icon", () => {
+  it("leaves only its own cells empty: icons the library does not have right now stay on every artboard", () => {
+    const model: Record<string, unknown> = { config: DEFAULT_CONFIG, lockedIds: [], excludedIds: [],
+      artboards: [board("a1", ["ghost1", "ghost2"]), board("a2", ["apple", "ghost3"], { lockedIds: ["ghost3", "apple"] })] };
+    const discovery = { assets: [asset("apple"), asset("pear")], rows: [] };
+    const ctx = { get model() { return model; }, discovery, placedIds: ["pear"], scanRefs: { scanKey: { current: "k" } },
+      dispatch: (p: Record<string, unknown>) => Object.assign(model, p), setCheckedQuiet: () => undefined } as unknown as BuilderActionContext;
+    declineActions(() => ctx).dropAssets(["apple"]);
+    const [a1, a2] = model.artboards as FinalArtboard[];
+    expect(a1.placedIds).toEqual(["ghost1", "ghost2"]);
+    expect(isEmptySlot(a2.placedIds[0])).toBe(true);
+    expect(a2.placedIds[1]).toBe("ghost3");
+    expect(a2.lockedIds).toEqual(["ghost3"]);
   });
 });
 

@@ -124,16 +124,16 @@ describe("final artboards — the pure part", () => {
     expect(parseArtboards([{ ...art, overrides: undefined }])[0].overrides).toEqual({}); // older saves
   });
 
-  it("drops icons the library no longer has from every artboard, keeping their cells (2026-11-14)", () => {
+  it("drops a declined icon from every artboard that holds it, keeping its cell (2026-11-14; named since 2026-12-26)", () => {
     const a = { ...newArtboard(tpl, [], { now: "t", id: "a", placedIds: ["p1", "gone", "p2"] }), lockedIds: ["gone", "p1"], heroIconId: "gone" };
     const b = newArtboard(tpl, [a], { now: "t", id: "b", placedIds: ["p1"] });
-    const next = artboardsWithout([a, b], new Set(["p1", "p2"]));
+    const next = artboardsWithout([a, b], new Set(["gone"]));
     expect(next[0].placedIds[0]).toBe("p1");
     expect(next[0].placedIds[1]).toMatch(/^~empty:/);
     expect(next[0].placedIds[2]).toBe("p2");
     expect(next[0]).toMatchObject({ lockedIds: ["p1"], heroIconId: null });
     expect(next[1]).toBe(b); // untouched artboards stay the same object
-    expect(artboardsWithout([b], new Set(["p1"]))).toEqual([b]);
+    expect(artboardsWithout([b], new Set(["p9"]))[0]).toBe(b);
   });
 
   it("an icon the library does not have is never drawn as Unavailable", () => {

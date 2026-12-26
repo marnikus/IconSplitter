@@ -73,20 +73,20 @@ export function withSheetAnswer(artboard: FinalArtboard, answer: { metadata: She
   return { ...artboard, metadata: answer.metadata, ...words };
 }
 
-/** One artboard without the icons `known` does not have; the same object when nothing changes. */
-function artboardWithout(a: FinalArtboard, known: ReadonlySet<string>): FinalArtboard {
-  const gone = (id: string) => !isEmptySlot(id) && !known.has(id);
+/** One artboard without the `declined` icons; the same object when it holds none of them. */
+function artboardWithout(a: FinalArtboard, declined: ReadonlySet<string>): FinalArtboard {
+  const gone = (id: string) => !isEmptySlot(id) && declined.has(id);
   if (!a.placedIds.some(gone) && !a.lockedIds.some(gone) && !(a.heroIconId !== null && gone(a.heroIconId))) return a;
   const placedIds = withEmptyFor(a.placedIds, gone);
   return { ...a, placedIds, lockedIds: a.lockedIds.filter((id) => !gone(id)), heroIconId: a.heroIconId !== null && gone(a.heroIconId) ? null : a.heroIconId };
 }
 
 /**
- * Icons the library no longer has (declined, removed, no longer approved) leave
- * every artboard (2026-11-14): their cells stay, empty, so nothing shifts.
+ * Declined icons leave every artboard (2026-11-14): their cells stay, empty, so nothing shifts. Named one by one
+ * (2026-12-26): "all the library does not have" would also take the icons of every other folder, or not imported yet.
  */
-export function artboardsWithout(artboards: readonly FinalArtboard[], known: ReadonlySet<string>): FinalArtboard[] {
-  return artboards.map((a) => artboardWithout(a, known));
+export function artboardsWithout(artboards: readonly FinalArtboard[], declined: ReadonlySet<string>): FinalArtboard[] {
+  return artboards.map((a) => artboardWithout(a, declined));
 }
 
 /** The sheet an artboard draws: its template's look, its own look changes on top, its own words and hero. */

@@ -11,7 +11,9 @@ An artboard's icons are removed only by the user (×, 🗑 decline, editing the
 sheet). What the open folder holds NEVER removes them:
 
 - A scan does not touch saved artboards (`pruneArtboards` is called by 🗑
-  decline only).
+  decline only), and a decline takes only the icons it names (2026-12-26). It took
+  every icon the library did not have: on 🗄 Database one 🗑 would have emptied all
+  611 artboards of the user, made from a folder that was never imported.
 - Opening an artboard puts every icon id on the stage; the stage of an open
   artboard is not filtered by the library either.
 - `sheet.json` writes an icon the library does not have right now as `{ "id" }`

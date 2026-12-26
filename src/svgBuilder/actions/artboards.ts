@@ -154,9 +154,9 @@ export function showLookOf(ctx: BuilderActionContext, artboard: FinalArtboard): 
   saveSheetConfig(config);
 }
 
-/** Saved artboards lose icons the library no longer has (scan, 🗑 decline); written at once. */
-export function pruneArtboards(ctx: BuilderActionContext, known: ReadonlySet<string>): void {
-  const next = artboardsWithout(ctx.model.artboards, known);
+/** Saved artboards lose the icons just declined, and no others; written at once. */
+export function pruneArtboards(ctx: BuilderActionContext, declined: ReadonlySet<string>): void {
+  const next = artboardsWithout(ctx.model.artboards, declined);
   if (next.some((a, i) => a !== ctx.model.artboards[i])) storeArtboards(ctx, next);
 }
 
