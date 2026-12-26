@@ -16,6 +16,7 @@ import { rebaseMeta } from "../lib/pairrebase";
 import { parseDecisions, type ReviewRecord } from "../lib/reviewfile";
 import type { FileEntry } from "../lib/scan";
 import { mapLimited } from "../lib/limiter";
+import { breather, type Breathe } from "../lib/yield";
 import { isNarrow } from "../lib/narrowroot";
 import { cachedPairRead, forgetPairFile, rememberPairRead } from "./paircache";
 
@@ -81,11 +82,13 @@ const PAIR_READ_CONCURRENCY = 16;
 /** `handles` (2026-12-01): the walk's file handles — a pair file is read through its own, with no path walk. */
 export async function loadPairFiles(root: DirHandleLike, entries: readonly FileEntry[], handles?: ReadonlyMap<string, FileHandleLike>): Promise<Map<string, MetaRead>> {
   const files = entries.filter((e) => e.name.toLowerCase().endsWith(".svg.json"));
+  const breathe = breather(); // many texts arrive together: parsing them must not hold the page (2026-12-26)
   const reads = await mapLimited(files, readsAtOnce(root, PAIR_READ_CONCURRENCY), async (e) => {
+    await breathe();
     const hit = e.error === null ? cachedPairRead(root, e.relPath, e) : null;
     if (hit !== null) return hit;
     const known = handles?.get(e.relPath);
-    const read = known === undefined ? await loadMetaAt(root, e.relPath) : await readMeta(known, e.relPath);
+    const read = known === undefined ? await loadMetaAt(root, e.relPath, breathe) : await readMeta(known, e.relPath, breathe);
     if (e.error === null && !isNarrow(root)) rememberPairRead(root, e.relPath, e, read);
     return read;
   });
@@ -118,22 +121,23 @@ export interface MetaRead {
  * root was picked is invisible here (a different pair id, paths that do not
  * resolve) — the reported "0 items" in Generate SVG.
  */
-export async function loadMetaAt(root: DirHandleLike, relPath: string): Promise<MetaRead> {
+export async function loadMetaAt(root: DirHandleLike, relPath: string, breathe?: Breathe): Promise<MetaRead> {
   const dir = await dirAt(root, relPath);
   if (dir === null) return { meta: null, storedId: "", corrupt: false, missing: true };
   const fh = await tryGetFile(dir.dir, dir.name);
   if (!fh) return { meta: null, storedId: "", corrupt: false, missing: true };
-  return readMeta(fh, relPath);
+  return readMeta(fh, relPath, breathe);
 }
 
 /** One pair file read through its handle and rebased onto its place under the root. */
-async function readMeta(fh: FileHandleLike, relPath: string): Promise<MetaRead> {
+async function readMeta(fh: FileHandleLike, relPath: string, breathe?: Breathe): Promise<MetaRead> {
   let text: string;
   try {
     text = await (await fh.getFile()).text();
   } catch {
     return { meta: null, storedId: "", corrupt: true, missing: false }; // exists but unreadable
   }
+  await breathe?.();
   const parsed = parsePairMeta(text);
   if (!parsed.ok) return { meta: null, storedId: "", corrupt: true, missing: false };
   const meta = rebaseMeta(parsed.meta, dirOfRel(relPath));

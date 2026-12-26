@@ -4,7 +4,7 @@
 import { act, useRef, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { withRowIndexes } from "../src/ui/LazyPreview";
+import LazyPreview, { withRowIndexes } from "../src/ui/LazyPreview";
 import { useRowShown } from "../src/ui/rowwindow";
 import { setLazyPreviews } from "../src/ui/lazypreviews";
 
@@ -113,6 +113,21 @@ describe("rows far from the screen", () => {
     expect(row(3).style.getPropertyValue("contain-intrinsic-height")).toBe("");
     await report(row(3), false, 224);
     expect(row(3).style.getPropertyValue("contain-intrinsic-height")).toBe("206px");
+  });
+
+  it("a preview in a row that comes in takes the row's area: nothing is measured for it (2026-12-26)", async () => {
+    function Pictured({ id }: { id: number }) {
+      const ref = useRef<HTMLDivElement | null>(null), shown = useRowShown(ref, 400);
+      return <div ref={ref} data-testid={`row-${id}`}><input type="checkbox" />{shown && <p><LazyPreview size={400}><i data-testid={`body-${id}`} /></LazyPreview></p>}</div>;
+    }
+    await render(<main className="app-main">{withRowIndexes(Array.from({ length: 60 }, (_, i) => <Pictured key={i} id={i} />))}</main>);
+    const measured = vi.spyOn(window, "getComputedStyle");
+    await report(row(50), true);
+    expect(measured).not.toHaveBeenCalled();
+    const waiting = host.querySelector(".lazy-preview")!;
+    expect(FakeObserver.all.filter((o) => o.watched.has(waiting)).map((o) => o.options.root)).toEqual(FakeObserver.all.filter((o) => o.watched.has(row(50))).map((o) => o.options.root));
+    await report(waiting, true);
+    expect(body(50)).not.toBeNull();
   });
 
   it("look for their scroll area once per list, not once per row (1.4 s for 2,952 rows)", async () => {

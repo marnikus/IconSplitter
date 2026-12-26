@@ -33,3 +33,29 @@ export function yieldBudget(budgetMs = 24): () => Promise<void> {
     last = Date.now();
   };
 }
+
+/** The page's turn, now: a message, not a timer — timers are slowed down in a tab in the background. */
+function pageTurn(): Promise<void> {
+  if (typeof MessageChannel !== "function") return yieldToUI();
+  return new Promise((done) => {
+    const { port1, port2 } = new MessageChannel();
+    port1.onmessage = () => { port1.close(); done(); };
+    port2.postMessage(0);
+  });
+}
+
+export type Breathe = () => Promise<void>;
+
+/**
+ * For work in many small pieces side by side (a folder scan, 2026-12-26): each piece asks first, and after `sliceMs` of
+ * work ALL of them wait for one turn of the page, then go on for another slice. Short enough that the mouse stays smooth.
+ */
+export function breather(sliceMs = 8): Breathe {
+  let since = performance.now(), turn: Promise<void> | null = null;
+  return async () => {
+    while (turn !== null || performance.now() - since >= sliceMs) {
+      turn ??= pageTurn().then(() => { turn = null; since = performance.now(); });
+      await turn;
+    }
+  };
+}

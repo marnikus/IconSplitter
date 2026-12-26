@@ -37,7 +37,7 @@ shown — is saved again after a short pause (1.2 s; several changes are one sav
 
 `POST /library/icons/saved` → `{ icons: { id: [version, "size:time", saved at] } }`: brief, no SVG code. "size:time" is the SVG file's stamp when it
 was saved; `{ ids }` asks only for those (2026-12-25). Generate SVG's scan has the stamp of every file (`Discovery.fileIndex`), so an unchanged icon needs no reading. A file written since the scan is looked at
-once. When the stamps differ, the two texts decide (50 icons per request, each pair once): a copied folder or an edit taken back is not a change.
+once. When the stamps differ, the two texts decide (50 icons per request, each pair once; the files of one look are read together [through the helper](folder-reading.md)): a copied folder or an edit taken back is not a change.
 
 Asked when the tab opens or is come back to, when the switch changes, and after every import or revert; after an approval or decline only for its icons.
 

@@ -5,6 +5,7 @@
 import { membersOf, withMembers } from "./combinedroot";
 import type { DiskDir, DiskText, FolderClient } from "./diskclient";
 import type { DirHandleLike, FileHandleLike, Stamp } from "./fs";
+import { breather } from "./yield";
 
 const TEXT = /\.(json|svg)$/i;
 const FOLDER = -1;
@@ -54,6 +55,7 @@ class Texts {
   private readonly turn = new MessageChannel(); // not a timer: those are slowed down in a tab in the background
   off = false;
   private readonly kept = new Map<string, Promise<DiskText | null>>();
+  private readonly breathe = breather(); // 200 texts arrive together, and whoever gets one works on it at once
   constructor(private readonly ask: Ask, private readonly keep: boolean) { this.turn.port1.onmessage = () => { void this.send(); }; }
   get(path: string): Promise<DiskText | null> {
     if (this.off) return Promise.resolve(null);
@@ -71,7 +73,7 @@ class Texts {
     if (this.waiting.length > 0) this.turn.port2.postMessage(0);
     const got = await this.ask(batch.map((b) => b.path)).catch(() => null);
     if (got === null) this.off = true;
-    batch.forEach((b, i) => b.done(got?.[i] ?? null));
+    for (const [i, b] of batch.entries()) { await this.breathe(); b.done(got?.[i] ?? null); }
   }
   /** Whoever still waits reads with the browser. */
   close(): void { this.off = true; this.turn.port1.close(); for (const w of this.waiting.splice(0)) w.done(null); }

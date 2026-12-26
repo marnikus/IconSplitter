@@ -11,7 +11,8 @@ import { isImageRegenArtifact } from "../lib/imageartifact";
 import { metaPathFor, newPairMeta, withDecision, type PairMeta } from "../lib/pairmeta";
 import { compareNames, walkTree, type FileEntry } from "../lib/scan";
 import { directoryNames, scopeOf } from "../lib/splitscope";
-import { pairEntries, pairId, problemsOf, unreadableReason, type PairProblem } from "../lib/pairing";
+import { breather } from "../lib/yield";
+import { pairEntriesInPieces, pairId, problemsOf, unreadableReason, type PairProblem } from "../lib/pairing";
 import { loadPairDecisions } from "../selection/pairstore";
 import {
   auditText, fileTally, selectRows,
@@ -81,20 +82,25 @@ export { PROBLEM_LABEL } from "../lib/pairing";
 
 /** Scans the root and lists every approved AI output, in a deterministic order. */
 export async function discoverApprovedSources(root: DirHandleLike): Promise<Discovery> {
-  const tree = await readDirTree(root, []);
+  const breathe = breather(), tree = await readDirTree(root, []);
   // When the tree holds the batch's output, that is the reviewable set: the main
   // folder keeps the unsplit sheets, which are the batch's input (I-38).
   const rule = scopeOf(directoryNames(tree), root.name);
   const entries = walkTree(tree, []);
   const load = await loadPairDecisions(root, entries);
+  await breathe(); // the steps below hold the page for a moment each: 72,000 files are looked at in every one
   const reviewEntries = entries.filter((e) => !isImageRegenArtifact(e, root.name));
-  const picked = selectRows(pairEntries(reviewEntries), load.records, rule.hideOutside);
+  const pairs = await pairEntriesInPieces(reviewEntries, breathe);
+  const picked = selectRows(pairs, load.records, rule.hideOutside);
   const sources = sortSources(picked.rows.map(toSource));
+  await breathe();
+  const tally = fileTally(entries, root.name);
+  await breathe();
   return {
     sources,
     problems: flattenProblems(sources),
     excluded: picked.excluded,
-    audit: { ...fileTally(entries, root.name), missing: picked.missing, duplicates: picked.duplicates, rows: sources.length },
+    audit: { ...tally, missing: picked.missing, duplicates: picked.duplicates, rows: sources.length },
     unreadable: unreadableFiles(entries),
     metas: load.metas,
     corruptFiles: load.corruptFiles,

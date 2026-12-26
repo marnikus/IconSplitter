@@ -7,6 +7,7 @@ import type { DirHandleLike } from "../lib/fs";
 import { onLibraryChanged } from "../library/approvalsync";
 import { followRows } from "../library/autosave";
 import { noteRows, refreshSaved, useSavedTurn } from "../library/dbnotes";
+import { openFolder } from "../state/folderscan";
 import { useLibraryMode } from "../state/librarymode";
 import { previewTargetOf } from "./rowmodel";
 import { readSvgText } from "./svgfiles";
@@ -19,6 +20,14 @@ const shownSvg = (row: SvgRow) => {
 };
 
 const followed = (row: SvgRow, path: string) => ({ id: row.source.id, path, metaPath: row.source.metaPath, approved: row.review === "approved" });
+
+const dirOf = (path: string) => path.slice(0, Math.max(0, path.lastIndexOf("/")));
+
+/** The compared files, read through the helper like a scan (2026-12-26): 653 of them were ~5,900 questions to the browser. */
+async function readTogether(root: DirHandleLike, paths: readonly string[]) {
+  const folder = await openFolder(root, [...new Set(paths.map(dirOf))]);
+  return { textOf: (path: string) => readSvgText(folder.from, path), close: folder.close };
+}
 
 /** `on`: a folder is open and the tab is the one shown. */
 export function useDbNotes(rows: readonly SvgRow[], rootRef: RefObject<DirHandleLike | null> | { current: DirHandleLike | null }, on: boolean): void {
@@ -33,7 +42,7 @@ export function useDbNotes(rows: readonly SvgRow[], rootRef: RefObject<DirHandle
     if (saved === 0 || root === null || (!on && judged.current === stamps)) return; // hidden: only when a file was written
     judged.current = stamps;
     const shown = rows.map(shownSvg);
-    void noteRows(shown, { stampOf: (path) => stampNow(root, path), textOf: (path) => readSvgText(root, path) })
+    void noteRows(shown, { stampOf: (path) => stampNow(root, path), textOf: (path) => readSvgText(root, path), together: (paths) => readTogether(root, paths) })
       .then((done) => { if (done) followRows(root, rows.map((row, i) => followed(row, shown[i].path)), saved); });
   }, [on, rows, rootRef, saved, stamps, mode]);
 }

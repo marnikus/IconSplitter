@@ -55,10 +55,18 @@ function findScrollRoot(el: Element): Element | null {
   return el.closest(".app-main");
 }
 
+/** The area of every watched row. What lies in a row has the same one: a preview coming in measures nothing (2026-12-26). */
+const areas = new WeakMap<Element, Element | null>();
+function rowAround(el: Element): Element | null {
+  for (let p = el.parentElement; p !== null; p = p.parentElement) if (areas.has(p)) return p;
+  return null;
+}
+
 /** The rows of a list are mounted together: their area is measured for the first of them (it was 1.4 s for 2,952 rows). */
 let found = new Map<Element, Element | null>();
 function scrollRootOf(el: Element): Element | null {
-  const list = el.parentElement;
+  const list = el.parentElement, row = rowAround(el);
+  if (row !== null) return areas.get(row) ?? null;
   if (list === null) return null;
   if (!found.has(list)) {
     if (found.size === 0) queueMicrotask(() => { found = new Map(); });
@@ -70,7 +78,8 @@ function scrollRootOf(el: Element): Element | null {
 /** Tells `sight` about `el` as it comes within EDGE_ROWS rows of the visible area; answers the end of it. */
 export function watchNear(el: Element, rowSize: number, sight: Sight): () => void {
   const margin = Math.ceil((EDGE_ROWS * (rowSize + ROW_GAP)) / 250) * 250; // shared in 250 px steps
-  const watch = watchOf(scrollRootOf(el), margin);
+  const area = scrollRootOf(el), watch = watchOf(area, margin);
+  areas.set(el, area);
   watch.seen.set(el, sight);
   watch.observer.observe(el);
   return () => leave(watch, el);

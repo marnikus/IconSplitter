@@ -27,6 +27,31 @@ const io: NoteIo = { stampOf: async (p) => files[p]?.stamp ?? null, textOf: asyn
 const row = (id: string, over: Partial<ShownSvg> = {}): ShownSvg => ({ id, path: `${id}.svg`, stamp: "10:100", ...over });
 const states = (...ids: string[]) => ids.map((id) => dbNoteOf(id)?.state ?? null);
 
+// 2026-12-26: 653 changed icons were opened one by one through the browser while the user moved the mouse
+describe("the texts to compare are read together", () => {
+  const opened: string[][] = []; let closed = 0;
+  const together: NoteIo = { stampOf: io.stampOf, textOf: async () => { throw new Error("one by one"); },
+    together: async (paths) => { opened.push([...paths]); return { textOf: async (p) => files[p]?.text ?? null, close: () => { closed += 1; } }; } };
+  beforeEach(() => { opened.length = 0; closed = 0; });
+  it("one look for all groups, only at the files that differ, closed at the end", async () => {
+    for (let i = 0; i < 120; i += 1) { db[`i${i}`] = { version: 1, fingerprint: i < 10 ? "10:100" : "9:9", svg: "S" }; files[`i${i}.svg`] = { stamp: "10:100", text: i === 11 ? "other" : "S" }; }
+    await refreshSaved();
+    expect(await noteRows(Array.from({ length: 120 }, (_, i) => row(`i${i}`)), together)).toBe(true);
+    expect(opened.map((p) => p.length)).toEqual([110]);
+    expect(states("i0", "i10", "i11", "i119")).toEqual(["in", "in", "changed", "in"]);
+    expect(closed).toBe(1);
+  });
+  it("nothing differs: nothing is opened; a newer question ends the older one, and its look is closed", async () => {
+    db = { apple: { version: 1, fingerprint: "10:100", svg: "A" }, bread: { version: 1, fingerprint: "9:9", svg: "B" } }; files["bread.svg"] = { stamp: "10:100", text: "B" };
+    await refreshSaved();
+    await noteRows([row("apple")], together);
+    expect(opened).toEqual([]);
+    const [old, now] = await Promise.all([noteRows([row("bread")], together), noteRows([row("bread")], together)]);
+    expect([old, now, closed]).toEqual([false, true, 2]);
+    expect(states("bread")).toEqual(["in"]);
+  });
+});
+
 // 2026-12-25: every approval or decline asked for all icons again
 describe("after a decision only its icons are asked for", () => {
   it.each([false, true])("a saved one is in, a removed one is out, the rest stays (a helper that always answers everything: %s)", async (older) => {

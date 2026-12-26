@@ -14,7 +14,9 @@ export interface DbNote { state: DbState; /** The version the database has, and 
 
 /** The SVG a row shows; `path` "" = none, `stamp` null = not known, look at the file. */
 export interface ShownSvg { id: string; path: string; stamp: string | null }
-export interface NoteIo { stampOf: (path: string) => Promise<string | null>; textOf: (path: string) => Promise<string | null> }
+type TextOf = (path: string) => Promise<string | null>;
+/** `together` (2026-12-26): asked once for all files that have to be compared, so they are read in one look, not one by one. */
+export interface NoteIo { stampOf: (path: string) => Promise<string | null>; textOf: TextOf; together?: (paths: readonly string[]) => Promise<{ textOf: TextOf; close: () => void }> }
 
 /** Texts compared per request. */
 const GROUP = 50;
@@ -105,7 +107,21 @@ async function compare(rows: readonly ShownSvg[], have: ReadonlyMap<string, Save
   return out;
 }
 
-/** Answers every row: at once where size and time say it, the rest group by group. A newer call ends an older one (false). */
+/** The rows whose texts decide, group by group; false = a newer call has ended this one. */
+async function compareAll(open: readonly ShownSvg[], have: ReadonlyMap<string, SavedIcon>, io: NoteIo, mine: number): Promise<boolean> {
+  const look = open.length === 0 ? undefined : await io.together?.(open.map((row) => row.path));
+  try {
+    for (let i = 0; i < open.length; i += GROUP) {
+      if (mine !== judging) return false;
+      const found = await compare(open.slice(i, i + GROUP), have, look === undefined ? io : { ...io, textOf: look.textOf });
+      if (mine !== judging) return false;
+      publish(new Map([...notes, ...found]));
+    }
+    return true;
+  } finally { look?.close(); }
+}
+
+/** Answers every row: at once where size and time say it, the rest by their texts. A newer call ends an older one (false). */
 export async function noteRows(rows: readonly ShownSvg[], io: NoteIo): Promise<boolean> {
   const mine = ++judging, have = saved;
   if (have === null) { if (notes.size > 0) publish(new Map()); return false; }
@@ -116,10 +132,5 @@ export async function noteRows(rows: readonly ShownSvg[], io: NoteIo): Promise<b
     else { open.push(row); if (old !== undefined) next.set(row.id, old); } // the last answer stays until the new one is there
   }
   publish(next);
-  for (let i = 0; i < open.length; i += GROUP) {
-    const found = await compare(open.slice(i, i + GROUP), have, io);
-    if (mine !== judging) return false;
-    publish(new Map([...notes, ...found]));
-  }
-  return true;
+  return compareAll(open, have, io, mine);
 }

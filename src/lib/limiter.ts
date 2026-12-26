@@ -9,14 +9,17 @@ export type Limiter = <T>(work: () => Promise<T>) => Promise<T>;
 export function createLimiter(max: number): Limiter {
   const size = Math.max(1, Math.floor(max));
   let active = 0;
-  const waiting: (() => void)[] = [];
+  let waiting: (() => void)[] = [], first = 0; // the queue starts at `first`: `shift` moves all of a long one (2026-12-26)
   const next = () => {
-    active -= 1;
-    waiting.shift()?.();
+    const go = waiting[first];
+    if (go === undefined) { active -= 1; return; }
+    first += 1; // the place goes straight to the one waiting: free for a moment, a newcomer took it too
+    if (first === waiting.length) { waiting = []; first = 0; }
+    go();
   };
   return async <T>(work: () => Promise<T>): Promise<T> => {
     if (active >= size) await new Promise<void>((resolve) => waiting.push(resolve));
-    active += 1;
+    else active += 1;
     try {
       return await work();
     } finally {

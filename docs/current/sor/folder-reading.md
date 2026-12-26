@@ -27,6 +27,29 @@ remembered per folder (`paircache`, `scancache`) stays valid.
 Used by Generate SVG, SVG to upload (with its row assembly, `nowReading`), SVG
 builder, Upload and Selection V2. A combined root: each member by itself.
 
+## The page keeps its turns
+
+User: "micro freezing on Generate SVG tab as moving mouse". Read this way a scan
+waits for nothing, so nothing let the page draw either: with two folders open
+(72,398 files) it stood still for 2.2 s in one piece.
+
+- `lib/yield.ts` `breather()`: every small piece of work asks first; after 8 ms
+  all of them wait for one turn of the page. Used by the walk (`lib/fs.ts`), the
+  pair files (`selection/pairstore.ts`), the pairing (`pairEntriesInPieces`) and
+  the handing out of the texts (`lib/diskview.ts`).
+- The queue of `lib/limiter.ts` no longer moves all who wait for each one that
+  starts (1.8 s of the 2.2 s), and a free place goes straight to the next one:
+  a newcomer could take it too, so more ran at once than allowed.
+- The folder filter (`svg/usefoldermembership.ts`) and the ["In DB" notes](library-db-note.md)
+  look at their files through one short view: 3,415 browser calls while opening,
+  not 13,343.
+- Tried and dropped: a turn of `background` priority (the scan never went on),
+  waiting for the next drawn frame (no smoother).
+
+Opening the second folder with the mouse moving, same busy PC: longest
+standstill 2,206 ms before, ~200 ms after; the rows are there after 8 s, not 9.
+Single late frames of 25 to 45 ms remain while it opens.
+
 ## Approvals and the import into the database
 
 `library/approvalsync.ts` and 🗄 Import approved to database
@@ -92,4 +115,4 @@ Found on the way, and gone: `selectRows` searched all records again for every
 pair (0.4 s), and `loadMetaCache` parsed the whole metadata cache again for every
 row (870 times, 2.8 s; one freeze was 1.2 s, now 0.25 s).
 
-Tests: `bridge_folder_read`, `disk_view`, `upload_metacache`, `library_approval_sync`.
+Tests: `scan_breathes`, `folder_membership_hook`, `bridge_folder_read`, `disk_view`, `upload_metacache`, `library_approval_sync`.

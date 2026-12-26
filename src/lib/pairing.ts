@@ -6,6 +6,7 @@
 
 import { isImageExt, isVersionArtifact, parseAiName, referenceName } from "./naming";
 import { compareNames, type FileEntry } from "./scan";
+import type { Breathe } from "./yield";
 
 /** One side of a pair: the file that actually exists on disk. */
 export interface SideRef {
@@ -50,10 +51,25 @@ export interface PairProblem {
 
 /** Builds the pair list from a recursive scan (walkTree output), in place order. */
 export function pairEntries(entries: FileEntry[]): ReviewPair[] {
-  const sources = indexSources(entries);
-  const byId = new Map<string, ReviewPair>();
-  for (const e of entries) addAiPair(e, sources, byId);
-  addOrphanSources(entries, sources, byId);
+  const steps = pairing(entries);
+  for (;;) { const step = steps.next(); if (step.done === true) return step.value; }
+}
+
+/** The same pairs, with turns for the page in between: 72,000 files took 0.2 s in one piece (2026-12-26). */
+export async function pairEntriesInPieces(entries: FileEntry[], breathe: Breathe): Promise<ReviewPair[]> {
+  const steps = pairing(entries);
+  for (;;) { const step = steps.next(); if (step.done === true) return step.value; await breathe(); }
+}
+
+/** Files looked at between two pauses. */
+const PIECE = 2000;
+
+function* pairing(entries: readonly FileEntry[]): Generator<void, ReviewPair[]> {
+  const sources: SourceMap = new Map(), byId = new Map<string, ReviewPair>();
+  for (let i = 0; i < entries.length; i += PIECE) { indexSources(entries.slice(i, i + PIECE), sources); yield; }
+  for (let i = 0; i < entries.length; i += PIECE) { for (const e of entries.slice(i, i + PIECE)) addAiPair(e, sources, byId); yield; }
+  addOrphanSources(sources, byId);
+  yield;
   return [...byId.values()].sort(byPlace);
 }
 
@@ -64,14 +80,12 @@ function byPlace(a: ReviewPair, b: ReviewPair): number {
 
 type SourceMap = Map<string, FileEntry>; // lower relPath -> entry
 
-function indexSources(entries: FileEntry[]): SourceMap {
-  const map: SourceMap = new Map();
+function indexSources(entries: readonly FileEntry[], map: SourceMap): void {
   for (const e of entries) {
     if (!isImageFile(e.name) || isVersionArtifact(e.name)) continue;
     if (parseAiName(e.name)) continue; // AI files are not sources
     map.set(e.relPath.toLowerCase(), e);
   }
-  return map;
 }
 
 function isImageFile(name: string): boolean {
@@ -118,13 +132,13 @@ function resultRank(p: ReviewPair): number {
   return p.ai.relPath.toLowerCase().endsWith(".svg") ? 1 : 0;
 }
 
-function addOrphanSources(entries: FileEntry[], sources: SourceMap, out: Map<string, ReviewPair>): void {
+function addOrphanSources(sources: SourceMap, out: Map<string, ReviewPair>): void {
   const pairedSrc = new Set([...out.values()].map((p) => p.source?.relPath.toLowerCase()));
-  for (const e of entries) {
-    if (!sources.has(e.relPath.toLowerCase()) || pairedSrc.has(e.relPath.toLowerCase())) continue;
-    const base = stem(e.name);
-    out.set(pairId(e.dirPath, base, ""), {
-      pairId: pairId(e.dirPath, base, ""),
+  for (const [path, e] of sources) {
+    if (pairedSrc.has(path)) continue;
+    const base = stem(e.name), id = pairId(e.dirPath, base, "");
+    out.set(id, {
+      pairId: id,
       base,
       suffix: "",
       relDir: e.dirPath,

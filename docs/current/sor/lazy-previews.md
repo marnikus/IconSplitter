@@ -45,7 +45,7 @@ own Ctrl+F finds only the rows that are near; the lists have their search field.
   zoom height, `width` for wide preview columns) and `withRowIndexes(rows)`
   (each list's final row array gets its positions through a context, keys kept,
   applied after any active-row `cloneElement`).
-- **One IntersectionObserver per scroll area and look-ahead** (`src/ui/nearrows.ts`; the area is looked for once per list, not per row), on the ancestor
+- **One IntersectionObserver per scroll area and look-ahead** (`src/ui/nearrows.ts`; the area is looked for once per list, not per row, and what lies in a watched row takes the row's: nothing is measured), on the ancestor
   that REALLY scrolls vertically: `overflow-y: auto|scroll` **and**
   `scrollHeight > clientHeight`. A list's `.svg-panel .pair-table` has only
   `overflow-x: auto`, which computes `overflow-y: auto` too while being as tall

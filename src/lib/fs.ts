@@ -8,6 +8,7 @@
 
 import type { TreeNode } from "./scan";
 import { createLimiter, type Limiter } from "./limiter";
+import { breather, type Breathe } from "./yield";
 
 export interface WritableLike {
   write(data: Blob): Promise<void>;
@@ -61,11 +62,12 @@ export const newWalkHandles = (): WalkHandles => ({ dirs: new Map(), files: new 
  */
 export interface WalkOptions { stat?: (name: string, path: string) => boolean; handles?: WalkHandles }
 
-interface Walk { ignore: string[]; limit: Limiter; opts: WalkOptions }
+/** `breathe` (2026-12-26): a folder listed by the helper is walked without waiting, and the page must still get its turns. */
+interface Walk { ignore: string[]; limit: Limiter; opts: WalkOptions; breathe: Breathe }
 
 /** Recursively snapshots a directory into a TreeNode (files get size/mtime). */
 export async function readDirTree(root: DirHandleLike, ignore: string[], opts: WalkOptions = {}): Promise<TreeNode> {
-  const walk: Walk = { ignore, limit: createLimiter(WALK_CONCURRENCY), opts };
+  const walk: Walk = { ignore, limit: createLimiter(WALK_CONCURRENCY), opts, breathe: breather() };
   opts.handles?.dirs.set("", root);
   return { name: root.name, dir: true, children: await readChildren(root, "", walk) };
 }
@@ -75,20 +77,26 @@ async function readChildren(dir: DirHandleLike, at: string, walk: Walk): Promise
   const handles = await walk.limit(async () => {
     const list: (DirHandleLike | FileHandleLike)[] = [];
     for await (const [, handle] of dir.entries()) list.push(handle);
+    await walk.breathe();
     return list;
   });
   const nodes = await Promise.all(handles.map((handle) => toNode(handle, at === "" ? handle.name : `${at}/${handle.name}`, walk)));
   return nodes.filter((node): node is TreeNode => node !== null);
 }
 
-async function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk: Walk): Promise<TreeNode | null> {
-  if (handle.kind === "directory") {
-    walk.opts.handles?.dirs.set(path, handle);
-    if (isIgnored(handle.name, walk.ignore)) return null;
-    return { name: handle.name, dir: true, children: await readChildren(handle, path, walk) };
-  }
+async function dirNode(handle: DirHandleLike, path: string, walk: Walk): Promise<TreeNode | null> {
+  walk.opts.handles?.dirs.set(path, handle);
+  if (isIgnored(handle.name, walk.ignore)) return null;
+  return { name: handle.name, dir: true, children: await readChildren(handle, path, walk) };
+}
+
+/** A file whose size and time are known already costs no wait and no place in the queue. */
+function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk: Walk): TreeNode | null | Promise<TreeNode | null> {
+  if (handle.kind === "directory") return dirNode(handle, path, walk);
   walk.opts.handles?.files.set(path, handle);
   if (walk.opts.stat !== undefined && !walk.opts.stat(handle.name, path)) return { name: handle.name, dir: false, size: 0, mtime: 0, error: null };
+  const known = handle.stamp?.() ?? null;
+  if (known !== null) return { name: handle.name, dir: false, size: known.size, mtime: known.mtime, error: null };
   return walk.limit(() => fileNode(handle));
 }
 
@@ -96,8 +104,6 @@ async function toNode(handle: DirHandleLike | FileHandleLike, path: string, walk
 const READ_ATTEMPTS = 2;
 
 async function fileNode(handle: FileHandleLike): Promise<TreeNode> {
-  const known = handle.stamp?.() ?? null;
-  if (known !== null) return { name: handle.name, dir: false, size: known.size, mtime: known.mtime, error: null };
   const f = await readFile(handle);
   if (f === null) return { name: handle.name, dir: false, size: 0, mtime: 0, error: "unreadable" };
   return { name: handle.name, dir: false, size: f.size, mtime: f.lastModified, error: null };
