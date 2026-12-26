@@ -37,13 +37,17 @@ function readQueue(kit) {
   return { status, done: !working && (percent !== null || /^\W*(completed?|dokon[cč]eno)(?!\p{L})/iu.test(status)), working, names, total: kit.numberIn(kit.q("#total-uploaded-file")) ?? names.length, refused: kit.names(false) };
 }
 
-/** A pop-up that is neither of the two the robot knows: something is asked that it must not guess. */
+/**
+ * A pop-up that is neither of the two the robot knows: something is asked that it must not guess. 123RF's tutorial,
+ * "Guide 1/2 … Skip, Next", asks nothing; the mark on its button is the same in every language.
+ */
 function readDialog(kit) {
   const known = "#upload-content-modal, #license-type-modal";
   const cookies = (el) => /cookie|consent|onetrust/i.test(`${el.id} ${el.getAttribute("class") ?? ""}`);
+  const tour = (el) => el.closest(".__floater") !== null || el.querySelector('button[data-action="skip"]') !== null;
   const visible = (el) => { const look = getComputedStyle(el); return look.display !== "none" && look.visibility !== "hidden" && el.getAttribute("aria-hidden") !== "true"; };
   const shown = kit.all('.modal.show, [role="dialog"][aria-modal="true"], [role="alertdialog"]')
-    .find((el) => el.querySelector(known) === null && !cookies(el) && visible(el) && kit.textOf(el) !== "");
+    .find((el) => el.querySelector(known) === null && !cookies(el) && !tour(el) && visible(el) && kit.textOf(el) !== "");
   if (shown === undefined) return null;
   const buttons = kit.all("button", shown).map((el) => ({ text: kit.textOf(el).slice(0, 60), handle: el.getAttribute("data-testid") ?? "" }));
   const words = shown.cloneNode(true);
@@ -77,10 +81,13 @@ export function readPage(kit) {
     page: { n: Number(pages?.value) || 1, of: Number(pages?.getAttribute("max")) || 1 },
     cards: kit.boxes().map((box) => ({ id: box.id, picked: box.checked === true, complete: kit.q(`[id="file-${box.id}-icon-green-tick-images"]`) !== null })),
     submit: submit === null ? null : { count: kit.numberIn(submit), can: kit.usable(submit) },
-    queue: readQueue(kit), dialog: readDialog(kit),
+    queue: readQueue(kit), dialog: readDialog(kit), tour: kit.usable(kit.q('[role="alertdialog"] button[data-action="skip"]')),
     notice: kit.all('[class*="toast"], [class*="Toast"], [role="alert"]').map(kit.textOf).filter((text) => text !== "").join(" · ").slice(0, 200),
   };
 }
+
+/** "Skip" of 123RF's tutorial (user, 2026-12-26). */
+export function skipTour(kit) { return kit.press(kit.q('[role="alertdialog"] button[data-action="skip"]')); }
 
 /** "Upload content": without it, files of the FTP folder never come to Draft. */
 export function pressUpload(kit) { return kit.pressOn("manage", "#upload-content-button"); }

@@ -15,9 +15,13 @@ export const DRAFT_PATH = "/contributor/manage-content?tab=draft";
 export function pageOf(run, open, origin) {
   return {
     open,
-    /** `onSite`: the sign-in may happen on another address, which the robot must leave alone. */
+    /**
+     * `onSite`: the sign-in may happen on another address, which the robot must leave alone. A tutorial that lies
+     * over the page is skipped by the way, whatever step the run is at.
+     */
     read: async () => {
       const r = await run(steps.readPage);
+      if (r?.tour === true) await run(steps.skipTour);
       return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin || (origin === RF123_ORIGIN && LANGUAGE_SITE.test(r.origin)) };
     },
     uploadContent: () => run(steps.pressUpload),

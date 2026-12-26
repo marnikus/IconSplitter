@@ -24,6 +24,8 @@ export interface Rf123Flags {
   refuse?: string[]; deadSubmit?: boolean;
   /** A message that always stands on Manage Content; 123RF needs so long to answer Submit, or Proceed. A load before that cuts it off. */
   banner?: string; submitMs?: number; proceedMs?: number;
+  /** 123RF's tutorial lies over Manage Content at every load, until it is skipped. */
+  tour?: boolean;
   /** A pop-up after Submit, with its words; it sends on "Yes". */
   ask?: string; /** How fast the "person" of the browser test answers it. */ personMs?: number;
 }

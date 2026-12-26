@@ -6,7 +6,7 @@ export interface Rf123Reading {
   screen: "" | "manage" | "choose" | "license" | "upload" | "queue"; onTab: boolean; commercial: boolean;
   counts: { draft: number | null; pending: number | null }; page: { n: number; of: number };
   cards: Array<{ id: string; picked: boolean; complete: boolean }>; submit: { count: number | null; can: boolean } | null;
-  queue: Rf123Queue | null; dialog: { text: string; buttons: Array<{ text: string; handle: string }> } | null; notice: string;
+  queue: Rf123Queue | null; dialog: { text: string; buttons: Array<{ text: string; handle: string }> } | null; /** 123RF's tutorial lies over the page. */ tour: boolean; notice: string;
 }
 export interface Rf123Page {
   open(): Promise<void>; read(): Promise<Rf123Reading | null>;

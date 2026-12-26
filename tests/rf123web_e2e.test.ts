@@ -84,11 +84,12 @@ describe.skipIf(!findBrowser(process.env, RF123_NAMING).found)("the 123RF run in
     expect([site.submits.map((s) => s.length), site.terms, site.notes.filter((n) => n !== "Refresh FTP")]).toEqual([[4, 2], 1, []]);
   }, 60_000);
 
-  it("goes the whole way in Czech, also when Draft is slow after Proceed", async () => {
+  it("goes the whole way in Czech, also when Draft is slow after Proceed and 123RF's tutorial lies over it", async () => {
     const ftp = fakeFiles(3);
-    reset({ ftp }, { slowLoads: 1, slowShows: "number" });
+    reset({ ftp }, { slowLoads: 1, slowShows: "number", tour: true });
     Object.assign(site.words, { completed: "Dokončeno", total: "Celkem: # souborů", submit: "Odeslat (#) fotografií" });
-    expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [], inNew: 0 });
+    expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [], inNew: 0, asked: [] });
+    expect(new Set(site.notes)).toEqual(new Set(["tutorial: skip"]));
   }, 60_000);
 
   it("only counts for Auto upload: files in review and files in Draft, nothing pressed", async () => {

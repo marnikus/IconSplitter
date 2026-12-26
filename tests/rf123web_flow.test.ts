@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { runRf123Submit, type Rf123Progress, type Rf123Want } from "../tools/bridge/rf123web/flow.mjs";
 import { missingOf } from "../tools/bridge/rf123web/folder.mjs";
-import { fakeFile, fakeFiles, sentFor, type FakeFile } from "./fixtures/rf123web/fakestate.mjs";
+import { fakeFiles, sentFor, type FakeFile } from "./fixtures/rf123web/fakestate.mjs";
 import { FAST, localRf123 } from "./fixtures/rf123web/localpage";
 
 const want = (files: FakeFile[] = [], patch: Partial<Rf123Want> = {}): Rf123Want => ({ sent: sentFor(files), ...patch });
@@ -17,15 +17,47 @@ afterEach(() => { document.body.innerHTML = ""; });
 
 describe("the user's six steps", () => {
   it("takes 14 files in from FTP, waits for them in Draft and submits all on the page", async () => {
-    const ftp = fakeFiles(14, 20), draft = [fakeFile(19)];
-    const { page, site, calls } = localRf123({ ftp, draft }, { takeAtOnce: 5, arriveLoads: 4 });
+    const ftp = fakeFiles(14, 20);
+    const { page, site, calls } = localRf123({ ftp }, { takeAtOnce: 5, arriveLoads: 4 });
     const phases: string[] = [];
     const out = await runRf123Submit(page, want(ftp), { ...FAST, onProgress: (p: Rf123Progress) => { if (phases.at(-1) !== p.phase) phases.push(p.phase); } });
-    expect(out).toMatchObject({ ok: true, trial: false, taken: 14, submitted: 15, submits: 1, unsure: 0, stuck: [], inNew: 0, asked: [] });
+    expect(out).toMatchObject({ ok: true, trial: false, taken: 14, submitted: 14, submits: 1, unsure: 0, stuck: [], inNew: 0, asked: [] });
     expect(presses(calls)).toEqual(["pressUpload", "pressVectors", "pressLicense", "pressFtp", "pressProceed", "pressSelectAll", "pressSubmit"]);
     expect(phases).toEqual(["loading", "ftp", "queue", "arriving", "choosing", "submitting", "verifying"]);
     expect(out.steps).toEqual(["signed-in", "opened", "vectors", "via-ftp", "queue", "proceed", "arrived", "chosen", "last-ready", "last-sent", "counted"]);
-    expect([site.submits.map((s) => [...s].sort()), site.terms, site.pending, site.notes]).toEqual([[ids([...ftp, ...draft])], 1, 15, []]);
+    expect([site.submits.map((s) => [...s].sort()), site.terms, site.pending, site.notes]).toEqual([[ids(ftp)], 1, 14, []]);
+  });
+
+  it("sends what already waits in Draft first, and only then looks into the FTP folder", async () => {
+    const ftp = fakeFiles(4, 20), draft = fakeFiles(13);
+    const { page, site, calls } = localRf123({ ftp, draft }, { arriveLoads: 2 });
+    const phases: string[] = [], bar: Array<[number, number | null]> = [];
+    const out = await runRf123Submit(page, want(ftp), { ...FAST, onProgress: (p: Rf123Progress) => { if (phases.at(-1) !== p.phase) { phases.push(p.phase); bar.push([p.round, p.total]); } } });
+    expect(out).toMatchObject({ ok: true, taken: 4, submitted: 17, submits: 2, stuck: [], inNew: 0 });
+    expect(site.submits.map((s) => [...s].sort())).toEqual([ids(draft), ids(ftp)]);
+    expect(presses(calls)).toEqual(["pressSelectAll", "pressSubmit", "pressUpload", "pressVectors", "pressLicense", "pressFtp", "pressProceed", "pressSelectAll", "pressSubmit"]);
+    expect(phases).toEqual(["loading", "choosing", "submitting", "verifying", "ftp", "queue", "arriving", "choosing", "submitting", "verifying"]);
+    expect([bar[4][0], bar[7]]).toEqual([0, [1, 17]]); // no "round 1" while it is at the FTP folder; 13 + 4 in all
+  });
+
+  it("one that 123RF left in Draft before is not waited for among the new ones", async () => {
+    const ftp = fakeFiles(3, 20), draft = fakeFiles(2);
+    const { page, site } = localRf123({ ftp, draft }, { arriveLoads: 2, refuse: [draft[0].id] });
+    expect(await runRf123Submit(page, want(ftp), FAST)).toMatchObject({ ok: true, taken: 3, submitted: 4, inNew: 1, stuck: [{ id: draft[0].id }] });
+    expect(site.submits.map((s) => s.length)).toEqual([2, 3]);
+  });
+
+  it("says while the FTP folder looks empty that it is still looking", async () => {
+    const said = new Set<string>();
+    await runRf123Submit(localRf123({}).page, want(), { ...FAST, onProgress: (p) => { if (p.phase === "queue") said.add(p.name); } });
+    expect([...said].join()).toMatch(/nothing there so far/);
+  });
+
+  it("skips 123RF's tutorial each time it comes, without calling anybody (user: \"click skip\")", async () => {
+    const ftp = fakeFiles(2);
+    const { page, site } = localRf123({ ftp, draft: fakeFiles(1, 9) }, { tour: true });
+    expect(await runRf123Submit(page, want(ftp), FAST)).toMatchObject({ ok: true, submitted: 3, asked: [], stuck: [] });
+    expect([site.notes.length > 1, new Set(site.notes)]).toEqual([true, new Set(["tutorial: skip"])]);
   });
 
   it("does everything but Submit in a test run; the real run after it finds an empty FTP folder and sends", async () => {

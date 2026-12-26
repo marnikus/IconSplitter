@@ -4,7 +4,7 @@
 // take, refresh, proceed, submit, note }; `pages` = the pasted pages by name.
 /* global setTimeout */
 
-export const PAGES = ["manage", "choose", "license", "upload", "queue", "selected"];
+export const PAGES = ["manage", "choose", "license", "upload", "queue", "selected", "tour"];
 /** What a robot must never press. */
 const FORBIDDEN = ["delete-button", "ai-keyworder-btn-multiple-select", "icon-info-upload-csv", "save-draft-button", "select-existing-release-button", "select-multiple-files-button"];
 
@@ -51,6 +51,16 @@ export function fakeRf123(win, server) {
     on("selectAll", () => { s.picked = new Set(s.picked.size === s.list.files.length ? [] : s.list.files.map((f) => f.id)); later(manage); });
     on("upload-content-button", () => later(choose));
     if (s.picked.size > 0) edit();
+    if (flags.tour === true && !s.toured) tour();
+  };
+  /** 123RF's tutorial lies over the page at every load until "Skip" is pressed. */
+  const tour = () => {
+    doc.body.insertAdjacentHTML("beforeend", pages.tour);
+    for (const el of doc.querySelectorAll(".__floater button")) el.addEventListener("click", () => {
+      server.note(`tutorial: ${el.dataset.action}`);
+      s.toured = true;
+      doc.querySelector(".__floater").remove();
+    });
   };
   const later = (draw) => { setTimeout(draw, 1); };
 
@@ -110,6 +120,7 @@ export function fakeRf123(win, server) {
     const got = await server.load(n);
     s.picked = new Set();
     s.n = n;
+    s.toured = false;
     if (got.signedOut) { show('<main>Stock photos</main><button type="button" id="sidebar-button-login">Log in</button>'); return; }
     if (got.home) { show("<main>Stock photos</main>"); return; }
     s.list = got;

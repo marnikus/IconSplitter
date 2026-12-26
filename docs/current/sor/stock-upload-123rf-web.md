@@ -12,11 +12,13 @@ Files that arrived over FTP are in no tab of 123RF: they come to **Draft** only 
 | Step | What is done | Proof before the next step |
 |---|---|---|
 | browser, sign-in | as for the other stocks: visible window, one Chrome profile for every stock, **the user signs in by hand** (30 min) | tab Draft is shown and its files counted |
+| what waits already | a real run first selects and submits what is in Draft (user's run of 2026-12-26: 13 ready files stood behind an empty FTP folder) | as below |
 | to the queue | Upload content → Vectors → Commercial → Proceed → Upload via FTP | each pop-up or page is there; the licence says Commercial |
 | "check if all images were upload" | 123RF's list is read until it is through, and compared with the upload history; while a file is missing, "Refresh FTP" up to 4 times | — (what is missing is named at the end) |
 | Proceed | pressed once, with files in the list only | Manage Content is shown |
 | "wait in draft" | Draft is loaded again every 20 s until all files taken in are there, or none has come for 10 minutes; a tab that does not get ready is "not yet", no failure | the number of Draft |
 | "select all on page and submit" | "Select all on this page", then Submit | exactly these are ticked; Submit says their number |
+| tutorial | "Guide 1/2 … Skip, Next" over the page: **Skip** is pressed, at any step (user, 2026-12-26: "click … to skip") | — |
 | question | a pop-up the robot does not know: **the user answers it** (30 min) | pop-up is gone |
 | check | Draft is opened again and counted | files are gone from Draft |
 
@@ -27,6 +29,8 @@ Then from the first page again, until nothing in Draft can go.
 - **English and Czech, both** (user, 2026-12-26: "can be also in cz language"; one visit can mix them). Every step goes by 123RF's own
   ids and by numbers, never by a word, but one: the state of the queue. "Completed", "Dokončeno" and 100 % mean through, less than
   100 % means working. With any other word it is through once all files 123RF counts have stood in its list for 25 s.
+- **The tutorial** is known by its mark `data-action="skip"`, not by a word; one without that button is left alone. Every other pop-up is
+  the user's to answer.
 - **The user may press Proceed in the window themselves**: the run sees Manage Content and goes on from there.
 - **The window is the confirmation** ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)). It shows what "Proceed" agrees to in the
   user's name: 123RF's statements word for word, the link to its agreement, and its rule for vectors. Nothing is opened before
@@ -57,10 +61,13 @@ window are those of [Adobe submit](stock-upload-adobe-web.md). One robot at a ti
 ## Known limits
 
 - Built on the pages the user pasted. **First live run, 2026-12-26**: 14 files taken in; it stood still at "Dokončeno", then gave up on
-  a Draft that did not get ready within a minute while 123RF was "Processing 1 of 1 Photos". Both mended, **Submit not yet seen live**.
+  a Draft that did not get ready within a minute while 123RF was "Processing 1 of 1 Photos". Second run: its tutorial stopped it twice, then the
+  user cancelled at an empty queue. All mended, **Submit not yet seen live**.
   Not seen, so guessed: an empty FTP folder, files 123RF refuses in its queue, a second page of Draft (its number field and Enter),
   123RF under an address per language (`cz.123rf.com`).
 - On 2026-12-26, by hand, 14 of 15 files went; one with a green tick stayed in Draft, without a word from 123RF.
+
+- A real run that stops while it selects the first files marks "Upload content …" as the failed step; its reason is right.
 
 ## Tests
 

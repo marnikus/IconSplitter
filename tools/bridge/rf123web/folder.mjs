@@ -7,6 +7,7 @@ import { loadDraft, look, lookCalm } from "./look.mjs";
 
 const TRIES = 2;
 const NOT_LISTED = "not in 123RF’s list of files taken in from FTP: look there, or upload it again";
+const EMPTY = "nothing there so far, looking a little longer";
 const REFUSED = "123RF did not take it in from FTP";
 
 /** A name as both sides know it: 123RF shows it without the ending, a Random batch puts a number in front. */
@@ -67,7 +68,8 @@ async function readList(page, o) {
   const seen = await lookCalm(page, (r) => {
     const now = JSON.stringify([r.screen, r.queue]);
     if (now !== last) { last = now; since = Date.now(); }
-    if (listOf(r).length > 0) { list = r.queue; o.tally.set({ taken: list.names.length }); }
+    if (listOf(r).length > 0) { list = r.queue; o.tally.set({ taken: list.names.length, name: "" }); }
+    else if (list === null) o.tally.set({ name: EMPTY });
     const quiet = Date.now() - since;
     ended = through(r.queue, quiet, o);
     return ended || quiet >= (listOf(r).length > 0 ? o.queueMs : o.idleMs);

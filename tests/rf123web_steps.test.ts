@@ -147,6 +147,23 @@ describe("123RF's own pages", () => {
     expect(read().dialog).toEqual({ text: "Submit 15 photos? They go to review.", buttons: [{ text: "Submit", handle: "yes" }, { text: "Cancel", handle: "" }] });
   });
 
+  it("knows 123RF's tutorial as the user pasted it: no question, and Skip is pressed in any language", () => {
+    show("manage", "tour");
+    expect(read()).toMatchObject({ dialog: null, tour: true });
+    const button = document.querySelector<HTMLElement>('[data-action="skip"]')!, seen: string[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>(".__floater button")) { el.textContent = "Přeskočit"; el.addEventListener("click", () => { seen.push(el.dataset.action!); }); }
+    expect(steps.skipTour(kit())).toBe(true);
+    expect(seen).toEqual(["skip"]);
+    button.remove(); // its last page may have none: it is left alone
+    expect([read().dialog, read().tour, steps.skipTour(kit())]).toEqual([null, false, false]);
+  });
+
+  it("still asks the person at a pop-up that is no tutorial", () => {
+    show("manage");
+    document.body.insertAdjacentHTML("beforeend", '<div role="alertdialog" aria-modal="true"><span>Step 1/2</span><p>Do you own these files?</p><button>Next</button></div>');
+    expect(read()).toMatchObject({ dialog: { text: "Step 1/2 Do you own these files?" }, tour: false });
+  });
+
   it("knows 123RF's home page with nobody signed in, a sign-in form, and a home page after the sign-in", () => {
     const at = (html: string) => { document.body.innerHTML = html; const { signedIn, home, screen } = read(); return [signedIn, home, screen]; };
     expect(at('<main>Stock photos</main><button id="sidebar-button-login">Log in</button>')).toEqual([false, false, ""]);

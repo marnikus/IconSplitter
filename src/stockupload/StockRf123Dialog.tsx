@@ -32,10 +32,11 @@ function Steps() {
   return (
     <ol className="stock-adobe-steps">
       <li>Opens a browser window with your 123RF page <b>Manage Content</b>. Sign in there once; it is remembered. If 123RF refuses that window, sign in with <b>stock_login.bat</b> first.</li>
+      <li>Sends what already waits in tab <b>Draft</b>; a test run leaves that for step 6. A tutorial of 123RF that pops up is skipped.</li>
       <li>Presses <b>Upload content → Vectors → Commercial → Upload via FTP</b>, so that 123RF takes your files out of its FTP folder.</li>
       <li>Checks 123RF’s list against the files uploaded from here. A missing file is named at the end. Then it presses <b>Proceed</b>.</li>
       <li>Loads tab <b>Draft</b> again until the files are there. This takes about 1–3 minutes.</li>
-      <li><b>Selects all files</b> on the page and presses <b>Submit</b>, page by page. Files that already waited in Draft go too.</li>
+      <li><b>Selects all files</b> on the page and presses <b>Submit</b>, page by page.</li>
       <li>At the end a window tells how many files were sent, how many stayed, and why. Nothing is deleted.</li>
     </ol>
   );
