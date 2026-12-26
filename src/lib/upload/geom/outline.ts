@@ -66,6 +66,11 @@ function f(n: number): string {
   return String(Math.round(n * 1000) / 1000);
 }
 
+/** The number a reader finds in the file for `n` ("-0" is written as 0). */
+export function roundedForFile(n: number): number {
+  return Math.round(n * 1000) / 1000 + 0;
+}
+
 function f1(n: number): string {
   return String((Math.round(n * 10) / 10) + 0);
 }

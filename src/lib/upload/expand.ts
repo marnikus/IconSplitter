@@ -12,6 +12,7 @@
 import { isShape, strokeHits, type StrokeHit } from "./geom/bounds";
 import { normalizeDash, type DashSpec } from "./geom/expand/dash";
 import { expandOutline } from "./geom/expand/assemble";
+import { knowHull, penHull } from "./geom/expand/measured";
 import type { Cap, Join, Pen } from "./geom/expand/pen";
 import { outlineToPathData, shapeOutline, type Outline } from "./geom/outline";
 import { inheritedPresentation, ownPresentation, stripStyleKeys } from "./geom/stroke";
@@ -41,6 +42,8 @@ export interface ExpandOptions {
   decimals?: 1 | 3;
   scale?: number;
   scaledElements?: Set<Element>;
+  /** The tree is only measured (shippedbounds.ts) and never written: outlines stay points. */
+  measure?: boolean;
 }
 
 const SOLID_DASH: DashSpec = { pattern: null, offset: 0 };
@@ -109,19 +112,37 @@ function resolveExpandScale(el: Element, opts: ExpandOptions | undefined): { sca
 }
 
 function insertExpandedPath(el: Element, expanded: Outline, job: Job, opts: ExpandOptions | undefined): void {
-  const path = el.ownerDocument.createElementNS(SVG_NS, "path");
   const { scale, decimals } = resolveExpandScale(el, opts);
-  path.setAttribute("d", outlineToPathData(expanded, decimals, scale));
+  const path = insertPenPath(el, job, outlineToPathData(expanded, decimals, scale));
   if (scale !== 1) opts?.scaledElements?.add(path);
+}
+
+/** The filled path right after its line; `d` null: in a tree that is only measured. */
+function insertPenPath(el: Element, job: Job, d: string | null): Element {
+  const path = el.ownerDocument.createElementNS(SVG_NS, "path");
+  if (d !== null) path.setAttribute("d", d);
   path.setAttribute("fill", job.hit.stroke.paint);
   path.setAttribute("fill-rule", "nonzero");
   path.setAttribute("fill-opacity", job.strokeOpacity);
   copyOwnVisibilityAttrs(el, path);
   el.after(path);
+  return path;
+}
+
+/** The same step for a tree that is only measured; undefined = it has to be written after all. */
+function measureOne(job: Job): boolean | undefined {
+  const el = job.hit.el, hull = penHull(el, penOf(job.hit), job.dash);
+  if (hull === undefined) return undefined;
+  if (hull === null) return false;
+  if (hull.length > 0) knowHull(insertPenPath(el, job, null), hull);
+  if (job.hit.stroke.fillNone) el.remove();
+  return hull.length > 0;
 }
 
 /** One shape: the outline path inserted after it; the original stripped or removed. True when a path was written. */
 function expandOne(job: Job, opts: ExpandOptions | undefined): boolean {
+  const measured = opts?.measure === true ? measureOne(job) : undefined;
+  if (measured !== undefined) return measured;
   const el = job.hit.el;
   const outline = shapeOutline(el);
   if (outline === null) return false;

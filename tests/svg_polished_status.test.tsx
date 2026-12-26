@@ -38,7 +38,7 @@ describe("the status", () => {
     const css = readFileSync("src/index.css", "utf8");
     expect(css).toContain(`.svg-badge.${MARK}`);
     expect(css).toContain(`.svg-row.${MARK}::after`);
-    expect(readFileSync("src/svg/sheet/svgSheet.css", "utf8")).toContain(`[data-review="${MARK}"]`);
+    expect(readFileSync("src/ui/sheet/previewSheet.css", "utf8")).toContain(`[data-review="${MARK}"]`);
   });
 });
 

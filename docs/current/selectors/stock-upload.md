@@ -44,3 +44,6 @@ Behaviour: [sor/stock-upload](../sor/stock-upload.md).
 - `stock-remove-<id>`, `stock-remove-selected` — [Remove](../sor/svg-remove-row.md#upload).
 
 - `stock-presets-open`, `stock-presets-popup`, `stock-presets-close`, `stock-preset-<presetId>-<raster|svg|eps|zip|title-description>`, `stock-upload-target-formats` — per-stock format/metadata choices and planned formats; details in [target options](../sor/stock-upload-target-options.md). `stock-random-batches` and `stock-upload-limit` are global.
+
+Small preview (2026-12-26, [contract](../sor/upload-small-preview.md)): `stock-sheet-toggle` (`aria-pressed`) opens `stock-sheet`; its bar and sheet have the ids of [Generate SVG's](svg-generation-list.md)
+under `stock-sheet-` (`-size-{96…512}`). Tools of the pointed icon: `stock-sheet-tools` with the row's ids under `stock-sheet-`, and `stock-sheet-show-{id}` (☰ Row).

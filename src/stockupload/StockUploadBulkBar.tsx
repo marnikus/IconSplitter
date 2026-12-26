@@ -10,6 +10,8 @@ import { parseUploadLimit } from "../lib/stockupload/uploadlimit";
 import InvertButton from "../ui/InvertButton";
 import RandomSelectControl from "../ui/RandomSelectControl";
 import GetDataButton from "../ui/GetDataButton";
+import SheetToggle from "../ui/sheet/SheetToggle";
+import { STOCK_SHEET } from "./sheet/stocksheetstore";
 import { stockDataRows } from "./getdatarows";
 import { getStockHistory } from "./historystore";
 
@@ -51,6 +53,7 @@ function ActionCluster({ g }: { g: StockUploadApi }) {
       <PreviewBgControl bg={g.model.prefs.bg} onBg={(bg) => g.setPrefs({ bg })} />
       <span className="svg-divider" aria-hidden="true" />
       <ZoomControl thumb={g.model.prefs.thumb} onThumb={(thumb) => g.setPrefs({ thumb: clampZoom(thumb) })} />
+      <SheetToggle store={STOCK_SHEET} testid="stock-sheet-toggle" title="All rows of this list side by side, small, with the stocks each is on — for a quick check" />
       <span className="svg-divider" aria-hidden="true" />
       <UploadRowBadgeApply state={g.rowBadges} ids={g.checked} onApply={g.applyRowBadgeSelected} />
       <GetDataButton testid="stock" count={g.checked.length} rows={() => selectedData(g)} />

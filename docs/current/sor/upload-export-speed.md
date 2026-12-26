@@ -56,6 +56,13 @@ workers is the floor), and a browser can write only ≈ 150–180 files/s, so a 
 drive cannot reach 80 %. Not measured: Chrome's real folder picker, antivirus,
 Google Drive.
 
+## Measuring without writing (2026-12-26)
+
+An icon is measured four or five times per export (once as it is, once per fitting pass, again with its shadow, for the size guide). Each time every line was outlined, written as path
+data and read back: two thirds of the export text's time. `geom/expand/measured.ts` keeps the outline's points instead, rounded as the file rounds them, and
+outlines the same line under the same pen once. Half the time per icon; 5,140 exports of 1,285 real icons with four different settings
+came out byte for byte the same. `tests/upload_measured_outline.test.ts` compares both ways.
+
 ## Owners
 
 `lib/upload/jpegworker.ts`, `raster.ts`, `lib/fs.ts` (`withDirCache`),

@@ -1,6 +1,6 @@
 # Generate SVG — small preview (2026-12-24)
 
-Back to the [Generate SVG contract](svg-generation.md).
+Back to the [Generate SVG contract](svg-generation.md). The same sheet in the two upload tabs: [upload-small-preview](upload-small-preview.md).
 
 A popup to judge the finished icons **at the size they will be used in**: one big sheet, one icon per row of the list,
 in the list's order. For reviewing only — nothing is composed, saved or exported from it.
@@ -41,7 +41,7 @@ not read; 4,096 texts and drawings are kept. What makes a sheet slow is not the 
 - icons come in groups, at most every 120 ms, the first at once (`src/lib/gather.ts`);
 - covered rows are neither painted nor laid out: the mark `data-small-preview` on `.app-main` takes them out and leaves a box of their height, so the page
   keeps its scroll; closing shows the row that is active by then. Each icon is laid out alone (`contain: strict`), only marked icons have a frame;
-- no `:has()` in `svgSheet.css`: it made the browser check the whole page for every icon.
+- no `:has()` in `previewSheet.css`: it made the browser check the whole page for every icon.
 
 Measured (2026-12-24, 1,500 rows in a real folder, hidden Chrome without a graphics card), before → after: opening at 48 px, 264 icons 3.6 s → 1.3 s; all 1,300 icons at
 once, nothing read yet, 7.1 s → 2.2 s; opened again 0.5 s.
@@ -57,6 +57,7 @@ A preview is never left blank because its file became known between its drawing 
 
 ## Owners and tests
 
-`src/lib/svgsheet.ts` (sizes, cells, fit, walking, toolbar place, stroke — pure), `src/svg/sheet/*`: `sheetstore.ts` (open, prefs), `sheetrows.ts` (which rows), `SvgSheet.tsx`, `SheetHead.tsx`,
-`SheetPage.tsx`, `SheetCell.tsx`, `SheetTools.tsx`, `useSheetPlace.ts` (under the bar), `useSheetView.ts` (icons in view), `useSheetHover.ts`, `useSheetKeys.ts`; `src/svg/ctx.ts` (`listed` / `visible`).
+`src/lib/svgsheet.ts` (cells, fit, walking, toolbar place, stroke — pure). Shared by three tabs since 2026-12-26, `src/ui/sheet/*`: `PreviewSheet.tsx` (the popup), `sheetstore.ts` (open, prefs),
+`SheetHead.tsx`, `SheetBoard.tsx`, `SheetFrame.tsx` (a cell), `SheetToolbar.tsx`, `useSheetPlace.ts` (under the bar), `useSheetView.ts` (icons in view), `useSheetHover.ts`, `useSheetKeys.ts`. This tab's own,
+`src/svg/sheet/*`: `SvgSheet.tsx`, `sheetrows.ts` (which rows), `SheetCell.tsx`, `SheetTools.tsx`, `svgsheetstore.ts`; `src/svg/ctx.ts` (`listed` / `visible`).
 Tests: `tests/svg_sheet_layout.test.ts`, `tests/svg_sheet.test.tsx`, `tests/gather.test.ts`, `tests/svg_text_known_late.test.tsx`, `tests/svg_previews_kept.test.tsx`.

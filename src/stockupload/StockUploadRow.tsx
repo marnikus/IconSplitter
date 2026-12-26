@@ -14,12 +14,11 @@ import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
 import DeclinedBadge from "./DeclinedBadge";
-import { DamagedFilesNote, DeletedIconNote, OldFilesNote } from "./FileStateNotes";
-import MissingFilesNote, { type WantedFiles } from "./MissingFilesNote";
+import type { WantedFiles } from "./MissingFilesNote";
+import { StockRowButtons, StockRowNotes } from "./StockRowActions";
 import StockUploadMetaFields from "./StockUploadMetaFields";
 import StockUploadPreview from "./StockUploadPreview";
 import { itemWorkName } from "./renameops";
-import { isRenamedForUpload } from "../lib/stockupload/namegate";
 import type { StockMetaDraft } from "./rowlist";
 import LazyPreview from "../ui/LazyPreview";
 
@@ -80,7 +79,7 @@ function RowContent({ item, a, onToggleRename }: { item: ExportedItem; a: StockR
     <FileIdentityCell item={item} a={a} />
     <FormatsCell item={item} />
     <MetadataSummaryCell item={item} draft={a.metaDraftOf(item)} />
-    <RowActionsCell item={item} a={a} onToggleRename={onToggleRename} />
+    <StockRowButtons item={item} a={a} first={<RowOnlyButtons item={item} a={a} onToggleRename={onToggleRename} />} />
   </>;
 }
 
@@ -113,12 +112,6 @@ function ExpandedRowMeta({ item, a }: { item: ExportedItem; a: StockRowPresentat
 
 export default memo(StockUploadRowView);
 
-function removeTitle(item: ExportedItem, uploading: boolean): string {
-  if (uploading) return "An upload is running — wait, or cancel it first";
-  if (!item.source) return "No pair file for this export under the opened folder — open the folder that holds the sources";
-  return "Remove from this list: declines the source item in Generate SVG, so it also leaves SVG to upload (Undo brings it back)";
-}
-
 function primaryPathOf(item: ExportedItem): string {
   return item.files.raster?.relPath ?? item.files.svg?.relPath ?? item.files.eps?.relPath ?? item.recordPath;
 }
@@ -132,16 +125,7 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
       <div className="svg-file-sub" data-testid={`stock-work-name-${item.id}`} title={`Working name: ${workName}`}>
         Work name: {workName}
       </div>
-      {!isRenamedForUpload(item) && (
-        <div className="svg-warning" data-testid={`stock-not-renamed-${item.id}`}
-          title="A stock site must get the upload file name, never the working name. Use ✎ Rename for upload (or ✎ File name on this row)">
-          ⚠ Not renamed for upload — it will not be uploaded
-        </div>
-      )}
-      <DeletedIconNote item={item} />
-      <DamagedFilesNote item={item} />
-      <OldFilesNote item={item} />
-      <MissingFilesNote item={item} wanted={a.wanted} rowBadges={a.rowBadges} />
+      <StockRowNotes item={item} a={a} />
       <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
       <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>
       <UploadRowBadges pairId={item.id} state={a.rowBadges}
@@ -176,11 +160,12 @@ function MetadataSummaryCell({ item, draft }: { item: ExportedItem; draft: Stock
   );
 }
 
-function RowActionsCell({ item, a, onToggleRename }: {
+/** What opens inside the row itself. */
+function RowOnlyButtons({ item, a, onToggleRename }: {
   item: ExportedItem; a: StockRowPresentation; onToggleRename: () => void;
 }) {
   return (
-    <div className="svg-file-actions">
+    <>
       <button type="button" className="svg-btn tiny" data-testid={`stock-meta-btn-${item.id}`}
         onClick={(e) => { e.stopPropagation(); a.selectRow(item.id, "replace"); }}>
         Metadata
@@ -190,16 +175,6 @@ function RowActionsCell({ item, a, onToggleRename }: {
         onClick={(e) => { e.stopPropagation(); onToggleRename(); }}>
         ✎ File name
       </button>
-      <button type="button" className="svg-btn tiny" data-testid={`stock-location-${item.id}`}
-        title="Copy export folder path"
-        onClick={(e) => { e.stopPropagation(); a.openLocation(item.id); }}>
-        Location
-      </button>
-      <button type="button" className="svg-btn tiny danger" data-testid={`stock-remove-${item.id}`}
-        disabled={a.uploading || !item.source} title={removeTitle(item, a.uploading)}
-        onClick={(e) => { e.stopPropagation(); a.removeItems([item.id]); }}>
-        Remove
-      </button>
-    </div>
+    </>
   );
 }

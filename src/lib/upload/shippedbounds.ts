@@ -14,7 +14,7 @@ export const FILE_PRECISION = 0.002;
 /** The bounds of the artwork as it ships: strokes measured by their real outline; the analytic bounds when the expander refuses. */
 export function shippedBounds(root: Element): Bounds | null {
   const probe = root.cloneNode(true) as Element;
-  const exact = bakeGeometry(probe, identity()).unsupported.length === 0 && expandStrokes(probe).refused === null;
+  const exact = bakeGeometry(probe, identity()).unsupported.length === 0 && expandStrokes(probe, { measure: true }).refused === null;
   return visibleBounds(exact ? probe : root)?.bounds ?? null;
 }
 

@@ -8,7 +8,7 @@ import StockUploadRowView, { type StockRowPresentation } from "./StockUploadRow"
 import type { StockUploadApi } from "./useStockUpload";
 import { withRowIndexes } from "../ui/LazyPreview";
 
-function toRowPresentation(g: StockUploadApi, wanted: readonly WantedFiles[]): StockRowPresentation {
+export function toRowPresentation(g: StockUploadApi, wanted: readonly WantedFiles[]): StockRowPresentation {
   return {
     thumb: g.model.prefs.thumb,
     bg: g.model.prefs.bg,

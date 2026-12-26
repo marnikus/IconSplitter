@@ -31,6 +31,7 @@ import type { RowBadgeState } from "../lib/upload/rowbadge";
 import UploadRowBadges from "./UploadRowBadges";
 import LazyPreview from "../ui/LazyPreview";
 import UploadDbNote from "./UploadDbNote";
+import { StatusBadge, UploadRowButtons } from "./UploadRowActions";
 
 export interface UploadRowActions {
   activeId: string | null;
@@ -107,7 +108,7 @@ const RowContent = memo(function RowContent({ row, a, onToggleRename }: {
       <StatusCell row={row} status={status} a={a} />
       <MetaCell row={row} />
       <SettingsCell row={row} a={a} />
-      <ActionCell row={row} a={a} onToggleRename={onToggleRename} />
+      <UploadRowButtons row={row} a={a} onToggleRename={onToggleRename} />
   </>;
 });
 
@@ -171,7 +172,7 @@ function StatusCell({ row, status, a }: { row: UploadRow; status: UploadJobStatu
   const id = row.source.id;
   return (
     <div className="svg-cell" data-testid={`upload-status-${id}`}>
-      <span className={`svg-badge ${badgeClass(status)}`}>{label(status)}</span>
+      <StatusBadge status={status} />
       {row.running !== null && <span className="svg-progress-mini" aria-hidden="true"><span /></span>}
       {row.error !== "" && <small className="svg-error" title={row.error}>{row.error}</small>}
       {row.note !== "" && <small className="svg-note" title={row.note} data-testid={`upload-note-${id}`}>{row.note}</small>}
@@ -242,52 +243,6 @@ function SettingsCell({ row, a }: { row: UploadRow; a: UploadRowPresentation }) 
       </small>
     </div>
   );
-}
-
-/** Metadata / File name / Settings / Location / Export / Remove — the row's own actions. */
-function ActionCell({ row, a, onToggleRename }: {
-  row: UploadRow; a: UploadRowPresentation; onToggleRename?: () => void;
-}) {
-  const id = row.source.id;
-  const click = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
-  return (
-    <div className="svg-file-actions">
-      <button type="button" className="svg-btn tiny" data-testid={`upload-meta-${id}`}
-        onClick={click(() => a.requestMetadata([id]))}>Metadata</button>
-      {onToggleRename && (
-        <button type="button" className="svg-btn tiny" data-testid={`upload-rename-btn-${id}`}
-          title="Edit exported upload file name (stored in export.json only, never in metadata)"
-          onClick={click(onToggleRename)}>✎ File name</button>
-      )}
-      <button type="button" className="svg-btn tiny" data-testid={`upload-settings-btn-${id}`}
-        onClick={click(() => a.openSettings(id))}>Settings</button>
-      <button type="button" className="svg-btn tiny" data-testid={`upload-location-${id}`}
-        title={row.record === null
-          ? "Copy the export folder path — the folder is created at the first export"
-          : "Copy the export folder path (the browser cannot open Explorer for you)"}
-        onClick={click(() => a.openLocation(id))}>Location</button>
-      <button type="button" className="svg-btn tiny primary" data-testid={`upload-export-${id}`}
-        onClick={click(() => a.exportRow(id))}>Export</button>
-      <button type="button" className="svg-btn tiny danger" data-testid={`upload-remove-${id}`} disabled={row.running !== null}
-        title={row.running !== null ? "Exporting or getting metadata — wait, or cancel the run first"
-          : "Remove from this list: declines the item in Generate SVG (Undo brings it back)"}
-        onClick={click(() => a.removeRows([id]))}>Remove</button>
-    </div>
-  );
-}
-
-/** "processed" → "Processed"; stage names pass through the same label rule. */
-function label(value: string): string {
-  return value.split("-").map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(" ");
-}
-
-/** The badge colour class per status (the .up-* CSS carries the colours). */
-function badgeClass(status: UploadJobStatus): string {
-  if (status === "processed") return "processed";
-  if (status === "partial" || status === "stale" || status === "interrupted") return "partial";
-  if (status === "failed" || status === "cancelled") return "failed";
-  if (status === "discovered") return "pending";
-  return "generating";
 }
 
 export type { UploadCounts };

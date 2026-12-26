@@ -7,37 +7,39 @@ export interface RowBadgesProps {
   state: RowBadgeState;
   onToggle: (pairId: string, badgeId: string) => void;
   onRemoveSelected: (badgeId: string) => void;
+  /** Starts the test ids: another one in the grid (upload/sheet). */
+  ids?: string;
 }
 
-export default function UploadRowBadges({ pairId, state, onToggle, onRemoveSelected }: RowBadgesProps) {
+export default function UploadRowBadges({ pairId, state, onToggle, onRemoveSelected, ids = "upload" }: RowBadgesProps) {
   const applied = knownBadges(state, pairId);
   return (
-    <div className="up-rowbadges" data-testid={`upload-rowbadges-${pairId}`} onClick={(e) => e.stopPropagation()}>
+    <div className="up-rowbadges" data-testid={`${ids}-rowbadges-${pairId}`} onClick={(e) => e.stopPropagation()}>
       {applied.map((badge) => (
         <button key={badge.id} type="button" className="up-rowbadge-chip" style={chipStyle(badge)}
-          data-testid={`upload-rowbadge-chip-${pairId}-${badge.id}`}
+          data-testid={`${ids}-rowbadge-chip-${pairId}-${badge.id}`}
           title={`Remove ${badge.name}; Ctrl-click removes it from all checked rows`}
           onClick={(event) => handleChipClick(event, { pairId, badgeId: badge.id, onToggle, onRemoveSelected })}>
           {badge.name}
         </button>
       ))}
-      {state.catalog.length > 0 && <ToggleMenu pairId={pairId} state={state} onToggle={onToggle} />}
+      {state.catalog.length > 0 && <ToggleMenu pairId={pairId} state={state} onToggle={onToggle} ids={ids} />}
     </div>
   );
 }
 
-function ToggleMenu({ pairId, state, onToggle }: Pick<RowBadgesProps, "pairId" | "state" | "onToggle">) {
+function ToggleMenu({ pairId, state, onToggle, ids }: Pick<RowBadgesProps, "pairId" | "state" | "onToggle" | "ids">) {
   const [open, setOpen] = useState(false);
   return (
     <div className="up-rowbadge-menu">
-      <button type="button" className="svg-btn tiny" data-testid={`upload-rowbadge-toggle-${pairId}`}
+      <button type="button" className="svg-btn tiny" data-testid={`${ids}-rowbadge-toggle-${pairId}`}
         aria-expanded={open} onClick={() => setOpen((v) => !v)}>+ Badge</button>
       {open && (
-        <ul className="up-rowbadge-pop" data-testid={`upload-rowbadge-pop-${pairId}`}>
+        <ul className="up-rowbadge-pop" data-testid={`${ids}-rowbadge-pop-${pairId}`}>
           {state.catalog.map((badge) => (
             <li key={badge.id}>
               <button type="button" className="up-rowbadge-option" style={chipStyle(badge)}
-                data-testid={`upload-rowbadge-option-${pairId}-${badge.id}`}
+                data-testid={`${ids}-rowbadge-option-${pairId}-${badge.id}`}
                 aria-pressed={knownBadges(state, pairId).some((b) => b.id === badge.id)}
                 onClick={() => onToggle(pairId, badge.id)}>
                 {badge.name}

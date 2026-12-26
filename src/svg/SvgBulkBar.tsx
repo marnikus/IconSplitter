@@ -27,7 +27,8 @@ import PreviewBgPicker from "../ui/PreviewBgPicker";
 import GetDataButton from "../ui/GetDataButton";
 import type { DataRow } from "../lib/getdata";
 import VariantViewSelect from "../ui/VariantViewSelect";
-import SheetToggle from "./sheet/SheetToggle";
+import SheetToggle from "../ui/sheet/SheetToggle";
+import { SVG_SHEET } from "./sheet/svgsheetstore";
 
 export interface SvgBulkBarProps {
   header: "none" | "some" | "all";
@@ -131,7 +132,7 @@ function BulkRight({ p }: { p: SvgBulkBarProps }) {
         <output className="svg-zoom-value" data-testid="svg-thumb-value" htmlFor="svg-thumb">{zoomLabel(p.thumb)}</output>
       </div>
       <VariantViewSelect />
-      <SheetToggle />
+      <SheetToggle store={SVG_SHEET} testid="svg-sheet-toggle" title="All icons of this list on one sheet, at the small size you choose — the shown SVG of each, declined ones left out" />
       <span className="svg-divider" aria-hidden="true" />
       <Estimate p={p} />
       <BulkActions p={p} />

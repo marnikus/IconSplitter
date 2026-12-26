@@ -18,6 +18,7 @@
 // 2026-10-09). Elements whose bounds no geometry can answer for (text, image,
 // use…) are named `unsupported`, never guessed.
 
+import { knownHull } from "./expand/measured";
 import { scaleOf, type Matrix } from "./matrix";
 import { pathGeometry, type ShapeGeom, type Subpath } from "./path";
 import { lineSeg, type Seg } from "./seg";
@@ -160,9 +161,15 @@ function shapeGeometry(el: Element): ShapeGeom | null {
     case "line": return lineGeom(el);
     case "polyline":
     case "polygon": return pointsGeom(el.getAttribute("points"), name(el) === "polygon");
-    case "path": return pathGeometry(el.getAttribute("d"));
+    case "path": return knownGeometry(el) ?? pathGeometry(el.getAttribute("d"));
     default: return null;
   }
+}
+
+/** A pen's outline in a tree that is only measured: its points are known, it has no path data (expand/measured.ts). */
+function knownGeometry(el: Element): ShapeGeom | null {
+  const hull = knownHull(el);
+  return hull === undefined || hull.length === 0 ? null : { hull, subs: [], smooth: true };
 }
 
 function rectGeom(el: Element): ShapeGeom | null {
@@ -224,7 +231,7 @@ function grow(b: Bounds, by: number): Bounds {
 }
 
 /** The axis-aligned hull of flat x,y points under the CTM. */
-function hullOf(points: number[], m: Matrix): Bounds {
+function hullOf(points: readonly number[], m: Matrix): Bounds {
   const xs: number[] = [];
   const ys: number[] = [];
   for (let i = 0; i + 1 < points.length; i += 2) {

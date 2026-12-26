@@ -16,7 +16,7 @@ export interface Subpath {
 }
 
 export interface ShapeGeom {
-  hull: number[];
+  hull: readonly number[];
   subs: Subpath[];
   /** Closed and tangent-continuous (circle/ellipse): no joins, no caps. */
   smooth: boolean;

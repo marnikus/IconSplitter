@@ -15,7 +15,7 @@ import { SVG_HANDLE_KEY } from "../src/state/handlekeys";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { clearKnownRoots } from "../src/lib/knownroots";
 import { closeSvgEditor, getSvgEditorId } from "../src/svg/pathedit/editmodalstore";
-import { resetSheetStore } from "../src/svg/sheet/sheetstore";
+import { SVG_SHEET } from "../src/svg/sheet/svgsheetstore";
 import { setLazyPreviews } from "../src/ui/lazypreviews";
 import HistoryBar from "../src/ui/HistoryBar";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
@@ -86,7 +86,7 @@ async function type(tid: string, value: string) {
 }
 
 beforeEach(async () => {
-  localStorage.clear(); stored.clear(); resetAppStore(); clearKnownRoots(); closeSvgEditor(); resetSheetStore(); setLazyPreviews(false);
+  localStorage.clear(); stored.clear(); resetAppStore(); clearKnownRoots(); closeSvgEditor(); SVG_SHEET.reset(); setLazyPreviews(false);
   vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("no network"); }));
   Object.defineProperty(window, "showDirectoryPicker", { configurable: true, value: async () => null });
   disk = makeRoot();
@@ -96,7 +96,7 @@ beforeEach(async () => {
   await waitUntil(() => q("svg-shown")?.textContent === "Showing 6 of 6", "rows loaded", 20000);
 });
 afterEach(async () => {
-  closeSvgEditor(); await act(async () => root.unmount()); host.remove(); resetSheetStore(); setLazyPreviews(true); vi.unstubAllGlobals(); resetAppStore();
+  closeSvgEditor(); await act(async () => root.unmount()); host.remove(); SVG_SHEET.reset(); setLazyPreviews(true); vi.unstubAllGlobals(); resetAppStore();
 });
 const openSheet = async () => { await click("svg-sheet-toggle"); await flush(40); };
 
@@ -113,11 +113,11 @@ describe("the popup", () => {
     await click("svg-sheet-close");
     expect(marked()).toBe(false);
     // a :has() on this page is checked again for every icon coming in (measured: three times slower to fill)
-    expect(readFileSync(path.join(process.cwd(), "src/svg/sheet/svgSheet.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(":has(");
+    expect(readFileSync(path.join(process.cwd(), "src/ui/sheet/previewSheet.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).not.toContain(":has(");
   });
   // 2026-12-25, user: "in preview … it freezing a lot now": 1,500 covered rows were laid out again at every change, 8 times per decline
   it("takes the covered rows out of the page's layout, which keeps its height; closing shows the row that is active by then", async () => {
-    const css = readFileSync(path.join(process.cwd(), "src/svg/sheet/svgSheet.css"), "utf8");
+    const css = readFileSync(path.join(process.cwd(), "src/ui/sheet/previewSheet.css"), "utf8");
     expect(css).toMatch(/\[data-small-preview\] \.svg \.svg-rows > \* \{ display: none; \}/);
     expect(css).toMatch(/\[data-small-preview\] \.svg \.svg-rows \{[^}]*contain: strict;[^}]*height: var\(--svg-covered-h\)/);
     Object.defineProperty(q("svg-rows")!, "offsetHeight", { configurable: true, value: 4321 });
@@ -147,7 +147,7 @@ describe("the popup", () => {
     expect(q("svg-sheet")).toBeNull();
   });
   it("lies over the rows, under the pinned bar's menus and every dialog", () => {
-    const own = readFileSync(path.resolve(__dirname, "../src/svg/sheet/svgSheet.css"), "utf8"), app = readFileSync(path.resolve(__dirname, "../src/index.css"), "utf8");
+    const own = readFileSync(path.resolve(__dirname, "../src/ui/sheet/previewSheet.css"), "utf8"), app = readFileSync(path.resolve(__dirname, "../src/index.css"), "utf8");
     const layer = (css: string, rule: RegExp) => Number(rule.exec(css)![1]);
     const sheet = layer(own, /\.svg-sheet \{[^}]*z-index: (\d+)/);
     expect(sheet).toBeGreaterThan(2);
@@ -183,7 +183,7 @@ describe("its look", () => {
     expect(cell("apple").style.width).toBe("24px");
     await type("svg-sheet-size", "40");
     expect(cell("apple").style.width).toBe("40px");
-    resetSheetStore();
+    SVG_SHEET.reset();
     await flush();
     await openSheet();
     expect(cell("apple").style.width).toBe("40px");

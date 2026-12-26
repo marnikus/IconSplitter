@@ -18,6 +18,7 @@ import { uploadDataRows } from "./getdatarows";
 import { resettableIds } from "./selectedsettings";
 import UploadControls from "./UploadControls";
 import UploadList from "./UploadList";
+import UploadSheet from "./sheet/UploadSheet";
 import { UploadDbWatch } from "./UploadDbNote";
 import UploadDialogs from "./UploadDialogs";
 import type { UploadPromptPanelProps } from "./UploadPromptPanel";
@@ -50,7 +51,7 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
         onFilter={g.setFilter} onSort={g.setSort} onClearFilters={g.clearFilters}
         badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} />
       <Banners g={g} />
-      <Body g={g} rootRef={rootRef} />
+      <Body g={g} rootRef={rootRef} active={active} />
       <UploadProgressHeaders g={g} />
       <UploadDbWatch g={g} active={active} />
       <StatusBar g={g} />
@@ -70,7 +71,7 @@ function promptPanel(g: UploadApi): UploadPromptPanelProps {
 }
 
 /** Everything that only exists once a root is picked. */
-function Body({ g, rootRef }: { g: UploadApi; rootRef: { current: DirHandleLike | null } }) {
+function Body({ g, rootRef, active }: { g: UploadApi; rootRef: { current: DirHandleLike | null }; active: boolean }) {
   if (g.rootName === "") return <PickRoot onPick={g.chooseRoot} />;
   const actions: UploadRowActions = {
     activeId: g.activeId, checked: g.checked, thumb: g.thumb, bg: g.bg,
@@ -87,6 +88,7 @@ function Body({ g, rootRef }: { g: UploadApi; rootRef: { current: DirHandleLike 
     <>
       <PinnedBulkBar g={g} />
       <UploadList g={g} actions={actions} />
+      <UploadSheet g={g} actions={actions} active={active} />
     </>
   );
 }

@@ -21,6 +21,8 @@ import RandomSelectControl from "../ui/RandomSelectControl";
 import PreviewBgPicker from "../ui/PreviewBgPicker";
 
 import GetDataButton from "../ui/GetDataButton";
+import SheetToggle from "../ui/sheet/SheetToggle";
+import { UPLOAD_SHEET } from "./sheet/uploadsheetstore";
 import SaveToDbButton from "../library/SaveToDbButton";
 import type { DataRow } from "../lib/getdata";
 
@@ -115,6 +117,7 @@ function BulkRight({ p }: { p: UploadBulkBarProps }) {
       <PreviewStroke stroke={p.stroke} onStroke={p.onStroke} idPrefix="upload" title={STROKE_TITLE} />
       <span className="svg-divider" aria-hidden="true" />
       <Zoom thumb={p.thumb} onThumb={p.onThumb} />
+      <SheetToggle store={UPLOAD_SHEET} testid="upload-sheet-toggle" title="All rows of this list side by side, small, as they will be exported — for a quick check" />
       <button type="button" className="svg-btn" data-testid="upload-settings-open" onClick={p.onSettings}>
         ⚙ Export settings…
       </button>

@@ -228,9 +228,11 @@ describe("Remove in Upload", () => {
 describe("wired into both tabs", () => {
   const src = (p: string) => readFileSync(p, "utf8");
   it("rows have Remove and the bulk bars Remove selected", () => {
-    expect(src("src/upload/UploadRow.tsx")).toContain("upload-remove-${id}");
+    expect(src("src/upload/UploadRow.tsx")).toContain("<UploadRowButtons ");
+    expect(src("src/upload/UploadRowActions.tsx")).toContain("${ids}-remove-${id}");
     expect(src("src/upload/UploadBulkBar.tsx")).toContain('data-testid="upload-remove-selected"');
-    expect(src("src/stockupload/StockUploadRow.tsx")).toContain("stock-remove-${item.id}");
+    expect(src("src/stockupload/StockUploadRow.tsx")).toContain("<StockRowButtons ");
+    expect(src("src/stockupload/StockRowActions.tsx")).toContain("${ids}-remove-${item.id}");
     expect(src("src/stockupload/StockUploadBulkBar.tsx")).toContain('data-testid="stock-remove-selected"');
   });
   it("both panels follow written decisions and Upload's scan looks up the source pairs", () => {

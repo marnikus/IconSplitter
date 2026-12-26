@@ -2,7 +2,7 @@
 // which cell is where, what is on screen, where the arrow keys lead, where the toolbar goes, what is remembered.
 import { beforeEach, describe, expect, it } from "vitest";
 import { cellAt, cellsInView, fitZoom, scrollToCell, sheetLayout, sheetStroke, stepCell, toolbarSpot } from "../src/lib/svgsheet";
-import { DEFAULT_SHEET_PREFS, loadSheetPrefs, parseSheetPrefs, patchSheetPrefs, resetSheetStore, SHEET_PREFS_KEY } from "../src/svg/sheet/sheetstore";
+import { SVG_SHEET, SVG_SHEET_KEY } from "../src/svg/sheet/svgsheetstore";
 import { readKey, writeKey } from "../src/state/safestorage";
 
 const VIEW = { width: 1000, height: 600 };
@@ -56,43 +56,60 @@ describe("arrow keys", () => {
   it("nothing active yet: the first icon", () => expect(stepCell(20, 6, -1, "ArrowDown")).toBe(0));
   it("an icon outside the view is scrolled to, one inside moves nothing", () => {
     const view = { left: 0, top: 0, width: 500, height: 300 };
-    expect(scrollToCell({ x: 40, y: 40, size: 48 }, view)).toEqual({ left: 0, top: 0 });
-    expect(scrollToCell({ x: 40, y: 400, size: 48 }, view).top).toBeGreaterThan(148);
-    expect(scrollToCell({ x: 40, y: 40, size: 48 }, { ...view, top: 200 }).top).toBeLessThan(40);
+    expect(scrollToCell({ x: 40, y: 40, width: 48, height: 48 }, view)).toEqual({ left: 0, top: 0 });
+    expect(scrollToCell({ x: 40, y: 400, width: 48, height: 48 }, view).top).toBeGreaterThan(148);
+    expect(scrollToCell({ x: 40, y: 40, width: 48, height: 48 }, { ...view, top: 200 }).top).toBeLessThan(40);
+  });
+});
+
+describe("boxes that are not square (SVG to upload and Upload, 2026-12-26)", () => {
+  const wide = (ratio: number, count = 100) => sheetLayout(count, VIEW, { size: 192, gap: 16, ratio });
+  it("the size is the longer side; rows of flat pictures lie closer", () => {
+    expect(wide(16 / 9).cell).toEqual({ width: 192, height: 108 });
+    expect(wide(0.5).cell).toEqual({ width: 96, height: 192 });
+    expect(wide(1).cell).toEqual({ width: 192, height: 192 });
+    const l = wide(16 / 9), first = cellAt(l, 0);
+    expect(cellAt(l, l.columns)).toEqual({ x: first.x, y: first.y + 108 + 16 });
+  });
+  it("only the rows on screen are drawn, counted in their own height", () => {
+    const l = wide(16 / 9, 2000), [from, to] = cellsInView(l, 2000, { top: 12_400, height: 600 });
+    expect(cellAt(l, from).y).toBeLessThanOrEqual(12_400);
+    expect(cellAt(l, to - 1).y).toBeGreaterThan(12_900);
+    expect(to - from).toBeLessThan(30 * l.columns);
   });
 });
 
 describe("the toolbar beside an icon", () => {
   const view = { left: 0, top: 100, width: 1000, height: 600 }, bar = { width: 360, height: 110 };
   it("hangs under the icon and touches it, so the pointer never crosses another icon", () => {
-    const at = toolbarSpot({ x: 400, y: 200, size: 48 }, bar, view);
+    const at = toolbarSpot({ x: 400, y: 200, width: 48, height: 48 }, bar, view);
     expect(at.y).toBeLessThan(248);
     expect(at.y).toBeGreaterThan(200 + 24);
     expect(at.x + bar.width / 2).toBe(424);
   });
   it("goes above at the lower edge, and stays inside at the sides", () => {
-    const low = toolbarSpot({ x: 400, y: 640, size: 48 }, bar, view);
+    const low = toolbarSpot({ x: 400, y: 640, width: 48, height: 48 }, bar, view);
     expect(low.y + bar.height).toBeGreaterThan(640);
     expect(low.y + bar.height).toBeLessThan(664);
-    expect(toolbarSpot({ x: 2, y: 200, size: 48 }, bar, view).x).toBeGreaterThanOrEqual(0);
-    expect(toolbarSpot({ x: 960, y: 200, size: 48 }, bar, view).x + bar.width).toBeLessThanOrEqual(1000);
+    expect(toolbarSpot({ x: 2, y: 200, width: 48, height: 48 }, bar, view).x).toBeGreaterThanOrEqual(0);
+    expect(toolbarSpot({ x: 960, y: 200, width: 48, height: 48 }, bar, view).x + bar.width).toBeLessThanOrEqual(1000);
   });
 });
 
 describe("the toolbar on a low sheet", () => {
   const low = { left: 0, top: 0, width: 1000, height: 170 }, bar = { width: 360, height: 110 };
   it("goes beside the icon when neither above nor below has room, and is never cut off", () => {
-    const right = toolbarSpot({ x: 400, y: 70, size: 48 }, bar, low);
+    const right = toolbarSpot({ x: 400, y: 70, width: 48, height: 48 }, bar, low);
     expect(right.x).toBeGreaterThan(400 + 24);
     expect(right.x).toBeLessThan(448);
     expect(right.y).toBeGreaterThanOrEqual(0);
     expect(right.y + bar.height).toBeLessThanOrEqual(170);
-    const left = toolbarSpot({ x: 900, y: 70, size: 48 }, bar, low);
+    const left = toolbarSpot({ x: 900, y: 70, width: 48, height: 48 }, bar, low);
     expect(left.x + bar.width).toBeGreaterThan(900);
     expect(left.x + bar.width).toBeLessThan(924);
   });
   it("an icon magnified over the whole view keeps its tools inside the view", () => {
-    const at = toolbarSpot({ x: -300, y: -300, size: 1600 }, bar, low);
+    const at = toolbarSpot({ x: -300, y: -300, width: 1600, height: 1600 }, bar, low);
     expect(at.x).toBeGreaterThanOrEqual(0);
     expect(at.x + bar.width).toBeLessThanOrEqual(1000);
     expect(at.y).toBeGreaterThanOrEqual(0);
@@ -109,18 +126,18 @@ describe("the preview stroke", () => {
 });
 
 describe("what is remembered", () => {
-  beforeEach(() => resetSheetStore());
+  beforeEach(() => SVG_SHEET.reset());
   it("size, gap, guides and status marks survive a restart", () => {
-    patchSheetPrefs({ size: 24, gap: 6, guides: true, marks: false });
-    resetSheetStore();
-    expect(loadSheetPrefs()).toEqual({ size: 24, gap: 6, guides: true, marks: false });
-    expect(JSON.parse(readKey(SHEET_PREFS_KEY)!)).toMatchObject({ size: 24 });
+    SVG_SHEET.patch({ size: 24, gap: 6, guides: true, marks: false });
+    SVG_SHEET.reset();
+    expect(SVG_SHEET.load()).toEqual({ size: 24, gap: 6, guides: true, marks: false });
+    expect(JSON.parse(readKey(SVG_SHEET_KEY)!)).toMatchObject({ size: 24 });
   });
   it("a damaged or absurd value falls back or is limited", () => {
-    expect(parseSheetPrefs("x")).toEqual(DEFAULT_SHEET_PREFS);
-    expect(parseSheetPrefs({ size: 9999, gap: -4, guides: "yes", marks: 1 })).toEqual({ ...DEFAULT_SHEET_PREFS, size: 256, gap: 0 });
-    expect(parseSheetPrefs({ size: "abc" }).size).toBe(DEFAULT_SHEET_PREFS.size);
-    writeKey(SHEET_PREFS_KEY, "{broken");
-    expect(loadSheetPrefs()).toEqual(DEFAULT_SHEET_PREFS);
+    expect(SVG_SHEET.parse("x")).toEqual(SVG_SHEET.defaults);
+    expect(SVG_SHEET.parse({ size: 9999, gap: -4, guides: "yes", marks: 1 })).toEqual({ ...SVG_SHEET.defaults, size: 256, gap: 0 });
+    expect(SVG_SHEET.parse({ size: "abc" }).size).toBe(SVG_SHEET.defaults.size);
+    writeKey(SVG_SHEET_KEY, "{broken");
+    expect(SVG_SHEET.load()).toEqual(SVG_SHEET.defaults);
   });
 });

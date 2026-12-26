@@ -22,12 +22,13 @@ export interface ExportPreview {
 }
 
 export const PREVIEW_DEBOUNCE_MS = 120;
-const CACHE_MAX = 400;
+/** The grid (upload/sheet, 2026-12-26) shows hundreds at once; one text is ~15 KB. */
+const CACHE_MAX = 1500;
 const cache = new Map<string, ExportPreview>();
 
 /** The row's preview text for these settings (debounced, cached). */
 export function useExportPreview(source: string | null, settings: UploadSettings): ExportPreview {
-  const key = source === null || isAsIs(settings) ? null : keyOf(source, settings);
+  const key = previewKey(source, settings);
   const [built, setBuilt] = useState<{ key: string; value: ExportPreview } | null>(null);
   const latest = useRef(settings); // a fresh object every render; the key says when it really changed
   latest.current = settings;
@@ -40,12 +41,17 @@ export function useExportPreview(source: string | null, settings: UploadSettings
   return cache.get(key) ?? (built?.key === key ? built.value : { svg: source, note: null });
 }
 
+/** Names one export text; null when the source itself is shown (nothing read yet, or "as is"). */
+export const previewKey = (source: string | null, settings: UploadSettings): string | null =>
+  (source === null || isAsIs(settings) ? null : keyOf(source, settings));
+export const knownPreview = (key: string): ExportPreview | undefined => cache.get(key);
+
 function keyOf(source: string, settings: UploadSettings): string {
   return `${fnv1a32(source).toString(16)}:${source.length}|${settingsFingerprint(settings)}`;
 }
 
 /** One prepare run; a failure previews the source and says why. */
-function buildPreview(key: string, source: string, settings: UploadSettings): ExportPreview {
+export function buildPreview(key: string, source: string, settings: UploadSettings): ExportPreview {
   // Another row's already-scheduled timer may have prepared this key meanwhile.
   const cached = cache.get(key);
   if (cached !== undefined) return cached;

@@ -16,7 +16,7 @@ const rowsUnder = (sheet: HTMLElement | null) => sheet?.parentElement?.querySele
 
 /**
  * While the sheet is the thing shown, the page carries a mark: the covered rows and "Back to top" are not there
- * (svgSheet.css). A mark, not `:has()` — that made the browser check the whole page again for every icon that came in
+ * (previewSheet.css). A mark, not `:has()` — that made the browser check the whole page again for every icon that came in
  * (2026-12-24, 264 icons of 1,500: 2.0 s; with the mark and the contained cells 0.6 s). The rows leave their height.
  */
 function useCoverMark(sheet: RefObject<HTMLElement | null>, active: boolean): void {
@@ -40,13 +40,13 @@ function useActiveRowOnClose(sheet: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const rows = rowsUnder(sheet.current), panel = sheet.current?.parentElement ?? null;
     return () => {
-      const row = rows?.querySelector(".svg-row.active") ?? null;
+      const row = rows?.querySelector(":scope > .active") ?? null;
       if (row !== null && panel !== null) reveal(row, panel.querySelector(".svg-bulkbar-pin"), panel.closest(".app-main"));
     };
   }, [sheet]);
 }
 
-/** `active`: the Generate SVG tab is the one shown. */
+/** `active`: the sheet's tab is the one shown. */
 export function useSheetPlace(sheet: RefObject<HTMLElement | null>, active: boolean): void {
   useCoverMark(sheet, active);
   useActiveRowOnClose(sheet); // after the mark: its rows are there again

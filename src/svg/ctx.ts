@@ -27,7 +27,7 @@ import type { Discovery } from "./sources";
 import type { CatalogModel } from "../lib/modelcaps";
 import type { RunProgress, SvgRefs, SvgRow } from "./types";
 import { sheetRows } from "./sheet/sheetrows";
-import { useSheetOpen } from "./sheet/sheetstore";
+import { SVG_SHEET } from "./sheet/svgsheetstore";
 import { useFolderMembership } from "./usefoldermembership";
 import type { DirHandleLike } from "../lib/fs";
 
@@ -202,7 +202,7 @@ function checkedVisibleFast(visibleIds: readonly string[], orderMap: ReadonlyMap
  * to or marked either. A tick it got before stays, as with a filter; the sheet says how many (sheetrows.ts).
  */
 function useShown(filtered: SvgRow[], queue: SvgModel["queue"]): Pick<SvgCtx, "listed" | "visible"> & { shown: SvgRow[] } {
-  const small = useSheetOpen();
+  const small = SVG_SHEET.useOpen();
   const listed = useMemo(() => withQueued(filtered, queue), [filtered, queue]);
   const shown = useMemo(() => (small ? sheetRows(filtered) : filtered), [small, filtered]);
   const visible = useMemo(() => (small ? sheetRows(listed) : listed), [small, listed]);

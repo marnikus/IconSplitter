@@ -9,6 +9,7 @@ import StockUploadBulkBar, { Rf123SubmitButton, ShutterSubmitButton } from "./St
 import StockUploadControls from "./StockUploadControls";
 import StockUploadDialogs from "./StockUploadDialogs";
 import StockUploadList from "./StockUploadList";
+import StockSheet from "./sheet/StockSheet";
 import { useRunning } from "../ui/rebuildwatch";
 import { useAutoUpload } from "./useAutoUpload";
 import { useStockUpload, type StockUploadApi } from "./useStockUpload";
@@ -59,10 +60,10 @@ export default function StockUploadPanel({ active = true }: { active?: boolean }
       </div>
     );
   }
-  return <MountedPanel g={g} autoMine={autoMine} />;
+  return <MountedPanel g={g} autoMine={autoMine} active={active} />;
 }
 
-function MountedPanel({ g, autoMine }: { g: StockUploadApi; autoMine: boolean }) {
+function MountedPanel({ g, autoMine, active }: { g: StockUploadApi; autoMine: boolean; active: boolean }) {
   return (
     <div className="svg up" data-testid="stock-upload-panel" style={thumbCss(g.model.prefs.thumb)}>
       <StockUploadControls g={g} />
@@ -79,6 +80,7 @@ function MountedPanel({ g, autoMine }: { g: StockUploadApi; autoMine: boolean })
         <>
           <StockUploadBulkBar g={g} />
           <StockUploadList g={g} />
+          <StockSheet g={g} active={active} />
         </>
       )}
       <StockUploadDialogs g={g} />
