@@ -1,12 +1,13 @@
 // adoberun.ts — a run on a stock's website as the app sees it (2026-12-22: Adobe Stock;
 // since 2026-12-23 also the check of tab "Not accepted", the looks of ⏱ Auto upload, and
-// ✔ Shutterstock submit, since 2026-12-26 ✔ 123RF submit; one at a time): it is started
+// ✔ Shutterstock submit, since 2026-12-26 ✔ 123RF submit and products for Creative Market; one at a time): it is started
 // in the local helper, which goes on by itself; this side only asks how far it is.
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import {
-  cancelAdobeRun, isCount, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startRf123Counts, startRf123Run, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
+  cancelAdobeRun, isCount, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startCreativeRun, startDeclinedCheck, startRf123Counts, startRf123Run, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
 } from "../lib/stockupload/adobewebclient";
+import type { CreativeWant } from "../lib/stockupload/creativemarket";
 import type { DeclinedMatch } from "../lib/stockupload/declined";
 import type { Rf123Want } from "../lib/stockupload/rf123submit";
 import type { ShutterWant } from "../lib/stockupload/shutterstock";
@@ -16,12 +17,14 @@ import { log } from "../log/logstore";
 import { readKey, removeKey, writeKey } from "../state/safestorage";
 
 import { endDetail } from "./adobewords";
+import { saveCreativeMade } from "./creativemade";
+import { creativeDetail } from "./creativewords";
 import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
 import { saveRf123Mark } from "./rf123mark";
 import { siteOf, type RunSite } from "./runsites";
 import {
-  adobeFinishedSpec, adobeStartedSpec, declinedFinishedSpec, declinedStartedSpec, rf123FinishedSpec, rf123StartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
+  adobeFinishedSpec, adobeStartedSpec, creativeFinishedSpec, creativeStartedSpec, declinedFinishedSpec, declinedStartedSpec, rf123FinishedSpec, rf123StartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
 } from "./stockuploadlog";
 
 export const ADOBE_RUN_KEY = "iconSplitter.stockUpload.adobeRun.v1";
@@ -51,7 +54,7 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 interface StoredRun { runId: string; ended: boolean; auto: boolean; job: AdobeJob }
 
 /** Kept to know which stock's run to ask for after a reload; which of its jobs it is, the helper tells. */
-const KEPT: readonly AdobeJob[] = ["shutterstock", "shutter-counts", "123rf", "rf123-counts"];
+const KEPT: readonly AdobeJob[] = ["shutterstock", "shutter-counts", "123rf", "rf123-counts", "creative"];
 const jobOf = (raw: unknown): AdobeJob => KEPT.find((job) => job === raw) ?? "submit";
 
 function storedRun(): StoredRun | null {
@@ -74,12 +77,12 @@ const shownJob = (): AdobeJob => adobeSlot.value?.job ?? "submit";
 const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefined ? null : applyDeclined(end.check.files));
 
 /** Each stock's own line in the log. */
-const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec, "rf123-counts": rf123FinishedSpec };
+const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec, "rf123-counts": rf123FinishedSpec, creative: creativeFinishedSpec };
 
 function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
   const job = shownJob();
   if (job !== "declined") {
-    return FINISHED[job]({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: endDetail(end, siteOf(job)) });
+    return FINISHED[job]({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: job === "creative" ? creativeDetail(end) : endDetail(end, siteOf(job)) });
   }
   return declinedFinishedSpec({ ok: end.ok, checked: end.check?.checked ?? 0, found: matched?.found ?? 0, detail: declinedDetail({ end, matched }) });
 }
@@ -89,6 +92,7 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   const matched = matchedOf(end), run = adobeSlot.value;
   if (run === null) return;
   if (end.settled) saveRf123Mark(end.settled);
+  if (end.products) saveCreativeMade(end.products);
   publish({ end, matched, open: !run.auto, ...(live ? { live } : {}) });
   if (isCount(run.job)) { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
   storeRun({ runId: run.runId, ended: true, auto: run.auto, job: run.job });
@@ -175,12 +179,12 @@ function shownEnd(runId: string): Promise<AdobeEnd> {
   });
 }
 
-/** One run of ⏱ Auto upload, to its end. It never follows a run that somebody else started. */
-async function quietly(bridgeUrl: string, job: AdobeJob, ask: () => Promise<AdobeStart>): Promise<AdobeEnd> {
+/** One run of ⏱ Auto upload (or, not `auto`, of an upload that waits for it), to its end. It never follows a run that somebody else started. */
+async function quietly(bridgeUrl: string, job: AdobeJob, ask: () => Promise<AdobeStart>, auto = true): Promise<AdobeEnd> {
   if (adobeRunning()) return didNotRun("another run is working");
   const got = await ask();
   if (!got.ok) return didNotRun(got.reason);
-  follow(bridgeUrl, got.runId, job, true);
+  follow(bridgeUrl, got.runId, job, auto);
   return shownEnd(got.runId);
 }
 
@@ -204,6 +208,12 @@ export function submitAdobeQuietly(bridgeUrl: string, want: AdobeWant): Promise<
 export function submitShutterQuietly(bridgeUrl: string, want: ShutterWant): Promise<AdobeEnd> {
   log(shutterStartedSpec({ trial: false, vision: want.vision }));
   return quietly(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want));
+}
+
+/** The products of an upload to Creative Market (creativetransfer.ts), to the end; its window opens then. */
+export function makeCreativeProducts(bridgeUrl: string, want: CreativeWant): Promise<AdobeEnd> {
+  log(creativeStartedSpec({ count: want.products.length, publish: want.publish }));
+  return quietly(bridgeUrl, "creative", () => startCreativeRun(bridgeUrl, want), false);
 }
 
 /** A run that had ended before, as it is shown again. */

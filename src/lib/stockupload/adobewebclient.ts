@@ -1,11 +1,12 @@
-// adobewebclient.ts — the loopback helper's /adobe-web, /shutter-web and /rf123-web routes (2026-12-22):
+// adobewebclient.ts — the loopback helper's /adobe-web, /shutter-web, /rf123-web and /creative-web routes (2026-12-22):
 // start a run on a stock's website (Adobe: submit tab New, or read why files were declined;
-// Shutterstock and 123RF: submit; all three: count the files in review), look at it, cancel it. Only the answers
+// Shutterstock and 123RF: submit; all three: count the files in review; Creative Market: make products), look at it, cancel it. Only the answers
 // of the window travel, for Shutterstock with the icons' titles and keywords, for 123RF with the uploaded files' names; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
 import { HELPER_FIX_HINT, helperBase } from "../helperurl";
 import { isRecord } from "../isrecord";
+import { creativeMadeOf, type CreativeMade, type CreativeWant } from "./creativemarket";
 import type { DeclinedFile } from "./declined";
 import { rf123MarkOf, type Rf123Mark, type Rf123Want } from "./rf123submit";
 import type { ShutterWant } from "./shutterstock";
@@ -43,16 +44,19 @@ export interface AdobeEnd {
   /** 123RF: icons uploaded from here that waited to be submitted, null = not known; and what the next run must know. */
   due?: number | null;
   settled?: Rf123Mark | null;
+  /** Creative Market: what became of each product, and whether they were to be published. */
+  products?: CreativeMade[];
+  publish?: boolean;
   /** Only the reading of tab Not accepted has it. */
   check?: DeclinedCheck;
   /** Only the look at In review and New has it. */
   counts?: AdobeCounts;
 }
-/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted; on 123RF from its FTP folder to review, or counting Pending and Draft. */
-export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts" | "123rf" | "rf123-counts";
+/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted; on 123RF from its FTP folder to review, or counting Pending and Draft; on Creative Market making products. */
+export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts" | "123rf" | "rf123-counts" | "creative";
 /** Each stock's run has its own routes in the helper. */
 const BASES: Readonly<Record<AdobeJob, string>> = {
-  submit: "adobe-web", declined: "adobe-web", counts: "adobe-web", shutterstock: "shutter-web", "shutter-counts": "shutter-web", "123rf": "rf123-web", "rf123-counts": "rf123-web",
+  submit: "adobe-web", declined: "adobe-web", counts: "adobe-web", shutterstock: "shutter-web", "shutter-counts": "shutter-web", "123rf": "rf123-web", "rf123-counts": "rf123-web", creative: "creative-web",
 };
 const JOBS = Object.keys(BASES) as readonly AdobeJob[];
 /** The short look of ⏱ Auto upload. */
@@ -98,12 +102,13 @@ function checkOf(raw: Record<string, unknown>): DeclinedCheck {
 const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
   ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
 
-/** What only Shutterstock's or 123RF's result has: files filled in or taken in, and what its pop-ups said (with their buttons). */
-function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked" | "due" | "settled"> {
-  if (job !== "shutterstock" && job !== "123rf") return {};
+/** What only some results have: files filled in or taken in, products made, and what the stock's pop-ups said (with their buttons). */
+function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked" | "due" | "settled" | "products" | "publish"> {
+  if (job !== "shutterstock" && job !== "123rf" && job !== "creative") return {};
   const pressable = (a: Record<string, unknown>) => (Array.isArray(a.buttons) ? a.buttons : []).filter(isRecord).map((b) => text(b.text)).filter((name) => name !== "");
   const asked = (Array.isArray(raw.asked) ? raw.asked : []).filter(isRecord)
     .map((a) => [text(a.text).slice(0, 400), ...pressable(a).map((name) => `[${name}]`)].filter((part) => part !== "").join(" ")).filter((words) => words !== "");
+  if (job === "creative") return { asked, products: creativeMadeOf(raw.products), publish: raw.publish === true };
   return job === "123rf" ? { taken: num(raw.taken), asked, due: numOrNull(raw.due), settled: rf123MarkOf(raw.settled) } : { filled: num(raw.filled), asked };
 }
 
@@ -137,6 +142,8 @@ export const startAdobeRun = (bridgeUrl: string, want: AdobeWant): Promise<Adobe
 export const startShutterRun = (bridgeUrl: string, want: ShutterWant): Promise<AdobeStart> => start(bridgeUrl, "shutter-web/start", want);
 /** Takes the files out of 123RF's FTP folder, waits for them in Draft and submits them. */
 export const startRf123Run = (bridgeUrl: string, want: Rf123Want): Promise<AdobeStart> => start(bridgeUrl, "rf123-web/start", want);
+/** Makes one product per icon or artboard on Creative Market; their files were handed over before (giveCreativeFile). */
+export const startCreativeRun = (bridgeUrl: string, want: CreativeWant): Promise<AdobeStart> => start(bridgeUrl, "creative-web/start", want);
 /** Reads why the newest `count` files of tab Not accepted were declined. */
 export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/declined", { count });
 
@@ -155,6 +162,22 @@ async function start(bridgeUrl: string, path: string, want: unknown): Promise<Ad
   const runId = text(got.body.runId);
   if (got.status === 200 && runId !== "") return { ok: true, runId };
   return { ok: false, reason: text(got.body.reason) || `the local helper answered HTTP ${got.status}`, runId: runId || null };
+}
+
+export type GivenFile = { ok: true; file: string } | { ok: false; reason: string };
+
+/** Hands one file of a product to the helper; the answer is the word the start names it by. */
+export async function giveCreativeFile(bridgeUrl: string, name: string, bytes: Uint8Array, signal?: AbortSignal): Promise<GivenFile> {
+  try {
+    const res = await fetch(`${helperBase(bridgeUrl)}/creative-web/file?name=${encodeURIComponent(name)}`, {
+      method: "POST", headers: { "content-type": "application/octet-stream" }, body: new Blob([bytes as BlobPart]), signal,
+    });
+    const raw: unknown = await res.json().catch(() => null), body = isRecord(raw) ? raw : {};
+    if (res.ok && text(body.file) !== "") return { ok: true, file: text(body.file) };
+    return { ok: false, reason: res.status === 404 ? OLD : text(body.reason) || `the local helper answered HTTP ${res.status}` };
+  } catch {
+    return { ok: false, reason: signal?.aborted === true ? "cancelled" : DOWN };
+  }
 }
 
 /** The run by its name: null once the helper no longer knows it (it was restarted). */

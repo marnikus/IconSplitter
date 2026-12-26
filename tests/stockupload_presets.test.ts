@@ -17,19 +17,21 @@ import {
   toggleFormatFlag,
   toggleTargetPreset,
 } from "../src/lib/stockupload/presets";
+import { CREATIVE_PRESET } from "../src/lib/stockupload/creativemarket";
 import { RF123_PRESET } from "../src/lib/stockupload/rf123";
 import {
   STOCK_PRESETS_KEY, loadStockPresetState, resetStockPresetStore, saveStockPresetState,
 } from "../src/stockupload/presetstore";
 
 describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images ESP", () => {
-  it("seeds Shutterstock (:21), Adobe Stock (:22), Getty Images ESP HTTPS (:443), the Getty web upload and 123RF", () => {
+  it("seeds Shutterstock (:21), Adobe Stock (:22), Getty Images ESP HTTPS (:443), the Getty web upload, 123RF and Creative Market", () => {
     expect(DEFAULT_STOCK_STATE.presets).toEqual([
       SHUTTERSTOCK_PRESET,
       ADOBE_STOCK_PRESET,
       GETTY_IMAGES_PRESET,
       GETTY_WEB_PRESET,
       RF123_PRESET,
+      CREATIVE_PRESET,
     ]);
     expect(GETTY_WEB_PRESET).toMatchObject({
       id: "getty-images-web",
@@ -131,7 +133,7 @@ describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images E
       formats: { raster: true, svg: true, eps: true, zip: false },
     });
     const parsed = parseStockPresetState(legacy);
-    expect(parsed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf"]);
+    expect(parsed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf", "creative-market"]);
   });
 
   it("varies protocol fields and default ports across ESP Batch, Explicit FTPS, SFTP, Getty ESP HTTPS, Implicit FTPS, and plain FTP", () => {
@@ -173,14 +175,14 @@ describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images E
 
   it("adds, edits, checks/unchecks multi-site targets, toggles formats, and protects built-in presets from deletion", () => {
     const added = addCustomStockPreset(DEFAULT_STOCK_STATE, "Dreamstime");
-    expect(added.presets).toHaveLength(6);
-    const customId = added.presets[5].id;
+    expect(added.presets).toHaveLength(7);
+    const customId = added.presets[6].id;
     expect(added.activePresetId).toBe(customId);
     expect(added.checkedTargets).toContain(customId);
 
     // Built-in presets cannot be removed
-    expect(removeStockPreset(added, "adobe-stock").presets).toHaveLength(6);
-    expect(removeStockPreset(added, "getty-images").presets).toHaveLength(6);
+    expect(removeStockPreset(added, "adobe-stock").presets).toHaveLength(7);
+    expect(removeStockPreset(added, "getty-images").presets).toHaveLength(7);
 
     const toggled = toggleTargetPreset(added, "shutterstock");
     expect(toggled.checkedTargets).toEqual([customId]);
@@ -189,7 +191,7 @@ describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images E
     expect(fmt.formats.zip).toBe(true);
 
     const removed = removeStockPreset(fmt, customId);
-    expect(removed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf"]);
+    expect(removed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf", "creative-market"]);
     expect(removed.activePresetId).toBe("shutterstock");
     expect(removed.checkedTargets).toEqual([]);
   });
@@ -248,9 +250,9 @@ describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images E
       formats: { raster: true, svg: false, eps: true, zip: false },
     }));
     const healed = loadStockPresetState();
-    expect(healed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf"]);
+    expect(healed.presets.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf", "creative-market"]);
     const storedAfterLoad = JSON.parse(localStorage.getItem(STOCK_PRESETS_KEY) ?? "{}") as { presets?: Array<{ id: string }> };
-    expect(storedAfterLoad.presets?.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf"]);
+    expect(storedAfterLoad.presets?.map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf", "creative-market"]);
 
     const customMany = Array.from({ length: 25 }, (_, i) => ({
       ...SHUTTERSTOCK_PRESET,
@@ -265,7 +267,7 @@ describe("stock presets — Shutterstock FTPS, Adobe Stock SFTP & Getty Images E
       checkedTargets: ["custom-1"],
       formats: { raster: true, svg: false, eps: true, zip: false },
     }));
-    expect(full.presets.slice(0, 5).map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf"]);
+    expect(full.presets.slice(0, 6).map((p) => p.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "getty-images-web", "123rf", "creative-market"]);
   });
 
   it("auto-heals stale Adobe Stock localStorage entries that had FTPS (:21) back to SFTP (:22)", () => {

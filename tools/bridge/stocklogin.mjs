@@ -17,7 +17,7 @@ import { openCdp } from "./webdriver/cdp.mjs";
 
 export const STOCK_PAGES = Object.freeze([
   "https://contributor.stock.adobe.com", "https://esp.gettyimages.com/contribute", "https://submit.shutterstock.com",
-  "https://www.123rf.com/contributor/manage-content?tab=draft",
+  "https://www.123rf.com/contributor/manage-content?tab=draft", "https://creativemarket.com/account/dashboard/products",
 ]);
 const HEALTH = "http://127.0.0.1:47391/health";
 const NAMING = Object.freeze({ browserEnv: "GETTY_WEB_BROWSER", cdpEnv: "STOCK_LOGIN_CDP", tempPrefix: "stock-login-", retry: "start stock_login.bat again" });

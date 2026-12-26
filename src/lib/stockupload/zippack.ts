@@ -15,6 +15,14 @@ function siblingsToBundle(item: ExportedItem): ExportedFileRef[] {
   return [item.files.raster, item.files.svg, item.files.eps].filter((f): f is ExportedFileRef => f !== null);
 }
 
+export interface PackedFile { fileName: string; bytes: Uint8Array }
+
+export function packFiles(files: readonly PackedFile[]): Promise<Uint8Array> {
+  const zip = new JSZip();
+  for (const { fileName, bytes } of files) zip.file(fileName, bytes, { date: FIXED_ZIP_DATE });
+  return zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+}
+
 export async function buildRepresentationZip(root: DirHandleLike, item: ExportedItem): Promise<ZipPackResult> {
   const fileName = `${item.stem}.zip`;
   if (item.files.zip !== null) {
@@ -25,14 +33,14 @@ export async function buildRepresentationZip(root: DirHandleLike, item: Exported
   const refs = siblingsToBundle(item);
   if (refs.length === 0) return { ok: false, reason: `no exported files available to package into ${fileName}` };
 
-  const zip = new JSZip();
+  const packed: PackedFile[] = [];
   for (const ref of refs) {
     const data = await readBytesAt(root, ref.relPath);
     if (data === null || data.byteLength === 0) {
       return { ok: false, reason: `${ref.fileName} could not be read while building ${fileName}` };
     }
-    zip.file(ref.fileName, data, { date: FIXED_ZIP_DATE });
+    packed.push({ fileName: ref.fileName, bytes: data });
   }
-  const bytes = await zip.generateAsync({ type: "uint8array", compression: "DEFLATE" });
+  const bytes = await packFiles(packed);
   return bytes.byteLength > 0 ? { ok: true, fileName, bytes } : { ok: false, reason: `empty archive for ${fileName}` };
 }

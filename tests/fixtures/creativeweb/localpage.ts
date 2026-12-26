@@ -1,0 +1,43 @@
+// localpage.ts — the robot's page over the stand-in Creative Market, inside this test's own document: the REAL
+// in-page steps, no browser.
+
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { pageOf, type CreativePage } from "../../../tools/bridge/creativeweb/page.mjs";
+import { pageKit } from "../../../tools/bridge/creativeweb/steps.mjs";
+import { fakeCreative } from "./fakeclient.mjs";
+import { createCreativeState, type CreativeFlags, type CreativeState } from "./fakestate.mjs";
+
+export const editorHtml = (): string => readFileSync("tests/fixtures/creativeweb/editor.html", "utf8");
+
+export interface LocalCreative { page: CreativePage; site: CreativeState; calls: string[] }
+
+export function localCreative(flags: CreativeFlags = {}): LocalCreative {
+  const site = createCreativeState(flags);
+  const later = <T>(value: T) => new Promise<T>((resolve) => { setTimeout(() => resolve(value), 2); });
+  const client = fakeCreative(window, {
+    html: editorHtml(), flags,
+    api: { note: (what) => { site.notes.push(what); }, tags: (query) => later(site.tags(query)), file: (kind, file) => later(site.file(kind, file)), save: (product) => later(site.save(product)), publish: (product) => later(site.publish(product)) },
+  });
+  const calls: string[] = [];
+  /** What Chrome does when a program gives a field its files. */
+  const attach = async (selector: string, files: string[]) => {
+    const input = document.querySelector(selector);
+    if (input === null) return false;
+    Object.defineProperty(input, "files", { configurable: true, value: files.map((file) => ({ name: path.basename(file), size: 10 })) });
+    input.dispatchEvent(new Event("change", { bubbles: true }));
+    return true;
+  };
+  const write = async (text: string) => {
+    const editor = document.querySelector("#product-description-editor .ProseMirror")!;
+    editor.textContent = text;
+    editor.dispatchEvent(new Event("input", { bubbles: true }));
+  };
+  const page = pageOf(async (step, arg) => { if (step.name !== "readPage") calls.push(step.name); return step(pageKit(), arg); }, { open: async () => { calls.push("open"); client.open(); }, attach, write }, location.origin);
+  return { page, site, calls };
+}
+
+/** Real timing shrunk. What only ends a wait that failed stays long enough for a busy computer. */
+export const FAST = {
+  pollMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, reopenMs: 40, arriveMs: 40, stepMs: 900, pasteMs: 150, saveMs: 500, uploadMs: 900, tagMs: 120,
+};

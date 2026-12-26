@@ -121,8 +121,29 @@ export const RF123_SITE: RunSite = {
   ],
 };
 
+/** Products, not files: its bar and its end window have words of their own (creativewords.ts). */
+export const CREATIVE_SITE: RunSite = {
+  name: "Creative Market", short: "Creative Market", tab: "Products", review: "Products", onePage: "one product", quotes: true,
+  phases: {
+    opening: "Opening the browser",
+    "sign-in": "Waiting for your sign-in",
+    loading: "Opening Add Product",
+    form: "Filling in the product",
+    tags: "Adding the tags",
+    files: "Uploading the ZIP and the preview",
+    saving: "Saving the draft",
+    publishing: "Publishing",
+    human: "Waiting for your answer",
+  },
+  turn: {
+    "sign-in": ["Your turn: sign in at Creative Market", "Sign in to Creative Market in the browser window that opened. The run goes on by itself."],
+    human: ["Your turn: Creative Market asks something", "The app does not know this question yet: answer it in the browser window. The run then goes on by itself."],
+  },
+  steps: [],
+};
+
 const SITES: Readonly<Record<AdobeJob, RunSite>> = {
-  submit: ADOBE_SITE, declined: ADOBE_SITE, counts: ADOBE_SITE, shutterstock: SHUTTER_SITE, "shutter-counts": SHUTTER_SITE, "123rf": RF123_SITE, "rf123-counts": RF123_SITE,
+  submit: ADOBE_SITE, declined: ADOBE_SITE, counts: ADOBE_SITE, shutterstock: SHUTTER_SITE, "shutter-counts": SHUTTER_SITE, "123rf": RF123_SITE, "rf123-counts": RF123_SITE, creative: CREATIVE_SITE,
 };
 export const siteOf = (job: AdobeJob): RunSite => SITES[job];
 

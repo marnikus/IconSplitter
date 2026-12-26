@@ -1,14 +1,14 @@
 # The loopback helper (`tools/bridge/`) — one window, kept current
 
 [Upload](stock-upload.md); sites: [Getty](stock-upload-getty-web.md) ·
-[Adobe](stock-upload-adobe-web.md) · [Shutterstock](stock-upload-shutterstock-web.md) · [123RF](stock-upload-123rf-web.md). [Handles](../selectors/stock-upload.md).
+[Adobe](stock-upload-adobe-web.md) · [Shutterstock](stock-upload-shutterstock-web.md) · [123RF](stock-upload-123rf-web.md) · [Creative Market](stock-upload-creative-market.md). [Handles](../selectors/stock-upload.md).
 
 ## 1. What it is
 
 `tools/bridge/server.mjs` is one dependency-free Node process on `127.0.0.1:47391`
 that the app calls for what the browser cannot do: [reading folders fast](folder-reading.md),
-FTPS/SFTP transfers, Inkscape EPS conversion, Getty ESP OAuth and the Getty web upload
-driving Chrome/Edge. It also serves `dist/index.html`, so `run_app_ftp.bat` opens the
+FTPS/SFTP, Inkscape EPS conversion, Getty ESP OAuth, and Chrome/Edge on
+the stocks' websites. It also serves `dist/index.html`, so `run_app_ftp.bat` opens the
 app from the same origin. `GET /health` is the probe.
 
 ## 2. Launchers and the supervisor
@@ -22,7 +22,7 @@ app from the same origin. `GET /health` is the probe.
 The supervisor (`tools/bridge/supervise.mjs`) is the window the user keeps open: it
 runs the helper and starts it again when it asks for a restart (exit `75`, §3) or
 crashed. A crash is retried up to `--max-restarts` (10) times; more than ten in a
-minute stop the loop with a message, so a broken build is visible instead of spinning. `--once` runs the helper once; any argument the supervisor does not consume
+minute stop the loop with a message. `--once` runs the helper once; any argument the supervisor does not consume
 (`--getty-headed`, `--getty-profile …`, `--port …`) goes to the helper unchanged.
 
 ## 3. A `git pull` restarts it in place

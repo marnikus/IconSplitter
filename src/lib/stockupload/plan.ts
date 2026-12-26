@@ -1,5 +1,6 @@
 // plan.ts — pure upload planner across (checkedTargets × checkedRows × checkedFormats).
 
+import { collectCreativeWarnings } from "./creativemarket";
 import { fileFor, FORMAT_ORDER, formatsOf, nothingComplete } from "./filegate";
 import { collectGettyWarnings } from "./gettycsv";
 import { collectRf123Warnings } from "./rf123";
@@ -171,7 +172,7 @@ function collectPlanWarnings(
   const rows = selected.filter((row) => going.has(row.id));
   return [
     ...collectShutterstockWarnings(targets, tasks), ...collectAdobeStockWarnings(targets, rows, tasks),
-    ...collectRf123Warnings(targets, tasks),
+    ...collectRf123Warnings(targets, tasks), ...collectCreativeWarnings(targets, tasks),
     ...targets.flatMap((target) => collectGettyWarnings([target], rows, formats[target.id] ?? EMPTY_FORMATS, tasks)),
   ];
 }

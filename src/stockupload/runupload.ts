@@ -8,6 +8,8 @@ import { gettyWebSkipWait, type GettyWebProgress } from "../lib/stockupload/gett
 import type { StockUploadPlan } from "../lib/stockupload/plan";
 import type { StockFtpPreset } from "../lib/stockupload/types";
 import type { NetworkCtx, RunCounters, UploadBatchDeps, UploadBatchSummary, UploadProgressStep } from "./batchtypes";
+import { isCreative } from "../lib/stockupload/creativemarket";
+import { runCreativeTarget } from "./creativetransfer";
 import { groupEspTasks } from "./esptransfer";
 import {
   buildTrackers, rejectLocalEspStage, runFileBatches, runNetworkGroups,
@@ -185,7 +187,7 @@ async function runTargetGroup(
     rejectLocalEspStage(plan, target, deps, counters);
     return;
   }
-  await runNetworkTargetGroup(plan, target, deps, counters);
+  await (isCreative(target) ? runCreativeTarget : runNetworkTargetGroup)(plan, target, deps, counters);
 }
 
 export async function executeStockUploadBatch(

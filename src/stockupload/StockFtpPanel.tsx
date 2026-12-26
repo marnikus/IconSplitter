@@ -2,7 +2,9 @@
 // fields, Getty ESP CSV & portal launchers, and local-only credentials card.
 
 import { useState } from "react";
+import { CREATIVE_PRODUCTS_URL, isCreative } from "../lib/stockupload/creativemarket";
 import type { FtpProtocol, StockFtpPreset, StockPresetState, TlsPolicy } from "../lib/stockupload/types";
+import StockCreativeSettings from "./StockCreativeSettings";
 import StockFtpCredentials from "./StockFtpCredentials";
 import type { FtpTestStatus, StockFtpActions } from "./ftpactions";
 
@@ -20,6 +22,7 @@ export interface StockFtpPanelProps {
 
 function protocolBadgeCopy(protocol: FtpProtocol): string {
   if (protocol === "getty-web") return "Getty web";
+  if (protocol === "creative-web") return "Website, one product each";
   if (protocol === "esp-batch") return "Getty ESP staging";
   if (protocol === "esp-https") return "Getty ESP API";
   if (protocol === "sftp") return "SFTP";
@@ -28,6 +31,7 @@ function protocolBadgeCopy(protocol: FtpProtocol): string {
 
 function endpointSummary(active: StockFtpPreset): string {
   if (active.protocol === "esp-batch") return `${active.remoteDir} → esp.gettyimages.com`;
+  if (isCreative(active)) return `https://${active.host}${active.remoteDir}`;
   if (active.protocol === "getty-web") return `https://${active.host || "esp.gettyimages.com"}${active.remoteDir}`;
   return `${active.host || "no host"}:${active.port} · ${active.protocol}`;
 }
@@ -50,10 +54,10 @@ export default function StockFtpPanel(p: StockFtpPanelProps) {
       </div>
       {p.ftpOpen && (
         <div className="stock-ftp-body" data-testid="stock-ftp-body">
-          <ConnectionFields active={active} bridgeUrl={p.bridgeUrl} onBridgeUrl={p.onBridgeUrl} actions={p.actions} />
+          {isCreative(active) ? <StockCreativeSettings /> : <ConnectionFields active={active} bridgeUrl={p.bridgeUrl} onBridgeUrl={p.onBridgeUrl} actions={p.actions} />}
           <PresetSelectorBar presetState={p.presetState} active={active} actions={p.actions}
             onDownloadGettyCsv={p.onDownloadGettyCsv} />
-          <StockFtpCredentials active={active} saved={saved} testStatus={p.testStatus} actions={p.actions} />
+          {!isCreative(active) && <StockFtpCredentials active={active} saved={saved} testStatus={p.testStatus} actions={p.actions} />}
         </div>
       )}
     </div>
@@ -118,6 +122,10 @@ function PresetActionButtons({ active, actions, onDownloadGettyCsv }: {
       {active.template === "123rf" && (
         <a className="svg-btn tiny" data-testid="stock-open-123rf" href="https://www.123rf.com" target="_blank" rel="noopener noreferrer"
           title="Open 123RF. ✔ 123RF submit does it for you: Upload content → Vectors → Commercial → Upload via FTP takes the sent files in">↗ 123RF</a>
+      )}
+      {isCreative(active) && (
+        <a className="svg-btn tiny" data-testid="stock-open-creative" href={CREATIVE_PRODUCTS_URL} target="_blank" rel="noopener noreferrer"
+          title="Your products on Creative Market, drafts too">↗ Products</a>
       )}
       {(active.template === "getty-images" || active.template === "getty-web") && (
         <GettyPortalButtons onDownloadGettyCsv={active.template === "getty-images" ? onDownloadGettyCsv : undefined} />

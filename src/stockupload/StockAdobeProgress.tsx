@@ -13,19 +13,22 @@ import { useProcessSlot } from "../ui/useProcessSlot";
 import { adobeSlot, dismissAdobeRun, resumeAdobeRun, showAdobeResult, stopAdobeRun, type AdobeProcess } from "./adoberun";
 import { adobeBarOf, adobeStatusOf } from "./adobewords";
 import { countsBarOf } from "./autowords";
+import { creativeBarOf } from "./creativewords";
 import { declinedBarOf } from "./declinedwords";
 import StockAdobeAttention from "./StockAdobeAttention";
+import StockCreativeResult from "./StockCreativeResult";
 import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
 import { siteOf } from "./runsites";
 import type { StockUploadApi } from "./useStockUpload";
 
-const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf, "123rf": adobeBarOf, "rf123-counts": countsBarOf };
+const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf, "123rf": adobeBarOf, "rf123-counts": countsBarOf, creative: creativeBarOf };
 
 /** The window at the end of a run, while it is open. */
 function ResultWindow({ p }: { p: AdobeProcess }) {
   const close = () => showAdobeResult(false);
   if (p.end === null || !p.open) return null;
+  if (p.job === "creative") return <StockCreativeResult end={p.end} onClose={close} />;
   return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} site={siteOf(p.job)} onClose={close} />;
 }
 
@@ -46,9 +49,10 @@ export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {
       onReview={() => { setAppState({ tab: "stockUpload" }); showAdobeResult(true); }} onDismiss={dismissAdobeRun} />
   );
   const mount = document.getElementById("stock-upload-progress-mount");
+  const twice = p.job === "creative" && g.model.uploading; // the upload's own bar tells the same, with the same Cancel
   return (
     <>
-      {mount ? createPortal(content, mount) : content}
+      {!twice && (mount ? createPortal(content, mount) : content)}
       <ResultWindow p={p} />
       <StockAdobeAttention p={p} bridgeUrl={bridgeUrl} />
     </>

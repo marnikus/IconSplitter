@@ -56,9 +56,9 @@ describe("the 123RF stock", () => {
 
   it("sends JPG + EPS on its own, also when the other stocks get the EPS only; the user's own choice wins", () => {
     const old = { ...DEFAULT_STOCK_STATE, formats: { raster: false, svg: false, eps: true, zip: false }, targetOptions: {} };
-    expect(parseStockPresetState(JSON.stringify(old)).targetOptions).toEqual({ "123rf": { formats: { raster: true, svg: false, eps: true, zip: false }, combineTitleDescription: false } });
+    expect(parseStockPresetState(JSON.stringify(old)).targetOptions!["123rf"]).toEqual({ formats: { raster: true, svg: false, eps: true, zip: false }, combineTitleDescription: false });
     const own = { formats: { raster: true, svg: true, eps: true, zip: false }, combineTitleDescription: true };
-    expect(parseStockPresetState(JSON.stringify({ ...old, targetOptions: { "123rf": own } })).targetOptions).toEqual({ "123rf": own });
+    expect(parseStockPresetState(JSON.stringify({ ...old, targetOptions: { "123rf": own } })).targetOptions!["123rf"]).toEqual(own);
   });
 });
 

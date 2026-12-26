@@ -10,12 +10,13 @@
 import type { DirHandleLike } from "../lib/fs";
 import { boundRootPathInfo } from "../lib/knownroots";
 import { rf123AfterRun } from "../lib/stockupload/rf123";
+import { creativeRefusal } from "./creativesettings";
 import type { FactoryPlan, LinePlan } from "./factorydraw";
 import { lineText, type UploadFactory } from "./factorymodel";
 import { newUploadRunHistory, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
 import { readFtpCredentials } from "./keystore";
 import { executeStockUploadBatch } from "./runupload";
-import { abortStart, budgetFor, depsFor, isNetworkStock, startProgress, type OpsCtx } from "./uploadops";
+import { abortStart, budgetFor, depsFor, needsSavedSignIn, startProgress, type OpsCtx } from "./uploadops";
 
 interface FactoryRun {
   c: OpsCtx;
@@ -110,7 +111,7 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
 /** Why the stock cannot be reached now; checked once, before the first line. */
 async function startFailure(run: FactoryRun): Promise<string | null> {
   const { stock } = run.plan;
-  if (isNetworkStock(stock) && await readFtpCredentials(stock.id) === null) return `No saved sign-in for ${stock.name} — save it in the stock panel first`;
+  if (needsSavedSignIn(stock) && await readFtpCredentials(stock.id) === null) return `No saved sign-in for ${stock.name} — save it in the stock panel first`;
   const budget = await budgetFor(run.c, [stock]);
   run.gettyMaxBytes = budget.gettyMaxBytes;
   return budget.failure;
@@ -121,7 +122,7 @@ const nothingSent = (reason: string): FactoryEnd => ({ files: 0, failed: 0, canc
 /** Why this run cannot start at all, before anything is asked. */
 function refusal(c: OpsCtx, plan: FactoryPlan): string | null {
   if (c.model.uploading || c.r.abort.current !== null) return "An upload is already running — wait until it ends, or cancel it";
-  return plan.problem ?? (c.r.root.current === null ? "Open a folder first" : null);
+  return plan.problem ?? creativeRefusal([plan.stock]) ?? (c.r.root.current === null ? "Open a folder first" : null);
 }
 
 /** All lines, once the stock can be reached. */

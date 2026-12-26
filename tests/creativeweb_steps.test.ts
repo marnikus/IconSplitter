@@ -1,0 +1,123 @@
+// @vitest-environment happy-dom
+// The robot's hands on Creative Market's product editor, over the page the user pasted
+// (2026-12-26): every field is one the page really has, and what counts is what the page
+// remembers, not what its HTML shows.
+
+import { afterEach, describe, expect, it } from "vitest";
+import { stepSource } from "../tools/bridge/creativeweb/page.mjs";
+import * as steps from "../tools/bridge/creativeweb/steps.mjs";
+import { addTags } from "../tools/bridge/creativeweb/tags.mjs";
+import { FORM } from "./fixtures/creativeweb/fakestate.mjs";
+import { editorHtml, localCreative } from "./fixtures/creativeweb/localpage";
+
+const pause = (ms = 12) => new Promise((resolve) => { setTimeout(resolve, ms); });
+const kit = () => steps.pageKit();
+afterEach(() => { document.body.innerHTML = ""; });
+
+describe("the pasted page", () => {
+  it("carries nothing of the shop it came from", () => {
+    expect(editorHtml()).not.toMatch(/marnikus/i);
+  });
+
+  it("is read as it was: category, chosen properties, no price, no answer, nothing sent", () => {
+    document.body.innerHTML = editorHtml();
+    const r = steps.readPage(kit());
+    expect(r).toMatchObject({ signedIn: true, editor: true, home: false, locked: false, dialog: null, problems: "", notice: "", can: { save: true, publish: true } });
+    expect(r.form).toMatchObject({
+      category: "Icons", subcategory: "Outline", title: "", words: 0, ai: null,
+      prices: { Personal: "", Commercial: "", "Extended Commercial": "" }, properties: ["Layered", "Dimensions", "DPI", "Vector"],
+    });
+    expect(r.form.options[0]).toContain("Templates & Themes");
+    expect(r.form.options[1]).toEqual(["Duotone", "Emojis", "Outline", "Solid"]);
+    expect([r.sale, r.gallery]).toMatchObject([{ busy: false, wrong: "" }, { busy: false, wrong: "" }]);
+  });
+
+  it("ships every step into the page as one text", () => {
+    for (const step of [...Object.values(steps).filter((s) => typeof s === "function" && s !== steps.pageKit), addTags]) {
+      expect(() => new Function(`return ${stepSource(step as never, {})}`)).not.toThrow();
+    }
+  });
+});
+
+describe("one field at a time", () => {
+  const start = async (flags = {}) => { const local = localCreative(flags); await local.page.open(); return local; };
+  const drafts = async ({ page, site }: ReturnType<typeof localCreative>) => { await page.save(); await pause(); return site.drafts[0]; };
+
+  it("chooses the category, then the subcategory, and refuses one the site does not have", async () => {
+    const local = await start();
+    expect((await local.page.read())!.form!.category).toBe("");
+    expect([await local.page.pick(0, "Fonts & Co"), await local.page.pick(0, "icons")]).toEqual([false, true]);
+    await pause();
+    expect(await local.page.pick(1, "Outline")).toBe(true);
+    await pause();
+    expect(await drafts(local)).toMatchObject({ category: "Icons", subcategory: "Outline" });
+  });
+
+  it("writes title, search texts, prices and values so that the page hears them", async () => {
+    const local = await start(), { page } = local;
+    expect([await page.title("Food & <icons>"), await page.openSeo(), await page.seo({ title: "Food", description: "Fresh food" })]).toEqual([true, true, true]);
+    expect(await page.prices({ ...FORM.prices, Enterprise: 99 })).toEqual(["Enterprise"]);
+    expect(await page.properties([...FORM.properties, "Animated"])).toEqual(["Animated"]);
+    await pause();
+    expect(await page.values({ Dimensions: "5500x3000", DPI: "72", Weight: "1" })).toEqual(["Weight"]);
+    expect(await page.ai(false)).toBe(true);
+    expect((await page.read())!.form).toMatchObject({ title: "Food & <icons>", ai: false, prices: { Personal: "14", Commercial: "17", "Extended Commercial": "56" }, properties: ["Layered", "Dimensions", "DPI", "Vector"] });
+    expect(await drafts(local)).toMatchObject({
+      title: "Food & <icons>", seoTitle: "Food", seoText: "Fresh food", ai: false, values: { Dimensions: "5500x3000", DPI: "72" }, properties: ["Layered", "Dimensions", "DPI", "Vector"],
+      prices: { Personal: "14", Commercial: "17", "Extended Commercial": "56" },
+    });
+  });
+
+  it("switches off a property that is not meant", async () => {
+    const local = await start();
+    await local.page.properties(["Tileable", "Vector"]); await pause();
+    await local.page.properties(["Vector"]); await pause();
+    expect((await drafts(local)).properties).toEqual(["Vector"]);
+  });
+
+  it("pastes the description in paragraphs, with its signs", async () => {
+    const local = await start();
+    await local.page.describe(["Pear & <lemon> icons", "Files: SVG"]);
+    expect((await local.page.read())!.form!.words).toBe(6);
+    expect((await drafts(local)).text).toBe("Pear & <lemon> icons\nFiles: SVG");
+  });
+
+  it("presses an occasion only when a keyword says exactly that", async () => {
+    const local = await start();
+    expect(await local.page.occasions(["wedding", "birthdays", "gold"])).toEqual(["Wedding"]);
+    expect((await drafts(local)).chips).toEqual(["Wedding"]);
+  });
+});
+
+describe("tags", () => {
+  const tagsOf = async (flags: object, tags: string[], ms = 120) => {
+    const local = localCreative(flags);
+    await local.page.open();
+    return { ...local, got: (await local.page.tags({ tags, ms }))! };
+  };
+
+  it("adds what the site knows, takes one for many, and names the rest", async () => {
+    const { got, page, site } = await tagsOf({}, ["icon", "Banana", "harvest", "web design", "icons"]);
+    expect(got).toMatchObject({ added: ["icon", "Banana", "web design", "icons"], unknown: ["harvest"], left: [], field: true });
+    await page.save(); await pause();
+    expect(site.drafts[0].tags).toEqual(["icons", "banana", "web design"]);
+  });
+
+  it("presses what the open list shows without a search", async () => {
+    const { got, site } = await tagsOf({ listsAll: true }, ["vector", "outline"]);
+    expect(got.added).toEqual(["vector", "outline"]);
+    expect(site.notes).toEqual(["search"]); // only the field emptied at the end
+  });
+
+  it("stops at the site's limit and says what is left", async () => {
+    const { got } = await tagsOf({ maxTags: 2 }, ["icon", "vector", "food", "apple"], 60);
+    expect(got).toMatchObject({ added: ["icon", "vector"], left: ["food", "apple"] });
+  });
+
+  it("waits less for an unknown tag once it knows how fast the site answers", async () => {
+    const { page, got } = await tagsOf({}, ["vector"], 800);
+    const began = Date.now();
+    await page.tags({ tags: ["nothing", "like", "this"], ms: 800, slowest: got.slowest });
+    expect(Date.now() - began).toBeLessThan(1500);
+  });
+});

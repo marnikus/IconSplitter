@@ -11,7 +11,7 @@ import type { SkippedFormat } from "./plan";
 import type { ExportedItem, StockFormatFlags, StockFtpPreset, StockPresetState, UploadFormatKey } from "./types";
 
 export const FORMAT_ORDER: readonly UploadFormatKey[] = ["raster", "svg", "eps", "zip"];
-const FILE_NAMES: Record<UploadFormatKey, string> = { raster: "JPG", svg: "SVG", eps: "EPS", zip: "ZIP" };
+export const FILE_NAMES: Record<UploadFormatKey, string> = { raster: "JPG", svg: "SVG", eps: "EPS", zip: "ZIP" };
 /** Stocks that take no PNG: one in the JPG's place is as good as none. */
 const JPG_ONLY: ReadonlySet<string> = new Set(["123rf", "getty-images", "getty-web"]);
 

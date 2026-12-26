@@ -3,6 +3,7 @@
 
 import { useState, type ComponentType } from "react";
 import { createPortal } from "react-dom";
+import { isCreative } from "../lib/stockupload/creativemarket";
 import { fileNames, incompleteRows } from "../lib/stockupload/filegate";
 import { gettyWebBatchSummaryOf, gettyWebIconSizes } from "../lib/stockupload/gettyweb";
 import { applySubmittedUploadPolicy, type StockUploadPlan } from "../lib/stockupload/plan";
@@ -16,6 +17,7 @@ import StockUploadHistoryDialog from "./StockUploadHistoryDialog";
 import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
 import StockAdobeDialog from "./StockAdobeDialog";
 import StockAdobeProgress from "./StockAdobeProgress";
+import CreativeRunNote from "./CreativeRunNote";
 import StockAutoDialog from "./StockAutoDialog";
 import StockRf123Dialog from "./StockRf123Dialog";
 import StockShutterDialog from "./StockShutterDialog";
@@ -158,7 +160,7 @@ function ConfirmUploadActions({ canUpload, onCancel, onConfirm }: {
 
 function targetPlanLabel(t: StockUploadPlan["targets"][number]): string {
   if (t.protocol === "esp-batch") return `${t.name} (ESP batch folder ${t.remoteDir}/)`;
-  return `${t.name} (${t.host}:${t.port})`;
+  return isCreative(t) ? `${t.name} (its website)` : `${t.name} (${t.host}:${t.port})`;
 }
 
 /** What "Limit" drew for this run, and what stays for a later one. */
@@ -195,6 +197,7 @@ function ConfirmPlanBody({ plan }: { plan: StockUploadPlan }) {
         </p>
       )}
       {plan.combineTitleDescription && <p className="svg-warning">Title + description will be combined in upload copies only. Stock sites may limit title length; originals remain unchanged.</p>}
+      <CreativeRunNote plan={plan} />
       <DrawnJpgNote plan={plan} />
       <SkippedIncompleteNotes plan={plan} />
       <SkippedNoMetadataNote plan={plan} />

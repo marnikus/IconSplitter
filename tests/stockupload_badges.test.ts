@@ -13,13 +13,14 @@ import {
 } from "../src/lib/upload/rowbadge";
 
 describe("unified general row-badge system with hardcoded stock badges", () => {
-  it("has no split stockbadges module and defines Shutterstock, Adobe Stock, Getty Images & 123RF in rowbadge.ts", () => {
+  it("has no split stockbadges module and defines Shutterstock, Adobe Stock, Getty Images, 123RF & Creative Market in rowbadge.ts", () => {
     expect(existsSync(path.resolve("src/lib/stockupload/stockbadges.ts"))).toBe(false);
     expect(HARDCODED_STOCK_BADGES).toEqual([
       { id: "shutterstock", name: "Shutterstock", color: "#ff4b4b" },
       { id: "adobe-stock", name: "Adobe Stock", color: "#3898ff" },
       { id: "getty-images", name: "Getty Images", color: "#14c997" },
       { id: "123rf", name: "123RF", color: "#ffd24a" },
+      { id: "creative-market", name: "Creative Market", color: "#b48cff" },
     ]);
   });
 
@@ -31,6 +32,7 @@ describe("unified general row-badge system with hardcoded stock badges", () => {
       { id: "adobe-stock", name: "Adobe Stock", color: "#3898ff" },
       { id: "getty-images", name: "Getty Images", color: "#14c997" },
       { id: "123rf", name: "123RF", color: "#ffd24a" },
+      { id: "creative-market", name: "Creative Market", color: "#b48cff" },
       { id: "rb1", name: "Priority", color: "#745cff" },
     ]);
     // Idempotent when already present
@@ -42,7 +44,7 @@ describe("unified general row-badge system with hardcoded stock badges", () => {
       catalog: [{ id: "stock:shutterstock", name: "Shutterstock", color: "#ff4b4b" }],
       assigned: { "icon-1": ["stock:shutterstock", "stock:getty-images"] },
     });
-    expect(legacy.catalog.map((b) => b.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "123rf"]);
+    expect(legacy.catalog.map((b) => b.id)).toEqual(["shutterstock", "adobe-stock", "getty-images", "123rf", "creative-market"]);
     expect(badgesOf(legacy, "icon-1")).toEqual(["shutterstock", "getty-images"]);
   });
 

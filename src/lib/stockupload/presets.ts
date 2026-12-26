@@ -6,13 +6,15 @@ import {
   DEFAULT_TIMEOUT, TIMEOUT_MAX, TIMEOUT_MIN, clampPort, clampTimeout, normalizeCertFingerprint,
   normalizeHost, normalizeProtocol, normalizeRemoteDir, normalizeTlsPolicy,
 } from "./presetnorm";
-import { RF123_OPTIONS, RF123_PRESET } from "./rf123";
-import { parseTargetOptions } from "./targetoptions";
+import { CREATIVE_PRESET } from "./creativemarket";
+import { presetFieldsOf } from "./protocolspecs";
+import { RF123_PRESET } from "./rf123";
+import { OWN_OPTIONS, parseTargetOptions } from "./targetoptions";
 import type {
   FtpProtocol, StockFormatFlags, StockFtpPreset, StockPresetState, StockTemplate, UploadFormatKey,
 } from "./types";
 
-export { DEFAULT_TIMEOUT, TIMEOUT_MAX, TIMEOUT_MIN, normalizeCertFingerprint, normalizeRemoteDir };
+export { presetFieldsOf, DEFAULT_TIMEOUT, TIMEOUT_MAX, TIMEOUT_MIN, normalizeCertFingerprint, normalizeRemoteDir };
 export const STOCK_PRESETS_VERSION = 3;
 export const MAX_STOCK_PRESETS = 20;
 
@@ -78,6 +80,7 @@ export const BUILTIN_STOCK_PRESETS: readonly StockFtpPreset[] = [
   GETTY_IMAGES_PRESET,
   GETTY_WEB_PRESET,
   RF123_PRESET,
+  CREATIVE_PRESET,
 ];
 
 export const DEFAULT_FORMAT_FLAGS: StockFormatFlags = {
@@ -93,29 +96,8 @@ export const DEFAULT_STOCK_STATE: StockPresetState = {
   activePresetId: SHUTTERSTOCK_PRESET.id,
   checkedTargets: [SHUTTERSTOCK_PRESET.id],
   formats: DEFAULT_FORMAT_FLAGS,
-  targetOptions: RF123_OPTIONS,
+  targetOptions: OWN_OPTIONS,
 };
-
-export interface ProtocolFieldSpec {
-  usesTls: boolean;
-  usesSshHostKey: boolean;
-  defaultPort: number;
-  unencryptedWarning: boolean;
-}
-
-const PROTOCOL_SPECS: Record<FtpProtocol, ProtocolFieldSpec> = {
-  "esp-batch": { usesTls: false, usesSshHostKey: false, defaultPort: 443, unencryptedWarning: false },
-  "ftps-explicit": { usesTls: true, usesSshHostKey: false, defaultPort: 21, unencryptedWarning: false },
-  sftp: { usesTls: false, usesSshHostKey: true, defaultPort: 22, unencryptedWarning: false },
-  "esp-https": { usesTls: true, usesSshHostKey: false, defaultPort: 443, unencryptedWarning: false },
-  "getty-web": { usesTls: true, usesSshHostKey: false, defaultPort: 443, unencryptedWarning: false },
-  "ftps-implicit": { usesTls: true, usesSshHostKey: false, defaultPort: 990, unencryptedWarning: false },
-  ftp: { usesTls: false, usesSshHostKey: false, defaultPort: 21, unencryptedWarning: true },
-};
-
-export function presetFieldsOf(protocol: FtpProtocol): ProtocolFieldSpec {
-  return PROTOCOL_SPECS[protocol];
-}
 
 function builtinForTemplate(raw: unknown, id: string): StockFtpPreset | null {
   return BUILTIN_STOCK_PRESETS.find((b) => b.template === raw || b.id === id) ?? null;

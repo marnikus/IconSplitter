@@ -19,7 +19,7 @@ export function normalizeCertFingerprint(raw: unknown): string {
 }
 
 const KNOWN_PROTOCOLS = new Set<string>([
-  "esp-batch", "esp-https", "getty-web", "ftps-explicit", "sftp", "ftps-implicit", "ftp",
+  "esp-batch", "esp-https", "getty-web", "creative-web", "ftps-explicit", "sftp", "ftps-implicit", "ftp",
 ]);
 
 export function normalizeProtocol(raw: unknown, fallback: FtpProtocol = "ftps-explicit"): FtpProtocol {

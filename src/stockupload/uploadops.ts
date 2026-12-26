@@ -8,6 +8,7 @@ import { boundRootPathInfo } from "../lib/knownroots";
 import { probeBridgeFtps } from "../lib/stockupload/bridgeclient";
 import { gettyWebRequestBytes } from "../lib/stockupload/gettyweb";
 import { probeBridgeGettyWeb } from "../lib/stockupload/gettywebclient";
+import { isCreative } from "../lib/stockupload/creativemarket";
 import { splitByDeleted, withSkippedDeleted } from "../lib/stockupload/deletedgate";
 import { splitByMetadata, withSkippedNoMetadata } from "../lib/stockupload/metadatagate";
 import { splitByName, withSkippedNotRenamed } from "../lib/stockupload/namegate";
@@ -17,6 +18,7 @@ import type { ExportedItem, StockFtpPreset, StockPresetState } from "../lib/stoc
 import { limitStockUploadPlan, uploadIsRandomized } from "../lib/stockupload/uploadlimit";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { log } from "../log/logstore";
+import { creativeRefusal } from "./creativesettings";
 import { newUploadRunHistory, recordUploadTaskResult, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
 import { readFtpCredentials } from "./keystore";
 import type { StockModelAction, StockRefs, StockUploadModel } from "./model";
@@ -57,6 +59,9 @@ async function probeUploadHelpers(c: OpsCtx, targets: readonly StockFtpPreset[])
 
 /** A stock reached over the network: it needs the helper and a sign-in. A local batch stock is answered by the runner itself. */
 export const isNetworkStock = (stock: StockFtpPreset): boolean => stock.protocol !== "esp-batch";
+
+/** Its user name and password are saved here; on Creative Market the user signs in by hand, in the robot's window. */
+export const needsSavedSignIn = (stock: StockFtpPreset): boolean => isNetworkStock(stock) && !isCreative(stock);
 
 /** The helper's Getty byte cap, or why the run may not start at all. */
 export async function budgetFor(c: OpsCtx, stocks: readonly StockFtpPreset[]): Promise<{ failure: string | null; gettyMaxBytes?: number }> {
@@ -151,7 +156,8 @@ function finishedProgress(
 }
 
 export function performStartUpload(c: OpsCtx): void {
-  if (c.model.uploading) { c.say("An upload batch is already running", true); return; }
+  const open = c.model.uploading ? "An upload batch is already running" : creativeRefusal(c.presetState.presets.filter((p) => c.presetState.checkedTargets.includes(p.id)));
+  if (open !== null) { c.say(open, true); return; }
   // A row with empty metadata is never sent: it is left out and named in the confirmation.
   // Nor a row whose files still carry the working name (2026-12-08): a stock gets the upload file name or nothing.
   // Nor a sheet that shows a deleted icon (2026-12-26).
