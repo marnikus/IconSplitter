@@ -58,11 +58,11 @@ const ANSWER = "Title: Domestic household routines and grocery shopping concepts
 
 const assets: BuilderIconAsset[] = [
   { id: "a", base: "star", suffix: "", label: "Star", category: "UI", tags: ["ui", "star", "favorite"],
-    svgPath: "ui/star_AI.svg", svgName: "star_AI.svg", version: 1, fingerprint: "10:1", metaPath: "ui/star_AI.svg.json", approved: true },
+    svgPath: "ui/star_0B.svg", svgName: "star_0B.svg", version: 1, fingerprint: "10:1", metaPath: "ui/star_0B.svg.json", approved: true },
   { id: "b", base: "cloud", suffix: "", label: "Cloud", category: "Nature", tags: ["nature", "cloud", "weather"],
-    svgPath: "nature/cloud_AI.svg", svgName: "cloud_AI.svg", version: 2, fingerprint: "11:2", metaPath: "nature/cloud_AI.svg.json", approved: true },
+    svgPath: "nature/cloud_0B.svg", svgName: "cloud_0B.svg", version: 2, fingerprint: "11:2", metaPath: "nature/cloud_0B.svg.json", approved: true },
   { id: "c", base: "leaf", suffix: "", label: "Leaf", category: "Nature", tags: ["nature", "leaf", "green"],
-    svgPath: "nature/leaf_AI.svg", svgName: "leaf_AI.svg", version: 1, fingerprint: "12:3", metaPath: "nature/leaf_AI.svg.json", approved: true },
+    svgPath: "nature/leaf_0B.svg", svgName: "leaf_0B.svg", version: 1, fingerprint: "12:3", metaPath: "nature/leaf_0B.svg.json", approved: true },
 ];
 
 function recipe(over: Record<string, unknown> = {}): typeof DEFAULT_SELECTION_RECIPE {
@@ -263,10 +263,10 @@ function pairDir(root: FakeDir, dir: string, aiName: string, metaText: string): 
 
 function fakeRoot(): FakeDir {
   const root = new FakeDir("my_icons");
-  const inside = "_split_output/2026-11/2026-11-07_10-00-00/fog_AI/split_01";
-  pairDir(root, inside, "fog_AI.png", sidecar(inside, "fog_AI.png"));
-  pairDir(root, "icons/ui", "star_AI.png", sidecar("icons/ui", "star_AI.png"));
-  pairDir(root, "export", "old_AI.png", sidecar("export", "old_AI.png"));
-  pairDir(root, "svg-builder", "sheet_AI.png", sidecar("svg-builder", "sheet_AI.png"));
+  const inside = "_split_output/2026-11/2026-11-07_10-00-00/fog_0B/split_01";
+  pairDir(root, inside, "fog_0B.png", sidecar(inside, "fog_0B.png"));
+  pairDir(root, "icons/ui", "star_0B.png", sidecar("icons/ui", "star_0B.png"));
+  pairDir(root, "export", "old_0B.png", sidecar("export", "old_0B.png"));
+  pairDir(root, "svg-builder", "sheet_0B.png", sidecar("svg-builder", "sheet_0B.png"));
   return root;
 }

@@ -70,7 +70,7 @@ export function splitFolderIndex(relPath: string, rootName: string): number | nu
 
 /**
  * True when this AI image is the piece its own split folder was written FOR
- * (`…/split_04/download-icon-23_AI_04.png`). Every other image in a split folder
+ * (`…/split_04/download-icon-23_0B_04.png`). Every other image in a split folder
  * — an unnumbered copy, a registered variant, an older build's `_v2` — is a
  * version, not the batch's first generation, so it is never a result of its own
  * (2026-11-02). False outside Batch folders, where this rule never applies.

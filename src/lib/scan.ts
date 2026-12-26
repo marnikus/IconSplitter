@@ -20,7 +20,7 @@ export interface TreeNode {
 /** A scanned file with its path relative to the selected root. */
 export interface FileEntry {
   name: string;
-  relPath: string; // "Category-A/star_AI.png"
+  relPath: string; // "Category-A/star_0B.png"
   dirPath: string; // "Category-A" ("" at root)
   size: number;
   mtime: number;
@@ -100,7 +100,7 @@ function toEntry(node: TreeNode, dirPath: string): FileEntry {
   };
 }
 
-/** Keeps only files whose name parses as an eligible _AI image. */
+/** Keeps only files whose name parses as an eligible _0B image. */
 export function collectAiImages(entries: FileEntry[]): AiImageEntry[] {
   return entries.flatMap((e) => {
     const ai = parseAiName(e.name);

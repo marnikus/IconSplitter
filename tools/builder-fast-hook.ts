@@ -8,8 +8,8 @@ import { DEFAULT_SHEET_PROMPT } from "../src/lib/svgBuilder/metadata";
 
 const asset = {
   id: "asset-a", base: "star", suffix: "", label: "Star", category: "UI", tags: ["ui", "star"],
-  svgPath: "icons/ui/star_AI.svg", svgName: "star_AI.svg", version: 1, fingerprint: "10:1",
-  metaPath: "icons/ui/star_AI.svg.json", approved: true,
+  svgPath: "icons/ui/star_0B.svg", svgName: "star_0B.svg", version: 1, fingerprint: "10:1",
+  metaPath: "icons/ui/star_0B.svg.json", approved: true,
 };
 
 const noop = () => undefined;

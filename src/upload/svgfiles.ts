@@ -22,7 +22,7 @@ export interface SvgFile {
   error: string | null;
 }
 
-/** Versioned SVG files (`fog_AI.svg` = v1, `fog_AI_v2.svg` = v2). */
+/** Versioned SVG files (`fog_0B.svg` = v1, `fog_0B_v2.svg` = v2). */
 export function svgFilesOf(entries: readonly FileEntry[]): SvgFile[] {
   return entries.flatMap((e) => {
     const parsed = parseSvgFileName(e.name);

@@ -46,7 +46,7 @@ function promptLabelOf(item: QueueItem): string {
   return item.prompt.kind === "preset" ? `${plan} · prompt “${item.prompt.name}”` : plan;
 }
 
-/** "fog_AI.png + 3 more" — enough to recognise the batch while it waits. */
+/** "fog_0B.png + 3 more" — enough to recognise the batch while it waits. */
 export function labelOf(ctx: RunCtx, ids: string[]): string {
   const picked = inIdOrder(ctx.rows, ids, (r) => r.source.id);
   const first = picked[0]?.source.name ?? `${ids.length} source(s)`;

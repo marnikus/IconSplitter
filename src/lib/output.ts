@@ -5,8 +5,8 @@
 import { batchPath, idPath, splitFolderName, withVariation } from "./naming";
 
 export interface BatchSource {
-  relPath: string; // "Category-A/icon_AI.png"
-  name: string; // "icon_AI.png"
+  relPath: string; // "Category-A/icon_0B.png"
+  name: string; // "icon_0B.png"
   relDir: string; // "Category-A" ("" at root)
   refRelPath: string | null;
 }

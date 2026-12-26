@@ -13,7 +13,7 @@ export function builderOpened(): () => void {
   return () => { open -= 1; };
 }
 
-/** "food/apple_AI.svg.json" → "apple_AI": the decision names no icon, only its file. */
+/** "food/apple_0B.svg.json" → "apple_0B": the decision names no icon, only its file. */
 export const labelOfRec = (rec: Pick<SvgReviewRec, "at">): string => (rec.at?.metaPath ?? "").split("/").pop()!.replace(/(\.svg)?\.json$/, "");
 
 export function followKeptArtboards(recs: readonly SvgReviewRec[]): void {

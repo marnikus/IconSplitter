@@ -17,7 +17,7 @@ export interface BatchItem {
   position: number;
   /** Stable source identity (pair id) — survives sorting and filtering. */
   sourceId: string;
-  /** SVG base name, e.g. "fog_architecture_041_AI" (the manifest name). */
+  /** SVG base name, e.g. "fog_architecture_041_0B" (the manifest name). */
   name: string;
   /** Path of the AI image relative to the scanned root. */
   relPath: string;

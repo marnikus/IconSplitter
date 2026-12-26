@@ -23,7 +23,7 @@ import {
 export interface SvgSource {
   /** Stable pair id from lib/pairing — survives sort, filter and restart. */
   id: string;
-  /** AI image file name, e.g. "fog_architecture_041_AI.png". */
+  /** AI image file name, e.g. "fog_architecture_041_0B.png". */
   name: string;
   /** Name stem the SVG files are built from. */
   stem: string;

@@ -26,11 +26,20 @@ at the end of the name. It was `_AI`; it is `_0B` now (zero, B).
 
 The folder `AI source regeneration versions` is no name suffix and stays as it is.
 
-## The user's existing folders
+## The user's existing files
 
-The user, 2026-12-26, on renaming `test_process_6` and `food_batch_7`: "yes". Done by a script outside the app, not by the app:
-names of files and folders, the text files that point to them, and the paths in the database. Both markers are three
-characters, so every size (and the date of a renamed file) stayed, and with them what the app compares. **Never changed:**
-the `<title>` inside a drawing (finished files know their drawing by its sha256; the export leaves the title out), archives, `.git`.
+The user, 2026-12-26: "yes" to renaming `test_process_6` and `food_batch_7`, then "rename absolutely all files" and "if some files
+still contain _AI also change rules in it to _0B". Done by scripts outside the app, not by the app, for everything under
+`icons testing/single`: names of files and folders, every text that has them, the `<title>` inside the drawings, the paths in the
+database, and the rules of two Codex skills. Both markers are three characters, so every size stayed, and the date of every
+file the app compares by it.
+
+| To know when names or drawings are changed from outside | Why |
+|---|---|
+| A finished file knows its drawing by the sha256 of the drawing's text: a changed title needs the new checksum in `export.json`, `icons.export_json`, `icon_rows.mark` (its first 16) and the document `upload.sourceHash` | `upload/hash.ts`, `library/drawingmark.ts` |
+| The database keeps the drawing before as a version whenever `icons.svg` changes: its triggers are put away for that one step | `tools/bridge/library/links.mjs`, trigger `icon_redrawn` |
+| A folder cannot be renamed while an Explorer window shows one below it | Windows |
+
+**Not changed:** archives, `.git`, and the app's own reading of `_AI`: a sheet from elsewhere may still be called so.
 
 Tests: `name_marker`, `naming`, `output_plan`.

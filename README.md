@@ -8,7 +8,7 @@ It has seven modes (tabs across the top):
 
 * **Single sheets** — the original workflow: upload sheets, review detection,
   export icons.
-* **Batch folders** — point the app at a folder tree of `*_AI` sheets and let
+* **Batch folders** — point the app at a folder tree of `*_0B` sheets and let
   it scan, review, split and write everything in one pass, preserving your
   folder hierarchy (see below). Batch mode requires **Chrome or Edge**.
 * **Selection V2** — review original/AI pairs and save decisions in per-pair JSON sidecars:
@@ -195,8 +195,8 @@ Switch to the **Batch folders** tab to process a whole directory tree of
 sheets in one go.
 
 1. **Open folder** — the app walks the folder recursively, keeps your
-   relative paths, and collects every `*_AI` image with a numeric tail
-   (`*_AI_7`, `*_AI_9_01`, …). Each source
+   relative paths, and collects every `*_0B` image with a numeric tail
+   (`*_0B_7`, `*_0B_9_01`, …). Each source
    gets a status file `<base>.json` next to its reference image, tracking
    `unprocessed / processed / changed / missing / deleted` per record.
 2. **Review** — a table shows thumbnails, filenames, relative paths and
@@ -206,7 +206,7 @@ sheets in one go.
 3. **Presets** — every split setting (padding, size, transparency, ignore
    list, destination) is saved per named preset; the last-used preset and the
    chosen folders are remembered for the next session.
-4. **▶ Split selected** — only `*_AI` images are split; their reference image
+4. **▶ Split selected** — only `*_0B` images are split; their reference image
    is copied untouched into every output sub-folder. Results land in
    `<destination>/YYYY-MM/YYYY-MM-DD_HH-mm-ss/<your-folder-layout>/…`, one
    `split_NN/` folder per source. The default destination is
@@ -251,7 +251,7 @@ An older `review-decisions.json` at the root is still **read** as a fallback for
 pairs that have no file of their own, and is never written again.
 
 1. **Open folder** (or **↻ Rescan**) — the folder is walked
-   recursively; every `name.ext` is paired with its `name_AI.ext`. Files
+   recursively; every `name.ext` is paired with its `name_0B.ext`. Files
    without a partner stay visible as **AI result missing** / **Original
    missing** instead of disappearing.
 2. **Zoom** — drag the `ZOOM` slider to set the maximum thumbnail height in

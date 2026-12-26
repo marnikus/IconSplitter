@@ -4,7 +4,7 @@
 // Two rules live here, one per way a file can be somebody's history:
 //   1. `<stem>_vN.png` directly inside the app's version folder (by name);
 //   2. any image a pair file itself records in its `imageVersions` (by record) —
-//      a registered copy living beside the pair (`fog_AI_02.png`) is that pair's
+//      a registered copy living beside the pair (`fog_0B_02.png`) is that pair's
 //      history too, wherever it sits, so Selection must not review it as a pair.
 import { parseAiName } from "./naming";
 import type { ReviewPair } from "./pairing";

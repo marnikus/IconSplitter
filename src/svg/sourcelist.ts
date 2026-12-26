@@ -1,6 +1,6 @@
 // sourcelist.ts — which approved sources the Generate SVG tab may list
 // (invariants I-31…I-33). A row exists iff a file on disk carries the canonical
-// `_AI` name AND an approved decision names that file — by the pair's own id, or
+// `_0B` name AND an approved decision names that file — by the pair's own id, or
 // by an approved record whose `ai_result` is exactly that path (ids drift when a
 // file moves between split folders; the recorded approval does not).
 //
@@ -53,9 +53,9 @@ export interface ListSelection {
 }
 
 /**
- * Canonical AI naming, one place: `_AI`, `_AI_7`, `_AI_9_01`, a raster image
+ * Canonical AI naming, one place: `_0B`, `_0B_7`, `_0B_9_01`, a raster image
  * extension. A `.svg` carrying an AI name is this app's own generated output
- * (`fog_AI.png` -> `fog_AI.svg`), never an image to generate from — otherwise a
+ * (`fog_0B.png` -> `fog_0B.svg`), never an image to generate from — otherwise a
  * second run would feed an artifact back in.
  */
 export function isCanonicalAi(name: string): boolean {
@@ -73,7 +73,7 @@ function isRaster(ext: string): boolean {
 
 /**
  * Counts the whole tree the list was built from. Five buckets, so no file is
- * counted twice: this app's versioned outputs and its `_AI.svg` files are
+ * counted twice: this app's versioned outputs and its `_0B.svg` files are
  * ignored, canonical raster AI images are sources, and every other image is a
  * reference (never a source, whatever its name). `files` still counts everything
  * walked, including regeneration history read directly via imageVersions.

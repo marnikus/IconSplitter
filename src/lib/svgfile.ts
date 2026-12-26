@@ -12,7 +12,7 @@ export type {
 
 import { SVG_EXT, type SvgVersion } from "./svgmodel";
 
-/** "fog_architecture_041_AI.png" -> "fog_architecture_041_AI". */
+/** "fog_architecture_041_0B.png" -> "fog_architecture_041_0B". */
 export function svgStem(aiName: string): string {
   const dot = aiName.lastIndexOf(".");
   return dot > 0 ? aiName.slice(0, dot) : aiName;

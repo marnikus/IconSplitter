@@ -6,7 +6,7 @@
 //   `<stem>-copy.png`, a pre-split name            -> the next free number
 //
 // A split pair answers to the names it had BEFORE the split (lib/foldernames), so
-// `download-icon-01_AI.png` inside `download-icon-01_AI/split_01/` is this pair's
+// `download-icon-01_0B.png` inside `download-icon-01_0B/split_01/` is this pair's
 // source rather than a stranger's. Two rules keep this honest:
 //
 //   * the pair's own AI image and its reference image are never re-registered —
@@ -65,7 +65,7 @@ function skipped(name: string, skip: readonly string[]): boolean {
 /**
  * The version an image name carries: `<prefix>_v3.png` is v3, the bare
  * `<prefix>.png` carries none. Only the app's own `_vN` convention counts — the
- * numeric tail of a split name (`..._AI_01.png`) is part of the NAME.
+ * numeric tail of a split name (`..._0B_01.png`) is part of the NAME.
  */
 function numberOf(name: string, prefixes: readonly string[]): number | null {
   const bare = name.slice(0, -PNG_SUFFIX.length).toLowerCase();

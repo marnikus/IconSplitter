@@ -6,12 +6,12 @@
 // or copied by hand. This module turns the FILE NAMES into the version records the
 // tab would have written, so one scan is enough:
 //
-//   <stem>.svg          -> v1          (download-icon-01_AI_01.svg)
+//   <stem>.svg          -> v1          (download-icon-01_0B_01.svg)
 //   <stem>_v3.svg       -> v3          (the number the name carries)
 //   <stem>-copy.svg     -> the next free number, after the named ones
 //
 // The name a split pair had BEFORE the split counts too: a file called
-// `download-icon-01_AI.svg` beside `download-icon-01_AI_01.png` was made for this
+// `download-icon-01_0B.svg` beside `download-icon-01_0B_01.png` was made for this
 // artwork, so it is registered rather than ignored (see lib/foldernames, which the
 // AI-source pass shares). Files the pair file already records are never added
 // twice. Pure: no disk, no React — the caller reads and validates the files.
