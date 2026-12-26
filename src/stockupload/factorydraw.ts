@@ -7,6 +7,7 @@
 // (`planFactory`). The window shows this plan and ▶ Run sends exactly it. Pure.
 
 import { randomBatchOrder } from "../lib/randomorder";
+import { showsDeletedIcon } from "../lib/stockupload/deletedgate";
 import { hasUploadMetadata } from "../lib/stockupload/metadatagate";
 import { isRenamedForUpload } from "../lib/stockupload/namegate";
 import { FORMAT_ORDER } from "../lib/stockupload/filegate";
@@ -24,7 +25,7 @@ export interface FactorySource {
   combine: boolean;
 }
 
-type Fate = "ready" | "notRenamed" | "noMetadata" | "noFile";
+type Fate = "ready" | "deletedIcon" | "notRenamed" | "noMetadata" | "noFile";
 
 export interface StockPool {
   stock: StockFtpPreset;
@@ -43,6 +44,8 @@ export interface LinePlan {
   ready: number;
   /** Icons that match too, but an earlier line took them. */
   taken: number;
+  /** Sheets that show a deleted icon (2026-12-26). */
+  deletedIcon: number;
   notRenamed: number;
   noMetadata: number;
   /** Left out because a file is missing, and which ones. */
@@ -74,6 +77,7 @@ function planFor(stock: StockFtpPreset, items: readonly ExportedItem[], src: Fac
 }
 
 function fateOf(item: ExportedItem, sendable: ReadonlySet<string>): Fate {
+  if (showsDeletedIcon(item)) return "deletedIcon";
   if (!isRenamedForUpload(item)) return "notRenamed";
   if (!hasUploadMetadata(item)) return "noMetadata";
   return sendable.has(item.id) ? "ready" : "noFile";
@@ -109,7 +113,7 @@ function planLine(line: FactoryLine, pool: StockPool, taken: Set<string>, rng: (
   for (const item of drawn) taken.add(item.id);
   return {
     line, ready: free.length, taken: ready.length - free.length, icons: drawn.length,
-    notRenamed: of("notRenamed").length, noMetadata: of("noMetadata").length,
+    deletedIcon: of("deletedIcon").length, notRenamed: of("notRenamed").length, noMetadata: of("noMetadata").length,
     noFile: noFile.length, lacks: FORMAT_ORDER.filter((f) => noFile.some((i) => pool.lacks.get(i.id)?.includes(f))),
     plan: planFor(pool.stock, drawn, pool.src),
   };

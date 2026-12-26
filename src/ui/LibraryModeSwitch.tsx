@@ -10,6 +10,7 @@ import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 import { libraryMode, libraryModeReason, setLibraryMode, useLibraryMode } from "../state/librarymode";
 import { onLibraryChanged, useLibraryApprovalSync } from "../library/approvalsync";
+import { useKeptArtboards } from "../svgBuilder/keptartboards";
 import { useLibraryDocSync } from "../library/docsync";
 import { onPackagesArrived } from "../library/packagenotes";
 import LibraryHistoryDialog from "./LibraryHistoryDialog";
@@ -67,6 +68,7 @@ function useCounts(on: boolean, setNote: (note: Note) => void): void {
 export default function LibraryModeSwitch() {
   const mode = useLibraryMode();
   useLibraryDocSync(); // …and the upload history and site statuses are kept in step with it
+  useKeptArtboards(); // a deleted icon is noted on its artboards, also before the builder is opened (2026-12-26)
   useLibraryApprovalSync(); // mounted once with the switch: in Database mode an approval (or its Undo) is followed into the database
   const [note, setNote] = useState<Note | null>(null);
   const toDatabase = useCallback(async (kept = false) => {

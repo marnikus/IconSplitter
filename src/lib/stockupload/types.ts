@@ -80,6 +80,8 @@ export interface ExportedItem {
    * (lib/stockupload/itemstyle.ts). Absent = not a sheet, or its sheet.json was not found (styles unknown).
    */
   sheetStyles?: string[];
+  /** A sheet that shows deleted icons (deletedgate.ts, 2026-12-26): their names. It goes to no stock. Absent = it shows none. */
+  deletedIcons?: readonly string[];
 }
 
 export type StockUploadOutcome = "uploaded" | "partial" | "failed" | "interrupted";

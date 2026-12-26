@@ -8,6 +8,7 @@ import { pruneRowSelection, sameRowSelection } from "../lib/reviewselect";
 import { useShownChecks } from "../ui/useShownChecks";
 import { dropFromMulti } from "../lib/multifilter";
 import type { StockDiscovery } from "../lib/stockupload/discovery";
+import { withDeletedIcons } from "../lib/stockupload/deletedgate";
 import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
 import { ensureHardcodedBadges, ensureNamedBadge, type RowBadgeState } from "../lib/upload/rowbadge";
 import { useHistoryActions } from "../state/HistoryProvider";
@@ -34,6 +35,7 @@ import { isPackageRoot } from "../library/packageroot";
 import { onLibraryChanged } from "../library/approvalsync";
 import { onPackagesArrived } from "../library/packagenotes";
 import { bootTabRoot } from "../state/tabroot";
+import { useLostSheets } from "../svgBuilder/lostsheets";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
 import {
   useStockRowBadgeActions, useStockSelectionActions,
@@ -176,7 +178,8 @@ function useDerivedList(
   checked: readonly string[],
   rowBadges: RowBadgeState,
 ) {
-  const items = useMemo(() => model.discovery?.items ?? [], [model.discovery]);
+  const lost = useLostSheets(); // sheets that show a deleted icon are marked, so no way of uploading takes them (2026-12-26)
+  const items = useMemo(() => [...withDeletedIcons(model.discovery?.items ?? [], lost)], [model.discovery, lost]);
   const visible = useMemo(() => filterAndSortItems({
     items, filter: model.filter, sort: model.sort, rowBadges, checked,
   }), [items, model.filter, model.sort, rowBadges, checked]);

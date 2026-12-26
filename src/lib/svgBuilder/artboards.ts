@@ -6,7 +6,8 @@
 import { isRecord } from "../isrecord";
 import { applyCopy, parseCaptionTexts } from "./config";
 import { DEFAULT_ARTBOARD_SUBTITLE, cleanSheetMetadata, sheetMetadataFingerprint, validateSheetMetadata } from "./metadata";
-import { MAX_SLOTS, isEmptySlot, withEmptyFor } from "./slots";
+import { parseLost, type LostIcons } from "./losticons";
+import { MAX_SLOTS, isEmptySlot } from "./slots";
 import { lookOf, sheetFolderOf, sheetPreviewSvg, type SheetTemplate } from "./templates";
 import { parseOverrides, withOverrides, type LookOverrides } from "./lookoverrides";
 import { sanitizeUploadName } from "../upload/uploadname";
@@ -38,6 +39,8 @@ export interface FinalArtboard {
   folder: string | null;
   /** Optional custom/human-readable upload file stem (`uploadName`); null/absent uses `sheetStem(folder)`. */
   uploadName?: string | null;
+  /** Icons deleted while they were on it (2026-12-26, losticons.ts): with one still on it no file of it is made or uploaded. */
+  lost?: LostIcons;
 }
 
 /** "Side banner · 8×4 · Solid — #3": the template's name and the next free number. */
@@ -73,22 +76,6 @@ export function withSheetAnswer(artboard: FinalArtboard, answer: { metadata: She
   return { ...artboard, metadata: answer.metadata, ...words };
 }
 
-/** One artboard without the `declined` icons; the same object when it holds none of them. */
-function artboardWithout(a: FinalArtboard, declined: ReadonlySet<string>): FinalArtboard {
-  const gone = (id: string) => !isEmptySlot(id) && declined.has(id);
-  if (!a.placedIds.some(gone) && !a.lockedIds.some(gone) && !(a.heroIconId !== null && gone(a.heroIconId))) return a;
-  const placedIds = withEmptyFor(a.placedIds, gone);
-  return { ...a, placedIds, lockedIds: a.lockedIds.filter((id) => !gone(id)), heroIconId: a.heroIconId !== null && gone(a.heroIconId) ? null : a.heroIconId };
-}
-
-/**
- * Declined icons leave every artboard (2026-11-14): their cells stay, empty, so nothing shifts. Named one by one
- * (2026-12-26): "all the library does not have" would also take the icons of every other folder, or not imported yet.
- */
-export function artboardsWithout(artboards: readonly FinalArtboard[], declined: ReadonlySet<string>): FinalArtboard[] {
-  return artboards.map((a) => artboardWithout(a, declined));
-}
-
 /** The sheet an artboard draws: its template's look, its own look changes on top, its own words and hero. */
 export function artboardConfig(template: SheetTemplate, artboard: FinalArtboard): SheetConfig {
   const look = withOverrides(template.config, artboard.overrides);
@@ -106,9 +93,13 @@ export function artboardPreviewSvg(args: {
 }
 
 /** Real icons on the artboard, in cell order. */
-export function artboardIcons(artboard: FinalArtboard): string[] {
+export function artboardIcons(artboard: Pick<FinalArtboard, "placedIds">): string[] {
   return artboard.placedIds.filter((id) => !isEmptySlot(id));
 }
+
+/** Every icon its sheet draws, once: the cells' and the banner's own. */
+export const drawnIcons = (a: Pick<FinalArtboard, "placedIds" | "heroIconId">): string[] =>
+  [...new Set([...artboardIcons(a), ...(a.heroIconId === null ? [] : [a.heroIconId])])];
 
 /**
  * Icons on artboards whose use is not saved yet — not exported, or added after
@@ -153,7 +144,7 @@ function parseArtboard(input: unknown, templateIds: ReadonlySet<string> | null):
   const key = keyOf(input, templateIds);
   if (key === null) return null;
   const { raw, name } = key;
-  const uploadName = parseUploadNameField(raw.uploadName);
+  const uploadName = parseUploadNameField(raw.uploadName), lost = parseLost(raw.lost);
   return {
     id: key.id.slice(0, 80), templateId: key.templateId, name, title: text(raw.title, 90), subtitle: text(raw.subtitle, 140),
     heroIconId: typeof raw.heroIconId === "string" && raw.heroIconId !== "" ? raw.heroIconId : null,
@@ -163,6 +154,7 @@ function parseArtboard(input: unknown, templateIds: ReadonlySet<string> | null):
     overrides: parseOverrides(raw.overrides), captionTexts: parseCaptionTexts(raw.captionTexts),
     folder: sheetFolderOf(raw.folder),
     ...(uploadName !== null ? { uploadName } : {}),
+    ...(lost !== undefined ? { lost } : {}),
   };
 }
 

@@ -8,7 +8,7 @@ Start at [AGENTS](../../AGENTS.md). Pick a task row. Pages ≤ 9 KB.
 |---|---|---|---|
 | Single sheets | [sor/sheets](sor/sheets.md) → [selectors/sheets](selectors/sheets.md) | — | [core](sor/invariants/core.md) |
 | Combined folders (＋ Add folder, every tab) | [sor/combined-folders](sor/combined-folders.md) | — | — |
-| Builder: artboards keep their icons | [sor/svg-builder-keep-icons](sor/svg-builder-keep-icons.md) | — | — |
+| Builder: artboards keep their icons | [sor/svg-builder-keep-icons](sor/svg-builder-keep-icons.md) · [deleted icons](sor/svg-builder-deleted-icons.md) | — | — |
 | Builder: scan speed | [sor/svg-builder-scan-speed](sor/svg-builder-scan-speed.md) | — | — |
 | Test speed on a dev machine | [sor/test-harness-speed](sor/test-harness-speed.md) | — | — |
 | Builder: Register refresh, accept metadata | [sor/svg-builder-register-refresh](sor/svg-builder-register-refresh.md) | — | — |

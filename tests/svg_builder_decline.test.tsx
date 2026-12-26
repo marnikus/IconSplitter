@@ -119,9 +119,9 @@ describe("🗑 remove an icon from approved", () => {
     await waitUntil(() => libraryCount() === before - 1, "declined again by Redo");
   });
 
-  it("a declined icon leaves every saved artboard too, so no artboard ever shows it as Unavailable (2026-11-14)", async () => {
+  it("a declined icon is drawn on no artboard; each that had it says so and is not exported until its cell is filled (2026-12-26)", async () => {
     await openLibrary();
-    const arts = () => JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.artboards.v1") ?? "[]") as Array<{ id: string; placedIds: string[] }>;
+    const arts = () => JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.artboards.v1") ?? "[]") as Array<{ id: string; placedIds: string[]; lost?: Record<string, { label: string }> }>;
     const tpls = () => JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.templates.v1") ?? "[]") as Array<{ id: string }>;
     await click("builder-template-save");
     const [tpl] = tpls();
@@ -138,8 +138,10 @@ describe("🗑 remove an icon from approved", () => {
     await waitUntil(() => arts()[1].placedIds[0] === gone, "the second artboard holds it too");
 
     await click("builder-cell-decline-0"); // on the open (second) artboard
-    await waitUntil(() => arts().every((a) => !a.placedIds.includes(gone)), "the icon left every saved artboard");
-    expect(arts()[0].placedIds[0]).toMatch(/^~empty:/); // its cell stays, empty; nothing shifts
+    await waitUntil(() => arts().every((a) => a.lost?.[gone] !== undefined), "every saved artboard remembers the icon it lost");
+    expect(arts()[0].placedIds[0]).toBe(gone); // its cell stays; nothing shifts
+    const name = arts()[0].lost![gone].label;
+    expect(text(`builder-artboard-deleted-${first.id}`)).toBe(`✗ Deleted icon: “${name}”`);
 
     const row = q(`builder-artboard-${first.id}`)!;
     await act(async () => { row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });
@@ -147,5 +149,39 @@ describe("🗑 remove an icon from approved", () => {
     const svg = q("builder-artboard")!.querySelector(".bld-artboard-svg")!.shadowRoot!.innerHTML;
     expect(svg).not.toContain("Unavailable");
     expect(svg).not.toContain(`data-asset-id="${gone}"`);
+    expect(q("builder-cell-0")?.dataset.gone).toBe("true");
+
+    // refused, with the reason, by ⇪ Export package and by the export menu
+    await click("builder-export-selected");
+    await waitUntil(() => /deleted/.test(text("builder-toast")), "the export says why");
+    expect(text("builder-toast")).toMatch(new RegExp(`Not exported — .*“${name}” was deleted`));
+    expect(arts()[0]).toMatchObject({ exportedAt: null });
+
+    // × on the cell puts another icon there; saved, the artboard is fine again
+    await click("builder-cell-exclude-0");
+    await waitUntil(() => q("builder-cell-0")?.dataset.gone === undefined && q("builder-cell-0") !== null, "another icon is in the cell");
+    await click("builder-stage-artboard-save");
+    await waitUntil(() => q(`builder-artboard-deleted-${first.id}`) === null, "the row says nothing any more");
+    expect(arts()[0].lost?.[gone]).toBeDefined(); // its older files still show the icon
+    // the other artboard still waits for its own
+    expect(q(`builder-artboard-deleted-${arts()[1].id}`)).not.toBeNull();
+  });
+
+  it("Undo of the decline makes the artboard valid again, the icon in its cell", async () => {
+    await openLibrary();
+    const arts = () => JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.artboards.v1") ?? "[]") as Array<{ id: string; placedIds: string[]; lost?: object }>;
+    await click("builder-template-save");
+    const [tpl] = JSON.parse(localStorage.getItem("iconSplitter.svgBuilder.templates.v1") ?? "[]") as Array<{ id: string }>;
+    await click(`builder-template-add-artboard-${tpl.id}`);
+    const [{ id, placedIds: [icon] }] = arts();
+    const stage = () => q("builder-artboard")?.querySelector(".bld-artboard-svg")?.shadowRoot?.innerHTML ?? "";
+    await waitUntil(() => stage().includes(`data-asset-id="${icon}"`), "the icon is drawn");
+    await click("builder-cell-decline-0");
+    await waitUntil(() => q(`builder-artboard-deleted-${id}`) !== null && !stage().includes(`data-asset-id="${icon}"`), "the artboard is not valid");
+    await click("builder-undo");
+    await waitUntil(() => q(`builder-artboard-deleted-${id}`) === null, "valid again");
+    await waitUntil(() => stage().includes(`data-asset-id="${icon}"`), "drawn again");
+    expect(arts()[0]).toMatchObject({ placedIds: expect.arrayContaining([icon]) as string[] });
+    expect(arts()[0].lost).toBeUndefined();
   });
 });

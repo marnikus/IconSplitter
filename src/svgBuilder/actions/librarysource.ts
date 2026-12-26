@@ -16,6 +16,7 @@
 import { iconIndexes, iconSvgs, listArtboards, listIcons, listTemplates, putArtboards, putTemplates } from "../../lib/library/client";
 import { libraryArtboardOf, libraryTemplateOf } from "../../lib/library/importplan";
 import { parseArtboards, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { withFound, withLost } from "../../lib/svgBuilder/losticons";
 import { parseTemplates, type SheetTemplate } from "../../lib/svgBuilder/templates";
 import { libraryMode } from "../../state/librarymode";
 import { loadBridgeConfig } from "../../upload/configstore";
@@ -67,11 +68,14 @@ async function adoptLists(get: Get, base: string): Promise<void> {
     return;
   }
   const templates = parseTemplates(tpls.value.templates.map((t) => t.json));
-  const artboards = parseArtboards(arts.value.artboards.map((a) => a.json), new Set(templates.map((t) => t.id)));
+  const had = parseArtboards(arts.value.artboards.map((a) => a.json), new Set(templates.map((t) => t.id)));
+  // icons deleted while the builder was not open: the database knows which of them are on an artboard (2026-12-26, losticons.ts)
+  const known = new Set(get().discovery?.assets.map((a) => a.id)), gone = Object.entries(arts.value.removed ?? {}).filter(([id]) => !known.has(id));
+  const artboards = withFound(withLost(had, new Map(gone), new Date().toISOString()), (id) => known.has(id));
   get().dispatch({ templates, artboards });
   saveTemplates(templates);
   saveArtboards(artboards);
-  markSent(templates, artboards);
+  markSent(templates, had); // a new note goes to the database with the next send
 }
 
 export async function loadFromLibrary(get: Get): Promise<void> {

@@ -46,10 +46,10 @@ mode without a refresh:
 The **finished files** (SVG, EPS) of an artboard are not made again by themselves: its row says *↻ Changed · save to DB* ([Save to DB](library-save-to-db.md)).
 On 📁 Folders the builder sees a new version after ↻ Rescan.
 
-## An empty cell that remembers its icon
+## A removed icon on an artboard
 
-`~empty:gone:<icon id>` in an artboard's `placedIds` is an empty cell whose icon was taken out. It still belongs to that icon
-in `artboard_icons`.
+The answer of `artboards/list` names the removed icons an artboard still has (`removed`: id → name): that artboard is
+[not valid until it is fixed](svg-builder-deleted-icons.md).
 
 Tests: `bridge_library_speed` ("icons, their earlier drawings…", the upgrade), `bridge_library_db`, `bridge_library_db2`, `svg_builder_database_mode`
 ("an icon with a new version…"), `svg_builder_library_source`.

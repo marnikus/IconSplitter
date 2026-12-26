@@ -106,7 +106,8 @@ export const packageFiles = (id: string, base?: string) => ask<{ files: { svg: s
 export const putTemplates = (items: readonly LibrarySheet[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/templates/put", { items, remove }, base);
 export const listTemplates = (base?: string) => ask<{ templates: LibrarySheet[] }>("/library/templates/list", {}, base);
 export const putArtboards = (items: readonly LibraryArtboard[], remove: readonly string[] = [], base?: string) => ask<{ saved: number }>("/library/artboards/put", { items, remove }, base);
-export const listArtboards = (base?: string) => ask<{ artboards: LibraryArtboard[] }>("/library/artboards/list", {}, base);
+/** `removed`: icons taken out of the database that an artboard still has, id → name (2026-12-26; an older helper says none). */
+export const listArtboards = (base?: string) => ask<{ artboards: LibraryArtboard[]; removed?: Record<string, string> }>("/library/artboards/list", {}, base);
 /** What the database's finished files of one item were made from, and when they were saved (tools/bridge/library/packages.mjs). */
 export interface SavedPackage {
   at: string;

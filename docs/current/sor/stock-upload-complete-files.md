@@ -29,6 +29,8 @@ full only", with 123RF's page refusing ten artboards that had arrived as an EPS 
 
 ## Artboards
 
+A sheet that [shows a deleted icon](svg-builder-deleted-icons.md) goes to no stock.
+
 An artboard's export folder has an SVG, an EPS and a PNG, never a JPG: its JPG is always drawn, at the artboard's own size.
 
 ## Known limits

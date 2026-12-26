@@ -27,6 +27,11 @@ import { badgesOn, EPS_ONLY } from "./helpers/factoryitems";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { minimalJpeg } from "./helpers/minijpeg";
 import { settle, waitUntil } from "./helpers/quiet";
+import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
+import { newArtboard, type FinalArtboard } from "../src/lib/svgBuilder/artboards";
+import { newTemplate } from "../src/lib/svgBuilder/templates";
+import { saveArtboards } from "../src/svgBuilder/artboardstore";
+import { resetLostSheets } from "../src/svgBuilder/lostsheets";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -77,7 +82,7 @@ const click = async (id: string) => { await waitUntil(() => q(id) !== null, id);
 
 beforeEach(async () => {
   stored.clear(); localStorage.clear(); clearKnownRoots(); resetAppStore();
-  resetStockPresets(); resetStockFactories(); resetStockHistory(); resetStockUploadBatches(); resetRowBadges();
+  resetStockPresets(); resetStockFactories(); resetStockHistory(); resetStockUploadBatches(); resetRowBadges(); resetLostSheets();
   await idbClear("scanSnapshots");
   await resetFtpCredentialsForTests();
   await saveFtpCredentials("123rf", { username: "u", password: "test-only" });
@@ -120,6 +125,33 @@ it("says on the row which file is missing for which stock, and where it comes fr
   await act(async () => { setRowBadgeState(badgesOn({ moon: ["123rf", "getty-images-web"] })); });
   expect(q("stock-incomplete-moon")).toBeNull();
   expect(q("stock-incomplete-board")).not.toBeNull();
+});
+
+// 2026-12-26, user: "if icon deleted but was in artboard this artboard … not allowed to … upload on stock until it fixed"
+it("a sheet that shows a deleted icon goes to no stock until its files are made again", async () => {
+  const template = newTemplate(parseSheetConfig(DEFAULT_CONFIG), [], "t", "tpl");
+  const board: FinalArtboard = { ...newArtboard(template, [], { now: "t", id: "board", placedIds: ["apple", "bread"] }), lost: { apple: { label: "Apple", at: "2026-10-27T11:00:00.000Z" } } };
+  saveArtboards([board]);
+  await open();
+  expect(q("stock-deleted-icon-board")?.textContent).toBe("✗ Shows a deleted icon: “Apple” — it will not be uploaded");
+  expect(q("stock-deleted-icon-star")).toBeNull();
+  await click("stock-check-board");
+  await click("stock-upload-start");
+  expect(q("stock-upload-confirm-dialog")).toBeNull();
+  expect(host.textContent).toContain("The selected sheets show a deleted icon");
+
+  await act(async () => { saveArtboards([{ ...board, placedIds: ["cake", "bread"] }]); }); // another icon is there: the files are still the old ones
+  expect(q("stock-deleted-icon-board")).not.toBeNull();
+  await click("stock-check-star");
+  await click("stock-upload-start");
+  await waitUntil(() => q("stock-upload-confirm-dialog") !== null, "the confirmation");
+  expect(q("stock-upload-skipped-deleted")?.textContent).toMatch(/1 selected row\(s\) show a deleted icon and will not be uploaded: board$/);
+  await click("stock-upload-confirm-go");
+  await waitUntil(() => q("stock-upload-progress-dismiss") !== null, "the end of the run");
+  expect(sent).toEqual(["star.jpg", "star.eps"]);
+
+  await act(async () => { saveArtboards([{ ...board, lost: undefined }]); }); // approved again
+  expect(q("stock-deleted-icon-board")).toBeNull();
 });
 
 it("sends the complete one only, and names the others before it starts", async () => {

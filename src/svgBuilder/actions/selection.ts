@@ -2,9 +2,11 @@
 // are ONE global selection entry each; the recipe, seed and locks are working
 // state (as in the reference) and do not add undo entries of their own.
 import { recipeCaption, refillOne, reshuffleSheet, resizeSheet, shortfallMessage, type SheetPick } from "../../lib/svgBuilder/selection";
-import { emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../lib/svgBuilder/slots";
+import { ALL_EMPTY_SLOTS, emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../lib/svgBuilder/slots";
 import type { SelectionRecipe } from "../../lib/svgBuilder/types";
 import { saveBuilderListView } from "../listview";
+import { rememberListTargets } from "../../state/listtargets";
+import { findOnArtboards, lostOnStage } from "./losticons";
 import { restoreEmptied } from "./restoreicons";
 import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf } from "./stylesetsheet";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
@@ -69,7 +71,8 @@ function toggleAsset(ctx: BuilderActionContext, id: string): void {
     ctx.dispatch({ lockedIds: ctx.model.lockedIds.filter((x) => x !== id) });
     return place(ctx, ctx.placedIds.filter((x) => x !== id), "Remove an icon from the sheet");
   }
-  const hole = ctx.placedIds.findIndex(isEmptySlot);
+  const lost = lostOnStage(ctx.model), gone = ctx.placedIds.findIndex((x) => lost[x] !== undefined); // a deleted icon's cell first
+  const hole = gone >= 0 ? gone : ctx.placedIds.findIndex(isEmptySlot);
   if (hole < 0 && ctx.placedIds.length >= ctx.layout.capacity) return ctx.say(FULL_MESSAGE, true);
   if (ctx.model.excludedIds.includes(id)) ctx.dispatch({ excludedIds: ctx.model.excludedIds.filter((x) => x !== id) });
   if (isStyleSet(ctx)) return showStyleSetOf(ctx, id);
@@ -115,9 +118,11 @@ function autoPlace(ctx: BuilderActionContext): void {
   if (ctx.assets.length === 0) return;
   const known = new Set(ctx.assets.map((a) => a.id));
   pruneMarks(ctx, known);
+  // an undo may bring back any icon an artboard has, also one this library does not have
+  rememberListTargets("svgBuilder", [...known, ...ALL_EMPTY_SLOTS, ...ctx.model.artboards.flatMap((a) => a.placedIds)]);
   // 2026-11-30: a scan NEVER takes icons off saved artboards (it emptied whole sets of finished sheets when another
   // folder, or a partial scan, was the library). An icon the library does not have now is kept and just not drawn.
-  restoreEmptied(ctx);
+  if (!findOnArtboards(ctx, known)) restoreEmptied(ctx); // one change of the list at a time: the other comes with the next scan
   const open = ctx.model.editingArtboardId !== null; // the open artboard's stage keeps its icons too
   const kept = open ? ctx.placedIds : ctx.placedIds.filter((id) => known.has(id) || isEmptySlot(id));
   if (kept.length !== ctx.placedIds.length) return ctx.setCheckedQuiet(kept.length > 0 ? kept : firstDraw(ctx, ctx.model.recipe));

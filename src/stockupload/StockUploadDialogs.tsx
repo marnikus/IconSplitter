@@ -11,6 +11,7 @@ import UploadRowBadgeSettings from "../upload/UploadRowBadgeSettings";
 import { stockStatusOf, uploadBar } from "./progressmodel";
 import { setAppState } from "../state/appstore";
 import type { StockUploadApi } from "./useStockUpload";
+import { SkippedDeletedNote } from "./DeletedIconNotes";
 import StockUploadHistoryDialog from "./StockUploadHistoryDialog";
 import StockRejectedUploadsDialog from "./StockRejectedUploadsDialog";
 import StockAdobeDialog from "./StockAdobeDialog";
@@ -196,6 +197,7 @@ function ConfirmPlanBody({ plan }: { plan: StockUploadPlan }) {
       <SkippedIncompleteNotes plan={plan} />
       <SkippedNoMetadataNote plan={plan} />
       <SkippedNotRenamedNote plan={plan} />
+      <SkippedDeletedNote plan={plan} />
       {plan.warnings.map((w) => <p key={w} className="svg-warning">⚠ {w}</p>)}
     </div>
   );

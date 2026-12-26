@@ -5,7 +5,8 @@
 // so Undo approves it again and Redo declines it again. Nothing here edits the
 // builder for the click: the builder follows every decision written to files
 // (`useBuilderReviewFollower`), so a click, an undo and a redo all update it the
-// same way — a declined icon leaves the library, the sheet and the locks; an
+// same way — a declined icon leaves the library, the sheet and the locks (an artboard that
+// has it notes it and is not valid until it is fixed, losticons.ts); an
 // icon approved again comes back with a rescan.
 import { useEffect, useRef } from "react";
 import { declineItems } from "../svg/declineitems";
@@ -14,6 +15,7 @@ import { withEmptyFor } from "../lib/svgBuilder/slots";
 import { libraryMode } from "../state/librarymode";
 import type { BuilderActionContext } from "./actiontypes";
 import type { BuilderApi } from "./useSvgBuilder";
+import { builderOpened } from "./keptartboards";
 import { BUILDER_HANDLE_KEY } from "./scan";
 
 const SPEC = { handleKey: BUILDER_HANDLE_KEY, from: "the SVG builder", activity: "svgBuilder", alsoGone: " — it leaves the builder library and the sheet" };
@@ -25,13 +27,11 @@ export async function declineBuilderAsset(ctx: BuilderActionContext, id: string)
   return declineItems({ say: ctx.say, hist: ctx.hist }, [{ id, metaPath: asset.metaPath }], SPEC);
 }
 
-/** Declined icons leave the library, the sheet (their cells stay empty) and the locks; an approved one it lacks needs a rescan. */
+/** Declined icons leave the library, the sheet and the locks, and their artboards note it — also those whose icons this library does not have; an approved one it lacks needs a rescan. */
 export function reactToBuilderReviews(b: BuilderApi, recs: readonly Pick<SvgReviewRec, "id" | "review">[]): { rescan: boolean } {
-  const known = new Set(b.assets.map((a) => a.id));
-  const gone = new Set(recs.filter((r) => r.review !== "approved" && known.has(r.id)).map((r) => r.id));
-  if (gone.size > 0 && b.discovery !== null) {
-    b.actions.dropAssets([...gone]);
-  }
+  const known = new Set(b.assets.map((a) => a.id)), onSheets = new Set(b.artboards.flatMap((a) => a.placedIds));
+  const gone = new Set(recs.filter((r) => r.review !== "approved" && (known.has(r.id) || onSheets.has(r.id))).map((r) => r.id));
+  if (gone.size > 0) b.actions.dropAssets([...gone]);
   return { rescan: recs.some((r) => r.review === "approved" && !known.has(r.id)) };
 }
 
@@ -42,6 +42,7 @@ export function reactToBuilderReviews(b: BuilderApi, recs: readonly Pick<SvgRevi
 export function useBuilderReviewFollower(b: BuilderApi): void {
   const latest = useRef(b);
   latest.current = b;
+  useEffect(() => builderOpened(), []);
   useEffect(() => onSvgReviewsWritten((recs) => {
     const { rescan } = reactToBuilderReviews(latest.current, recs);
     if (rescan && latest.current.root !== null && libraryMode() !== "database") latest.current.actions.rescan();

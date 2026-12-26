@@ -7,6 +7,7 @@ import type { CellFrame, SheetDocument } from "../lib/svgBuilder/types";
 import type { BuilderApi } from "./useSvgBuilder";
 import { isEmptySlot } from "../lib/svgBuilder/slots";
 import { useInlineText } from "./SvgBuilderInlineText";
+import { DeletedCell } from "./SvgBuilderDeleted";
 import SvgBuilderGuides from "./SvgBuilderGuides";
 import SvgBuilderQuickEdit from "./SvgBuilderQuickEdit";
 import SvgBuilderEdgeHandles from "./SvgBuilderEdgeHandles";
@@ -46,9 +47,11 @@ export default function SvgBuilderArtboard({ b, doc, zoom }: { b: BuilderApi; do
 }
 
 function CellOverlays({ b, placed }: { b: BuilderApi; placed: readonly string[] }) {
+  const lost = b.artboards.find((a) => a.id === b.editingArtboardId)?.lost ?? {}; // icons deleted while on the open artboard (2026-12-26)
   return <div className="bld-overlay" style={{ color: b.config.icons.color }}>
     {b.layout.cells.map((cell) => {
       const id = placed[cell.index];
+      if (id !== undefined && lost[id] !== undefined) return <DeletedCell key={id} b={b} cell={cell} id={id} icon={lost[id]} />;
       return id === undefined || isEmptySlot(id) ? <Placeholder key={`e${cell.index}`} cell={cell} />
         : <PlacedCell key={id} b={b} cell={cell} id={id} marked={b.mergeMarks.includes(cell.pos ?? cell.index)} />;
     })}

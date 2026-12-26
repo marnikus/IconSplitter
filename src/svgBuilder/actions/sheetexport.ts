@@ -18,6 +18,7 @@ import { writeTemplateFolder } from "./templatefolder";
 import { sheetsRoot } from "./sheetsroot";
 import { ensureDirPath, withDirCache, type DirHandleLike } from "../../lib/fs";
 import { createLimiter } from "../../lib/limiter";
+import { whyIncomplete } from "./losticons";
 import { writeSheetJson } from "./sheetjson";
 import { epsOf, sheetDocumentOf, sheetExportLanes, sheetKeyOf, sheetSettings, wantedStemOf } from "./sheetmake";
 import { svgTextsFor } from "./artboardmeta";
@@ -197,19 +198,28 @@ async function runExportLoop(get: () => BuilderActionContext, targets: readonly 
   return { done: st.done, problems: st.problems, folders: st.completed.map((c) => `${c.folder}/export`) };
 }
 
+/** An artboard with a deleted icon, or with icons the library does not have, is not exported (2026-12-26, losticons.ts); the rest is. */
+function completeOnes(ctx: BuilderActionContext, asked: readonly FinalArtboard[]): { targets: FinalArtboard[]; refused: string[] } {
+  const why = new Map(asked.map((a) => [a, whyIncomplete(a, ctx.assets)]));
+  return { targets: asked.filter((a) => why.get(a) === null), refused: asked.flatMap((a) => { const w = why.get(a); return w == null ? [] : [`${a.name}: ${w}`]; }) };
+}
+
 async function exportSelected(get: () => BuilderActionContext): Promise<void> {
   const ctx = get();
   if (ctx.model.root === null) return ctx.say("Open the folder first — sheets are saved inside it", true);
   if (sheetsRoot(ctx) === null) return;
-  const targets = targetsOf(ctx);
-  if (targets.length === 0) return ctx.say("Check the artboards to export first", true);
+  const asked = targetsOf(ctx);
+  if (asked.length === 0) return ctx.say("Check the artboards to export first", true);
+  const { targets, refused } = completeOnes(ctx, asked);
+  if (targets.length === 0) return ctx.say(`Not exported — ${refused.join("; ")}`, true);
   const run = beginBuilderExport(targets.length);
   ctx.setBusy(`Exporting artboards (0/${targets.length} · ${targets.length} left)…`);
   let done: number;
   let problems: string[];
   try {
     const out = await runExportLoop(get, targets, run);
-    ({ done, problems } = out);
+    done = out.done;
+    problems = [...refused, ...out.problems];
     // Database mode (2026-12-18, library/exportsync.ts): each exported artboard's package is saved to the library database —
     // by the folder it was written into: on a first export the store does not know that folder yet (2026-12-25)
     followExports(sheetsRoot(get(), true), out.folders);

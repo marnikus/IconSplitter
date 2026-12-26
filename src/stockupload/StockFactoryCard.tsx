@@ -17,7 +17,7 @@ const FORMAT_NAMES: Record<UploadFormatKey, string> = { raster: "JPG/PNG", svg: 
 export function LineReady({ line, testid }: { line: LinePlan; testid?: string }) {
   const short = line.icons < line.line.count;
   const left = [
-    line.taken > 0 ? `${line.taken} taken by a line above` : "", line.notRenamed > 0 ? `${line.notRenamed} not renamed for upload` : "",
+    line.taken > 0 ? `${line.taken} taken by a line above` : "", line.deletedIcon > 0 ? `${line.deletedIcon} with a deleted icon` : "", line.notRenamed > 0 ? `${line.notRenamed} not renamed for upload` : "",
     line.noMetadata > 0 ? `${line.noMetadata} without accepted metadata` : "", line.noFile > 0 ? `${line.noFile} without ${fileNames(line.lacks)}` : "",
   ].filter((t) => t !== "");
   return (

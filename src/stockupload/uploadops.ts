@@ -8,6 +8,7 @@ import { boundRootPathInfo } from "../lib/knownroots";
 import { probeBridgeFtps } from "../lib/stockupload/bridgeclient";
 import { gettyWebRequestBytes } from "../lib/stockupload/gettyweb";
 import { probeBridgeGettyWeb } from "../lib/stockupload/gettywebclient";
+import { splitByDeleted, withSkippedDeleted } from "../lib/stockupload/deletedgate";
 import { splitByMetadata, withSkippedNoMetadata } from "../lib/stockupload/metadatagate";
 import { splitByName, withSkippedNotRenamed } from "../lib/stockupload/namegate";
 import { applySubmittedUploadPolicy, buildStockUploadPlan, type PlannedTransfer, type StockUploadPlan } from "../lib/stockupload/plan";
@@ -153,7 +154,9 @@ export function performStartUpload(c: OpsCtx): void {
   if (c.model.uploading) { c.say("An upload batch is already running", true); return; }
   // A row with empty metadata is never sent: it is left out and named in the confirmation.
   // Nor a row whose files still carry the working name (2026-12-08): a stock gets the upload file name or nothing.
-  const named = splitByName(c.items, c.checked);
+  // Nor a sheet that shows a deleted icon (2026-12-26).
+  const whole = splitByDeleted(c.items, c.checked);
+  const named = splitByName(c.items, whole.uploadable);
   const gate = splitByMetadata(c.items, named.uploadable);
   const planned = buildStockUploadPlan({
     items: c.items, checkedIds: gate.uploadable, presets: c.presetState.presets,
@@ -161,7 +164,7 @@ export function performStartUpload(c: OpsCtx): void {
     combineTitleDescription: c.model.prefs.combineTitleDescription, targetOptions: c.presetState.targetOptions,
     submittedBadgeIdsByItem: c.rowBadges.assigned,
   });
-  const full = withSkippedNotRenamed(withSkippedNoMetadata(planned, gate.skipped), named.skipped);
+  const full = withSkippedDeleted(withSkippedNotRenamed(withSkippedNoMetadata(planned, gate.skipped), named.skipped), whole.skipped);
   // "Limit": only N icons, drawn now so the confirmation shows the real run.
   const plan = limitStockUploadPlan(full, c.model.prefs.uploadLimit);
   if (plan.preflightErrors.length > 0) { c.say(plan.preflightErrors[0], true); return; }

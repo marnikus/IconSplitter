@@ -61,6 +61,8 @@ export interface StockUploadPlan {
   skippedNoMetadata?: import("./metadatagate").SkippedNoMetadata[];
   /** Checked rows left out because their files still carry the working name (namegate.ts, 2026-12-08). */
   skippedNotRenamed?: import("./namegate").SkippedNotRenamed[];
+  /** Checked sheets left out because they show a deleted icon (deletedgate.ts, 2026-12-26). */
+  skippedDeleted?: import("./deletedgate").SkippedDeleted[];
 }
 
 function selectedFormatsOf(flags: StockFormatFlags): UploadFormatKey[] {

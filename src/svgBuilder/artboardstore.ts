@@ -11,7 +11,15 @@ import { noteListSave } from "./listsaved";
 
 export const BUILDER_ARTBOARDS_KEY = "iconSplitter.svgBuilder.artboards.v1";
 
-export function loadArtboards(templateIds: ReadonlySet<string>): FinalArtboard[] {
+const saved = new Set<(artboards: readonly FinalArtboard[]) => void>();
+/** Told after every save (lostsheets.ts). */
+export function onArtboardsSaved(fn: (artboards: readonly FinalArtboard[]) => void): () => void {
+  saved.add(fn);
+  return () => { saved.delete(fn); };
+}
+
+/** `templateIds` null: whatever their templates are. */
+export function loadArtboards(templateIds: ReadonlySet<string> | null): FinalArtboard[] {
   const text = readKey(BUILDER_ARTBOARDS_KEY);
   if (!text) return [];
   try { return parseArtboards(JSON.parse(text) as unknown, templateIds); } catch { return []; }
@@ -22,5 +30,6 @@ export function saveArtboards(artboards: readonly FinalArtboard[]): boolean {
   const list = parseArtboards(artboards);
   const json = JSON.stringify(list);
   const write = writeWithRoom(BUILDER_ARTBOARDS_KEY, json);
+  for (const fn of [...saved]) fn(list);
   return noteListSave("artboards", list.length, write, backupList("artboards", json, write.ok)); // the database copy survives a full localStorage
 }

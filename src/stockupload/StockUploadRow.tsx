@@ -13,6 +13,7 @@ import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
 import DeclinedBadge from "./DeclinedBadge";
+import { DeletedIconNote } from "./DeletedIconNotes";
 import MissingFilesNote, { type WantedFiles } from "./MissingFilesNote";
 import StockUploadMetaFields from "./StockUploadMetaFields";
 import StockUploadPreview from "./StockUploadPreview";
@@ -130,6 +131,7 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
           ⚠ Not renamed for upload — it will not be uploaded
         </div>
       )}
+      <DeletedIconNote item={item} />
       <MissingFilesNote item={item} wanted={a.wanted} rowBadges={a.rowBadges} />
       <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
       <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>

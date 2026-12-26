@@ -46,6 +46,7 @@ const [ONE, TWO, EMPTY] = [["art-1", IDS], ["art-2", ["bread"]], ["art-3", []]].
 const ALL_ON: ExportFormatOptions = { ...DEFAULT_FORMAT_OPTIONS, expandText: false };
 
 let host: HTMLDivElement, ui: Root, db: PackageDb, template = TEMPLATE;
+let boards: FinalArtboard[] = [], icons: string[] = IDS, removed: Record<string, string> = {}, sentBoards: FinalArtboard[] = [];
 const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const text = (id: string) => q(id)?.textContent ?? "";
 const note = (id: string) => text(`builder-db-${id}`);
@@ -59,28 +60,31 @@ async function click(id: string): Promise<void> {
 function library(path: string): object | null {
   const answers: Record<string, object> = {
     "/library/status": { available: true, path: "x.sqlite", schema: 2, counts: { icons: 3, templates: 1, artboards: 3, usage: 0, packages: db.packages.size } },
-    "/library/icons/list": { icons: IDS.map(iconRow) }, "/library/icons/indexes": { indexes: {} },
+    "/library/icons/list": { icons: icons.map(iconRow) }, "/library/icons/indexes": { indexes: {} },
     "/library/icons/svg": { svgs: Object.fromEntries(IDS.map((id) => [id, SVG])) },
     "/library/templates/list": { templates: [{ id: template.id, name: template.name, folder: null, json: template }] },
-    "/library/artboards/list": { artboards: [ONE, TWO, EMPTY].map((a) => ({ id: a.id, templateId: a.templateId, name: a.name, folder: null, json: a })) },
+    "/library/artboards/list": { removed, artboards: boards.map((a) => ({ id: a.id, templateId: a.templateId, name: a.name, folder: null, json: a })) },
     "/library/templates/put": { saved: 1 }, "/library/artboards/put": { saved: 1 },
   };
   return answers[path] ?? null;
 }
-async function start(): Promise<void> {
+async function start(count = "3"): Promise<void> {
   host = document.createElement("div");
   document.body.appendChild(host);
   ui = createRoot(host);
   await act(async () => { ui.render(<Workbench />); });
   await click("tab-svg-builder");
   await click("builder-template-check-tpl-1"); // the artboards of the ticked templates are listed
-  await waitUntil(() => q("builder-artboard-art-1") !== null && text("builder-library-count") === "3", "the artboards are listed");
+  await waitUntil(() => q("builder-artboard-art-1") !== null && text("builder-library-count") === count, "the artboards are listed");
 }
 
 beforeEach(() => {
   localStorage.clear(); resetAppStore(); resetLibrarySent(); resetPackageNotes(); clearUploadNamesInMemory();
-  db = packageDb(library); template = TEMPLATE;
-  vi.stubGlobal("fetch", vi.fn(db.fetch));
+  db = packageDb(library); template = TEMPLATE; boards = [ONE, TWO, EMPTY]; icons = IDS; removed = {}; sentBoards = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+    if (String(url).endsWith("/library/artboards/put")) sentBoards.push(...(JSON.parse(String(init?.body)) as { items: Array<{ json: FinalArtboard }> }).items.map((i) => i.json));
+    return db.fetch(url, init);
+  }));
   setLibraryMode("database");
   saveBuilderFormats({ ...ALL_ON, includeSvg: false, includeEps: false }); // what the export makes does not matter: the database gets both
 });
@@ -147,6 +151,25 @@ describe("an artboard's row and the database", () => {
     await click("builder-save-db");
     await waitUntil(() => /2 already there/.test(text("builder-toast")), "what is there is not made again");
     expect(db.asked.filter((p) => p === "/library/packages/put")).toHaveLength(2);
+  });
+
+  // 2026-12-26, user: "if icon deleted but was in artboard this artboard not valid any more and not allowed to export itself"
+  it("an artboard with a deleted icon, or with icons that are not in the database, is not saved — and the others are", async () => {
+    boards = [{ ...ONE, lost: { bread: { label: "Bread", at: NOW } } }, TWO, { ...EMPTY, placedIds: ["apple", "from_another_folder"] }];
+    icons = ["apple", "cake"]; removed = { bread: "Bread" };
+    await start("2");
+    // art-1 said so in its own list; art-2 is told by the database: the icon was deleted while the builder was not open
+    expect(text("builder-artboard-deleted-art-1")).toBe("✗ Deleted icon: “Bread”");
+    await waitUntil(() => text("builder-artboard-deleted-art-2") === "✗ Deleted icon: “Bread”", "the database's word reaches the artboard");
+    await waitUntil(() => sentBoards.some((a) => a.id === "art-2" && a.lost?.bread?.label === "Bread"), "…and is kept with it", 6000);
+    expect(sentBoards.map((a) => a.id)).toEqual(["art-2"]);
+    expect(q("builder-artboard-deleted-art-3")).toBeNull(); // not deleted, only not here
+    for (const id of ["art-1", "art-2", "art-3"]) await click(`builder-artboard-check-${id}`);
+    await click("builder-save-db");
+    await says("art-1", "Not saved — “Bread” was deleted — put another icon there first");
+    await says("art-2", "Not saved — “Bread” was deleted — put another icon there first");
+    await says("art-3", "Not saved — 1 of its icons is not in the database");
+    expect(db.packages.size).toBe(0);
   });
 
   it("an EPS that cannot be made is not saved half, and a database that does not answer says nothing on the rows", async () => {

@@ -8,7 +8,7 @@
 // answer is accepted on its artboard, an invalid one is kept and marked invalid.
 import { acceptSheetMetadata } from "../../lib/svgBuilder/metadata";
 import { createLimiter } from "../../lib/limiter";
-import { artboardConfig, artboardIcons, withSheetAnswer, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { artboardConfig, artboardIcons, drawnIcons, withSheetAnswer, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import type { SheetMetadata } from "../../lib/svgBuilder/types";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
@@ -47,7 +47,7 @@ export async function svgTextsFor(ctx: BuilderActionContext, artboards: readonly
   const texts: Record<string, string> = { ...ctx.model.svgTexts };
   const repo = ctx.repository;
   if (repo === null) return texts;
-  const missing = [...new Set(artboards.flatMap(artboardIcons))].filter((id) => texts[id] === undefined);
+  const missing = [...new Set(artboards.flatMap(drawnIcons))].filter((id) => texts[id] === undefined);
   if (missing.length === 0) return texts;
   const limit = createLimiter(128);
   await Promise.all(missing.map((id) => limit(async () => { texts[id] = (await repo.readSvg(id)) ?? ""; })));

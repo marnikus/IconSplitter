@@ -6,6 +6,7 @@ import type { SheetPreset } from "../../lib/svgBuilder/types";
 import { placedOnly } from "../../lib/svgBuilder/slots";
 import { copySheetSvg, downloadSheetPng, downloadSheetSvg, verifySheetDocument } from "../exporter";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
+import { lostOnStage, whyIncomplete } from "./losticons";
 import { countExportedUse } from "./usage";
 
 type ExportActions = Pick<BuilderActions, "exportSvg" | "exportPng" | "copySvg" | "presetOfModel">;
@@ -27,6 +28,8 @@ function titleOf(ctx: BuilderActionContext): string {
 async function deliver(ctx: BuilderActionContext, kind: Kind): Promise<void> {
   const doc = ctx.document;
   if (doc === null) return ctx.say("No composed sheet to export yet", true);
+  const why = whyIncomplete({ placedIds: [...ctx.placedIds], lost: lostOnStage(ctx.model) }, ctx.assets);
+  if (why !== null) return ctx.say(`Not exported — ${why}`, true);
   const verified = verifySheetDocument(doc, ctx.assets);
   if (!verified.ok) return ctx.say(`Export could not be completed — ${verified.errors.join("; ")}`, true);
   ctx.setBusy("Preparing…");

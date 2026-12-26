@@ -8,11 +8,10 @@
 // The database keeps them true itself (triggers), whatever writes to it. In a trigger the rule for a double row is the one
 // of the statement that fired it, not the trigger's own: nothing here may rely on OR REPLACE when icons / artboards are put.
 
-/** An empty cell that remembers the icon it lost: `~empty:gone:<id>` (src/lib/svgBuilder/slots.ts). */
-const GONE = "~empty:gone:";
-const ON_SHEET = (json, id) => `SELECT DISTINCT iif(value LIKE '${GONE}%', substr(value, ${GONE.length + 1}), value), ${id}
+/** An artboard's icons: its cells without the empty ones (`~empty:<n>`), and its banner's icon. */
+const ON_SHEET = (json, id) => `SELECT DISTINCT value, ${id}
   FROM (SELECT value FROM json_each(${json}, '$.placedIds') UNION ALL SELECT json_extract(${json}, '$.heroIconId'))
-  WHERE typeof(value) = 'text' AND value <> '' AND (value NOT LIKE '~empty:%' OR value LIKE '${GONE}_%')`;
+  WHERE typeof(value) = 'text' AND value <> '' AND value NOT LIKE '~empty:%'`;
 
 export const LINK_TABLES = `
 CREATE TABLE IF NOT EXISTS artboard_icons (icon_id TEXT NOT NULL, artboard_id TEXT NOT NULL, PRIMARY KEY (icon_id, artboard_id)) WITHOUT ROWID;

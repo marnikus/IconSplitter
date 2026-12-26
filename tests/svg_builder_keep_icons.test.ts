@@ -57,17 +57,18 @@ describe("a scan of another library", () => {
 // 2026-12-26: on 🗄 Database one 🗑 took from EVERY artboard all icons the database did not have — the user's 611
 // artboards were made from a folder that was never imported, so one decline would have emptied every one of them.
 describe("one declined icon", () => {
-  it("leaves only its own cells empty: icons the library does not have right now stay on every artboard", () => {
+  it("is noted on its own artboards only (2026-12-26): icons the library does not have right now are not deleted", () => {
     const model: Record<string, unknown> = { config: DEFAULT_CONFIG, lockedIds: [], excludedIds: [],
       artboards: [board("a1", ["ghost1", "ghost2"]), board("a2", ["apple", "ghost3"], { lockedIds: ["ghost3", "apple"] })] };
     const discovery = { assets: [asset("apple"), asset("pear")], rows: [] };
-    const ctx = { get model() { return model; }, discovery, placedIds: ["pear"], scanRefs: { scanKey: { current: "k" } },
+    const ctx = { get model() { return model; }, discovery, assets: discovery.assets, placedIds: ["pear"], scanRefs: { scanKey: { current: "k" } },
       dispatch: (p: Record<string, unknown>) => Object.assign(model, p), setCheckedQuiet: () => undefined } as unknown as BuilderActionContext;
     declineActions(() => ctx).dropAssets(["apple"]);
     const [a1, a2] = model.artboards as FinalArtboard[];
     expect(a1.placedIds).toEqual(["ghost1", "ghost2"]);
-    expect(isEmptySlot(a2.placedIds[0])).toBe(true);
-    expect(a2.placedIds[1]).toBe("ghost3");
+    expect(a1.lost).toBeUndefined();
+    expect(a2.placedIds).toEqual(["apple", "ghost3"]);
+    expect(Object.keys(a2.lost ?? {})).toEqual(["apple"]);
     expect(a2.lockedIds).toEqual(["ghost3"]);
   });
 });

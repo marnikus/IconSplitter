@@ -145,9 +145,9 @@ describe("icons, their earlier drawings and the artboards that show them", () =>
     const l = await lib(tempFile()) as Lib;
     l.putIcons([icon("a"), icon("b"), icon("c")]);
     expect((l.savedIcons() as Record<string, unknown[]>).a[3]).toBe(createHash("sha256").update(SVG).digest("hex").slice(0, 16)); // what finished files are compared with
-    l.putArtboards({ items: [board("s1", ["a", "~empty:0", "a", "b"]), board("s2", ["a"]), { ...board("s3", []), json: { id: "s3", placedIds: ["~empty:gone:b"], heroIconId: "c" } }] });
+    l.putArtboards({ items: [board("s1", ["a", "~empty:0", "a", "b"]), board("s2", ["a"]), { ...board("s3", []), json: { id: "s3", placedIds: ["~empty:1", "b"], heroIconId: "c" } }] });
     expect(l.artboardsWith("a")).toEqual(["s1", "s2"]);
-    expect(l.artboardsWith("b")).toEqual(["s1", "s3"]); // a cell that remembers its lost icon still belongs to it
+    expect(l.artboardsWith("b")).toEqual(["s1", "s3"]);
     expect(l.artboardsWith("c")).toEqual(["s3"]);
     l.removeIcons(["b", "never there"]);
     expect(l.removedIcons()).toEqual({ b: 'Label "b"' });

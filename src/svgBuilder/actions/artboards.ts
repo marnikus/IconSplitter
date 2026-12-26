@@ -6,7 +6,7 @@
 // it on ✓ Save artboard (artboarddraft.ts, 2026-11-14). A new artboard starts with
 // one random icon and the template's sample words (startpick.ts).
 import { applyRowGesture, setChecked as setCheckedIds, toggleChecked, type RowSelection, type SelectIntent } from "../../lib/reviewselect";
-import { artboardConfig, artboardsWithout, newArtboard, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { artboardConfig, newArtboard, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { addSides, replaceSides } from "../../lib/svgBuilder/removal";
 import { overrideCount } from "../../lib/svgBuilder/lookoverrides";
 import { cleanTemplateName } from "../../lib/svgBuilder/templates";
@@ -152,12 +152,6 @@ export function showLookOf(ctx: BuilderActionContext, artboard: FinalArtboard): 
   const config = artboardConfig(template, artboard);
   ctx.dispatch({ config });
   saveSheetConfig(config);
-}
-
-/** Saved artboards lose the icons just declined, and no others; written at once. */
-export function pruneArtboards(ctx: BuilderActionContext, declined: ReadonlySet<string>): void {
-  const next = artboardsWithout(ctx.model.artboards, declined);
-  if (next.some((a, i) => a !== ctx.model.artboards[i])) storeArtboards(ctx, next);
 }
 
 /** ✓ Save artboard: the stage's words, icons, locks, metadata, captions and own look changes become the artboard. */

@@ -17,6 +17,7 @@ import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { beginBuilderExport, SAVING_TO_DB } from "../exportprogress";
 import { buildSheetPackage } from "../sheetpackage";
 import { svgTextsFor } from "./artboardmeta";
+import { whyIncomplete } from "./losticons";
 import { epsOf, sheetDocumentOf, sheetKeyOf, sheetSettings, wantedStemOf } from "./sheetmake";
 
 type Get = () => BuilderActionContext;
@@ -39,6 +40,8 @@ function sheetOf(ctx: BuilderActionContext, id: string) {
   const template = ctx.model.templates.find((t) => t.id === artboard.templateId);
   if (template === undefined) throw new Error("its template is gone");
   if (artboardIcons(artboard).length === 0) throw new Error("it has no icons yet");
+  const why = whyIncomplete(artboard, ctx.assets);
+  if (why !== null) throw new Error(why);
   return { ctx, artboard, template };
 }
 
