@@ -30,11 +30,11 @@ describe("processItems — output tree per spec §5", () => {
     expect(report.relBase).toBe("2026-09/2026-09-30");
     const folder = await dest.getDirectoryHandle("2026-09").then((m) => m.getDirectoryHandle("2026-09-30"));
     const cat = await folder.getDirectoryHandle("Category-A");
-    const src = await cat.getDirectoryHandle("icon-award-ribbon_AI");
+    const src = await cat.getDirectoryHandle("icon-award-ribbon_0B");
     const s1 = await src.getDirectoryHandle("split_01");
     const s2 = await src.getDirectoryHandle("split_02");
-    expect([...s1.children.keys()]).toEqual(["icon-award-ribbon_AI_01.png", "icon-award-ribbon.png"]);
-    expect([...s2.children.keys()]).toEqual(["icon-award-ribbon_AI_02.png", "icon-award-ribbon.png"]);
+    expect([...s1.children.keys()]).toEqual(["icon-award-ribbon_0B_01.png", "icon-award-ribbon.png"]);
+    expect([...s2.children.keys()]).toEqual(["icon-award-ribbon_0B_02.png", "icon-award-ribbon.png"]);
     expect(report.results[0].outcome).toBe("processed");
     expect(report.results[0].splits).toBe(2);
     expect(report.results[0].refCopied).toBe(true);
@@ -46,10 +46,10 @@ describe("processItems — output tree per spec §5", () => {
     const pre = await dest.getDirectoryHandle("2026-09", { create: true });
     const stamp = await pre.getDirectoryHandle("2026-09-30", { create: true });
     const dirA = await stamp.getDirectoryHandle("a", { create: true });
-    await dirA.getDirectoryHandle("icon_AI", { create: true });
+    await dirA.getDirectoryHandle("icon_0B", { create: true });
     const items = [item("a/icon_AI.png", null)];
     await processItems(items, { dest, split: SPLIT, splitImage: twoBlobs, now: date });
-    expect([...dirA.children.keys()].sort()).toEqual(["icon_AI", "icon_AI_v02"]);
+    expect([...dirA.children.keys()].sort()).toEqual(["icon_0B", "icon_0B_v02"]);
   });
 
   it("empty sheet is skipped honestly — no folder created (RULE 4)", async () => {
@@ -113,7 +113,7 @@ describe("processItems — same-day runs share the day folder (spec 2026-10-16)"
     expect(r2.relBase).toBe("2026-09/2026-09-30");
     const day = await dest.getDirectoryHandle("2026-09").then((m) => m.getDirectoryHandle("2026-09-30"));
     const a = await day.getDirectoryHandle("a");
-    expect([...a.children.keys()].sort()).toEqual(["icon_AI", "icon_AI_v02"]);
+    expect([...a.children.keys()].sort()).toEqual(["icon_0B", "icon_0B_v02"]);
   });
 
   it("different items exported later the same day sit side by side in the day folder", async () => {
@@ -122,6 +122,6 @@ describe("processItems — same-day runs share the day folder (spec 2026-10-16)"
     await processItems([item("a/two_AI.png", null)], { dest, split: SPLIT, splitImage: twoBlobs, now: new Date(2026, 8, 30, 10, 0, 0) });
     const day = await dest.getDirectoryHandle("2026-09").then((m) => m.getDirectoryHandle("2026-09-30"));
     const a = await day.getDirectoryHandle("a");
-    expect([...a.children.keys()].sort()).toEqual(["one_AI", "two_AI"]);
+    expect([...a.children.keys()].sort()).toEqual(["one_0B", "two_0B"]);
   });
 });

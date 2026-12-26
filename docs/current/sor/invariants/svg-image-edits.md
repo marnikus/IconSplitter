@@ -7,7 +7,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition. 
   2026-10-19, when the duplicate ID was found — I-69 is batch render identity).**
   A regenerated AI source
   NEVER overwrites the file it replaces: every result is a new file in the
-  pair's subfolder `AI source regeneration versions` (`<stem>_AI_v1.png`,
+  pair's subfolder `AI source regeneration versions` (`<stem>_0B_v1.png`,
   `_v2`… allocated from disk + the pair file, the same rule as SVG versions)
   and the pair file gains the additive keys `imageVersions[]` (version, file,
   status, prompt, model, error, timestamps, and since 2026-10-19 `usage` +
@@ -20,7 +20,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition. 
   `imagePreferred` names the MAIN image and falls back to the original when
   null, dangling or failed; a failed request still appends an honest failed
   entry (its `file` is the path it would have had, never written) but never
-  moves the pointer. Discovery alone omits exact app-owned positive `_AI_vN.png`
+  moves the pointer. Discovery alone omits exact app-owned positive `_0B_vN.png`
   files from the immediate version folder (or that folder as picked root), not
   the folder or other lookalikes; the history and main-image readers still use
   the stored file path directly. Parsed and written through `lib/svgimgreg` + `saveMetaAt`

@@ -10,8 +10,8 @@ Batch folders:
 
 * Pick a source root (readwrite handle). Recursively scans all images; the
   output folder `_split_output` is ignored during scans (configurable list).
-* Only `name_AI.ext` images with an optional numeric tail (`name_AI_7.ext`,
-  `name_AI_9_01.ext` — the shapes batch outputs use) are eligible; the reference
+* Only `name_0B.ext` images ([or the older `_AI`](topics/name-marker.md)) with an optional numeric tail (`name_0B_7.ext`,
+  `name_0B_9_01.ext` — the shapes batch outputs use) are eligible; the reference
   `name.ext` is linked, never processed, and copied into every `split_NN`
   subfolder. Missing reference → warning + user may skip or continue.
 * Review window: thumbnail, filename, relPath, status badge
@@ -34,7 +34,7 @@ Batch folders:
   (+ reference copy), or the same structure directly inside a custom destination.
   A run is a DAY — extra exports the same day land in the same day folder; the
   re-split item itself gets `_v02…` (never overwrites; collisions appended after
-  any existing `_AI_7`). Trees written before 2026-10-16 keep their
+  any existing `_0B_7`). Trees written before 2026-10-16 keep their
   `<YYYY-MM-DD_HH-mm-ss>` run level and stay first-class (`isRunStamp` matches
   both forms; I-50).
 * State JSON `<base>.json` lives beside the reference; refreshed after every

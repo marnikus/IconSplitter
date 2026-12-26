@@ -224,7 +224,7 @@ describe("problemsOf — one reason per file", () => {
   it("names the missing AI result beside an existing reference", () => {
     const p = pairEntries([file("", "solo.png", 5, 5)])[0];
     expect(problemsOf(p)).toEqual([
-      { kind: "ai-missing", relPath: null, reason: "no AI result (solo_AI.png) beside solo.png" },
+      { kind: "ai-missing", relPath: null, reason: "no AI result (solo_0B.png) beside solo.png" },
     ]);
   });
 

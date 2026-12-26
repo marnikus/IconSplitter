@@ -13,8 +13,8 @@ provider calls are the narrow RULE 20 exception, never part of local splitting):
 
 * Discovery reuses the Selection scan and pairing, but a row is now
   **an approved AI OUTPUT that exists on disk** (2026-10-05, I-31): a file whose
-  own name carries the canonical `_AI` form (`…_AI.png`, `…_AI_7.png`,
-  `…_AI_9_01.png` — a raster image, never this app's `_AI.svg` output), named by
+  own name carries the canonical `_0B` form (`…_0B.png`, `…_0B_7.png`,
+  `…_0B_9_01.png` — a raster image, never this app's `_0B.svg` output), named by
   an approved decision — by the pair's own `pair_<hash>` id, or by an approved
   record whose `ai_result` is exactly that path (ids drift when a file moves
   between `split_NN` folders; the recorded approval does not). **One normalized
@@ -30,7 +30,7 @@ provider calls are the narrow RULE 20 exception, never part of local splitting):
   its per-file status (`svg-problem-*` — a missing reference or an unreadable
   file never removes a row, I-22); `Discovery.unreadable` names the files that
   could not be read this scan; `Discovery.problems` counts the listed ones.
-  Owned `_AI_vN.png` image regenerations are not new sources or references
+  Owned `_0B_vN.png` image regenerations are not new sources or references
   only in their immediate `AI source regeneration versions` parent (or picked
   root); they remain in the file index for direct `imageVersions` access, and
   `audit.files` still counts every file walked. A corrupt decision file warns

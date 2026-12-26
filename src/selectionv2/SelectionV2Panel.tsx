@@ -128,7 +128,7 @@ function pickerLabel(r: ViewPair): string {
 function PickRootNote({ onPick }: { onPick: () => void }) {
   return (
     <section className="v2-panel v2-center" data-testid="v2-root-empty">
-      <p>Pick the folder that holds your originals and <code>_AI</code> results.</p>
+      <p>Pick the folder that holds your originals and <code>_0B</code> results.</p>
       <OpenFolderButton testid="v2-open-folder-empty" onClick={onPick} />
     </section>
   );

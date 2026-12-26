@@ -187,7 +187,7 @@ describe("Generate SVG panel", () => {
     // reported instead, with the file and the reason — never silently dropped
     const note = q("[data-testid=svg-warn-excluded]");
     expect(note?.textContent).toContain("1 approved source(s) are not listed");
-    expect(note?.textContent).toContain("no AI result (court_AI.png) beside architecture/court.png");
+    expect(note?.textContent).toContain("no AI result (court_0B.png) beside architecture/court.png");
     // and the audit line states the whole picture
     expect(q("[data-testid=svg-audit]")?.textContent)
       .toBe("Audit — 6 files · 1 AI source · 2 references excluded · 1 missing file · 0 duplicates removed → 1 row");

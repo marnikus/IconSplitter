@@ -61,6 +61,6 @@ opens the popup.
   "N files saved to `<path>` · N could not be read or written · N rows have no
   SVG yet".
 - No overwrite (RULE 23): a name already in the folder, or taken earlier in
-  the same download (two folders' `fog_AI.svg`), is kept; the copy gets the
+  the same download (two folders' `fog_0B.svg`), is kept; the copy gets the
   next free " (2)", " (3)" … name, compared case-blind as on Windows.
 - A combined root is read like one folder.

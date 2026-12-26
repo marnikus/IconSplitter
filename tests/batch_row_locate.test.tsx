@@ -70,7 +70,7 @@ describe("processItems — outRel marks where the splits were written", () => {
   it("a processed item reports its output folder relative to dest", async () => {
     const report = await processItems([item("Category-A/icon_AI.png", null)], { dest: new FakeDir("out"), split: SPLIT, splitImage: twoBlobs, now: date });
     expect(report.results[0].outcome).toBe("processed");
-    expect(report.results[0].outRel).toBe("2026-09/2026-09-30/Category-A/icon_AI");
+    expect(report.results[0].outRel).toBe("2026-09/2026-09-30/Category-A/icon_0B");
   });
 
   it("a skipped item wrote nothing, so it has no output folder", async () => {
@@ -140,7 +140,7 @@ describe("Location button on a processed row", () => {
     await settle(100);
     expect(written).toHaveLength(1);
     expect(written[0].startsWith("size_root\\_split_output\\")).toBe(true);
-    expect(written[0].endsWith("\\icon-a_AI")).toBe(true);
+    expect(written[0].endsWith("\\icon-a_0B")).toBe(true);
     expect(q("[data-testid=batch-toast]")?.textContent ?? "").toMatch(/copied/i);
   });
 });

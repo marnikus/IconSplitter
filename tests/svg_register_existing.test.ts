@@ -136,8 +136,8 @@ describe("what the one line says", () => {
 
   it("reads the pair's earlier name as an alias of its stem", () => {
     // longest first: the split stem, the pre-split AI name, the bare base
-    expect(prefixesOf(SPLIT)).toEqual(["download-icon-01_ai_01", "download-icon-01_ai", "download-icon-01"]);
-    expect(prefixesOf(PLAIN)).toEqual(["fog_ai", "fog"]);
+    expect(prefixesOf(SPLIT)).toEqual(["download-icon-01_ai_01", "download-icon-01_0b", "download-icon-01_ai", "download-icon-01"]);
+    expect(prefixesOf(PLAIN)).toEqual(["fog_ai", "fog_0b", "fog"]);
   });
 });
 

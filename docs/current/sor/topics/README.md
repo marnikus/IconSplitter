@@ -11,5 +11,5 @@ The regular reading route starts at [current docs](../../README.md). These dated
 | [Folder controls and scope](path-controls.md) | §16–18 |
 | [Path recovery](path-recovery.md), [path identity](root-path-identity.md) | §19 and later fix |
 | [Key storage](secret-store.md) | §20 |
-| [Four-point batch](four-point-batch.md), [export names](export-naming.md) | Later context |
+| [Four-point batch](four-point-batch.md), [export names](export-naming.md), [`_0B` in names](name-marker.md) | Later context |
 | [Design pointers](DESIGN_POINTERS.md), [earlier UI inventory](UI_INVENTORY.md) | §10–11 |

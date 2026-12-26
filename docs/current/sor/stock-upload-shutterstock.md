@@ -26,7 +26,7 @@ Read on its contributor help pages on 2026-12-23 (submit.shutterstock.com/help):
   `timeout`, FTP reply 4xx); a refused sign-in, name or certificate is never repeated. FTPS
   only: Adobe's SFTP is as before.
 - Only icons made without AI: give them a badge of your own and choose it in the line's
-  Badge filter. The app cannot tell by itself: `_AI` in a name marks the file the app works
+  Badge filter. The app cannot tell by itself: `_0B` in a name marks the file the app works
   on, also when it was drawn by hand.
 
 ## Known limits

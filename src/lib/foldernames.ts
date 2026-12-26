@@ -2,24 +2,25 @@
 // 2026-11-02). One rule for both kinds of file, so the two "register what is
 // already there" passes can never disagree about a name:
 //
-//   <stem>.svg            the pair's own file          (download-icon-01_AI_01.svg)
+//   <stem>.svg            the pair's own file          (download-icon-01_0B_01.svg)
 //   <stem>_v3.svg         the number the name carries  (v3)
 //   <stem>-copy.svg       an unnumbered copy           (the next free number)
 //
 // A split pair ALSO answers to the names it had BEFORE the split, so
-// `download-icon-01_AI.svg` beside `download-icon-01_AI_01.png` is this pair's.
+// `download-icon-01_0B.svg` beside `download-icon-01_0B_01.png` is this pair's.
 // When two pairs in one folder could claim the same name, the LONGEST matching
 // name wins; a tie belongs to nobody (it is reported, never guessed).
 //
 // Pure: no disk, no React. The callers read the files and validate their content.
 
+import { markedStems } from "./naming";
 import { compareNames } from "./scan";
 
 /** How a pair is named on disk: its AI file's stem, plus the name it had first. */
 export interface Naming {
-  /** `download-icon-01_AI_01` — the AI image's file name without its extension. */
+  /** `download-icon-01_0B_01` — the AI image's file name without its extension. */
   stem: string;
-  /** `download-icon-01` — the pair's base, before the `_AI` and the split suffix. */
+  /** `download-icon-01` — the pair's base, before the marker (naming.ts) and the split suffix. */
   base: string;
 }
 
@@ -28,7 +29,7 @@ const SEPARATORS = ["_", " ", "-", "(", "."];
 
 /** Every name this pair answers to, longest first: the stem, then its earlier names. */
 export function prefixesOf(n: Naming): string[] {
-  const all = [n.stem, `${n.base}_AI`, n.base].map((p) => p.toLowerCase()).filter((p) => p !== "");
+  const all = [n.stem, ...markedStems(n.base), n.base].map((p) => p.toLowerCase()).filter((p) => p !== "");
   return [...new Set(all)].sort((a, b) => b.length - a.length);
 }
 

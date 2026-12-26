@@ -22,7 +22,7 @@ import { DeepPairDir, GONE, refusal, TightDir } from "./helpers/tightdir";
 
 const DIR = "_split_output/2026-11/2026-11-01/asset 1/download-icon-06_AI/split_03/_colored_wiggle";
 const SVG_NAME = "download-icon-06_AI_03_v3_colored_wiggle_v1.svg";
-const WORK = "download-icon-06_AI_03_v3_colored_wiggle_v1";
+const WORK = "download-icon-06_03_v3_colored_wiggle_v1"; // no `_AI` in an exported name, also of a styled icon (2026-12-26, name_marker.test.ts)
 const SOURCE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><rect x="10" y="10" width="80" height="80" fill="#000000"/></svg>`;
 /** The user's upload file name: 155 characters. */
 const LONG = "Simple_hand_drawn_blue_binoculars_for_distant_observation_and_exploration_Searching_for_new_opportunities_and_discovery_Binoculars_look_for_distant_objects";
@@ -122,10 +122,10 @@ describe("exporting into a folder at Windows' path limit", () => {
   });
 
   it("a folder too deep for the working name: the name is shortened at a word, the export still commits", async () => {
-    const { root, exportDir } = pairRoot(37); // `download-icon-06_AI_03_v3_colored_wiggle_v1.jpeg.crswap` is 55
+    const { root, exportDir } = pairRoot(37); // `download-icon-06_03_v3_colored_wiggle_v1.jpeg.crswap` is 52
     const result = await runExport(args(root));
     expect(result.status).toBe("processed");
-    expect(names(exportDir)).toEqual(["download_icon_06_AI_03_v3.jpg", "download_icon_06_AI_03_v3.svg", "export.json"]);
+    expect(names(exportDir)).toEqual(["download_icon_06_03_v3.jpg", "download_icon_06_03_v3.svg", "export.json"]);
     expect(result.shortenedFrom).toBe(WORK);
   });
 

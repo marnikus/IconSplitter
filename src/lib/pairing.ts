@@ -4,7 +4,7 @@
 // The result is a function of the entry SET: the filesystem's enumeration order
 // must not change a pair, its AI side or the order of the list (design D2).
 
-import { isImageExt, isVersionArtifact, parseAiName, referenceName } from "./naming";
+import { isImageExt, isVersionArtifact, markedName, parseAiName, referenceName } from "./naming";
 import { compareNames, type FileEntry } from "./scan";
 import type { Breathe } from "./yield";
 
@@ -205,11 +205,11 @@ export function unreadableReason(relPath: string): string {
   return `${relPath} could not be read (locked or still being written)`;
 }
 
-/** "fog.png" -> "fog_AI.png": the result a healthy reference would have. */
+/** "fog.png" -> "fog_0B.png": the result a healthy reference would have. */
 function aiResultName(relPath: string): string {
   const name = baseName(relPath);
   const ext = extOf(name);
-  return `${name.slice(0, name.length - ext.length)}_AI${ext}`;
+  return markedName(name.slice(0, name.length - ext.length), "", ext);
 }
 
 function baseName(relPath: string): string {

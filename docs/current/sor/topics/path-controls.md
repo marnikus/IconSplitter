@@ -64,7 +64,7 @@ on the clipboard):
 
 | Picked | Rows before | Scope before | Copy before |
 |---|---:|---|---|
-| the run folder | 2 | `whole folder — no split output found` | `…\…_split_output\2026-10\2026-10-05_18-45-20\icon-sheet_AI\split_02` |
+| the run folder | 2 | `whole folder — no split output found` | `…\…_split_output\2026-10\2026-10-05_18-45-20\icon-sheet_0B\split_02` |
 | `_split_output` | **0** | `split output only · 2 pair(s) in the main folder not listed` | *(no row to copy from)* |
 
 After the fix the same probe reads, for **both** picks: 2 rows in Selection V2,

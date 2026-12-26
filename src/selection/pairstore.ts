@@ -8,6 +8,7 @@
 // keeps the decision in memory and can retry exactly that pair.
 
 import { probePath, readsAtOnce, tryGetFile, writeFileOverwrite, type DirHandleLike, type FileHandleLike } from "../lib/fs";
+import { olderPath } from "../lib/naming";
 import type { ReviewPair, SideRef } from "../lib/pairing";
 import {
   parsePairMeta, serializePairMeta, toRecord, type PairMeta, type PairSide,
@@ -127,6 +128,16 @@ export async function loadMetaAt(root: DirHandleLike, relPath: string, breathe?:
   const fh = await tryGetFile(dir.dir, dir.name);
   if (!fh) return { meta: null, storedId: "", corrupt: false, missing: true };
   return readMeta(fh, relPath, breathe);
+}
+
+/**
+ * The pair file at a path that was built from the icon's name, not read from the folder: one from before `_0B` has the old
+ * marker (naming.ts). `path` = where it is; it stays the pair's one file.
+ */
+export async function loadPairAt(root: DirHandleLike, relPath: string): Promise<MetaRead & { path: string }> {
+  const read = await loadMetaAt(root, relPath), older = read.missing ? olderPath(relPath) : null;
+  const old = older === null ? null : await loadMetaAt(root, older);
+  return old === null || old.missing ? { ...read, path: relPath } : { ...old, path: older! };
 }
 
 /** One pair file read through its handle and rebased onto its place under the root. */

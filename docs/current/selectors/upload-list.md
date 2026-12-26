@@ -42,7 +42,7 @@ lists start unchecked; there are no A/D review shortcuts.
 | `upload-check-{id}` | checkbox | toggles only this check; selection is session-persisted **and globally undoable** (I-73) |
 | `upload-prev-{id}` + `upload-prev-{id}-frame` | preview | the LIVE EXPORT (2026-10-19): the exact export text for the row's effective settings (the approved SVG itself when "as is"), in a shadow root inside the coloured frame (`data-bg`); the box fits the artboard's ratio inside the zoom square (`zoomBoxFit`: 16 px and 2048 px draw the same size). `upload-prev-{id}-note` = why the export could not be previewed, or that its strokes are invisible on its background (paint clash) |
 | `upload-target-{id}` | text | the row's source path (the approved SVG) |
-| `upload-export-path-{id}` | text | "export → {pair-folder}/export · approved v{N}" — the folder, not the file name, so a renamed artifact (2026-10-08: the package is named after the ICON, `fog.svg`, not `fog_AI.svg`) never moves this line |
+| `upload-export-path-{id}` | text | "export → {pair-folder}/export · approved v{N}" — the folder, not the file name, so a renamed artifact (2026-10-08: the package is named after the ICON, `fog.svg`, not `fog_0B.svg`) never moves this line |
 | `upload-status-{id}` | cell | the package badge (Processed / Partial / Failed / Stale / the stage while running) + the redacted error + the auto-fix note |
 | `upload-note-{id}` | small | amber `.svg-note` line, only when the run fixed something itself (row stays Processed, nothing asked): "EPS auto-fixed: …" (`record.tools.eps.fixes`) or "File name shortened to fit the folder's path…" ([paths](../sor/upload-export-paths.md)) |
 | `upload-meta-cell-{id}` | cell | the metadata-state badge + tags/tokens |

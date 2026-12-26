@@ -21,6 +21,7 @@ import { SCAN_IDLE } from "../lib/scanseq";
 import { bindDecisionApplier, type DecisionPatch } from "./offline";
 import { metaPathFor } from "../lib/pairpath";
 import { savePairFiles } from "./pairsave";
+import { loadPairAt } from "./pairstore";
 import { metaFor, metaForRecord } from "./pairrecord";
 import {
   initialSelState, nextPendingId, withBulkDecision, withDecision, withRecords,
@@ -244,13 +245,17 @@ function mergeIds(prev: readonly string[], next: readonly string[]): string[] {
   return [...new Set([...prev, ...next])];
 }
 
+/** An original without a result names its file by itself: one from before is looked for (pairstore.ts `loadPairAt`). */
+const fileOf = async (root: DirHandleLike, view: ViewPair): Promise<string> =>
+  (view.ai === null ? (await loadPairAt(root, metaPathFor(view))).path : metaPathFor(view));
+
 /** Writes each changed pair's file; returns the ids that could not be written. */
 async function writeChanged(root: DirHandleLike, s: SelState, changed: readonly string[]): Promise<string[]> {
   const pairs = new Map(s.pairs.map((p) => [p.pairId, p]));
-  const saves = changed.flatMap((id) => {
+  const saves = (await Promise.all(changed.map(async (id) => {
     const view = pairs.get(id);
-    return view === undefined ? [] : [{ id, path: metaPathFor(view), meta: metaForRecord(s.records, view, metaFor(view)) }];
-  });
+    return view === undefined ? [] : [{ id, path: await fileOf(root, view), meta: metaForRecord(s.records, view, metaFor(view)) }];
+  }))).flat();
   const failed = await savePairFiles(root, saves);
   return saves.filter((x) => failed.has(x.path)).map((x) => x.id);
 }

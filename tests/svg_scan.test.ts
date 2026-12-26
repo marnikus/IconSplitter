@@ -261,7 +261,7 @@ describe("scanSources — one complete snapshot per commit", () => {
     // … and the scan says why it is gone, instead of hiding the fact
     const discovery = s.out.discovery as { excluded: { kind: string; reason: string }[] };
     expect(discovery.excluded.map((e) => e.kind)).toEqual(["ai-missing"]);
-    expect(discovery.excluded[0].reason).toContain("no AI result (court_AI.png) beside architecture/court.png");
+    expect(discovery.excluded[0].reason).toContain("no AI result (court_0B.png) beside architecture/court.png");
   });
 
   it("lets only the newest scan commit when two overlap", async () => {

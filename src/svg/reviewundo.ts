@@ -17,7 +17,7 @@ import type { ReviewStatus } from "../lib/svgmodel";
 import type { DirHandleLike } from "../lib/fs";
 import { mapLimited } from "../lib/limiter";
 import { savePairFiles, type PairSave } from "../selection/pairsave";
-import { loadMetaAt } from "../selection/pairstore";
+import { loadMetaAt, loadPairAt } from "../selection/pairstore";
 import { metaFromRecord } from "../selection/pairrecord";
 import { loadSourceIndex, metaPathOfEntry, type IndexEntry } from "../state/sourceindex";
 
@@ -187,9 +187,9 @@ function isAt(at: unknown): at is ReviewAt {
 /** The pair's record with this decision, or why there is nothing to write. */
 async function saveOf(place: Place | null, rec: SvgReviewRec): Promise<{ root: DirHandleLike; save: PairSave } | ReviewResult> {
   if (place === null) return "nowhere";
-  const meta = (await loadMetaAt(place.root, place.relPath)).meta ?? place.rebuild;
-  if (meta === null) return lostBecause(place.root, place.relPath);
-  return meta.review === rec.review ? "same" : { root: place.root, save: { path: place.relPath, meta: withReview(meta, rec.review) } };
+  const { path, ...read } = await loadPairAt(place.root, place.relPath), meta = read.meta ?? place.rebuild;
+  if (meta === null) return lostBecause(place.root, path);
+  return meta.review === rec.review ? "same" : { root: place.root, save: { path, meta: withReview(meta, rec.review) } };
 }
 
 /** A pair file rebuilt from the index when the real one is gone or unreadable. */

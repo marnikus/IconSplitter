@@ -9,7 +9,7 @@ Choose the row for your change, then open that source file. Part of the [owner m
 | Sheets export | `src/sheets/sheetsExport.ts`, `src/sheets/exportActions.ts`, `src/lib/sheetsel.ts` | checked-sheet selection maths, merge % conversion, ZIP / folder / single-icon delivery with per-icon failure isolation and completion cues |
 | Detection | `src/lib/detect.ts` | `analyze` (mask), `detect` (boxes, auto radius, reading order) |
 | Rendering | `src/lib/render.ts` | `squareInfo`, `cropRect`, `renderIcon`, `canvasToBlob` |
-| Naming (batch) | `src/lib/naming.ts` | `_AI` parse, split names, variations, batch path |
+| Naming (batch) | `src/lib/naming.ts` | `_0B` parse, split names, variations, batch path |
 | Scan (batch) | `src/lib/scan.ts` | tree walk, eligibility, ref linking, diff |
 | State JSON | `src/lib/statefile.ts`, `src/batch/statewrite.ts` | model + merge + validation; file sync + outcomes |
 | Output plan | `src/lib/output.ts` | month/timestamp layout, `_vNN` allocation |

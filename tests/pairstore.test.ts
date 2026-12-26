@@ -268,7 +268,9 @@ describe("writing one pair's file", () => {
     expect(metaPathOf({ pair_id: PIECE, source: "split_01/icon.png", ai_result: "split_01/icon_AI_01.png", decision: "approved", reviewed_at: "t" }))
       .toBe("split_01/icon_AI_01.svg.json");
     expect(metaPathOf({ pair_id: SHEET, source: "icon-sheet.png", ai_result: null, decision: "approved", reviewed_at: "t" }))
-      .toBe("icon-sheet_AI.svg.json");
+      .toBe("icon-sheet_0B.svg.json");
+    expect(metaPathOf({ pair_id: "pair_y", source: "split_01/icon.png", ai_result: null, decision: "approved", reviewed_at: "t" }))
+      .toBe("split_01/icon_0B.svg.json"); // beside the original, not in the top folder (2026-12-26)
     expect(metaPathOf({ pair_id: "pair_x", source: null, ai_result: null, decision: "approved", reviewed_at: "t" })).toBe("");
   });
 

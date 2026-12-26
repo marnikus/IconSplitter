@@ -10,7 +10,7 @@ A browser app with seven modes (top tabs, `src/ui/Workbench.tsx`):
    resize and exclude them, export equal-size square PNGs (ZIP / downloads /
    folder / clipboard).
 2. **Batch folders** (Chrome/Edge only, File System Access API) — pick a root
-   folder, recursively scan every `*_AI*` image, review and select them, split
+   folder, recursively scan every `*_0B*` image, review and select them, split
    each into its own organised output tree beside the sources, with presets,
    per-reference JSON status tracking, and split PREVIEWS that persist across a
    page/system restart: a boot with a restored root re-renders them from the

@@ -3,6 +3,7 @@
 import { armCompletionSound, startCompletionSound } from "../ui/completionSound";
 import { withActivity } from "../lib/activity";
 import { readDirTree, ensureDirPath, type DirHandleLike, type FileHandleLike } from "../lib/fs";
+import { parseAiName } from "../lib/naming";
 import { walkTree, collectAiImages, linkReferences, type AiImageEntry } from "../lib/scan";
 import { syncAndCollect, applyOutcomes, applyReviewOutcomes, type ReviewOutcome } from "./statewrite";
 import { toOutcomes } from "./outcomes";
@@ -254,7 +255,7 @@ export async function decideReview(a: DecideArgs): Promise<void> {
   for (const rel of a.relPaths) {
     const row = a.ctx.state.current.rows.find((r) => r.relPath.toLowerCase() === rel.toLowerCase());
     if (!row) continue;
-    const base = (row as any).ai?.base ?? row.name.replace(/_AI\..*$/, "").replace(/\..*$/, "");
+    const base = parseAiName(row.name)?.base ?? row.name.replace(/\..*$/, "");
     grouped.push({ dirPath: row.dirPath, base, relPath: row.relPath, review: a.review });
   }
   if (grouped.length > 0) {

@@ -281,7 +281,7 @@ const SvgStatus = memo(function SvgStatus({ rootName, totals, done, total, provi
 function PickRoot({ onPick }: { onPick: () => void }) {
   return (
     <section className="svg-panel svg-center" data-testid="svg-root-empty">
-      <p>Pick the folder that holds your originals, <code>_AI</code> results and <code>review-decisions.json</code>.</p>
+      <p>Pick the folder that holds your originals, <code>_0B</code> results and <code>review-decisions.json</code>.</p>
       <OpenFolderButton testid="svg-open-folder-empty" onClick={onPick} />
     </section>
   );

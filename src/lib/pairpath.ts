@@ -2,7 +2,7 @@
 // design §2.1). Split from pairmeta.ts (RULE 18 file sizes): pure path math,
 // no parsing or transitions — those stay in pairmeta.ts.
 
-import { parseAiName } from "./naming";
+import { markedName, parseAiName } from "./naming";
 import { pairId, type ReviewPair } from "./pairing";
 import { svgStem } from "./svgfile";
 
@@ -34,11 +34,11 @@ export function metaPathFor(pair: ReviewPair): string {
   return pair.relDir === "" ? fileName : `${pair.relDir}/${fileName}`;
 }
 
-/** The AI image file name a pair without one would have (`fog_AI_9_01.png`). */
+/** The AI image file name a pair without one would have (`fog_0B_9_01.png`). */
 export function aiSideName(pair: ReviewPair): string {
   const from = pair.source?.relPath ?? pair.base;
   if (from === "") return ""; // neither face exists: there is no name to build
-  return `${pair.base}_AI${pair.suffix}${extOf(from)}`;
+  return markedName(pair.base, pair.suffix, extOf(from));
 }
 
 function extOf(name: string): string {

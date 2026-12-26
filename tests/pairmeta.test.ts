@@ -265,8 +265,8 @@ describe("where the file lives", () => {
   });
 
   it("names the AI image a reference-only pair would have", () => {
-    expect(metaPathFor(pair({ ai: null }))).toBe("a/icon_AI.svg.json");
-    expect(metaPathFor(pair({ ai: null, suffix: "_01", base: "icon-sheet" }))).toBe("a/icon-sheet_AI_01.svg.json");
+    expect(metaPathFor(pair({ ai: null }))).toBe("a/icon_0B.svg.json");
+    expect(metaPathFor(pair({ ai: null, suffix: "_01", base: "icon-sheet" }))).toBe("a/icon-sheet_0B_01.svg.json");
   });
 
   it("falls back to the pair id for the locator when there is no AI name at all", () => {

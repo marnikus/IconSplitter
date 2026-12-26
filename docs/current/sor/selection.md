@@ -8,8 +8,8 @@ See [invariants/selection.md](invariants/selection.md), [path invariants](invari
 
 Selection V2 shared review rules:
 
-* Recursive scan pairs `name.ext` with `name_AI.ext` incl. numeric tails
-  (`name_AI_9_01.ext`; stable `pair_<hash>` ids, dir-scoped); unpaired files surface as
+* Recursive scan pairs `name.ext` with `name_0B.ext` incl. numeric tails
+  (`name_0B_9_01.ext`; stable `pair_<hash>` ids, dir-scoped); unpaired files surface as
   "AI result missing" / "Original missing", never silently dropped.
 * **The scan is deterministic and atomic (2026-10-05).** `walkTree` sorts
   every folder itself (case-insensitive name order), so the filesystem's own
@@ -17,7 +17,7 @@ Selection V2 shared review rules:
   unspecified — never reaches the algorithm. `pairEntries` is a function of
   the file *set*: for one pair id the raster result beats the `.svg` artifact,
   the list comes out in `(folder, base, suffix)` order, and a versioned output
-  (`X_AI_v2.svg`) is ignored rather than invented as a source row.
+  (`X_0B_v2.svg`) is ignored rather than invented as a source row.
 * **Output folders are not sources (2026-10-24).** Selection V2 prunes `export`,
   `AI source regeneration versions` and `SVG versions` by whole directory name,
   case-insensitively at every depth: every descendant is excluded, whatever its
@@ -47,8 +47,8 @@ Selection V2 shared review rules:
   number the folder carries (`lib/splitscope.isSplitPiece`, tolerant of unpadded
   numbers and of sheets that already had a numeric tail); the reference copy is the
   other side, the piece's `.svg` artifact the same row. Everything else — an
-  unnumbered `_AI` copy, a registered variant, an older build's `<stem>_NN_v2.png`,
-  a stray image with no `_AI` name — is never a row, with or without a pair-file
+  unnumbered `_0B` copy, a registered variant, an older build's `<stem>_NN_v2.png`,
+  a stray image with no `_0B` name — is never a row, with or without a pair-file
   record; a picked `split_NN` root behaves the same. Folders that never saw a
   Batch keep every pair they have.
 * One scan may commit: a monotonic ticket (`lib/scanseq`) means an older scan

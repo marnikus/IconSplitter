@@ -36,7 +36,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
   named in [Selection discovery policy](../selection.md#behaviour) are pruned
   before reads and scope detection, including an excluded picked root. Near-miss
   directory names and direct saved-version reads are unaffected. Generate SVG's
-  separate discovery still omits canonical positive `_AI_vN.png` files directly
+  separate discovery still omits canonical positive `_0B_vN.png` files directly
   in `AI source regeneration versions`; this does not change its storage layout.
   An image a pair file records in its own `imageVersions` is that pair's history,
   never a pair of its own: both tabs take it from one rule module
@@ -80,7 +80,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
 * **I-83 (a split folder reviews its own piece, RULE 3/12, 2026-11-02):** inside a
   Batch split folder (`…/split_NN/`) Selection V2 lists exactly one artwork — the
   piece that folder was written for (`<stem>_NN.<image ext>`) with the reference
-  copy the Batch placed beside it. Every other image there (an unnumbered `_AI`
+  copy the Batch placed beside it. Every other image there (an unnumbered `_0B`
   copy, a registered variant, an older build's `<stem>_NN_v2.png`) is that pair's
   history or noise, never a row of its own; the same holds when the picked root
   *is* the split folder. The piece's own `.svg` artifact and its pair file are read

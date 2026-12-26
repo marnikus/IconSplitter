@@ -54,7 +54,7 @@ row kept showing the wrong artwork. **⤓ Register AI sources (N)**
 
 - PNGs in the pair's folder and in its `AI source regeneration versions` folder
   are matched by name (`src/lib/foldernames.ts`, shared with the SVG pass), so
-  `download-icon-01_AI.png` inside `download-icon-01_AI/split_01/` is this pair's.
+  `download-icon-01_0B.png` inside `download-icon-01_0B/split_01/` is this pair's.
   The pair's own AI image and its reference image are never re-registered: a
   folder with only those changes nothing and the toast says which original it saw.
 - A name that carries `_vN` keeps that number; an unnumbered file takes the next

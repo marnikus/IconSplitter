@@ -34,9 +34,9 @@ describe("referenceName / split names (spec §4, §5)", () => {
     expect(referenceName({ base: "icon-award-ribbon", suffix: "_7", ext: ".png" })).toBe("icon-award-ribbon.png");
     expect(referenceName({ base: "icon-airplane-landing", suffix: "_9_01", ext: ".png" })).toBe("icon-airplane-landing.png");
   });
-  it("folder = source name without extension", () => {
-    expect(splitFolderName("icon-award-ribbon_AI.png")).toBe("icon-award-ribbon_AI");
-    expect(splitFolderName("icon-award-ribbon_AI_7.png")).toBe("icon-award-ribbon_AI_7");
+  it("folder = source name without extension, with the new marker (name_marker.test.ts)", () => {
+    expect(splitFolderName("icon-award-ribbon_AI.png")).toBe("icon-award-ribbon_0B");
+    expect(splitFolderName("icon-award-ribbon_AI_7.png")).toBe("icon-award-ribbon_0B_7");
   });
   it("split image = folder name + padded number, always .png", () => {
     expect(splitImageName("icon-award-ribbon_AI", 1)).toBe("icon-award-ribbon_AI_01.png");

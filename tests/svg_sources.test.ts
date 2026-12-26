@@ -131,7 +131,7 @@ describe("the Generate SVG source list", () => {
       `${OUT}/icon-airplane-landing_AI_8/split_01/${PLANE}`,
       `${OUT}/icon-airplane-landing_AI_8/split_02/${PLANE}`,
     ]);
-    expect(missing[0].reason).toBe(`no AI result (icon-airplane-landing_AI.png) beside ${OUT}/icon-airplane-landing_AI_8/split_01/${PLANE}`);
+    expect(missing[0].reason).toBe(`no AI result (icon-airplane-landing_0B.png) beside ${OUT}/icon-airplane-landing_AI_8/split_01/${PLANE}`);
   });
 
   it("audits the whole tree: files, AI sources, references, missing, duplicates, rows", async () => {
@@ -158,7 +158,7 @@ describe("the Generate SVG source list", () => {
       id: pairId("architecture", "court", ""),
       relPath: "architecture/court.png",
       kind: "ai-missing",
-      reason: "no AI result (court_AI.png) beside architecture/court.png",
+      reason: "no AI result (court_0B.png) beside architecture/court.png",
     }]);
     expect(found.audit).toMatchObject({ rows: 0, references: 1, missing: 1, duplicates: 0 });
   });
@@ -200,7 +200,7 @@ describe("the Generate SVG source list", () => {
     expect(found.sources).toEqual([]);
     expect(found.excluded).toEqual([{
       id, relPath: "architecture/court.png", kind: "ai-missing",
-      reason: "no AI result (court_AI.png) beside architecture/court.png",
+      reason: "no AI result (court_0B.png) beside architecture/court.png",
     }]);
   });
 

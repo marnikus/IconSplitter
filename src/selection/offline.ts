@@ -19,7 +19,7 @@ import { loadSourceIndex } from "../state/sourceindex";
 import type { DirHandleLike } from "../lib/fs";
 import { mapLimited } from "../lib/limiter";
 import { savePairFiles, type PairSave } from "./pairsave";
-import { loadMetaAt, saveMetaAt } from "./pairstore";
+import { loadPairAt, saveMetaAt } from "./pairstore";
 import { metaFromRecord, metaPathOf } from "./pairrecord";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import type { Decision } from "../lib/reviewfilter";
@@ -184,10 +184,10 @@ async function saveOf(root: DirHandleLike, rec: ReviewRecord): Promise<PairSave 
   const path = metaPathOf(rec);
   if (path === "") return null;
   try {
-    const read = await bounded("reading the pair file", loadMetaAt(root, path), FILE_STEP_MS);
+    const read = await bounded("reading the pair file", loadPairAt(root, path), FILE_STEP_MS);
     // No pair file yet: only write one where the images really are.
     if (read.meta === null && !(await bounded("finding the images", imagesHere(root, rec), FILE_STEP_MS))) return null;
-    return { path, meta: withDecision(read.meta ?? metaFromRecord(rec), rec.decision, rec.reviewed_at) };
+    return { path: read.path, meta: withDecision(read.meta ?? metaFromRecord(rec), rec.decision, rec.reviewed_at) };
   } catch (error) {
     if (error instanceof StallError) throw error;
     return null;

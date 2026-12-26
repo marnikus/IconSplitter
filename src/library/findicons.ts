@@ -7,9 +7,10 @@ import { beginFileLoad } from "../lib/fileload";
 import type { DirHandleLike } from "../lib/fs";
 import { askFileLinks, type FileLink, type PairPlace } from "../lib/library/filelinks";
 import { mapLimited } from "../lib/limiter";
+import { markedName } from "../lib/naming";
 import { metaFileName } from "../lib/pairpath";
 import { log } from "../log/logstore";
-import { loadMetaAt } from "../selection/pairstore";
+import { loadPairAt } from "../selection/pairstore";
 import { ROOT_KEYS, rootAccess, workingRoot } from "../state/tabroot";
 import { createReviewPlaces, type SvgReviewRec } from "../svg/reviewundo";
 import { loadBridgeConfig } from "../upload/configstore";
@@ -37,14 +38,14 @@ async function openFolders(): Promise<{ folders: Folder[]; all: boolean }> {
   return { folders, all };
 }
 
-const metaPathOf = ({ dir, base, suffix }: PairPlace): string => { const name = metaFileName(`${base}_AI${suffix}.png`); return dir === "" ? name : `${dir}/${name}`; };
+const metaPathOf = ({ dir, base, suffix }: PairPlace): string => { const name = metaFileName(markedName(base, suffix, ".png")); return dir === "" ? name : `${dir}/${name}`; };
 
 /** The icon's decision in the first folder that has its file; null = none has. */
 async function decisionOf(id: string, pair: PairPlace, folders: readonly Folder[]): Promise<SvgReviewRec | null> {
   const metaPath = metaPathOf(pair);
   for (const { handleKey, root } of folders) {
-    const { meta } = await loadMetaAt(root, metaPath).catch(() => ({ meta: null }));
-    if (meta !== null && meta.id === id) return { id, review: meta.review, at: { handleKey, metaPath } };
+    const { meta, path } = await loadPairAt(root, metaPath).catch(() => ({ meta: null, path: metaPath }));
+    if (meta !== null && meta.id === id) return { id, review: meta.review, at: { handleKey, metaPath: path } };
   }
   return null;
 }

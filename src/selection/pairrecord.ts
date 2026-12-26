@@ -4,7 +4,7 @@
 // ("is it locatable?", "which id do these paths name?"). Pure path arithmetic on
 // PairMeta/ReviewRecord — no disk access, so it stays testable in isolation.
 
-import { parseAiName } from "../lib/naming";
+import { markedName, NAME_MARK, parseAiName } from "../lib/naming";
 import { pairId, type ReviewPair, type SideRef } from "../lib/pairing";
 import {
   metaPathForAi, newPairMeta, withDecision,
@@ -34,7 +34,7 @@ export function metaFor(pair: ReviewPair): PairMeta {
 function sideNameOf(pair: ReviewPair): PairSide {
   const from = pair.source?.relPath ?? "";
   const ext = from.includes(".") ? from.slice(from.lastIndexOf(".")) : ".png";
-  return { relPath: "", name: `${pair.base}_AI${pair.suffix}${ext}`, fingerprint: "" };
+  return { relPath: "", name: markedName(pair.base, pair.suffix, ext), fingerprint: "" };
 }
 
 function fp(side: SideRef): string {
@@ -58,14 +58,14 @@ export function metaPathOf(rec: ReviewRecord): string {
   return "";
 }
 
-/** "split_01/icon.png" -> "split_01/icon_AI.png" (the name a healthy AI side has). */
+/** "split_01/icon.png" -> "split_01/icon_0B.png" (the name a healthy AI side has). */
 function aiNameOf(sourceRelPath: string): string {
   const name = baseName(sourceRelPath);
   const dot = name.lastIndexOf(".");
   const stem = dot > 0 ? name.slice(0, dot) : name;
   const ext = dot > 0 ? name.slice(dot) : ".png";
-  const base = parseAiName(name) ? stem.slice(0, -3) : stem;
-  return `${base}_AI${ext}`;
+  const base = parseAiName(name) ? stem.slice(0, -NAME_MARK.length) : stem;
+  return sourceRelPath.slice(0, sourceRelPath.length - name.length) + markedName(base, "", ext);
 }
 
 /**

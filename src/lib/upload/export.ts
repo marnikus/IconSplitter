@@ -6,6 +6,7 @@
 
 import { metadataRights } from "./rights";
 import { isRecord } from "../isrecord";
+import { withoutMark } from "../naming";
 import type { UploadSettings, SettingsOverrides } from "./settings";
 import type { Artboard } from "./artboard";
 import type { IconMetadata, MetadataValidation } from "./meta";
@@ -23,34 +24,33 @@ export function exportDirOf(dirPath: string): string {
 
 /**
  * One pair's artifact stem — the name the files in `export/` carry. The ONLY
- * thing that goes is the app's `_AI` marker (2026-10-08, corrected by the user
+ * thing that goes is the app's `_0B` marker (`_AI` until 2026-12-26; 2026-10-08, corrected by the user
  * the same day): every number behind it STAYS, because those digits are what
  * tells one icon from another.
  *
- * * `fog_AI.svg` -> `fog`; `fog_AI_03.svg` -> `fog_03`
- * * `icon-bunny-face_AI_7_04.svg` -> `icon-bunny-face_7_04` (batch + split tails)
- * * `fog_AI_v2.svg` -> `fog_v2` — the approved version stays visible in the name
- * * `chat_bot_2_AI.svg` -> `chat_bot_2`: the `_AI` marker is bookkeeping, the
+ * * `fog_0B.svg` -> `fog`; `fog_0B_03.svg` -> `fog_03`
+ * * `icon-bunny-face_0B_7_04.svg` -> `icon-bunny-face_7_04` (batch + split tails)
+ * * `fog_0B_v2.svg` -> `fog_v2` — the approved version stays visible in the name
+ * * `chat_bot_2_0B.svg` -> `chat_bot_2`: the `_0B` marker is bookkeeping, the
  *   rest of the name is the icon's
- * * no trailing `_AI` marker (or a tail that is not numeric, e.g. `fog_AI_x`) is
+ * * no trailing `_0B` marker (or a tail that is not numeric, e.g. `fog_0B_x`) is
  *   returned unchanged — the name is never invented, only trimmed
  *
- * Two icons never collapse into one name this way: `fog_AI.svg` and
- * `fog_AI_7.svg` are different pairs and stay `fog.*` and `fog_7.*`.
+ * Two icons never collapse into one name this way: `fog_0B.svg` and
+ * `fog_0B_7.svg` are different pairs and stay `fog.*` and `fog_7.*`.
  */
 export function stemOf(svgName: string): string {
   return trimArtifactStem(svgName.replace(/\.svg$/i, ""));
 }
 
 /**
- * The trim itself, on a name that already lost its extension (`fog_AI_v2` →
- * `fog_v2`, `fog_AI_7_04` → `fog_7_04`, `plain` → `plain`). Exported because the
+ * The trim itself, on a name that already lost its extension (`fog_0B_v2` →
+ * `fog_v2`, `fog_0B_7_04` → `fog_7_04`, `plain` → `plain`). Exported because the
  * export folder's sweep must recognise the app's own superseded names by exactly
  * the rule that produces the current ones — one rule, one home (RULE 3).
  */
 export function trimArtifactStem(stem: string): string {
-  const marked = /^(.*)_AI((?:_v?\d+)*)$/i.exec(stem);
-  return marked === null ? stem : `${marked[1]}${marked[2]}`;
+  return withoutMark(stem);
 }
 
 /** The three extensions of an export package, and the only ones a sweep touches. */

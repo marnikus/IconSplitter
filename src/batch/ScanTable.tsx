@@ -252,7 +252,7 @@ export default function ScanTable(props: ScanTableProps) {
       <div className="pair-table">
         <Columns />
         <div className="svg-rows" role="list" aria-label="Batch images" data-testid="batch-rows">
-          {rows.length === 0 ? <p className="svg-empty">No _AI images found in this folder.</p> : list}
+          {rows.length === 0 ? <p className="svg-empty">No _0B images found in this folder.</p> : list}
         </div>
       </div>
       <Footer count={props.rows.length} />

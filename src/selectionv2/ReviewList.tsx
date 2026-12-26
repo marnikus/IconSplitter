@@ -93,7 +93,7 @@ function ListEmpty({ total, clearFilters }: { total: number; clearFilters: () =>
   return total === 0
     ? (
       <p className="v2-empty" data-testid="v2-empty">
-        No images found — this folder holds no originals and no <code>_AI</code> results.
+        No images found — this folder holds no originals and no <code>_0B</code> results.
       </p>
     )
     : (

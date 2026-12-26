@@ -183,7 +183,7 @@ function Discovery({ pair }: { pair: ViewPair }) {
   return (
     <p className="text-xs text-slate-400" data-testid="sel-discovery">
       Created {fmtLong(pair.created)}{pair.generated !== null ? ` · Generated ${fmtLong(pair.generated)}` : " · Generated —"}
-      <span className="ml-3 text-slate-500">Matched by suffix: _AI · source hierarchy preserved</span>
+      <span className="ml-3 text-slate-500">Matched by suffix: _0B · source hierarchy preserved</span>
     </p>
   );
 }

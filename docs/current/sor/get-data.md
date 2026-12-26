@@ -15,7 +15,7 @@ blocked clipboard says so and never claims it copied.
 - **One choice** → one line of comma-separated values (paste it anywhere, e.g.
   into "Remove unsuccessful uploads"): `fish.svg, owl.svg`.
 - **Several choices** → one line per row, that row's info separated with commas,
-  in the dialog's order (SVG, PNG, status, path): `fish.svg, fish_AI.png, Generated · Approved`.
+  in the dialog's order (SVG, PNG, status, path): `fish.svg, fish_0B.png, Generated · Approved`.
 - A status joins its parts with ` · ` so the comma stays the separator.
 - **Path** follows the ticked names (SVG's, PNG's, both once if equal); with no
   name ticked it is the row's main file: the SVG, else the PNG.

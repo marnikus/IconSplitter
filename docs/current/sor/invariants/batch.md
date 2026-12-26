@@ -4,7 +4,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
 
 <a id="i-8"></a>
 * **I-8 (batch, RULE 23):** batch outputs never overwrite: dirs/files are
-  probed `create:false` first; collisions take `_v02…`; existing `_AI_7`
+  probed `create:false` first; collisions take `_v02…`; existing `_0B_7`
   variant suffixes are preserved, never replaced.
 
 <a id="i-9"></a>

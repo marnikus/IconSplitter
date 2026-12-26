@@ -7,6 +7,7 @@
 // path is made from the record, and an item with no file leaves the database.
 
 import { useCallback, useEffect, useRef } from "react";
+import { markedName } from "../lib/naming";
 import { pairId } from "../lib/pairing";
 import { metaFileName } from "../lib/pairpath";
 import { pairDirOf } from "../lib/stockupload/discovery";
@@ -42,7 +43,7 @@ function targetOf(it: ExportedItem): DeclineTarget {
   if (it.source) return { id: it.source.id, metaPath: it.source.metaPath };
   const dir = pairDirOf(it.exportDir), { base, suffix } = it.record.pair;
   if (dir === null || base === "" || isSheetItem(it)) return { id: it.id, metaPath: "" };
-  const id = pairId(dir, base, suffix), name = metaFileName(`${base}_AI${suffix}.png`);
+  const id = pairId(dir, base, suffix), name = metaFileName(markedName(base, suffix, ".png"));
   return { id, metaPath: dir === "" ? name : `${dir}/${name}`, ...(id === it.id ? {} : { packageId: it.id }) };
 }
 

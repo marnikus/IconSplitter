@@ -203,7 +203,7 @@ describe("approved-source discovery", () => {
     expect(found.problems).toEqual([]);
     expect(found.excluded).toEqual([{
       id: COURT, relPath: "architecture/court.png", kind: "ai-missing",
-      reason: "no AI result (court_AI.png) beside architecture/court.png",
+      reason: "no AI result (court_0B.png) beside architecture/court.png",
     }]);
     expect(found.audit).toMatchObject({ files: 7, aiSources: 2, references: 3, missing: 1, duplicates: 0, rows: 1 });
     expect(found.unreadable).toEqual([]);

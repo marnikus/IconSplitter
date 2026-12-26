@@ -7,6 +7,7 @@
 //   SAME function the runner uses, from the SAME frozen codes.
 
 import { useMemo } from "react";
+import { withoutMark } from "../lib/naming";
 import type { BatchPlan } from "../lib/svgbatch";
 import { batchPrompt, singlePrompt } from "../lib/svgprompt";
 import { choiceText, type PromptChoice } from "../lib/prompttasks";
@@ -57,7 +58,7 @@ function generationText(p: Props, active: BatchPlan): string {
   const prompt = choiceText(p.choice, p.prompt);
   if (active.items.length === 1) {
     const row = p.picked.find((r) => r.source.id === active.items[0].sourceId);
-    return singlePrompt(prompt, row?.source.stem ?? active.items[0].name.replace(/_AI$/, ""));
+    return singlePrompt(prompt, row?.source.stem ?? withoutMark(active.items[0].name));
   }
   return batchPrompt(prompt, active.items);
 }

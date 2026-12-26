@@ -48,7 +48,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
 
 <a id="i-31"></a>
 * **I-31 (SVG list, RULE 3/4):** a Generate SVG row is an **existing canonical
-  AI output** whose path an approved decision names — never an invented `_AI`
+  AI output** whose path an approved decision names — never an invented `_0B`
   name, never a reference image, never a path that is not on disk. A source that
   fails this is excluded **with its reason** and reported (banner + audit + log);
   it is never silently dropped and never offered for generation. The judgement
@@ -72,10 +72,10 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
 
 <a id="i-34"></a>
 * **I-34 (naming, RULE 3):** a source must be a **raster** image. This app's own
-  output (`…_AI.svg`) and its versioned artifacts (`…_v1.svg`) are never sources
+  output (`…_0B.svg`) and its versioned artifacts (`…_v1.svg`) are never sources
   and are never counted as AI sources in the audit — otherwise a second run
   would feed an artifact back into generation, and the counts would not add up.
-  The same applies to a canonical `_AI` stem + positive `_vN.png` only in its
+  The same applies to a canonical `_0B` stem + positive `_vN.png` only in its
   immediate `AI source regeneration versions` folder (case-insensitive, with
   picked-root fallback): not a new pair or reference; still walked/countable as
   a file and resolvable via the pair's `imageVersions` / `mainImageOf`.
