@@ -19,7 +19,8 @@ import { useHistoryActions, type HistoryActions } from "../state/HistoryProvider
 import { getAppState, patchView } from "../state/appstore";
 import { SCAN_IDLE } from "../lib/scanseq";
 import { bindDecisionApplier, type DecisionPatch } from "./offline";
-import { savePairDecision } from "./pairstore";
+import { metaPathFor } from "../lib/pairpath";
+import { savePairFiles } from "./pairsave";
 import { metaFor, metaForRecord } from "./pairrecord";
 import {
   initialSelState, nextPendingId, withBulkDecision, withDecision, withRecords,
@@ -245,17 +246,13 @@ function mergeIds(prev: readonly string[], next: readonly string[]): string[] {
 
 /** Writes each changed pair's file; returns the ids that could not be written. */
 async function writeChanged(root: DirHandleLike, s: SelState, changed: readonly string[]): Promise<string[]> {
-  const failed: string[] = [];
-  for (const id of changed) {
-    const view = s.pairs.find((p) => p.pairId === id);
-    if (!view) continue;
-    try {
-      await savePairDecision(root, view, metaForRecord(s.records, view, metaFor(view)));
-    } catch {
-      failed.push(id);
-    }
-  }
-  return failed;
+  const pairs = new Map(s.pairs.map((p) => [p.pairId, p]));
+  const saves = changed.flatMap((id) => {
+    const view = pairs.get(id);
+    return view === undefined ? [] : [{ id, path: metaPathFor(view), meta: metaForRecord(s.records, view, metaFor(view)) }];
+  });
+  const failed = await savePairFiles(root, saves);
+  return saves.filter((x) => failed.has(x.path)).map((x) => x.id);
 }
 
 /** Retry rewrites exactly the pairs whose file failed, never the whole tree. */

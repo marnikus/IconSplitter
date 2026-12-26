@@ -17,6 +17,8 @@ import { withDecision } from "../lib/pairmeta";
 import type { ReviewRecord } from "../lib/reviewfile";
 import { loadSourceIndex } from "../state/sourceindex";
 import type { DirHandleLike } from "../lib/fs";
+import { mapLimited } from "../lib/limiter";
+import { savePairFiles, type PairSave } from "./pairsave";
 import { loadMetaAt, saveMetaAt } from "./pairstore";
 import { metaFromRecord, metaPathOf } from "./pairrecord";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
@@ -121,24 +123,24 @@ export const FILE_STEP_MS = 10_000;
  * Writes the touched pairs' decisions under the given folders and announces
  * what landed. The one writer behind every decision change made without a
  * mounted panel (RULE 12). A disk step that never answers stops the write
- * and is named in `stalled` — it never spins without end.
+ * and is named in `stalled` — it never spins without end. Many are read and
+ * written together (2026-12-26, pairsave.ts), a group after another.
  */
 export async function writeDecisions(roots: readonly DirHandleLike[], touched: readonly string[], patch: DecisionPatch): Promise<DecisionWrite> {
-  const named = new Map(patch.recs.map((r) => [r.pair_id, r]));
-  const written: WrittenDecision[] = [];
+  const recs = recordsOf(touched, patch), done = new Set<ReviewRecord>();
   let stalled: string | null = null;
   try {
-    for (const id of touched) {
-      const rec = named.get(id) ?? pendingRecord(id);
-      if (rec !== null && (await writeUnderAny(roots, rec))) written.push({ id, decision: rec.decision });
-    }
+    for (let i = 0; i < recs.length; i += GROUP) await writeGroup(roots, recs.slice(i, i + GROUP), done);
   } catch (error) {
     if (!(error instanceof StallError)) throw error;
     stalled = error.message;
   }
+  const written = recs.filter((r) => done.has(r)).map((r) => ({ id: r.pair_id, decision: r.decision }));
   announce(written);
   return { written, stalled };
 }
+/** Pairs whose files are written together, and files the browser reads at a time. */
+const GROUP = 250, READ_AT_ONCE = 16;
 
 function announce(written: readonly WrittenDecision[]): void {
   if (written.length === 0) return;
@@ -146,32 +148,49 @@ function announce(written: readonly WrittenDecision[]): void {
   for (const listener of writtenListeners) listener([...written]);
 }
 
-/** The first folder that holds the pair takes the write. */
-async function writeUnderAny(roots: readonly DirHandleLike[], rec: ReviewRecord): Promise<boolean> {
-  for (const root of roots) if (await writeOne(root, rec)) return true;
-  return false;
+/** The touched pairs' records. A pair going back to pending has none: the index still knows the file it lives in. */
+function recordsOf(touched: readonly string[], patch: DecisionPatch): ReviewRecord[] {
+  const named = new Map(patch.recs.map((r) => [r.pair_id, r]));
+  const index = touched.every((id) => named.has(id)) ? null : loadSourceIndex();
+  return touched.flatMap((id) => {
+    const rec = named.get(id), entry = index?.get(id);
+    if (rec !== undefined) return [rec];
+    return entry === undefined ? [] : [{ pair_id: id, source: null, ai_result: entry.relPath, decision: "pending" as const, reviewed_at: new Date().toISOString() }];
+  });
 }
 
-/** A pair going back to pending: the index still knows the file it lives in. */
-function pendingRecord(id: string): ReviewRecord | null {
-  const entry = loadSourceIndex().get(id);
-  if (!entry) return null;
-  return { pair_id: id, source: null, ai_result: entry.relPath, decision: "pending", reviewed_at: new Date().toISOString() };
+/** The first folder that holds a pair takes its write; what is written is added to `done`, also when a step stalls (which is thrown). */
+async function writeGroup(roots: readonly DirHandleLike[], recs: readonly ReviewRecord[], done: Set<ReviewRecord>): Promise<void> {
+  for (const root of roots) {
+    const saves = (await mapLimited(recs.filter((r) => !done.has(r)), READ_AT_ONCE, async (rec) => ({ rec, save: await saveOf(root, rec) }))).filter((x): x is { rec: ReviewRecord; save: PairSave } => x.save !== null);
+    const failed = await savePairFiles(root, saves.map((x) => x.save), untilStall());
+    for (const { rec, save } of saves) if (!failed.has(save.path)) done.add(rec);
+    const stall = [...failed.values()].find((error) => error instanceof StallError);
+    if (stall !== undefined) throw stall; // the caller names it; any other failure only leaves its pair out: a failed apply must not move the history cursor
+  }
 }
 
-async function writeOne(root: DirHandleLike, rec: ReviewRecord): Promise<boolean> {
-  const relPath = metaPathOf(rec);
-  if (relPath === "") return false;
+/** The browser's writer with a time limit: after a write that never answered, no other is begun. */
+function untilStall(): typeof saveMetaAt {
+  let stall: StallError | null = null;
+  return async (root, path, meta) => {
+    if (stall !== null) throw stall;
+    try { await bounded("writing the pair file", saveMetaAt(root, path, meta), FILE_STEP_MS); } catch (error) { if (error instanceof StallError) stall = error; throw error; }
+  };
+}
+
+/** The pair's file with this decision; null when the pair does not live under this folder. */
+async function saveOf(root: DirHandleLike, rec: ReviewRecord): Promise<PairSave | null> {
+  const path = metaPathOf(rec);
+  if (path === "") return null;
   try {
-    const read = await bounded("reading the pair file", loadMetaAt(root, relPath), FILE_STEP_MS);
+    const read = await bounded("reading the pair file", loadMetaAt(root, path), FILE_STEP_MS);
     // No pair file yet: only write one where the images really are.
-    if (read.meta === null && !(await bounded("finding the images", imagesHere(root, rec), FILE_STEP_MS))) return false;
-    const base = read.meta ?? metaFromRecord(rec);
-    await bounded("writing the pair file", saveMetaAt(root, relPath, withDecision(base, rec.decision, rec.reviewed_at)), FILE_STEP_MS);
-    return true;
+    if (read.meta === null && !(await bounded("finding the images", imagesHere(root, rec), FILE_STEP_MS))) return null;
+    return { path, meta: withDecision(read.meta ?? metaFromRecord(rec), rec.decision, rec.reviewed_at) };
   } catch (error) {
-    if (error instanceof StallError) throw error; // the caller names it
-    return false; // a failed apply must not move the history cursor
+    if (error instanceof StallError) throw error;
+    return null;
   }
 }
 

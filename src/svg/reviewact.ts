@@ -15,7 +15,7 @@ import { REVIEW_LABEL, type ReviewStatus } from "../lib/svgmodel";
 import { nextPendingBelow } from "../lib/reviewselect";
 import { getAppState, patchSvg } from "../state/appstore";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
-import { saveMetaAt } from "../selection/pairstore";
+import { savePairFiles } from "../selection/pairsave";
 import { shownVersion } from "./rowmodel";
 import { announceSvgReviews, bindSvgReviewApplier, writeReviewsToFiles, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
 import { metaForSource } from "./sources";
@@ -66,18 +66,25 @@ async function writeReviewPatch(s: ReviewCtx, patch: SvgReviewPatch): Promise<bo
   // an item this list does not show (another tab's Remove) goes straight to its file
   const unlisted = patch.recs.filter((rec) => !s.rows.some((r) => r.source.id === rec.id));
   if (unlisted.length > 0) changed = await writeReviewsToFiles(unlisted);
-  for (const rec of patch.recs) {
-    const row = s.rows.find((r) => r.source.id === rec.id);
-    if (!row || row.review === rec.review) continue;
-    // The status is the item's, so an undo needs no version: whatever version is
-    // shown now, the row goes back to the status the entry recorded.
-    const next = withReview(metaOf(s, row), rec.review);
-    s.refs.metas.set(rec.id, next);
-    if (root) await saveMetaAt(root, row.source.metaPath, next);
-    s.setRowsFn((rows) => rows.map((r) => (r.source.id === rec.id ? rebuiltRow(r, next, false, (id) => s.refs.metas.get(id)) : r)));
-    changed = true;
-  }
-  return changed;
+  const rows = new Map(s.rows.map((r) => [r.source.id, r]));
+  // The status is the item's, so an undo needs no version: whatever version is
+  // shown now, the row goes back to the status the entry recorded.
+  const next = patch.recs.flatMap((rec) => {
+    const row = rows.get(rec.id);
+    return row === undefined || row.review === rec.review ? [] : [{ row, meta: withReview(metaOf(s, row), rec.review) }];
+  });
+  if (next.length === 0) return changed;
+  const failed = await saveReviews(root, next);
+  const done = next.filter(({ row }) => !failed.has(row.source.metaPath));
+  for (const { row, meta } of done) s.refs.metas.set(row.source.id, meta);
+  patchRows(s, done.map(({ row }) => row));
+  if (failed.size > 0) throw new Error(`${failed.size} of ${next.length} decisions could not be saved`);
+  return true;
+}
+
+/** The decisions' pair files, saved together; answers the ones that could not be. Without a folder they stay in memory. */
+function saveReviews(root: DirHandleLike | null, next: readonly { row: SvgRow; meta: PairMeta }[]): Promise<ReadonlyMap<string, unknown>> {
+  return root === null ? Promise.resolve(new Map()) : savePairFiles(root, next.map(({ row, meta }) => ({ path: row.source.metaPath, meta })));
 }
 
 /** Approve / decline the whole item for every named source. */
@@ -93,13 +100,14 @@ const SVG_JUDGED = new Set<ReviewStatus>(["approved", "needs-review", "regen-ove
 const STILL_OPEN = new Set<ReviewStatus>(["pending", "needs-review", "ai-polished"]);
 
 async function saveReviewDecision(s: ReviewCtx, ids: string[], decision: ReviewStatus): Promise<void> {
-  const rows = ids.map((id) => rowOf(s, id)).filter((r): r is SvgRow => canDecide(r, decision));
+  const known = new Map(s.rows.map((r) => [r.source.id, r]));
+  const rows = ids.map((id) => known.get(id)).filter((r): r is SvgRow => canDecide(r, decision));
   if (rows.length === 0) return s.say("No generated SVG to review yet", true);
   const recs = rows.map((r) => recOf(r, decision));
   const activeBefore = getAppState().svg.activeId, began = performance.now();
   await withCompletionSound(async () => {
     await withActivity("svg", `Saving review decision · ${rows.length} item${rows.length === 1 ? "" : "s"}…`, () => writeAll(s, rows, decision));
-    patchRows(s, rows, decision);
+    patchRows(s, rows);
     if (decision === "approved") jobDone("Approve icons", rows.length, performance.now() - began);
     pushEntry(s, rows, decision, recs);
     announceSvgReviews(recs);
@@ -108,12 +116,11 @@ async function saveReviewDecision(s: ReviewCtx, ids: string[], decision: ReviewS
 }
 
 /** Re-reads the written pair files into the list without touching other rows. */
-function patchRows(s: ReviewCtx, rows: SvgRow[], decision: ReviewStatus): void {
-  void decision; // the new status is already inside the written pair file
+function patchRows(s: ReviewCtx, rows: readonly SvgRow[]): void {
+  const written = new Set(rows.map((r) => r.source.id));
   s.setRowsFn((all) => all.map((r) => {
-    const hit = rows.find((x) => x.source.id === r.source.id);
     const meta = s.refs.metas.get(r.source.id);
-    return hit && meta ? rebuiltRow(r, meta, false, (id) => s.refs.metas.get(id)) : r;
+    return written.has(r.source.id) && meta ? rebuiltRow(r, meta, false, (id) => s.refs.metas.get(id)) : r;
   }));
 }
 
@@ -139,10 +146,6 @@ function decisionVerb(decision: ReviewStatus): string {
   return `Mark ${REVIEW_LABEL[decision]} on`;
 }
 
-function rowOf(s: ReviewCtx, id: string): SvgRow | undefined {
-  return s.rows.find((r) => r.source.id === id);
-}
-
 function canDecide(row: SvgRow | undefined, decision: ReviewStatus): row is SvgRow {
   return row !== undefined && (!SVG_JUDGED.has(decision) || shownVersion(row) !== null);
 }
@@ -155,19 +158,13 @@ function recOf(row: SvgRow, review: ReviewStatus): SvgReviewRec {
   return { id: row.source.id, review, at: { handleKey: SVG_HANDLE_KEY, metaPath: row.source.metaPath } };
 }
 
-/** Writes one pair file per source; a failed write never blocks the others. */
+/** One pair file per source, saved together (2026-12-26: one after another was ~205 ms each); a failed one never blocks the others. */
 async function writeAll(s: ReviewCtx, rows: SvgRow[], decision: ReviewStatus): Promise<void> {
-  const root = s.refs.root.current as DirHandleLike | null;
-  for (const row of rows) {
-    if (SVG_JUDGED.has(decision) && shownVersion(row) === null) continue; // SVG-judged rows need one; a rescan may race
-    const next = withReview(metaOf(s, row), decision);
-    s.refs.metas.set(row.source.id, next);
-    try {
-      if (root) await saveMetaAt(root, row.source.metaPath, next);
-    } catch {
-      s.say(`Could not save the review for ${row.source.name}`, true);
-    }
-  }
+  const next = rows.map((row) => ({ row, meta: withReview(metaOf(s, row), decision) }));
+  for (const { row, meta } of next) s.refs.metas.set(row.source.id, meta);
+  const failed = await saveReviews(s.refs.root.current as DirHandleLike | null, next);
+  const lost = rows.filter((row) => failed.has(row.source.metaPath));
+  if (lost.length > 0) s.say(`Could not save the review for ${lost.length === 1 ? lost[0].source.name : `${lost.length} items`}`, true);
 }
 
 /** Kept for the hook's import graph: the sources a review record names. */

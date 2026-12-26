@@ -11,7 +11,8 @@ import { readDirTree } from "../src/lib/fs";
 import {
   metaPathFor, newPairMeta, serializePairMeta, withDecision, type PairMeta,
 } from "../src/lib/pairmeta";
-import { loadMetaAt, loadPairDecisions, savePairDecision } from "../src/selection/pairstore";
+import { savePairFiles } from "../src/selection/pairsave";
+import { loadMetaAt, loadPairDecisions } from "../src/selection/pairstore";
 import { metaPathOf } from "../src/selection/pairrecord";
 import { resolveFile } from "../src/selection/handles";
 import { FakeDir, FakeFile, BrokenFile } from "./helpers/fakefs";
@@ -224,7 +225,7 @@ describe("writing one pair's file", () => {
     const root = makeRoot();
     const pair = pairEntries(await walk(root)).find((p) => p.pairId === PIECE)!;
     const meta = pieceMeta("approved");
-    await savePairDecision(root, pair, meta);
+    await savePairFiles(root, [{ path: metaPathFor(pair), meta: meta }]);
     expect(root.children.has("review-decisions.json")).toBe(false);
     const file = (root.children.get("split_01") as FakeDir).children.get("icon_AI_01.svg.json") as FakeFile;
     expect(file).toBeTruthy();
@@ -236,7 +237,7 @@ describe("writing one pair's file", () => {
     const root = makeRoot();
     const pair = pairEntries(await walk(root)).find((p) => p.pairId === PIECE)!;
     const withHistory = { ...pieceMeta("approved"), versions: [{ version: 1 } as never] };
-    await savePairDecision(root, pair, withHistory);
+    await savePairFiles(root, [{ path: metaPathFor(pair), meta: withHistory }]);
     const dir = root.children.get("split_01") as FakeDir;
     expect([...dir.children.keys()].filter((n) => n.includes("tmp"))).toEqual([]);
     expect(JSON.parse((dir.children.get("icon_AI_01.svg.json") as FakeFile).text).versions).toHaveLength(1);
@@ -246,7 +247,7 @@ describe("writing one pair's file", () => {
     const root = makeRoot();
     const pair = pairEntries(await walk(root)).find((p) => p.pairId === PIECE)!;
     const chosen = { ...pieceMeta("approved"), preferred: 1 };
-    await savePairDecision(root, pair, chosen);
+    await savePairFiles(root, [{ path: metaPathFor(pair), meta: chosen }]);
     const back = await loadMetaAt(root, "split_01/icon_AI_01.svg.json");
     expect(back.meta?.preferred).toBe(1);
     // the file itself carries the choice, and it still parses as v2
@@ -255,12 +256,12 @@ describe("writing one pair's file", () => {
     expect((JSON.parse(file.text) as { preferred: number }).preferred).toBe(1);
   });
 
-  it("throws when the file cannot be written, so the caller keeps the decision", async () => {
+  it("names the file that cannot be written, so the caller keeps the decision", async () => {
     const root = makeRoot();
     const dir = root.children.get("split_01") as FakeDir;
     dir.children.set("icon_AI_01.svg.json", new BrokenFile("icon_AI_01.svg.json"));
     const pair = pairEntries(await walk(root)).find((p) => p.pairId === PIECE)!;
-    await expect(savePairDecision(root, pair, pieceMeta("approved"))).rejects.toThrow();
+    expect((await savePairFiles(root, [{ path: metaPathFor(pair), meta: pieceMeta("approved") }])).size).toBe(1);
   });
 
   it("locates the file from a record's paths, even for a reference-only pair", () => {

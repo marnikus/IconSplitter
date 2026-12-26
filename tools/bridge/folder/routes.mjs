@@ -2,6 +2,7 @@
 //   POST /folder/open { path, proof } → { ok, key }       (proof: the empty file the page just made in that folder)
 //   POST /folder/list { key, dirs? }  → { ok, dirs: [[folder, [name, size, time, …]], …] }   (a folder's size: -1)
 //   POST /folder/read { key, files }  → bytes: 4 for the length of the head, the head as JSON [[size, time] | 0, …], then the texts
+//   POST /folder/replace { key, files: [{ path, text }] } → { ok, done: ["saved" | "none" | "no", …] }   (only an icon's own record that is there, save.mjs)
 import { createFolderReader } from "./disk.mjs";
 
 const MAX_BODY = 8 * 1024 * 1024, MAX_FILES = 2000;
@@ -23,6 +24,7 @@ function sendBytes(res, body) {
 const POSTS = {
   "/folder/open": async (b, res, json) => { const got = await reader.open(b.path, b.proof); return json(res, got.ok ? 200 : 403, got); },
   "/folder/list": async (b, res, json) => json(res, 200, { ok: true, ...await reader.list(b.key, Array.isArray(b.dirs) ? texts(b.dirs) : undefined) }),
+  "/folder/replace": async (b, res, json) => json(res, 200, { ok: true, done: await reader.replace(b.key, (Array.isArray(b.files) ? b.files : []).slice(0, MAX_FILES)) }),
   "/folder/read": async (b, res) => sendBytes(res, framed(await reader.read(b.key, texts(b.files).slice(0, MAX_FILES)))),
 };
 

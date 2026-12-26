@@ -21,7 +21,8 @@ class Listing {
   private readonly way = new Set<string>();
   constructor(dirs: readonly DiskDir[], asked: readonly string[] = []) {
     this.raw = new Map(dirs);
-    for (const dir of asked) for (let at = dir.indexOf("/"); ; at = dir.indexOf("/", at + 1)) { this.way.add(at < 0 ? dir : dir.slice(0, at)); if (at < 0) break; }
+    // an asked folder that is not here is no way: of two folders opened as one, only one may have it (2026-12-26)
+    for (const dir of asked) if (this.raw.has(dir)) for (let at = dir.indexOf("/"); ; at = dir.indexOf("/", at + 1)) { this.way.add(at < 0 ? dir : dir.slice(0, at)); if (at < 0) break; }
   }
   folder(path: string): Folder | null {
     const known = this.made.get(path), raw = this.raw.get(path);
@@ -198,6 +199,14 @@ async function prove(root: DirHandleLike, home: Home, path: string, client: Fold
   if (home.key === null) home.wrong = path;
   return home.key === null ? "the known path is not the folder that is open" : null;
 }
+
+/** The helper's key of a folder; `show`: one it does not know yet is shown to it. Null = the browser has to do the work. */
+export async function helperKey(root: DirHandleLike, io: ViewIo, show: boolean): Promise<string | null> {
+  const home = homeOf(root), path = io.pathOf(root);
+  if (home.key === null && show && path !== "") await prove(root, home, path, io.client).catch(() => null);
+  return home.key;
+}
+export const forgetHelperKey = (root: DirHandleLike): void => { homeOf(root).key = null; };
 
 async function openOne(root: DirHandleLike, io: ViewIo, dirs?: readonly string[]): Promise<ViewResult> {
   const path = io.pathOf(root), known = homeOf(root);

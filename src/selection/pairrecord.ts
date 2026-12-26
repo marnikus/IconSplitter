@@ -50,7 +50,7 @@ function baseName(relPath: string): string {
  * (the AI image when it has one, else the reference's AI name), so an undo from
  * another tab finds the file without a scan. A reference-only pair that carried
  * a batch suffix cannot be located from the record alone — the caller that saw
- * the pair uses `savePairDecision` instead.
+ * the pair asks `metaPathFor` instead.
  */
 export function metaPathOf(rec: ReviewRecord): string {
   if (rec.ai_result !== null && rec.ai_result !== "") return metaPathForAi(rec.ai_result);

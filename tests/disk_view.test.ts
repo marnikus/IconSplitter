@@ -44,6 +44,7 @@ function helper() {
     open: async (p, proof) => (seen.off ? null : (await reader.open(p, proof)).key ?? null),
     list: async (key, dirs) => { seen.list += 1; return seen.off ? null : reader.list(key, dirs).then((r: { dirs: DiskDir[] }) => r.dirs, () => null); },
     read: async (key, files) => { seen.read.push(files.length); return seen.off || seen.noTexts ? null : reader.read(key, files) as Promise<Array<DiskText | null>>; },
+    replace: async () => null,
   };
   return { client, seen };
 }
@@ -114,6 +115,27 @@ describe("a folder read through the helper", () => {
     expect(await readTextAt(view.root, "top.json")).toBe("[]"); // not in the list: the browser
     expect(calls).toEqual(["file top.json", "getFile top.json"]);
     expect(seen.list).toBe(1);
+  });
+});
+
+describe("two folders opened as one, only some of their folders asked for (an approval)", () => {
+  it("a folder one of them does not have is not looked for in it", async () => {
+    const other = mkdtempSync(path.join(os.tmpdir(), "disk-view-b-"));
+    try {
+      mkdirSync(path.join(other, "day/two"), { recursive: true }); writeFileSync(path.join(other, "day/two/t.svg"), "<svg>two</svg>");
+      put("day/one/o.svg", "<svg>one</svg>");
+      const joined = await combineRoots(dirHandle(root), dirHandle(other)), { client } = helper();
+      const got = await openView(joined, { client, pathOf: (d) => (d.name === path.basename(root) ? root : other) }, ["day/one", "day/two"]);
+      if (!got.ok) throw new Error(got.why);
+      calls = [];
+      for (const [dir, file] of [["day/one", "o.svg"], ["day/two", "t.svg"]]) {
+        const tree = await readDirTree(narrowRoot(got.root, dir), []);
+        expect(JSON.stringify(tree)).toContain(file);
+        expect(await readTextAt(got.root, `${dir}/${file}`)).toBe(dir === "day/one" ? "<svg>one</svg>" : "<svg>two</svg>");
+      }
+      expect(new Set(calls)).toEqual(new Set(["dir day", "dir one", "dir two"])); // only whether the other one has it: nothing is listed or read by the browser
+      got.close();
+    } finally { rmSync(other, { recursive: true, force: true }); }
   });
 });
 

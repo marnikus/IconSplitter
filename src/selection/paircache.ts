@@ -29,17 +29,20 @@ export function rememberPairRead(root: object, relPath: string, stamp: FileStamp
   files.set(relPath, { stamp: { size: stamp.size, mtime: stamp.mtime }, read: structuredClone(read) });
 }
 
-/** Two paths name the same file when one is the other seen from a parent folder. */
-function sameFile(a: string, b: string): boolean {
-  return a === b || a.endsWith(`/${b}`) || b.endsWith(`/${a}`);
+/** A path as every folder above the file names it: two paths name the same file when one is the end of the other. */
+function endsOf(path: string): string[] {
+  const parts = path.split("/");
+  return parts.map((_, i) => parts.slice(i).join("/"));
 }
 
-/** The app wrote this pair file: no folder may serve its old version. */
-export function forgetPairFile(relPath: string): void {
+/** The app wrote these pair files: no folder may serve their old version. */
+export function forgetPairFiles(relPaths: readonly string[]): void {
+  const written = new Set(relPaths), ends = new Set(relPaths.flatMap(endsOf));
   for (const files of byRoot.values()) {
-    for (const cachedPath of [...files.keys()]) if (sameFile(cachedPath, relPath)) files.delete(cachedPath);
+    for (const cached of [...files.keys()]) if (ends.has(cached) || endsOf(cached).some((end) => written.has(end))) files.delete(cached);
   }
 }
+export const forgetPairFile = (relPath: string): void => forgetPairFiles([relPath]);
 
 export function clearPairCache(): void {
   byRoot.clear();

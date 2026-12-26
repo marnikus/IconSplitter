@@ -1,6 +1,6 @@
 // tools/bridge/folder/disk.mjs — reads the user's folder for the page (2026-12-26, docs/current/sor/folder-reading.md).
 // The browser answers one folder, one size, one file per call; 38,033 files are ~107,000 calls. Here the same is a listing
-// and a few reads. Nothing is ever written.
+// and a few reads. The one thing written is an icon's own record (save.mjs).
 //
 // Whose folder: the app often knows a folder's path only by its name, and a copy may have the same one. So the page makes
 // an empty file with a random name through the browser, and only the folder where the helper finds it is opened. That is
@@ -9,6 +9,7 @@ import { randomBytes } from "node:crypto";
 import { readdir, readFile, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { checkFolder } from "../openfolder.mjs";
+import { RECORD, replaceRecord } from "./save.mjs";
 
 const PROOF = /^\.check-[0-9a-f]{32}\.tmp$/, PROOF_MS = 60_000;
 /** Only the app's kinds of text; a picture is read by the browser. */
@@ -16,7 +17,7 @@ const TEXT = /\.(json|svg)$/i, NEVER = /(^|\/)secrets\.json$/i;
 const MAX_BYTES = 8 * 1024 * 1024, KEYS = 64;
 /** What Chrome does not show a page (its unsafe names on Windows). */
 const HIDDEN = /^(desktop\.ini|thumbs\.db)$|\.(lnk|local|scf|url)$/i;
-const DIRS_AT_ONCE = 32, FILES_AT_ONCE = 256, READS_AT_ONCE = 64;
+const DIRS_AT_ONCE = 32, FILES_AT_ONCE = 256, READS_AT_ONCE = 64, SAVES_AT_ONCE = 32;
 
 async function each(list, atOnce, work) {
   let next = 0;
@@ -114,6 +115,17 @@ export function createFolderReader({ now = Date.now } = {}) {
     async read(key, files) {
       const at = opened(key), inside = await insideOf(at, files), out = files.map(() => null);
       await each(files, READS_AT_ONCE, async (rel, i) => { if (isInside(rel) && inside.has(dirOf(rel))) out[i] = await textOf(at.root, rel); });
+      return out;
+    },
+    /** Per file `{ path, text }`: "saved", "none" (there is no such file) or "no" (not a record, behind a link, or held by another program). */
+    async replace(key, files) {
+      const at = opened(key), out = files.map(() => "no"), mine = files.map((f, i) => ({ rel: f?.path, text: f?.text, i })).filter((f) => isInside(f.rel) && RECORD.test(f.rel));
+      const inside = await insideOf(at, mine.map((f) => f.rel));
+      const gone = async (rel) => (await stat(path.join(at.root, dirOf(rel))).catch(() => null)) === null;
+      await each(mine, SAVES_AT_ONCE, async ({ rel, text, i }) => {
+        if (inside.has(dirOf(rel))) out[i] = await replaceRecord(path.join(at.root, rel), text);
+        else if (await gone(rel)) out[i] = "none";
+      });
       return out;
     },
   };

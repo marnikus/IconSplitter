@@ -8,6 +8,7 @@
 // taken back. Undo and Redo announce the same way, so they are followed too.
 // On Folders nothing is sent.
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadHandles } from "../src/batch/store";
 import { narrowRoot } from "../src/lib/narrowroot";
 import { serializePairMeta, withReview } from "../src/lib/pairmeta";
 import { onLibraryChanged, syncReviewsToLibrary } from "../src/library/approvalsync";
@@ -17,6 +18,11 @@ import { setLibraryMode } from "../src/state/librarymode";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { pairFile } from "./helpers/pairfile";
 import { svgVersion } from "./helpers/svgpair";
+
+vi.mock("../src/batch/store", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/batch/store")>();
+  return { ...actual, loadHandles: vi.fn(actual.loadHandles) };
+});
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg>';
 
@@ -145,6 +151,17 @@ describe("decisions followed into the database", () => {
     expect(Math.max(...sent)).toBeLessThanOrEqual(50);
     expect(told).toHaveBeenCalledTimes(sent.length);
     expect(told.mock.calls.flatMap(([news]) => (news as { saved: string[] }).saved).sort()).toEqual(recs.map((r) => r.id).sort());
+  });
+
+  it("the browser's store hands out a new object for the same folder each time: it is one folder all the same", async () => {
+    setLibraryMode("database"); // 1,407 icons went in 1,407 requests, 112 s instead of 3 (2026-12-26)
+    const lib = library(Array.from({ length: 60 }, (_, i) => `icon${i}`));
+    vi.mocked(loadHandles).mockImplementation(async () => ({ source: Object.create(lib.root) as FakeDir }));
+    const recs = Array.from({ length: 60 }, (_, i) => ({ id: lib.id(`icon${i}`), review: "approved" as const, at: { handleKey: "__svg__", metaPath: lib.metaPath(`icon${i}`) } }));
+    expect(await syncReviewsToLibrary(recs)).toMatchObject({ saved: 60, notReady: 0, failed: null });
+    expect(calls.filter((c) => c.path === "/library/icons/put").length).toBeLessThanOrEqual(3);
+    expect(vi.mocked(loadHandles)).toHaveBeenCalledTimes(1);
+    vi.mocked(loadHandles).mockReset();
   });
 
   it("on Folders nothing is sent", async () => {

@@ -10,7 +10,7 @@
 import { probePath, readsAtOnce, tryGetFile, writeFileOverwrite, type DirHandleLike, type FileHandleLike } from "../lib/fs";
 import type { ReviewPair, SideRef } from "../lib/pairing";
 import {
-  metaPathFor, parsePairMeta, serializePairMeta, toRecord, type PairMeta, type PairSide,
+  parsePairMeta, serializePairMeta, toRecord, type PairMeta, type PairSide,
 } from "../lib/pairmeta";
 import { rebaseMeta } from "../lib/pairrebase";
 import { parseDecisions, type ReviewRecord } from "../lib/reviewfile";
@@ -203,17 +203,9 @@ function sideRef(side: PairSide | null): SideRef | null {
 }
 
 /**
- * Writes ONE pair's file beside its images. Throws when the pair cannot own a
- * file (no name to give it) or the write fails, so the caller keeps the decision
- * in memory and retries exactly this pair.
+ * Writes ONE pair file (generation, an edit) with the browser. Throws when the write fails, so the caller keeps what it has
+ * in memory. Decisions about many pairs: pairsave.ts.
  */
-export async function savePairDecision(root: DirHandleLike, pair: ReviewPair, meta: PairMeta): Promise<void> {
-  const relPath = metaPathFor(pair);
-  if (relPath === "") throw new Error("the pair has no file name");
-  await saveMetaAt(root, relPath, meta);
-}
-
-/** Writes a pair file at an explicit path (generation, review, undo). */
 export async function saveMetaAt(root: DirHandleLike, relPath: string, meta: PairMeta): Promise<void> {
   forgetPairFile(relPath); // no scan may serve the version this write replaces
   const dir = await dirAt(root, relPath);

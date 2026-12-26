@@ -5,12 +5,17 @@ import { isRecord } from "./isrecord";
 /** A folder and what is in it: `[name, size, time, …]`; a folder's size is -1, -2 = the file could not be asked. */
 export type DiskDir = [path: string, entries: Array<string | number>];
 export interface DiskText { size: number; mtime: number; bytes: Uint8Array<ArrayBuffer> }
+/** A file to be replaced, and what became of it: "none" = there is no such file, "no" = it stays as it was. */
+export interface DiskSave { path: string; text: string }
+export type DiskSaved = "saved" | "none" | "no";
 export interface FolderClient {
   /** The helper is there and knows how to read folders. */
   ready(): Promise<boolean>;
   open(path: string, proof: string): Promise<string | null>;
   list(key: string, dirs?: readonly string[]): Promise<DiskDir[] | null>;
   read(key: string, files: readonly string[]): Promise<Array<DiskText | null> | null>;
+  /** In the files' order. Only icons' own records that are there (tools/bridge/folder/save.mjs). */
+  replace(key: string, files: readonly DiskSave[]): Promise<DiskSaved[] | null>;
 }
 
 /** A helper that does not answer in this time does not hold a scan: the browser goes on. */
@@ -50,6 +55,7 @@ export function folderClient(base: string): FolderClient {
     async ready() { return (await ask(`${base}/folder/open`, {}, READY_MS))?.status === 403; }, // asked without a folder it says no — but it says it
     async open(path, proof) { const out = await asJson("open", { path, proof }); return typeof out?.key === "string" ? out.key : null; },
     async list(key, dirs) { const out = await asJson("list", dirs === undefined ? { key } : { key, dirs }); return Array.isArray(out?.dirs) ? out.dirs as DiskDir[] : null; },
+    async replace(key, files) { const out = await asJson("replace", { key, files }); return Array.isArray(out?.done) && out.done.length === files.length ? out.done as DiskSaved[] : null; },
     async read(key, files) {
       const res = await post(`${base}/folder/read`, { key, files });
       try { return res === null ? null : unframe(await res.arrayBuffer()); } catch { return null; }

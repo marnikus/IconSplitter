@@ -34,7 +34,8 @@ builder, Upload and Selection V2. A combined root: each member by itself.
 asked folders are listed (`openFolder(root, dirs)`; of their pictures just the
 names), 200 at a time, and one group is saved while the next is read. A folder
 inside another asked one is read with it: an icon's styles lie in folders of its
-own. A text asked for twice in such a look is read once.
+own. A text asked for twice in such a look is read once. Many decisions are
+[saved the same way](folder-saving.md).
 
 ## Whose folder it is
 
@@ -48,7 +49,8 @@ helper reads for a page only a folder the browser lets that page write in.
   the page proves again).
 - Only `.json` and `.svg` inside that folder, up to 8 MB, never `secrets.json`,
   never through a link that leads out. A folder with links in it is not listed.
-- The helper never writes, and its log names no file.
+- It writes one kind of file only, [an icon's own record](folder-saving.md), and its
+  log names no file.
 
 ## When it cannot
 

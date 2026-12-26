@@ -20,7 +20,8 @@ validation, batch ref, error, requestId). The Selection tabs read their
 decisions from those files (`selection/pairstore.loadPairDecisions`), Generate
 SVG discovers approved pairs from them (`svg/sources.discoverApprovedSources`),
 and every writer — approve/decline/bulk/reset, generation, SVG review and both
-undo paths — writes through `savePairDecision`/`saveMetaAt`, so no code path
+undo paths — writes through `savePairDecision`/`saveMetaAt` (decisions since
+2026-12-26: [`savePairFiles`](../folder-saving.md)), so no code path
 touches a global decision file any more.
 
 The migration is read-only (I-42): `review-decisions.json` still supplies

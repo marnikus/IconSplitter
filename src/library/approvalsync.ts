@@ -22,7 +22,7 @@ import { exportDirOf } from "../lib/upload/export";
 import { log } from "../log/logstore";
 import { openFolder } from "../state/folderscan";
 import { libraryMode } from "../state/librarymode";
-import { onSvgReviewsWritten, reviewPlaceOf, type SvgReviewRec } from "../svg/reviewundo";
+import { createReviewPlaces, onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
 import { loadBridgeConfig } from "../upload/configstore";
 
@@ -136,13 +136,16 @@ async function saveFrom(root: DirHandleLike, jobs: readonly FolderJob[], to: { b
   }
 }
 
+/** One group's icons, told of once: every telling draws the whole list again (2026-12-26). */
 async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving): Promise<void> {
+  const saved: string[] = [];
   for (const batch of importBatches(icons)) {
     const put = await putIcons(batch, base);
-    if (!put.ok) { out.failed = put.reason; return; }
-    out.saved += batch.length;
-    announceLibraryChanged({ saved: batch.map((icon) => icon.id), removed: out.untold.splice(0) });
+    if (!put.ok) { out.failed = put.reason; break; }
+    saved.push(...batch.map((icon) => icon.id));
   }
+  out.saved += saved.length;
+  if (saved.length > 0) announceLibraryChanged({ saved, removed: out.untold.splice(0) });
 }
 
 /** Takes the items that are no longer approved out of the database. */
@@ -153,7 +156,7 @@ async function removeGone(ids: readonly string[], base: string): Promise<Pick<Sy
 }
 
 /** Follows the decisions into the database (Database mode only). Answers what happened; never throws. */
-export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: reviewPlaceOf }): Promise<SyncResult> {
+export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: createReviewPlaces() }): Promise<SyncResult> {
   if (libraryMode() !== "database" || recs.length === 0) return { saved: 0, removed: 0, notReady: 0, failed: null };
   const base = loadBridgeConfig().url;
   const gone = recs.filter((r) => r.review !== "approved").map((r) => r.id);

@@ -15,7 +15,9 @@ import { storedRoot } from "../state/tabroot";
 import { withReview, type PairMeta } from "../lib/pairmeta";
 import type { ReviewStatus } from "../lib/svgmodel";
 import type { DirHandleLike } from "../lib/fs";
-import { loadMetaAt, saveMetaAt } from "../selection/pairstore";
+import { mapLimited } from "../lib/limiter";
+import { savePairFiles, type PairSave } from "../selection/pairsave";
+import { loadMetaAt } from "../selection/pairstore";
 import { metaFromRecord } from "../selection/pairrecord";
 import { loadSourceIndex, metaPathOfEntry, type IndexEntry } from "../state/sourceindex";
 
@@ -79,39 +81,65 @@ export async function applySvgReviewPatch(patch: SvgReviewPatch): Promise<boolea
 
 /** Writes each decision straight into its pair file (no list involved). */
 export async function writeReviewsToFiles(recs: readonly SvgReviewRec[]): Promise<boolean> {
-  let changed = false;
-  for (const rec of recs) {
-    const place = await placeOf(rec);
-    if (place !== null) changed = (await patchOne(place, rec)) || changed;
-  }
-  return changed;
+  const placeOf = createPlaces(), byRoot = new Map<DirHandleLike, PairSave[]>();
+  const next = await mapLimited(recs, READ_AT_ONCE, async (rec) => {
+    const place = await placeOf(rec), meta = place === null ? null : await metaWith(place, rec);
+    return place === null || meta === null ? null : { root: place.root, save: { path: place.relPath, meta } };
+  });
+  for (const n of next) if (n !== null) byRoot.set(n.root, [...(byRoot.get(n.root) ?? []), n.save]);
+  let failed = 0;
+  for (const [root, saves] of byRoot) failed += (await savePairFiles(root, saves)).size;
+  if (failed > 0) throw new Error(`${failed} decision(s) could not be saved`);
+  return byRoot.size > 0;
 }
+/** Pair files the browser reads at a time. */
+const READ_AT_ONCE = 16;
 
 /** A pair file to write: the folder, the path, and the record to rebuild if it is gone. */
 interface Place { root: DirHandleLike; relPath: string; rebuild: PairMeta | null }
 
-/** Where a decision's pair file is: its folder and path (the library database follows approvals from there, 2026-12-18). */
-export async function reviewPlaceOf(rec: SvgReviewRec): Promise<{ root: DirHandleLike; metaPath: string } | null> {
-  if (isAt(rec.at)) { // the place itself: no need of the index, which is long
-    const root = await storedRoot(rec.at.handleKey);
-    return root === null ? null : { root, metaPath: rec.at.metaPath };
-  }
-  const place = await placeOf(rec);
-  return place === null ? null : { root: place.root, metaPath: place.relPath };
+/**
+ * The remembered folders for ONE piece of work, each fetched once: the browser's store hands out a new object every time,
+ * and the same folder would look like another one for every icon (2026-12-26: 1,407 icons were 1,407 requests).
+ */
+function createRoots(): (key: string) => Promise<DirHandleLike | null> {
+  const roots = new Map<string, Promise<DirHandleLike | null>>();
+  return (key) => {
+    const root = roots.get(key) ?? storedRoot(key);
+    roots.set(key, root);
+    return root;
+  };
+}
+
+/** Where decisions' pair files are: folder and path (the library database follows approvals from there, 2026-12-18). For one piece of work. */
+export function createReviewPlaces(): (rec: SvgReviewRec) => Promise<{ root: DirHandleLike; metaPath: string } | null> {
+  const rootOf = createRoots(), placeOf = createPlaces(rootOf);
+  return async (rec) => {
+    if (isAt(rec.at)) { // the place itself: no need of the index, which is long
+      const root = await rootOf(rec.at.handleKey);
+      return root === null ? null : { root, metaPath: rec.at.metaPath };
+    }
+    const place = await placeOf(rec);
+    return place === null ? null : { root: place.root, metaPath: place.relPath };
+  };
 }
 
 /** The record's own place first; else Generate SVG's folder through the source index. */
-async function placeOf(rec: SvgReviewRec): Promise<Place | null> {
-  const entry = loadSourceIndex().get(rec.id);
-  if (isAt(rec.at)) {
-    const root = await storedRoot(rec.at.handleKey);
-    const rebuild = rec.at.handleKey === SVG_HANDLE_KEY && entry !== undefined ? metaFromIndex(entry, rec) : null;
-    return root === null ? null : { root, relPath: rec.at.metaPath, rebuild };
-  }
-  const root = await storedRoot(SVG_HANDLE_KEY);
-  if (root === null || entry === undefined) return null;
-  const relPath = metaPathOfEntry(entry);
-  return relPath === "" ? null : { root, relPath, rebuild: metaFromIndex(entry, rec) };
+function createPlaces(rootOf = createRoots()): (rec: SvgReviewRec) => Promise<Place | null> {
+  let index: ReturnType<typeof loadSourceIndex> | null = null;
+  return async (rec) => {
+    index ??= loadSourceIndex();
+    const entry = index.get(rec.id);
+    if (isAt(rec.at)) {
+      const root = await rootOf(rec.at.handleKey);
+      const rebuild = rec.at.handleKey === SVG_HANDLE_KEY && entry !== undefined ? metaFromIndex(entry, rec) : null;
+      return root === null ? null : { root, relPath: rec.at.metaPath, rebuild };
+    }
+    const root = await rootOf(SVG_HANDLE_KEY);
+    if (root === null || entry === undefined) return null;
+    const relPath = metaPathOfEntry(entry);
+    return relPath === "" ? null : { root, relPath, rebuild: metaFromIndex(entry, rec) };
+  };
 }
 
 /** History payloads are validated on use (RULE 13). */
@@ -120,11 +148,10 @@ function isAt(at: unknown): at is ReviewAt {
   return typeof v?.handleKey === "string" && typeof v.metaPath === "string" && v.metaPath !== "";
 }
 
-async function patchOne(place: Place, rec: SvgReviewRec): Promise<boolean> {
+/** The pair's record with this decision; null when there is nothing to change. */
+async function metaWith(place: Place, rec: SvgReviewRec): Promise<PairMeta | null> {
   const meta = (await loadMetaAt(place.root, place.relPath)).meta ?? place.rebuild;
-  if (meta === null || meta.review === rec.review) return false;
-  await saveMetaAt(place.root, place.relPath, withReview(meta, rec.review));
-  return true;
+  return meta === null || meta.review === rec.review ? null : withReview(meta, rec.review);
 }
 
 /** A pair file rebuilt from the index when the real one is gone or unreadable. */
