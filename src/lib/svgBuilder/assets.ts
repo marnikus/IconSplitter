@@ -1,6 +1,7 @@
 // assets.ts — turns approved discovery rows into the builder's read-only asset
 // catalogue. Categories and tags come from the user's own folder tree and pair
 // names; there is no bundled icon set and no global registry file.
+import { withoutMark } from "../naming";
 import { compareNames } from "../scan";
 import type { BuilderIconAsset, BuilderProfile, BuilderRowLike, ExportMeta } from "./types";
 
@@ -59,7 +60,7 @@ export function categoriesOf(assets: readonly BuilderIconAsset[]): string[] {
  */
 export function profilesOf(assets: readonly BuilderIconAsset[]): BuilderProfile[] {
   const byCategory = categoriesOf(assets).slice(1).map((category) => ({
-    id: category, label: category, tags: [...new Set([...tokens(category), "approved"])],
+    id: category, label: category, tags: [...new Set([...tokens(withoutMark(category)), "approved"])],
   }));
   return [...byCategory, ...tagProfiles(assets), { id: "all", label: "All approved assets", tags: ["approved"] }];
 }
@@ -110,7 +111,7 @@ function labelOf(base: string, suffix: string): string {
 
 function tagsOf(row: BuilderRowLike, parts: readonly string[], category: string): string[] {
   const words = [...parts, category, row.base, row.suffix]
-    .flatMap((part) => part.toLowerCase().split(/[^a-z0-9]+/))
+    .flatMap((part) => withoutMark(part).toLowerCase().split(/[^a-z0-9]+/))
     .filter((token) => token.length > 1 && !NOISE.has(token));
   return [...new Set(["approved", ...words])].slice(0, 32);
 }

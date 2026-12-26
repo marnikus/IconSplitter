@@ -38,6 +38,10 @@ export function withoutMark(stem: string): string {
 /** Every start a file of this icon may have, the new marker first. */
 export const markedStems = (base: string): string[] => [NAME_MARK, OLD_MARK].map((mark) => `${base}${mark}`);
 
+const NEW_ANYWHERE = new RegExp(`${NAME_MARK}(?![A-Za-z0-9])`, "gi");
+/** A path as an icon's id reads it: `fog_0B` counts as `fog_AI`, so files and folders renamed to the new marker keep every id. */
+export const idPath = (path: string): string => path.replace(NEW_ANYWHERE, OLD_MARK);
+
 /** Where the same file was before the new marker (`a/fog_0B_01.svg.json` -> `a/fog_AI_01.svg.json`); null when its name has no new marker. */
 export function olderPath(relPath: string): string | null {
   const at = relPath.lastIndexOf("/") + 1, name = relPath.slice(at);

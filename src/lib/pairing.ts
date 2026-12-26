@@ -4,7 +4,7 @@
 // The result is a function of the entry SET: the filesystem's enumeration order
 // must not change a pair, its AI side or the order of the list (design D2).
 
-import { isImageExt, isVersionArtifact, markedName, parseAiName, referenceName } from "./naming";
+import { idPath, isImageExt, isVersionArtifact, markedName, parseAiName, referenceName } from "./naming";
 import { compareNames, type FileEntry } from "./scan";
 import type { Breathe } from "./yield";
 
@@ -164,9 +164,9 @@ function stem(name: string): string {
   return i > 0 ? name.slice(0, i) : name;
 }
 
-/** Stable id: hash of dir + base (+AI suffix); same content, same id. */
+/** Stable id: hash of dir + base (+AI suffix); same content, same id, whichever marker the names carry. */
 export function pairId(dirPath: string, base: string, suffix: string): string {
-  return `pair_${fnv1a32(`${dirPath}/${base}${suffix}`.toLowerCase()).toString(16).padStart(8, "0")}`;
+  return `pair_${fnv1a32(idPath(`${dirPath}/${base}${suffix}`).toLowerCase()).toString(16).padStart(8, "0")}`;
 }
 
 /** Rename/move identity: size+mtime of the surviving side (source preferred). */

@@ -16,11 +16,21 @@ at the end of the name. It was `_AI`; it is `_0B` now (zero, B).
 | Rule | Where |
 |---|---|
 | One place knows both markers; everything else asks it. A test reads the whole source for the old one | `lib/naming.ts` `NAME_MARK`, `parseAiName`, `markedName`, `withoutMark`, `markedStems` |
-| **Old names are read for ever and never renamed.** What is made from an icon named `_AI` (a new SVG version) keeps that icon's name, so its files stay one family | `svgfile.ts` works from the image's own name |
+| **Old names are read for ever; the app itself never renames them.** What is made from an icon named `_AI` (a new SVG version) keeps that icon's name, so its files stay one family | `svgfile.ts` works from the image's own name |
 | An icon's id has no marker in it: both spellings in one folder are the same icon, and `_0B` is the one shown | `pairing.ts` `pairId`, `beats` |
+| Nor does the folder's marker count: `fog_AI/split_04` and `fog_0B/split_04` give the same id, so artboards, badges, upload history and the database still know every icon after its folder was renamed | `naming.ts` `idPath`, in `pairId` |
+| So a new split never makes `fog_0B` beside a `fog_AI` that is there: it takes `fog_0B_v02` | `output.ts` `takenKey` |
+| The builder makes no search word of the marker | `svgBuilder/assets.ts` `tagsOf`, `profilesOf` |
 | A pair file whose path is built from the icon's name (an original without a result, an item of Upload whose source was not scanned) is looked for under `_0B`, then under `_AI`; the one that is there stays the only one | `selection/pairstore.ts` `loadPairAt` |
 | Such a file lies beside the original (until this day a decision made without an open Selection tab put it into the top folder) | `selection/pairrecord.ts` `aiNameOf` |
 
 The folder `AI source regeneration versions` is no name suffix and stays as it is.
+
+## The user's existing folders
+
+The user, 2026-12-26, on renaming `test_process_6` and `food_batch_7`: "yes". Done by a script outside the app, not by the app:
+names of files and folders, the text files that point to them, and the paths in the database. Both markers are three
+characters, so every size (and the date of a renamed file) stayed, and with them what the app compares. **Never changed:**
+the `<title>` inside a drawing (finished files know their drawing by its sha256; the export leaves the title out), archives, `.git`.
 
 Tests: `name_marker`, `naming`, `output_plan`.

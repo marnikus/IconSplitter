@@ -8,10 +8,12 @@ import { describe, expect, it, vi } from "vitest";
 import { processItems, type BatchItem, type ProcessDeps } from "../src/batch/process";
 import { ownerOf, prefixesOf } from "../src/lib/foldernames";
 import { NAME_MARK, olderPath, parseAiName, splitFolderName, splitImageName } from "../src/lib/naming";
+import { planBatch } from "../src/lib/output";
 import { metaPathFor, withReview } from "../src/lib/pairmeta";
 import { pairEntries, pairId, problemsOf } from "../src/lib/pairing";
 import { readDirTree } from "../src/lib/fs";
 import { walkTree } from "../src/lib/scan";
+import { assetsFromRows, profilesOf, scoreOf } from "../src/lib/svgBuilder/assets";
 import { svgFileName, svgStem } from "../src/lib/svgfile";
 import { stemOf, trimArtifactStem } from "../src/lib/upload/export";
 import { writeDecisions } from "../src/selection/offline";
@@ -85,6 +87,38 @@ describe("the pipeline from a sheet on", () => {
     expect(both.map((p) => [p.pairId, p.ai?.relPath])).toEqual([[old.pairId, "a/fog_0B_01.png"]]);
     const [alone] = pairEntries([at("fog.png")]);
     expect([metaPathFor(alone), problemsOf(alone)[0].reason]).toEqual(["a/fog_0B.svg.json", "no AI result (fog_0B.png) beside a/fog.png"]);
+  });
+});
+
+describe("a folder renamed from _AI to _0B", () => {
+  const DIR = "2026-11/2026-11-01/asset 1/download-icon-06_AI/split_03";
+
+  it("keeps the id of every icon in it: artboards, badges and the upload history find it by that", () => {
+    expect(pairId(DIR, "download-icon-06", "_03")).toBe("pair_024ff7dc"); // the user's own icon, as its database has it
+    for (const dir of [DIR, "a/fog_AI", "a/fog_AI_7/split_01", "a/fog_AI_v02/split_01", "fog_AI/x_AI"]) {
+      expect(pairId(dir.split("_AI").join("_0B"), "fog", "_03")).toBe(pairId(dir, "fog", "_03"));
+    }
+  });
+
+  it("a picture with the marker inside its name keeps its id too; a word that begins like the marker is none", () => {
+    expect(pairId("a/fog_0B/_colored_wiggle", "fog_0B_01_colored_wiggle_02", "")).toBe(pairId("a/fog_AI/_colored_wiggle", "fog_AI_01_colored_wiggle_02", ""));
+    expect(pairId("a/fog_0Bar", "fog", "")).not.toBe(pairId("a/fog_AIar", "fog", ""));
+  });
+
+  it("a new split beside an old folder of the same sheet gets the next number: two folders never share ids", () => {
+    const sheet = { relPath: "fog_AI.png", name: "fog_AI.png", relDir: "", refRelPath: null };
+    const folder = (there: string[]) => planBatch([sheet], () => there, new Date(2026, 11, 26)).items[0].folder;
+    expect([folder([]), folder(["fog_AI"]), folder(["fog_0B"]), folder(["fog_AI", "fog_AI_v02"]), folder(["fog_AI", "fog_0B_v02"])])
+      .toEqual(["fog_0B", "fog_0B_v02", "fog_0B_v02", "fog_0B_v03", "fog_0B_v03"]);
+  });
+
+  it("the builder makes no search word of the marker, and a folder's own profile still fits its icons", () => {
+    const row = (dir: string) => ({ id: "p", base: "fog", suffix: "_01", dirPath: `2026-11/2026-11-01/${dir}/split_01`, version: 1, svgPath: "x.svg", svgName: "x.svg", fingerprint: "", aiPath: "", metaPath: "" });
+    for (const dir of ["fog-lamp_AI", "fog-lamp_0B"]) {
+      const [asset] = assetsFromRows([row(dir)] as never);
+      expect([asset.category, asset.tags]).toEqual([dir, ["approved", "2026", "11", "01", "fog", "lamp"]]);
+      expect(scoreOf(asset, profilesOf([asset])[0])).toBe(1);
+    }
   });
 });
 

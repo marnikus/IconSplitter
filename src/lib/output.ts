@@ -2,7 +2,7 @@
 // Owns: month/timestamp layout, per-source folder allocation with _vNN
 // collision handling. The actual directory/file writes live in src/lib/fs.ts.
 
-import { batchPath, splitFolderName, withVariation } from "./naming";
+import { batchPath, idPath, splitFolderName, withVariation } from "./naming";
 
 export interface BatchSource {
   relPath: string; // "Category-A/icon_AI.png"
@@ -40,7 +40,7 @@ function planOne(
 ): PlannedItem {
   const set = takenFor(s.relDir, existing, taken);
   const folder = allocateFolder(splitFolderName(s.name), set);
-  set.add(folder.toLowerCase());
+  set.add(takenKey(folder));
   return {
     sourceRelPath: s.relPath,
     relDir: s.relDir,
@@ -53,17 +53,20 @@ function planOne(
 function takenFor(relDir: string, existing: (d: string) => string[], taken: Map<string, Set<string>>): Set<string> {
   let set = taken.get(relDir);
   if (!set) {
-    set = new Set(existing(relDir).map((n) => n.toLowerCase()));
+    set = new Set(existing(relDir).map(takenKey));
     taken.set(relDir, set);
   }
   return set;
 }
 
+/** `fog_AI` and `fog_0B` are one name here: their icons would have the same ids. */
+const takenKey = (folder: string): string => idPath(folder).toLowerCase();
+
 /** First free of name, name_v02, name_v03… (case-insensitive, never overwrite). */
 function allocateFolder(base: string, taken: Set<string>): string {
   for (let v = 1; v < 10000; v++) {
     const candidate = withVariation(base, v);
-    if (!taken.has(candidate.toLowerCase())) return candidate;
+    if (!taken.has(takenKey(candidate))) return candidate;
   }
   return withVariation(base, Date.now() % 1000000); // unreachable safety net
 }
