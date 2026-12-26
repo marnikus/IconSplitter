@@ -24,11 +24,36 @@ const LISTED = {
 describe("a product", () => {
   it("is filled in completely and saved as a draft", async () => {
     const { result, site, seen } = await run();
-    expect(result).toMatchObject({ ok: true, publish: false, submitted: 1, stuck: [], products: [{ id: "item-1", state: "draft", path: "/account/products/1001/edit", note: "", unknownTags: ["Harvest"], leftTags: [] }] });
+    expect(result).toMatchObject({ ok: true, publish: false, submitted: 1, stuck: [], products: [{ id: "item-1", state: "draft", path: "/account/products/edit/1001", note: "", unknownTags: ["Harvest"], leftTags: [] }] });
     expect(site.drafts).toEqual([expect.objectContaining(LISTED)]);
     expect(site.published).toEqual([]);
     expect(new Set(seen.map((p) => p.phase))).toEqual(new Set(["opening", "loading", "form", "tags", "files", "saving"]));
     expect(seen.find((p) => p.phase === "tags")).toMatchObject({ round: 1, total: 1, name: "Healthy food icons 1" });
+  });
+
+  it("waits for a picture that is still an empty box, also a slow one, before it saves", async () => {
+    const { result, site } = await run({ pictureTakes: 200 }, { publish: true });
+    expect(result.products).toMatchObject([{ state: "published", note: "" }]);
+    expect(site.published[0].gallery).toEqual(["food-1.jpg", "food-1_white.jpg"]);
+  });
+
+  it("is not put on sale without its second picture: it stays a draft and says so", async () => {
+    for (const lostPicture of [1, 2]) {
+      const { result, site } = await run({ lostPicture }, { publish: true }, { pictureMs: 120 });
+      expect(result.products).toMatchObject([{ state: "draft", note: expect.stringMatching(/preview picture did not arrive.*add it there by hand/) }]);
+      expect([site.published, site.drafts.length]).toEqual([[], 1]);
+    }
+  });
+
+  it("takes a pop-up with the good news for what it is, not for a question", async () => {
+    const { result } = await run({ news: "Congratulations! Your product is now live." }, { publish: true });
+    expect(result).toMatchObject({ ok: true, asked: [], products: [{ state: "published" }] });
+  });
+
+  it("does not say that it is on sale when the site only kept it, and goes on with the next", async () => {
+    const { result } = await run({ staysOpen: true }, { publish: true, products: [fakeProduct(1), fakeProduct(2)] }, { saveMs: 60 });
+    const kept = { state: "draft", path: "/account/products/edit/2001", note: expect.stringMatching(/did not say that it is on sale/) };
+    expect(result).toMatchObject({ ok: true, products: [kept, kept] });
   });
 
   it("is published when that is asked for, one artboard after the other", async () => {

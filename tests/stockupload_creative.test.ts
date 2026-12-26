@@ -54,7 +54,7 @@ function helper(made: (id: string, k: number) => Made, end: object = { ok: true 
       return of === null ? [] : [{ id: p.id, title: p.title, path: "/account/products/7/edit", note: "", unknownTags: ["harvest"], leftTags: [], ...of }];
     });
     const submitted = products.filter((p: { state: string }) => p.state === "draft" || p.state === "published").length;
-    return json({ run: { runId: "r1", job: "creative", state: "ended", progress: null, result: { reason: "", submitted, stuck: [], steps: [], products, publish: false, ...end } } });
+    return json({ run: { runId: "r1", job: "creative", state: "ended", progress: null, result: { reason: "", submitted, stuck: [], steps: [], products, publish: true, ...end } } });
   }));
   return h;
 }
@@ -130,6 +130,14 @@ describe("the saved answers", () => {
     expect(loadCreativeSettings()).toEqual(CREATIVE_DEFAULTS);
   });
 
+  it("end with Publish unless a draft was chosen; the draft of the first version was nobody's choice", () => {
+    expect(CREATIVE_DEFAULTS.finish).toBe("publish");
+    localStorage.setItem(CREATIVE_SETTINGS_KEY, JSON.stringify({ v: 1, ...CREATIVE_DEFAULTS, personal: 15, ai: "no", finish: "draft" }));
+    expect(loadCreativeSettings()).toEqual({ ...CREATIVE_DEFAULTS, personal: 15, ai: "no", finish: "publish" });
+    saveCreativeSettings({ ...CREATIVE_DEFAULTS, finish: "draft" });
+    expect(loadCreativeSettings().finish).toBe("draft");
+  });
+
   it("hold the upload back while the AI question is open, for this stock only", () => {
     saveCreativeSettings(CREATIVE_DEFAULTS);
     expect(creativeRefusal([CREATIVE_PRESET])).toMatch(/Answer Yes or No first/);
@@ -172,7 +180,7 @@ describe("sending", () => {
     expect(Object.keys((await JSZip.loadAsync(h.files[0].bytes)).files)).toEqual(["Nice_garden-0.jpg", "Nice_garden-0.svg", "Nice_garden-0.eps"]);
     expect(h.starts).toHaveLength(1);
     expect(h.starts[0]).toMatchObject({
-      publish: false, form: { category: "Icons", subcategory: "Outline", ai: false },
+      publish: true, form: { category: "Icons", subcategory: "Outline", ai: false },
       products: [{ id: SHEETS[0].id, title: "Title garden-0", tags: ["a", "b", "c", "d", "e"], files: { sale: "f1", previews: ["f2", "f3"] }, size: expect.stringMatching(/^\d{4}x\d{4}$/) }, { files: { sale: "f4", previews: ["f5", "f6"] } }],
     });
     expect(drawn.filter((d) => d.target.width === 1820 && d.target.height === 1214)).toHaveLength(4);

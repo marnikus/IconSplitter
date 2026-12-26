@@ -52,8 +52,8 @@ function Finish({ s, set }: FieldProps) {
   );
   return (
     <div className="stock-shutter-how">
-      {way("draft", "Save as draft:", "you look at each product there and press Publish yourself.")}
       {way("publish", "Publish:", "each product goes on sale without another question.")}
+      {way("draft", "Save as draft:", "you look at each product there and press Publish yourself.")}
     </div>
   );
 }

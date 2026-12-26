@@ -51,34 +51,42 @@ async function attachFiles(page, files, o) {
     checkCancel(o);
     if (await page.attach(field, paths) !== true) throw wrong("the page has no field for files");
   }
-  return { gallery: before.gallery.mark, sale: before.sale.mark };
+  return { gallery: before.gallery.pictures, sale: before.sale.mark };
 }
 
-const arrived = (zone, before) => zone !== null && !zone.busy && zone.mark !== before;
+const refusal = (r) => r.gallery?.wrong || r.sale?.wrong || "";
 
-async function waitForFiles(page, before, o) {
-  const seen = await lookCalm(page, (r) => r.sale?.wrong !== "" || r.gallery?.wrong !== "" || (arrived(r.sale, before.sale) && arrived(r.gallery, before.gallery)), o.uploadMs, o);
-  if (seen === null) throw wrong("the files did not arrive at Creative Market");
-  const refused = seen.gallery?.wrong || seen.sale?.wrong;
-  if (refused) throw wrong(`Creative Market did not take a file: ${refused}`);
+/** Waits for `test` on the places for files, once they are still; null when it does not come true. */
+async function waitForFile(page, test, ms, o) {
+  const seen = await lookCalm(page, (r) => refusal(r) !== "" || test(r), ms, o);
+  if (seen !== null && refusal(seen) !== "") throw wrong(`Creative Market did not take a file: ${refusal(seen)}`);
   return seen;
+}
+
+/** How many pictures can be seen once there is one more than `before`; null when its box stays empty. */
+async function nextPicture(page, before, o) {
+  const seen = await waitForFile(page, (r) => r.gallery !== null && !r.gallery.busy && r.gallery.pictures > before, o.pictureMs, o);
+  return seen === null ? null : seen.gallery.pictures;
 }
 
 /**
  * The other pictures one by one: sent together, the smaller one arrives first and becomes the one buyers see
- * first (user's picture, 2026-12-27: the white one stood in front).
+ * first (user's picture, 2026-12-27: the white one stood in front). Answers whether every picture is there.
  */
 async function finishFiles(page, files, before, o) {
   o.phase("files");
-  let { gallery: { mark } } = await waitForFiles(page, before, o);
+  await page.show("gallery");
+  const sold = await waitForFile(page, ({ sale }) => sale !== null && !sale.busy && sale.mark !== before.sale, o.uploadMs, o);
+  if (sold === null) throw wrong("the files did not arrive at Creative Market");
+  let seen = await nextPicture(page, before.gallery, o);
   for (const path of files.previews.slice(1)) {
+    if (seen === null) return false;
     checkCancel(o);
     if (await page.attach("gallery", [path]) !== true) throw wrong("the page has no field for files");
-    const began = await look(page, (r) => r.gallery !== null && (r.gallery.busy || r.gallery.mark !== mark), o.arriveMs, o);
-    // A page that shows a further picture another way is no reason to stop.
-    if (began !== null) ({ gallery: { mark } } = await waitForFiles(page, { gallery: "", sale: "" }, o));
+    seen = await nextPicture(page, seen, o);
   }
-  o.tally.done("files");
+  if (seen !== null) o.tally.done("files");
+  return seen !== null;
 }
 
 async function writeTexts(page, product, o) {
@@ -134,8 +142,18 @@ const inside = (r) => r.onSite && (r.editor || r.home);
 const says = (r, before, words) => r.notice !== before.notice && words.test(r.notice);
 /** A saved product has an address of its own, and its category is fixed. */
 const saved = (before) => (r) => inside(r) && (r.path !== before.path || (r.locked && !before.locked) || says(r, before, /\bsaved\b/i));
-const live = (before) => (r) => inside(r) && (!r.editor || says(r, before, /\b(publish|live|submitted|review)/i));
+const live = (before) => (r) => inside(r) && (!r.editor || r.news || says(r, before, /\b(publish|live|submitted|review)/i));
 const against = (before) => (r) => r.editor && r.problems !== "" && r.problems !== before.problems;
+
+/** A pop-up that only tells that it is on sale is an answer, not a question to the person. */
+const GOOD_NEWS = /\b(congratulations|congrats|(is|are) (now )?(live|published|on sale)|(has|have) been (published|submitted)|(was|successfully) (published|submitted))\b/i;
+const hearing = (page) => ({
+  ...page,
+  async read() {
+    const r = await page.read();
+    return r?.dialog && GOOD_NEWS.test(r.dialog.text) ? { ...r, dialog: null, news: true } : r;
+  },
+});
 
 /** The words for a product that may or may not be there. */
 export const NOWHERE = "it is not known whether Creative Market kept it. Look at Products there before you send it again";
@@ -164,21 +182,28 @@ async function saveDraft(page, o) {
   return (seen ?? before).path;
 }
 
-/** Presses Publish; null when it is done, else what the site said against it. */
+const SILENT = "Creative Market kept it but did not say that it is on sale: open it there and look";
+
+/** Presses Publish. `said` = null when it is on sale, else what the site has against it; `kept` = it is there all the same. */
 async function publish(page, o) {
   o.phase("publishing");
-  const before = await look(page, (r) => r.form !== null, o.stepMs, o);
+  const before = await look(page, (r) => r.form !== null && r.can.publish, o.stepMs, o);
   checkCancel(o);
   if (before === null || !await pressed(page.publish, o)) return { path: "", said: "“Publish” could not be pressed" };
   const isLive = live(before), isAgainst = against(before);
-  const seen = await look(page, (r) => isLive(r) || isAgainst(r), o.saveMs, o);
-  if (seen === null) throw new StopRun("unknown", NOWHERE);
+  const seen = await look(hearing(page), (r) => isLive(r) || isAgainst(r), o.saveMs, o);
+  if (seen === null) {
+    const now = await page.read();
+    if (now === null || !inside(now) || now.path === NEW_PATH) throw new StopRun("unknown", NOWHERE);
+    return { path: now.path, said: SILENT, kept: true };
+  }
   if (!isLive(seen)) { o.pressed = false; return { path: "", said: seen.problems }; }
   o.tally.done("published");
   return { path: seen.path, said: null };
 }
 
 const NO_TAG = "Creative Market knows none of its keywords: add tags there by hand before you publish it";
+const NO_PICTURE = "a preview picture did not arrive: add it there by hand before you publish it";
 
 /**
  * Makes one product. Answers { state: "draft" | "published", path, note, unknownTags, leftTags }: a product the site
@@ -193,11 +218,12 @@ export async function makeProduct(page, product, want, o) {
   await writeAnswers(page, product, want.form, o);
   o.tally.done("form");
   const tags = await writeTags(page, product.tags, o);
-  await finishFiles(page, product.files, before, o);
+  const pictures = await finishFiles(page, product.files, before, o);
   const own = { unknownTags: tags.unknown, leftTags: tags.left };
-  const noTag = tags.added.length === 0;
-  if (!want.publish || noTag) return { state: "draft", path: await saveDraft(page, o), note: noTag ? NO_TAG : "", ...own };
+  const missing = [...(pictures ? [] : [NO_PICTURE]), ...(tags.added.length === 0 ? [NO_TAG] : [])].join("; ");
+  if (!want.publish || missing !== "") return { state: "draft", path: await saveDraft(page, o), note: missing, ...own };
   const sent = await publish(page, o);
   if (sent.said === null) return { state: "published", path: sent.path, note: "", ...own };
+  if (sent.kept) return { state: "draft", path: sent.path, note: sent.said, ...own };
   return { state: "draft", path: await saveDraft(page, o), note: `Creative Market did not publish it: ${sent.said}`, ...own };
 }

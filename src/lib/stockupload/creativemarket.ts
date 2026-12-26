@@ -36,19 +36,22 @@ const MAX_TAGS = 60;
 export interface CreativeSettings {
   subcategory: string; personal: number; commercial: number; extended: number; dpi: number; ai: "yes" | "no" | null; finish: "draft" | "publish";
 }
-export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, dpi: 72, ai: null, finish: "draft" };
+export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, dpi: 72, ai: null, finish: "publish" };
 
 export const CREATIVE_MOST_DOLLARS = 9999;
 export const CREATIVE_MOST_DPI = 2400;
 const whole = (raw: unknown, fallback: number, most: number): number => (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= most ? raw : fallback);
 
-/** Saved answers, checked; what is damaged is the default, and an unknown AI answer is no answer. */
+/**
+ * Saved answers, checked; what is damaged is the default, and an unknown AI answer is no answer. "Draft" counts since
+ * version 2 only: before, it stood there without being chosen (user, 2026-12-27: "publish, not save as draft").
+ */
 export function creativeSettingsOf(raw: unknown): CreativeSettings {
   const saved = isRecord(raw) ? raw : {}, d = CREATIVE_DEFAULTS;
   return {
     subcategory: CREATIVE_SUBCATEGORIES.find((name) => name === saved.subcategory) ?? d.subcategory,
     personal: whole(saved.personal, d.personal, CREATIVE_MOST_DOLLARS), commercial: whole(saved.commercial, d.commercial, CREATIVE_MOST_DOLLARS), extended: whole(saved.extended, d.extended, CREATIVE_MOST_DOLLARS),
-    dpi: whole(saved.dpi, d.dpi, CREATIVE_MOST_DPI), ai: saved.ai === "yes" || saved.ai === "no" ? saved.ai : null, finish: saved.finish === "publish" ? "publish" : "draft",
+    dpi: whole(saved.dpi, d.dpi, CREATIVE_MOST_DPI), ai: saved.ai === "yes" || saved.ai === "no" ? saved.ai : null, finish: saved.finish === "draft" && saved.v === 2 ? "draft" : "publish",
   };
 }
 

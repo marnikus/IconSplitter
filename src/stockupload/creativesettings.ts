@@ -12,7 +12,7 @@ export function loadCreativeSettings(): CreativeSettings {
 }
 
 export function saveCreativeSettings(settings: CreativeSettings): void {
-  writeKey(CREATIVE_SETTINGS_KEY, JSON.stringify({ v: 1, ...settings }));
+  writeKey(CREATIVE_SETTINGS_KEY, JSON.stringify({ v: 2, ...settings }));
 }
 
 /** Why an upload to these stocks may not start: the shop asks about AI, and only the user can answer. */

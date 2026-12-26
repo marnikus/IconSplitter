@@ -10,10 +10,18 @@ import { createCreativeState, type CreativeFlags, type CreativeState } from "./f
 
 export const editorHtml = (): string => readFileSync("tests/fixtures/creativeweb/editor.html", "utf8");
 
+/** No picture is ever loaded or laid out in a test's document: one with an address counts as loaded, as wide as its style says. */
+function picturesLoad(): void {
+  Object.defineProperty(HTMLImageElement.prototype, "complete", { configurable: true, get: () => true });
+  Object.defineProperty(HTMLImageElement.prototype, "naturalWidth", { configurable: true, get(this: HTMLImageElement) { return this.getAttribute("src") === null ? 0 : 1; } });
+  HTMLImageElement.prototype.getBoundingClientRect = function wide(this: HTMLImageElement) { return new DOMRect(0, 0, Number.parseFloat(this.style.width) || 0, 0); };
+}
+
 export interface LocalCreative { page: CreativePage; site: CreativeState; calls: string[] }
 
 export function localCreative(flags: CreativeFlags = {}): LocalCreative {
   const site = createCreativeState(flags);
+  picturesLoad();
   const later = <T>(value: T) => new Promise<T>((resolve) => { setTimeout(() => resolve(value), 2); });
   const client = fakeCreative(window, {
     html: editorHtml(), flags,
@@ -39,5 +47,5 @@ export function localCreative(flags: CreativeFlags = {}): LocalCreative {
 
 /** Real timing shrunk. What only ends a wait that failed stays long enough for a busy computer. */
 export const FAST = {
-  pollMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, reopenMs: 40, arriveMs: 40, stepMs: 900, pasteMs: 150, saveMs: 500, uploadMs: 900, tagMs: 120,
+  pollMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, reopenMs: 40, arriveMs: 40, stepMs: 900, pasteMs: 150, saveMs: 500, uploadMs: 900, pictureMs: 900, tagMs: 120,
 };

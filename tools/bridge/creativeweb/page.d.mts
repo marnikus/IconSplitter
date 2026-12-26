@@ -1,6 +1,6 @@
 import type { CdpConnection } from "../webdriver/cdp.mjs";
 type Press<A extends unknown[] = []> = (...args: A) => Promise<boolean | null>;
-export interface CreativeZone { mark: string; busy: boolean; wrong: string }
+export interface CreativeZone { mark: string; /** How many can be seen; an empty box is none. */ pictures: number; busy: boolean; wrong: string }
 export interface CreativeReading {
   origin: string; path: string; signIn: boolean; signedIn: boolean; editor: boolean; home: boolean; onSite: boolean; locked: boolean;
   form: {
@@ -15,7 +15,7 @@ export interface CreativePage {
   open(): Promise<void>; read(): Promise<CreativeReading | null>;
   pick: Press<[number, string]>; title: Press<[string]>; openSeo: Press; seo: Press<[{ title: string; description: string }]>; describe: Press<[string[]]>; typeDescription(paragraphs: string[]): Promise<boolean>;
   ai: Press<[boolean]>; prices(wanted: Record<string, number>): Promise<string[] | null>; properties(names: string[]): Promise<string[] | null>; values(values: Record<string, string>): Promise<string[] | null>;
-  occasions(tags: string[]): Promise<string[] | null>; tags(want: TagsWant): Promise<TagsDone | null>; attach(field: "gallery" | "sale", paths: string[]): Promise<boolean>; save: Press; publish: Press;
+  occasions(tags: string[]): Promise<string[] | null>; tags(want: TagsWant): Promise<TagsDone | null>; attach(field: "gallery" | "sale", paths: string[]): Promise<boolean>; show: Press<["gallery" | "sale"]>; save: Press; publish: Press;
 }
 export type StepRunner = (step: (kit: any, arg?: any) => unknown, arg?: unknown) => Promise<any>;
 export interface PageIo { open(): Promise<void>; attach(selector: string, paths: string[]): Promise<boolean>; write(text: string): Promise<void> }

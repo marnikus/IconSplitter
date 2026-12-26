@@ -81,15 +81,30 @@ export function fakeCreative(win, { html, flags, api }) {
     });
   }
 
-  /** Words come and go while a file travels, then its name (or its picture) stays. Of several sent together the last one, the smaller one, arrives first. */
+  const put = (name, width, where) => { const img = doc.createElement("img"); img.src = `/picture/${encodeURIComponent(name)}`; img.style.width = `${width}px`; where.append(img); };
+
+  /** An empty box without a word stands for a picture until it is there (user's picture, 2026-12-27). The first one is shown large; the row of small ones comes with the second. */
+  async function showPicture(file, zone) {
+    const box = say("thumb-box", "", zone), nth = all(".thumb-box", zone).length;
+    if (nth === 2 && mem.gallery.length > 0) put(mem.gallery[0], 120, q(".thumb-box", zone));
+    if (flags.lostPicture === nth) return;
+    await new Promise((resolve) => { win.setTimeout(resolve, flags.pictureTakes ?? 0); });
+    const got = await api.file("gallery", file);
+    if (got.said !== undefined) { box.textContent = got.said; return; }
+    mem.gallery = [...mem.gallery, file.name];
+    if (nth === 1) put(file.name, 542, zone); else put(file.name, 120, box);
+  }
+
+  /** Words come and go while the ZIP travels, then its name stays. Of several pictures sent together the last one, the smaller one, arrives first. */
   function wireFile(sel, kind) {
     const input = q(sel), zone = input.closest("section");
     input.addEventListener("change", async () => {
       for (const file of [...input.files].reverse()) {
+        if (kind === "gallery") { await showPicture(file, zone); continue; }
         const shown = say("travels", "Uploading 40%", zone), got = await api.file(kind, file);
         shown.textContent = got.said ?? file.name;
         if (got.said !== undefined) return;
-        if (kind === "gallery") { mem.gallery = [...mem.gallery, file.name]; zone.append(doc.createElement("img")); } else mem.sale = file.name;
+        mem.sale = file.name;
       }
     });
   }
@@ -140,13 +155,15 @@ export function fakeCreative(win, { html, flags, api }) {
       const got = await api.save(product());
       if (got.said !== undefined) { say("form-error", got.said); return; }
       if (flags.silent === true) return;
-      win.history.replaceState({}, "", `/account/products/${got.id}/edit`);
+      win.history.replaceState({}, "", `/account/products/edit/${got.id}`);
       say("toast", "Draft saved");
     });
     q('[data-cypress="product-editor-publish-button"]').addEventListener("click", async () => {
       await ask();
       const got = await api.publish(product());
       if (got.said !== undefined) { say("form-error", got.said); return; }
+      if (flags.news !== undefined) { say("news", flags.news).setAttribute("role", "dialog"); return; }
+      if (flags.staysOpen === true) { win.history.replaceState({}, "", "/account/products/edit/2001"); return; }
       if (flags.silent === true) return;
       win.history.replaceState({}, "", "/account/dashboard/products");
       doc.body.innerHTML = '<nav><a href="/account/dashboard/main">Dashboard</a></nav><h1>Products</h1>';

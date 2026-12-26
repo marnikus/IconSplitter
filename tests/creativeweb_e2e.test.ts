@@ -82,7 +82,7 @@ describe.skipIf(!findBrowser(process.env, CREATIVE_NAMING).found)("the Creative 
 
   it("makes a draft per artboard, with its own files under their own names, and leaves none of them on the disk", async () => {
     reset();
-    expect((await runToEnd(2, false)).result).toMatchObject({ ok: true, submitted: 2, products: [{ state: "draft", path: "/account/products/1001/edit", unknownTags: ["Harvest"] }, { state: "draft" }] });
+    expect((await runToEnd(2, false)).result).toMatchObject({ ok: true, submitted: 2, products: [{ state: "draft", path: "/account/products/edit/1001", unknownTags: ["Harvest"] }, { state: "draft" }] });
     // They travel at the same time: which one arrives first is chance.
     expect([...site.files].sort((a, b) => a.name.localeCompare(b.name))).toEqual([
       { kind: "gallery", name: "food & pear-1.jpg", size: 501 }, { kind: "gallery", name: "food & pear-1_white.jpg", size: 601 }, { kind: "sale", name: "food & pear-1.zip", size: 3001 },
@@ -97,9 +97,9 @@ describe.skipIf(!findBrowser(process.env, CREATIVE_NAMING).found)("the Creative 
   }, 60_000);
 
   it("publishes, types the description when a paste is not taken, and waits for the person at a question", async () => {
-    reset({ noPaste: true, ask: "Ready to sell?" });
+    reset({ noPaste: true, ask: "Ready to sell?", pictureTakes: 700 });
     expect((await runToEnd(1, true)).result).toMatchObject({ ok: true, products: [{ state: "published" }], asked: [{ text: "Ready to sell?" }] });
-    expect(site.published[0].text).toContain("pear & lemon Included files: SVG");
+    expect([site.published[0].text.includes("pear & lemon Included files: SVG"), site.published[0].gallery]).toEqual([true, ["food & pear-1.jpg", "food & pear-1_white.jpg"]]);
   }, 60_000);
 
   it("waits for the sign-in, takes no second run or file meanwhile, and stops on Cancel", async () => {

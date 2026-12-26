@@ -44,14 +44,26 @@ export function pageKit() {
   return { all, q, textOf, plain, usable, visible, complains, press, type, fill, select, options, chosen, prices, chips, properties, valueOf, editor };
 }
 
+/**
+ * Pictures a person can see. The site shows an empty box while one is on its way (user's picture, 2026-12-27), so a
+ * new box is no sign of it; its small drawings (svg, data:) are no pictures. One of them is shown large as well, next to
+ * a row of small ones that may come later: what counts is how many have the same width.
+ */
+function readPictures(kit, zone) {
+  const images = kit.all("img", zone).filter((el) => { const from = el.currentSrc || el.src; return from !== "" && !/^data:|\.svg(\?|$)/i.test(from); });
+  const painted = kit.all("*", zone).filter((el) => el.matches("video, canvas") || /url\(/.test(getComputedStyle(el).backgroundImage));
+  const widths = [...images.filter((el) => el.complete && el.naturalWidth > 0), ...painted].map((el) => Math.round(el.getBoundingClientRect().width));
+  return { pictures: Math.max(0, ...widths.map((width) => widths.filter((other) => other === width).length)), loading: images.some((el) => !el.complete) };
+}
+
 /** Where files go: its words and pictures tell when one has arrived; there is no other sign the app knows. */
 function readZone(kit, sel) {
   const input = kit.q(sel), zone = input?.closest("section") ?? null;
   if (zone === null) return null;
   const said = kit.textOf(zone);
-  const pictures = kit.all("img, video, canvas, [style*='background-image']", zone).length;
+  const { pictures, loading } = readPictures(kit, zone);
   return {
-    mark: `${pictures} ${said}`.slice(0, 1500), busy: /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
+    mark: `${pictures} ${said}`.slice(0, 1500), pictures, busy: loading || /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
     wrong: /\b(error|failed|invalid|too (?:large|big|small)|not supported|try again)\b/i.test(said) ? said.slice(0, 200) : "",
   };
 }
@@ -96,7 +108,7 @@ function readForm(kit) {
 }
 
 /** The helpers `readPage` calls by name; they are shipped along. */
-export const READ_HELPERS = [readZone, readDialog, readProblems, readTitleNote, readForm];
+export const READ_HELPERS = [readPictures, readZone, readDialog, readProblems, readTitleNote, readForm];
 
 /** Everything the flow needs to know about the page, in one reading. */
 export function readPage(kit) {
@@ -110,6 +122,13 @@ export function readPage(kit) {
     can: { save: kit.usable(save), publish: kit.usable(publish) }, dialog: readDialog(kit), problems: readProblems(kit),
     notice: kit.all('[class*="toast" i], [class*="snackbar" i], [role="status"]').filter((el) => kit.visible(el)).map(kit.textOf).filter((text) => text !== "").join(" · ").slice(0, 200),
   };
+}
+
+/** Brings the place of a file field into view: a page may load its pictures only there. */
+export function showZone(kit, sel) {
+  const zone = kit.q(sel)?.closest("section") ?? null;
+  zone?.scrollIntoView?.({ block: "center" });
+  return zone !== null;
 }
 
 /** Category (at 0) or subcategory (at 1). True when it is chosen already or was pressed. */

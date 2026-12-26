@@ -32,6 +32,40 @@ describe("the pasted page", () => {
     expect([r.sale, r.gallery]).toMatchObject([{ busy: false, wrong: "" }, { busy: false, wrong: "" }]);
   });
 
+  it("counts the pictures a person can see: no empty box, no small drawing, none still on its way", () => {
+    document.body.innerHTML = editorHtml();
+    const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!, gallery = () => steps.readPage(kit()).gallery;
+    const image = (src: string, complete: boolean, naturalWidth: number) => {
+      const img = document.createElement("img");
+      if (src !== "") img.setAttribute("src", src);
+      Object.defineProperties(img, { complete: { value: complete }, naturalWidth: { value: naturalWidth } });
+      zone.append(img);
+      return img;
+    };
+    zone.append(document.createElement("div"));
+    image("", true, 0); image("/spinner.svg", true, 20); image("data:image/gif;base64,R0lGOD", true, 1); image("/broken.jpg", true, 0);
+    expect(gallery()).toMatchObject({ pictures: 0, busy: false });
+    image("/first.jpg", true, 1820);
+    const second = image("/second.jpg", false, 0);
+    expect(gallery()).toMatchObject({ pictures: 1, busy: true });
+    second.remove();
+    zone.insertAdjacentHTML("beforeend", `<div style="background-image: url('/third.jpg')"></div>`);
+    expect(gallery()).toMatchObject({ pictures: 2, busy: false });
+  });
+
+  it("does not take the large view of a picture for another picture", () => {
+    document.body.innerHTML = editorHtml();
+    const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!;
+    const counts = [542, 120, 120].map((width) => {
+      const img = document.createElement("img");
+      img.setAttribute("src", `/${width}.jpg`);
+      Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 1820 }, getBoundingClientRect: { value: () => ({ width }) } });
+      zone.append(img);
+      return steps.readPage(kit()).gallery!.pictures;
+    });
+    expect(counts).toEqual([1, 1, 2]);
+  });
+
   it("ships every step into the page as one text", () => {
     for (const step of [...Object.values(steps).filter((s) => typeof s === "function" && s !== steps.pageKit), addTags]) {
       expect(() => new Function(`return ${stepSource(step as never, {})}`)).not.toThrow();

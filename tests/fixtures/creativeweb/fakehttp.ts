@@ -42,6 +42,7 @@ export async function serveFakeCreative(site: CreativeState): Promise<{ origin: 
   const server = createServer((req, res) => {
     const url = (req.url ?? "/").split("?")[0];
     const send = (type: string, data: string | Buffer) => { res.writeHead(200, { "content-type": type }); res.end(data); };
+    if (url.startsWith("/picture/")) return send("image/gif", Buffer.from("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", "base64"));
     if (url === "/fakeclient.mjs") return send("text/javascript", script);
     if (!url.startsWith("/api/")) return send("text/html; charset=utf-8", HTML);
     void bodyOf(req).then((body) => { send("application/json", JSON.stringify(answer(site, url.slice(5), body))); });

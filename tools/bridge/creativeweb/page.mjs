@@ -40,6 +40,7 @@ export function pageOf(run, io, origin) {
     occasions: (tags) => run(steps.chooseOccasions, tags),
     tags: (want) => run(addTags, want),
     attach: (field, paths) => io.attach(FIELDS[field], paths),
+    show: (field) => run(steps.showZone, FIELDS[field]),
     save: () => run(steps.pressSave),
     publish: () => run(steps.pressPublish),
   };

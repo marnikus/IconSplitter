@@ -61,8 +61,9 @@ describe("its card in the stock panel", () => {
     await show(CREATIVE_ID);
     expect((byId("stock-creative-ai") as HTMLSelectElement).value).toBe("");
     await choose("stock-creative-ai", "no"); await choose("stock-creative-subcategory", "Solid"); await choose("stock-creative-personal", "19");
-    await act(async () => { byId("stock-creative-finish-publish")!.click(); });
     expect(loadCreativeSettings()).toEqual({ ...CREATIVE_DEFAULTS, ai: "no", subcategory: "Solid", personal: 19, finish: "publish" });
+    await act(async () => { byId("stock-creative-finish-draft")!.click(); });
+    expect(loadCreativeSettings().finish).toBe("draft");
   });
 
   it("does not keep a price that is none", async () => {
@@ -91,7 +92,7 @@ describe("before the start", () => {
   });
 
   it("says how many products, at which prices, and whether they go on sale", async () => {
-    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", finish: "draft" });
     await act(async () => { root.render(<CreativeRunNote plan={planOf()} />); });
     expect(words("stock-creative-note")).toMatch(/2 products, one per item, are made in your shop: saved as draft, not on sale\. Each has one ZIP with JPG, SVG and EPS, and two previews: as it is, and on white\. Icons › Outline\. Personal \$14, Commercial \$17, Extended Commercial \$56\. Generative AI used: No\./);
     saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "yes", finish: "publish" });

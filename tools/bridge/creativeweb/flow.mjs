@@ -13,6 +13,8 @@ export const DEFAULTS = Object.freeze({
   stepMs: 15_000, pasteMs: 3_000, saveMs: 90_000,
   // A ZIP with an EPS and a JPG has some megabytes; a slow line needs its time.
   uploadMs: 900_000,
+  // The site works on a picture after it has it; its box is empty so long.
+  pictureMs: 180_000,
   tagMs: 2_500, tagsAtOnce: 5,
   // So many products in a row that could not be filled in: the page has changed, the next one fails too.
   wrongInRow: 3,
