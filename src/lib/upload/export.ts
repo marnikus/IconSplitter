@@ -90,6 +90,8 @@ export interface ExportRecord {
   uploadName?: string;
   /** An artboard's package (2026-12-25): what it was made from, as one key (lib/svgBuilder/sheetstate.ts); absent on icons and older packages. */
   sheetState?: string;
+  /** An artboard's package (2026-12-26): the drawings on it, icon id → mark (lib/library/drawingmark.ts); absent on icons and older packages. */
+  icons?: Record<string, string>;
   source: { svgPath: string; version: number; approval: string; fingerprint: string };
   settings: { defaults: UploadSettings; overrides: SettingsOverrides; effective: UploadSettings; fingerprint: string };
   jpeg: { width: number; height: number; megapixels: number; quality: number; profile: string };

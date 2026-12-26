@@ -3,6 +3,7 @@
 // database: no folder has to be open, nothing is written into one, and the artboard is not "exported" — its folder, its
 // date and its icons' use stay as they are. Artboards the database already has as they are now are left alone.
 import { artboardIcons, type FinalArtboard } from "../../lib/svgBuilder/artboards";
+import { drawingsOf } from "../../lib/library/drawingmark";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
 import { artboardSheetJson } from "../../lib/svgBuilder/sheetsync";
 import type { UploadSettings } from "../../lib/upload/settings";
@@ -58,7 +59,7 @@ async function packageOf(run: Make, id: string): Promise<PackageSave> {
   if (doc.brokenIds.length > 0) throw new Error(`${doc.brokenIds.length} of its icons could not be read`);
   if (run.settings.expandText) await warmTextFonts(doc.svg);
   const made = await buildSheetPackage({ svg: doc.svg, metadata: artboard.metadata, settings: run.settings, folder, workName, stem, pairId: id,
-    sheetState: sheetKeyOf(sheet, stem), now: now.toISOString(), prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(run.settings.epsConverter, run.signal) });
+    sheetState: sheetKeyOf(sheet, stem), icons: await drawingsOf(artboard, run.texts), now: now.toISOString(), prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(run.settings.epsConverter, run.signal) });
   const bytes = (ext: string) => made.files.find((f) => f.name === `${stem}.${ext}`)?.bytes;
   const svg = bytes("svg"), eps = bytes("eps");
   if (made.problems.length > 0 || svg === undefined || eps === undefined) throw new Error(whyOf(made.problems));

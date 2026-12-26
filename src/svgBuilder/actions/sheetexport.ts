@@ -17,6 +17,7 @@ import { createUsageBatchSession, type UsageBatchSession } from "../usagestore";
 import { writeTemplateFolder } from "./templatefolder";
 import { sheetsRoot } from "./sheetsroot";
 import { ensureDirPath, withDirCache, type DirHandleLike } from "../../lib/fs";
+import { drawingsOf } from "../../lib/library/drawingmark";
 import { createLimiter } from "../../lib/limiter";
 import { whyIncomplete } from "./losticons";
 import { writeSheetJson } from "./sheetjson";
@@ -120,7 +121,7 @@ async function exportOneInBatch(env: BatchEnv, artboard: FinalArtboard, nextTarg
   const { workName, exportStem } = await resolveExportStem(env.root, pre.folder, artboard);
   const ctx = env.get();
   const pkg = await buildSheetPackage({ svg: pre.svg, metadata: artboard.metadata, settings: env.settings, folder: pre.folder, workName, stem: exportStem, pairId: artboard.id,
-    sheetState: pre.sheetState, now: pre.at, prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(env.settings.epsConverter, env.run.signal) });
+    sheetState: pre.sheetState, icons: await drawingsOf(artboard, env.texts), now: pre.at, prompt: ctx.model.prompt, model: ctx.model.gemini.model }, { eps: epsOf(env.settings.epsConverter, env.run.signal) });
   if (env.run.isCancelled()) return [];
   const writeTask = writeSheetExportPrepared(await pre.preparedDirTask, pkg.files);
   if (nextTarget !== undefined && !env.run.isCancelled()) {

@@ -34,6 +34,8 @@ export interface SheetPackageArgs {
   folder: string; workName?: string; stem: string; pairId: string; now: string; prompt: string; model: string;
   /** What the sheet is made from (lib/svgBuilder/sheetstate.ts): the artboard's row compares it (2026-12-25). */
   sheetState?: string;
+  /** The drawings on it (lib/library/drawingmark.ts): the Upload tab says when they are not the current ones (2026-12-26). */
+  icons?: Record<string, string>;
 }
 
 export interface SheetPackageDeps {
@@ -229,7 +231,7 @@ async function recordOf(
   const outputs = { svg: svgOut, jpg: jpgOut, eps: epsOut };
   const wanted = [s.includeSvg, s.includeJpeg, s.includeEps];
   const complete = [outputs.svg, outputs.jpg, outputs.eps].every((o, i) => !wanted[i] || o !== null);
-  return { ...base, ...(a.sheetState === undefined ? {} : { sheetState: a.sheetState }), metadata: buildSheetMetaBlock(a, meta), outputs, stage: "committed", status: complete ? "processed" : "partial",
+  return { ...base, ...(a.sheetState === undefined ? {} : { sheetState: a.sheetState }), ...(a.icons === undefined ? {} : { icons: a.icons }), metadata: buildSheetMetaBlock(a, meta), outputs, stage: "committed", status: complete ? "processed" : "partial",
     validation: { svg: outputs.svg !== null, jpeg: outputs.jpg !== null, eps: outputs.eps !== null, json: true, readback: false },
     timestamps: { ...base.timestamps, committedAt: a.now } };
 }

@@ -67,16 +67,16 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
 /** `ids`: only these (an older helper sends all of them). */
 export const listIcons = (base?: string, ids?: readonly string[]) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", ids === undefined ? {} : { ids }, base);
-/** One icon the database has: its version, "size:time" of the SVG file it was saved from, when it was saved. */
-export interface SavedIcon { version: number; fingerprint: string; at: string }
-const isSaved = (v: unknown): v is [number, string, string] => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "string" && typeof v[2] === "string";
+/** One icon the database has: its version, "size:time" of the SVG file it was saved from, when it was saved, its drawing's mark (drawingmark.ts; an older helper says none). */
+export interface SavedIcon { version: number; fingerprint: string; at: string; drawing?: string }
+const isSaved = (v: unknown): v is [number, string, string, unknown?] => Array.isArray(v) && typeof v[0] === "number" && typeof v[1] === "string" && typeof v[2] === "string";
 
 /** Which icons the database has, briefly (the note on Generate SVG's rows). */
 export async function savedIcons(ids: readonly string[] | null, base?: string): Promise<LibraryAnswer<Map<string, SavedIcon>>> {
   const got = await ask<{ icons: unknown }>("/library/icons/saved", ids === null ? {} : { ids }, base);
   if (!got.ok) return got;
   if (!isRecord(got.value.icons)) return { ok: false, reason: OLD };
-  return { ok: true, value: new Map(Object.entries(got.value.icons).flatMap(([id, v]) => (isSaved(v) ? [[id, { version: v[0], fingerprint: v[1], at: v[2] }] as const] : []))) };
+  return { ok: true, value: new Map(Object.entries(got.value.icons).flatMap(([id, v]) => (isSaved(v) ? [[id, { version: v[0], fingerprint: v[1], at: v[2], ...(typeof v[3] === "string" ? { drawing: v[3] } : {}) }] as const] : []))) };
 }
 export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
 export const iconIndexes = (base?: string, ids?: readonly string[]) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", ids === undefined ? {} : { ids }, base);

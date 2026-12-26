@@ -82,6 +82,8 @@ export interface ExportedItem {
   sheetStyles?: string[];
   /** A sheet that shows deleted icons (deletedgate.ts, 2026-12-26): their names. It goes to no stock. Absent = it shows none. */
   deletedIcons?: readonly string[];
+  /** Its files are older than the approved drawing in the database (oldfiles.ts, 2026-12-26). A warning only. */
+  olderThanDrawing?: true;
 }
 
 export type StockUploadOutcome = "uploaded" | "partial" | "failed" | "interrupted";

@@ -1,0 +1,48 @@
+// FileStateNotes.tsx — what is wrong with a package's files, said on its row and before a run (2026-12-26): a sheet that
+// shows a deleted icon goes to no stock (lib/stockupload/deletedgate.ts); files older than the drawing are only a warning
+// (lib/stockupload/oldfiles.ts).
+import type { StockUploadPlan } from "../lib/stockupload/plan";
+import type { ExportedItem } from "../lib/stockupload/types";
+import { deletedWords } from "../lib/svgBuilder/losticons";
+
+export function DeletedIconNote({ item }: { item: ExportedItem }) {
+  if (item.deletedIcons === undefined) return null;
+  return (
+    <div className="svg-error stock-incomplete" data-testid={`stock-deleted-icon-${item.id}`}
+      title="Put another icon in its place in the SVG builder (or approve the icon again), then export the sheet or 🗄 Save it to DB again">
+      ✗ Shows a deleted icon: {deletedWords(item.deletedIcons)} — it will not be uploaded
+    </div>
+  );
+}
+
+export function OldFilesNote({ item }: { item: ExportedItem }) {
+  if (item.olderThanDrawing !== true || item.deletedIcons !== undefined) return null; // that one is said first: it stops the row
+  const sheet = item.record.icons !== undefined;
+  return (
+    <div className="stock-old-files" data-testid={`stock-old-files-${item.id}`}
+      title={`The approved drawing${sheet ? " of an icon on it" : ""} was changed after these files were made. To send the current one: ${sheet ? "export the artboard in the SVG builder" : "export the icon in SVG to upload"}, or 🗄 Save it to DB there`}>
+      ⚠ Older than {sheet ? "a drawing on it" : "the icon’s drawing"} — export it or 🗄 Save it to DB again
+    </div>
+  );
+}
+
+/** The run's older ones: they are sent as they are. */
+export function OldFilesRunNote({ plan }: { plan: StockUploadPlan }) {
+  const old = plan.selectedRows.filter((r) => r.olderThanDrawing === true);
+  if (old.length === 0) return null;
+  return (
+    <p className="svg-warning" data-testid="stock-upload-old-files">
+      ⚠ {old.length} selected row(s) have files older than the approved drawing and are sent as they are: {old.slice(0, 3).map((r) => r.stem).join(", ")}{old.length > 3 ? " …" : ""}
+    </p>
+  );
+}
+
+export function SkippedDeletedNote({ plan }: { plan: StockUploadPlan }) {
+  const skipped = plan.skippedDeleted ?? [];
+  if (skipped.length === 0) return null;
+  return (
+    <p className="svg-warning" data-testid="stock-upload-skipped-deleted">
+      ⚠ {skipped.length} selected row(s) show a deleted icon and will not be uploaded: {skipped.slice(0, 3).map((s) => s.stem).join(", ")}{skipped.length > 3 ? " …" : ""}
+    </p>
+  );
+}

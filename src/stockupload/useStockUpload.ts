@@ -9,6 +9,7 @@ import { useShownChecks } from "../ui/useShownChecks";
 import { dropFromMulti } from "../lib/multifilter";
 import type { StockDiscovery } from "../lib/stockupload/discovery";
 import { withDeletedIcons } from "../lib/stockupload/deletedgate";
+import { withOldFiles } from "../lib/stockupload/oldfiles";
 import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
 import { ensureHardcodedBadges, ensureNamedBadge, type RowBadgeState } from "../lib/upload/rowbadge";
 import { useHistoryActions } from "../state/HistoryProvider";
@@ -30,6 +31,7 @@ import { filterAndSortItems, stockHeaderState } from "./rowlist";
 import { scanFingerprint, scanStockUpload } from "./scan";
 import { loadScanSnapshot } from "./scansnapshot";
 import { libraryMode, useLibraryMode } from "../state/librarymode";
+import { useDrawings } from "../library/drawings";
 import { openPackageRoot } from "../library/packagestore";
 import { isPackageRoot } from "../library/packageroot";
 import { onLibraryChanged } from "../library/approvalsync";
@@ -173,13 +175,18 @@ function useToast(r: StockRefs, dispatch: (a: StockModelAction) => void) {
 
 const itemId = (item: ExportedItem): string => item.id;
 
+/** The packages of the scan with what is wrong with their files (2026-12-26): a deleted icon on a sheet, a drawing changed since. */
+function useListedItems(model: StockUploadModel, active: boolean): ExportedItem[] {
+  const lost = useLostSheets(), drawings = useDrawings(active);
+  return useMemo(() => [...withOldFiles(withDeletedIcons(model.discovery?.items ?? [], lost), drawings)], [model.discovery, lost, drawings]);
+}
+
 function useDerivedList(
   model: StockUploadModel,
   checked: readonly string[],
-  rowBadges: RowBadgeState,
+  rowBadges: RowBadgeState, active: boolean,
 ) {
-  const lost = useLostSheets(); // sheets that show a deleted icon are marked, so no way of uploading takes them (2026-12-26)
-  const items = useMemo(() => [...withDeletedIcons(model.discovery?.items ?? [], lost)], [model.discovery, lost]);
+  const items = useListedItems(model, active);
   const visible = useMemo(() => filterAndSortItems({
     items, filter: model.filter, sort: model.sort, rowBadges, checked,
   }), [items, model.filter, model.sort, rowBadges, checked]);
@@ -230,7 +237,7 @@ export function useStockUpload(active = true): StockUploadApi {
   const runScan = useScanTrigger(r, dispatch, say);
   useBootEffects(r, presetState.presets, dispatch, { runScan, say });
   useDatabasePackages(active, runScan);
-  const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges);
+  const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges, active);
   const selection = useStockSelectionActions({ visible, checked }, hist, say);
   const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id), checked);
   const ftp = useStockFtpActions({

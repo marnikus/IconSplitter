@@ -2,6 +2,7 @@
 // svg_builder_save_to_db.test.tsx — the builder's artboards and the library database (2026-12-25,
 // docs/current/sor/library-save-to-db.md; user: "if file in DB should be also visible in SVG to Upload and SVG builder on
 // artboards rows", "add option Save to DB — it save it in EPS + SVG versions. PNG is not saving and generation on fly").
+import { createHash } from "node:crypto";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -38,6 +39,7 @@ const iconRow = (id: string) => ({
   sourceRoot: "my_icons", sourcePath: `food/${id}_AI.svg`, approvedAt: "t", updatedAt: "t", svgBytes: SVG.length, exported: false, usedIn: [], usage: [],
   asset: { ...ICON_ASSET, id, base: id, label: id, category: "food", svgPath: `food/${id}_AI.svg`, svgName: `${id}_AI.svg`, fingerprint: "24:3400", metaPath: `food/${id}_AI.svg.json` },
 });
+const MARK = createHash("sha256").update(SVG).digest("hex").slice(0, 16);
 // no banner and no captions: words need the browser's font outliner, which this test has not
 const TEMPLATE = newTemplate(parseSheetConfig({ ...DEFAULT_CONFIG, banner: { ...DEFAULT_CONFIG.banner, position: "none" }, grid: { ...DEFAULT_CONFIG.grid, captions: false } }), [], NOW, "tpl-1");
 const WITH_WORDS: SheetTemplate = { ...TEMPLATE, config: parseSheetConfig(DEFAULT_CONFIG) };
@@ -108,6 +110,7 @@ describe("an artboard's row and the database", () => {
     expect(saved.svg).toContain("<svg");
     expect(atob(saved.epsBase64!)).toMatch(/^%!PS-Adobe/);
     expect(JSON.stringify(saved.sheet)).toContain("apple");
+    expect(saved.record.icons).toEqual(Object.fromEntries(IDS.map((id) => [id, MARK]))); // the drawings it shows, as the database names them (2026-12-26)
     expect(JSON.stringify(saved)).not.toMatch(/data:image|iVBOR|\/9j\//); // no picture is stored
     // it is not an export: the artboard is as it was
     const kept = (JSON.parse(localStorage.getItem(BUILDER_ARTBOARDS_KEY) ?? "[]") as FinalArtboard[]).find((a) => a.id === "art-1");
@@ -203,6 +206,7 @@ describe("an artboard's row and the database", () => {
     await waitUntil(() => db.packages.has("art-1"), "the export reached the database", 8000).catch((e: Error) => { throw new Error(`${e.message} · ${text("builder-toast")} · ${text("builder-export-progress-title")} · ${db.asked.slice(-4).join(" ")}`); });
     await says("art-1", "✓ In DB");
     expect(db.packages.get("art-1")!.record.outputs.jpg).toMatchObject({ bytes: 0 });
+    expect(db.packages.get("art-1")!.record.icons).toEqual(Object.fromEntries(IDS.map((id) => [id, MARK])));
   });
 });
 
