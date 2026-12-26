@@ -7,10 +7,9 @@
 import type { PairMeta } from "../lib/pairmeta";
 import type { DirHandleLike } from "../lib/fs";
 import type { Naming } from "../lib/foldernames";
-import { saveMetaAt } from "../selection/pairstore";
 import { reserveSources, SOURCE_BUSY } from "./jobstate";
 import { siblingIndex, usableRow, type RegisterCtx } from "./registernames";
-import { eachFolder, passFolders, type PassFolders, type RegisterCounts } from "./registerpool";
+import { eachFolder, openPassFolders, type PassFolders, type RegisterCounts } from "./registerpool";
 import { beginRegister, type RegisterKind } from "./registerprogress";
 import { rebuiltRow } from "./styles";
 import type { SvgRow } from "./types";
@@ -45,14 +44,17 @@ export async function runRegisterPass(c: RegisterCtx, ids: readonly string[], jo
   if (rows.length === 0) return c.say("Select the items whose folder should be checked", true);
   const release = reserveSources(c, rows.map((r) => r.source.id));
   if (release === null) return c.say(SOURCE_BUSY, true);
-  const pass: RegisterPass = { c, picked, folders: passFolders(picked), siblingsOf: siblingIndex(c.rows), saved: new Set(), unread: [], unsaved: [] };
+  const bar = beginRegister(c.refs, job.kind, rows.length), folders = await openPassFolders(picked, rows.map((r) => r.source.dirPath));
+  const pass: RegisterPass = { c, picked, folders, siblingsOf: siblingIndex(c.rows), saved: new Set(), unread: [], unsaved: [] };
   try {
-    await eachFolder(beginRegister(c.refs, job.kind, rows.length), rows, {
+    await eachFolder(bar, rows, {
+      atOnce: folders.atOnce,
       nameOf: (row) => row.source.name,
       one: (row) => job.one(pass, row),
       failed: (row) => { pass.unread.push(row.source.name); },
     });
   } finally {
+    folders.close();
     showSaved(pass);
     release();
   }
@@ -87,7 +89,7 @@ export async function savePair(pass: RegisterPass, row: SvgRow, meta: PairMeta):
   const { refs } = pass.c;
   try {
     if (refs.root.current !== pass.picked) throw new Error("another folder is open now");
-    await saveMetaAt(pass.folders.root, row.source.metaPath, meta);
+    await pass.folders.save(row.source.metaPath, meta);
   } catch {
     pass.unsaved.push(row.source.name);
     return false;

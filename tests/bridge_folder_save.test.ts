@@ -17,11 +17,12 @@ import { handleFolder } from "../tools/bridge/folder/routes.mjs";
 import { folderClient } from "../src/lib/diskclient";
 
 let base: string, root: string, key: string;
-type Saved = "saved" | "none" | "no";
-let reader: { open: (p: string, proof: string) => Promise<{ key: string }>; replace: (key: string, files: unknown[]) => Promise<Saved[]> };
+type Saved = "saved" | "none" | "nowhere" | "no";
+let reader: { open: (p: string, proof: string) => Promise<{ key: string }>; replace: (key: string, files: unknown[], make?: boolean) => Promise<Saved[]> };
 const at = (rel: string) => path.join(root, rel);
 const put = (rel: string, text: string) => { mkdirSync(path.dirname(at(rel)), { recursive: true }); writeFileSync(at(rel), text); };
 const save = (...files: Array<[string, unknown]>) => reader.replace(key, files.map(([p, text]) => ({ path: p, text })));
+const make = (...files: Array<[string, unknown]>) => reader.replace(key, files.map(([p, text]) => ({ path: p, text })), true);
 
 beforeEach(async () => {
   base = mkdtempSync(path.join(os.tmpdir(), "folder-save-")); root = path.join(base, "root"); mkdirSync(root);
@@ -42,10 +43,20 @@ describe("decision files replaced by the helper", () => {
     expect(readdirSync(at("a")).sort()).toEqual(["export", "x_AI.svg", "x_AI.svg.json", "y_AI.svg.json"]);
   });
 
-  it("makes no new file: one that is not there is said to be missing, and the browser makes it", async () => {
-    expect(await save(["a/new_AI.svg.json", "{}"], ["gone/x_AI.svg.json", "{}"])).toEqual(["none", "none"]);
+  it("makes no new file unasked: it says that the file is missing, or its folder too", async () => {
+    expect(await save(["a/new_AI.svg.json", "{}"], ["gone/x_AI.svg.json", "{}"])).toEqual(["none", "nowhere"]);
     expect(existsSync(at("a/new_AI.svg.json"))).toBe(false);
     expect(existsSync(at("gone"))).toBe(false);
+  });
+
+  it("asked to, it makes an icon's first record in a folder that is there — and nothing else", async () => {
+    expect(await make(["a/new_AI.svg.json", '{"n":3}'], ["a/y_AI.svg.json", '{"n":4}'], ["gone/x_AI.svg.json", "{}"], ["a/new.svg", "{}"], ["a/half_AI.svg.json", '{"a":'], ["../out.svg.json", "{}"]))
+      .toEqual(["saved", "saved", "nowhere", "no", "no", "no"]);
+    expect(readFileSync(at("a/new_AI.svg.json"), "utf8")).toBe('{"n":3}');
+    expect(readFileSync(at("a/y_AI.svg.json"), "utf8")).toBe('{"n":4}');
+    expect(readdirSync(at("a")).sort()).toEqual(["export", "new_AI.svg.json", "x_AI.svg", "x_AI.svg.json", "y_AI.svg.json"]);
+    expect(existsSync(at("gone"))).toBe(false);
+    expect(existsSync(path.join(base, "out.svg.json"))).toBe(false);
   });
 
   it("writes nothing but an icon's own record, and only inside the folder", async () => {
@@ -90,6 +101,7 @@ describe("over the helper's HTTP", () => {
     writeFileSync(at(proof), "");
     const own = await client.open(root, proof);
     expect(await client.replace(own!, [{ path: "a/x_AI.svg.json", text: '{"a":1}' }, { path: "a/none.svg.json", text: "{}" }])).toEqual(["saved", "none"]);
+    expect(await client.replace(own!, [{ path: "a/none.svg.json", text: "{}" }], true)).toEqual(["saved"]);
     expect(await client.replace("0".repeat(32), [{ path: "a/x_AI.svg.json", text: '{"a":2}' }])).toBeNull();
     expect(readFileSync(at("a/x_AI.svg.json"), "utf8")).toBe('{"a":1}');
   });

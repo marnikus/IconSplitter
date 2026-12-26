@@ -1,4 +1,4 @@
-// tools/bridge/folder/save.mjs — replaces an icon's own record in the user's folder for the page (2026-12-26,
+// tools/bridge/folder/save.mjs — writes an icon's own record in the user's folder for the page (2026-12-26,
 // docs/current/sor/folder-saving.md). In the browser one such file takes ~205 ms: 1,516 decisions were 5 min 11 s. Here it is
 // a copy beside the file, read back, then put in the file's place in one move: the file is always whole, the old or the new.
 import { lstat, readFile, rename, rm, writeFile } from "node:fs/promises";
@@ -23,11 +23,11 @@ function isRecord(text) {
   try { const v = JSON.parse(text); return v !== null && typeof v === "object" && !Array.isArray(v); } catch { return false; }
 }
 
-/** "saved"; "none" = there is no such file (it is not made here); "no" = it stays as it was. */
-export async function replaceRecord(at, text) {
+/** "saved"; "none" = there is no such file (`make`: then it is made); "no" = it stays as it was. */
+export async function replaceRecord(at, text, make = false) {
   const was = await lstat(at).catch((err) => (err?.code === "ENOENT" ? null : undefined));
-  if (was === null) return "none";
-  if (was === undefined || !was.isFile() || !isRecord(text)) return "no";
+  if (was === null && !make) return "none";
+  if (was === undefined || (was !== null && !was.isFile()) || !isRecord(text)) return "no";
   const copy = at.replace(/\.json$/i, ".tmp.json"); // the name every scan of the app leaves out
   try {
     await rm(copy, { force: true });

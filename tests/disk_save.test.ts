@@ -14,23 +14,31 @@ const picked = (name: string): DirHandleLike => ({
   removeEntry: async () => undefined, async *entries() { /* not asked */ },
 }) as unknown as DirHandleLike;
 
-/** The helper: which folder has which files; `away` = it does not answer, `restarts` = it forgets its keys before the n-th save. */
+/** The helper: which folder has which files (a file's folder "d" is there when one of its files is, or "d/" is named); `away` = it does not answer, `restarts` = it forgets its keys before the n-th save. */
 function helper(has: Record<string, string[]>) {
-  const seen = { opened: [] as string[], saves: [] as Array<[string, string[]]>, away: false, restartAt: -1, locked: [] as string[] };
+  const seen = { opened: [] as string[], saves: [] as Array<[string, string[]]>, away: false, restartAt: -1, locked: [] as string[], made: [] as string[] };
   let keys = new Set<string>();
   const client = {
     ready: async () => !seen.away,
     open: async (path: string) => { if (seen.away || has[path] === undefined) return null; seen.opened.push(path); keys.add(path); return path; },
     list: async () => null, read: async () => null,
-    replace: async (key: string, files: readonly { path: string }[]): Promise<DiskSaved[] | null> => {
+    replace: async (key: string, files: readonly { path: string }[], make = false): Promise<DiskSaved[] | null> => {
       if (seen.saves.length === seen.restartAt) { keys = new Set(); seen.restartAt = -1; }
       if (seen.away || !keys.has(key)) return null;
       seen.saves.push([key, files.map((f) => f.path)]);
-      return files.map((f) => (seen.locked.includes(f.path) ? "no" : has[key].includes(f.path) ? "saved" : "none"));
+      const dirs = new Set(has[key].map(dirOf));
+      return files.map((f) => {
+        if (seen.locked.includes(f.path)) return "no";
+        if (has[key].includes(f.path)) return "saved";
+        if (!dirs.has(dirOf(f.path))) return "nowhere";
+        if (make) seen.made.push(`${key}:${f.path}`);
+        return make ? "saved" : "none";
+      });
     },
   } satisfies FolderClient;
   return { io: { client, pathOf: (d: DirHandleLike) => d.name }, seen };
 }
+const dirOf = (p: string) => p.slice(0, p.lastIndexOf("/") + 1);
 const files = (...paths: string[]) => paths.map((path) => ({ path, text: "{}" }));
 const left = async (got: Promise<readonly { path: string }[]>) => (await got).map((f) => f.path);
 
@@ -48,10 +56,24 @@ describe("files replaced through the helper", () => {
     expect(seen.saves.map((s) => s[1])).toEqual([["1"], ["2"], ["3"]]);
   });
 
-  it("of two folders opened as one, the first that has the file; what none has is the browser's", async () => {
+  it("of two folders opened as one, the first that has the file; a new one whose folder both have is the browser's", async () => {
     const root = await combineRoots(picked("A"), picked("B")), { io, seen } = helper({ A: ["both", "a"], B: ["both", "b"] });
     expect(await left(replaceFiles(root, files("a", "b", "both", "new"), io, true))).toEqual(["new"]);
     expect(seen.saves).toEqual([["A", ["a", "b", "both", "new"]], ["B", ["b", "new"]]]);
+    expect(seen.made).toEqual([]);
+  });
+
+  it("a new file is made where its folder is, when only one of them has that folder", async () => {
+    const root = await combineRoots(picked("A"), picked("B")), { io, seen } = helper({ A: ["x/1", "s/1"], B: ["y/1", "s/1"] });
+    expect(await left(replaceFiles(root, files("y/new", "x/new", "s/new", "z/new"), io, true))).toEqual(["s/new", "z/new"]);
+    expect(seen.made.sort()).toEqual(["A:x/new", "B:y/new"]);
+  });
+
+  it("in one folder a new file is made at once, without asking twice", async () => {
+    const { io, seen } = helper({ A: ["x/1"] });
+    expect(await left(replaceFiles(picked("A"), files("x/new", "x/1", "gone/new"), io, true))).toEqual(["gone/new"]);
+    expect(seen.saves).toHaveLength(1);
+    expect(seen.made).toEqual(["A:x/new"]);
   });
 
   it("a file the first folder has but cannot replace now is the browser's, not the second folder's", async () => {

@@ -8,15 +8,15 @@
 import { readKey, writeKey } from "../state/safestorage";
 import { useCallback, useRef, useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import { probePath, withDirCache } from "../lib/fs";
+import { probePath } from "../lib/fs";
 import { mainImageOf } from "../lib/svgimgreg";
-import { metaPathForAi, newPairMeta, sideOf, type PairMeta } from "../lib/pairmeta";
+import { metaPathForAi, newPairMeta, serializePairMeta, sideOf, type PairMeta } from "../lib/pairmeta";
 import { svgStem } from "../lib/svgfile";
 import { baseRowId, styleFilesOf, styleOfFolder, styleRowId, variantVersions, type StyleFiles } from "../lib/svgstyles";
 import { isGoneSinceScan } from "../selection/offline";
-import { loadMetaAt, saveMetaAt } from "../selection/pairstore";
+import { loadMetaAt } from "../selection/pairstore";
 import { getAppState, patchSvg } from "../state/appstore";
-import { eachFolder } from "./registerpool";
+import { eachFolder, openPassFolders, type PassFolders } from "./registerpool";
 import { beginRegister } from "./registerprogress";
 import type { SvgSource } from "./sources";
 import { toRow } from "./rowmodel";
@@ -150,9 +150,9 @@ function styleNameOf(files: StyleFiles): string | null {
 interface StyleArgs { root: DirHandleLike; base: SvgSource; baseMeta: PairMeta | null; style: string; names: string[] }
 
 /** The pair file a style starts from: the one on disk, else a new one beside its images. */
-async function startMeta(a: StyleArgs, dir: string, aiRel: string, path: string): Promise<PairMeta> {
+async function startMeta(a: StyleArgs, dir: string, aiRel: string, path: string): Promise<{ prev: PairMeta; isNew: boolean }> {
   const read = await loadMetaAt(a.root, path);
-  return read.meta ?? newPairMeta({ id: styleRowId(a.base.id, a.style), base: a.base.base, suffix: a.base.suffix, dirPath: dir, ai: sideOf(aiRel, ""), source: null });
+  return { isNew: read.meta === null, prev: read.meta ?? newPairMeta({ id: styleRowId(a.base.id, a.style), base: a.base.base, suffix: a.base.suffix, dirPath: dir, ai: sideOf(aiRel, ""), source: null }) };
 }
 
 /** A style row is approved like its row: the decision comes from the base pair until it has its own. */
@@ -160,8 +160,8 @@ function inherited(prev: PairMeta, base: PairMeta | null): Pick<PairMeta, "decis
   return { decision: prev.decision ?? base?.decision ?? null, reviewedAt: prev.reviewedAt ?? base?.reviewedAt ?? null };
 }
 
-/** The style pair file for one row and one style folder — new, or the old one with any new variants. */
-async function styleMeta(a: StyleArgs): Promise<{ path: string; meta: PairMeta } | null> {
+/** The style pair file for one row and one style folder — new, or the old one with any new variants. `same`: it says what the file says already. */
+async function styleMeta(a: StyleArgs): Promise<{ path: string; meta: PairMeta; same: boolean } | null> {
   const files = styleFilesOf(a.base.stem, a.style, a.names);
   const name = styleNameOf(files);
   if (name === null || files.variants.length === 0) return null;
@@ -169,9 +169,10 @@ async function styleMeta(a: StyleArgs): Promise<{ path: string; meta: PairMeta }
   // The style's own name stands for its AI face: its SVGs are `<that stem>.svg` / `_v2.svg`; the variant chosen is what shows and is vectorised.
   const aiRel = withDir(dir, name);
   const path = metaPathForAi(aiRel);
-  const prev = await startMeta(a, dir, aiRel, path);
+  const { prev, isNew } = await startMeta(a, dir, aiRel, path);
   const imageVersions = variantVersions(dir, files, prev.imageVersions, new Date().toISOString());
-  return { path, meta: { ...prev, ...inherited(prev, a.baseMeta), id: styleRowId(a.base.id, a.style), dirPath: dir, imageVersions, imagePreferred: prev.imagePreferred ?? imageVersions[0]?.version ?? null } };
+  const meta = { ...prev, ...inherited(prev, a.baseMeta), id: styleRowId(a.base.id, a.style), dirPath: dir, imageVersions, imagePreferred: prev.imagePreferred ?? imageVersions[0]?.version ?? null };
+  return { path, meta, same: !isNew && serializePairMeta(meta) === serializePairMeta(prev) };
 }
 
 async function folderNames(dir: DirHandleLike): Promise<{ dirs: Array<[string, DirHandleLike]>; files: string[] }> {
@@ -184,28 +185,27 @@ async function folderNames(dir: DirHandleLike): Promise<{ dirs: Array<[string, D
 }
 
 /** Register each style folder independently: one bad folder must not hide its siblings. */
-interface StyleRegistration { styles: string[]; failures: string[] }
+interface StyleRegistration { styles: string[]; failures: string[]; written: number }
 
-async function registerRow(root: DirHandleLike, refs: SvgRefs, base: SvgSource): Promise<StyleRegistration> {
+async function registerRow({ root, save }: PassFolders, refs: SvgRefs, base: SvgSource): Promise<StyleRegistration> {
   const dir = await probePath(root, base.dirPath);
-  if (dir === null) return { styles: [], failures: [] };
+  if (dir === null) return { styles: [], failures: [], written: 0 };
   const styleDirs = (await folderNames(dir)).dirs
     .map(([folder, handle]) => ({ style: styleOfFolder(folder), handle }))
     .filter((d): d is { style: string; handle: DirHandleLike } => d.style !== null);
-  if (styleDirs.length === 0) return { styles: [], failures: [] };
   const baseMeta = refs.metas.get(base.id) ?? null;
   const results = await Promise.all(styleDirs.map(async ({ style, handle }) => {
     try {
       const plan = await styleMeta({ root, base, baseMeta, style, names: (await folderNames(handle)).files });
-      if (plan === null) return { style: null, failure: null };
-      await saveMetaAt(root, plan.path, plan.meta);
+      if (plan === null) return { style: null, failure: null, written: 0 };
+      if (!plan.same) await save(plan.path, plan.meta); // 2026-12-26: every run wrote all 1,726 records anew, ~2 min
       refs.metas.set(plan.meta.id, plan.meta);
-      return { style, failure: null };
+      return { style, failure: null, written: plan.same ? 0 : 1 };
     } catch (error) {
-      return { style: null, failure: `_${style}: ${errorMessage(error)}` };
+      return { style: null, failure: `_${style}: ${errorMessage(error)}`, written: 0 };
     }
   }));
-  return { styles: results.flatMap((r) => r.style === null ? [] : [r.style]), failures: results.flatMap((r) => r.failure === null ? [] : [r.failure]) };
+  return { styles: results.flatMap((r) => r.style === null ? [] : [r.style]), failures: results.flatMap((r) => r.failure === null ? [] : [r.failure]), written: results.reduce((n, r) => n + r.written, 0) };
 }
 
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
@@ -225,27 +225,30 @@ export async function registerStyles(c: StyleCtx, ids: readonly string[]): Promi
   const bases = [...new Set(ids.map(baseRowId))].flatMap((id) => c.discovery?.sources.find((s) => s.id === id) ?? []);
   if (bases.length === 0) return c.say("Select the items whose style folders should be registered", true);
   c.say(`Registering styles in ${bases.length} item folder(s)…`);
-  const styles = new Set(prefs.styles), failures: string[] = [], known = withDirCache(root);
-  let rows = 0;
-  await eachFolder(beginRegister(c.refs, "styles", bases.length), bases, {
+  const styles = new Set(prefs.styles), failures: string[] = [], bar = beginRegister(c.refs, "styles", bases.length);
+  const folders = await openPassFolders(root, bases.map((b) => b.dirPath));
+  let rows = 0, written = 0;
+  await eachFolder(bar, bases, {
+    atOnce: folders.atOnce,
     nameOf: (base) => base.name,
     one: async (base) => {
-      const got = await registerRow(known, c.refs, base);
+      const got = await registerRow(folders, c.refs, base);
       if (got.styles.length > 0) rows++;
+      written += got.written;
       got.styles.forEach((s) => styles.add(s));
       failures.push(...got.failures);
-      return { registered: got.styles.length, skipped: got.failures.length };
+      return { registered: got.written, skipped: got.failures.length };
     },
     failed: (base, error) => { failures.push(`${base.name}: ${errorMessage(error)}`); },
-  });
+  }).finally(folders.close);
   setStylePrefs({ ...prefs, styles: [...styles].sort() });
   if (c.discovery !== null) c.setRows(rowsForPrefs(c.discovery, c.refs));
-  reportRegistration(c, { rows, total: bases.length, styles, failures });
+  reportRegistration(c, { rows, total: bases.length, written, styles, failures });
 }
-function reportRegistration(c: StyleCtx, { rows, total, styles, failures }: { rows: number; total: number; styles: ReadonlySet<string>; failures: readonly string[] }): void {
+function reportRegistration(c: StyleCtx, { rows, total, written, styles, failures }: { rows: number; total: number; written: number; styles: ReadonlySet<string>; failures: readonly string[] }): void {
   const summary = rows === 0
     ? "No style folders (_<style> with numbered images) found in the selected items"
-    : `Styles registered for ${rows} of ${total} item(s): ${[...styles].join(", ")}`;
+    : `Styles registered for ${rows} of ${total} item(s): ${[...styles].join(", ")}${written === 0 && failures.length === 0 ? " — nothing new since the last time" : ""}`;
   const detail = failures.length === 0 ? "" : `. Could not register styles in ${failures.length} folder(s): ${failures.slice(0, 3).join("; ")}${failures.length > 3 ? "; …" : ""}`;
   c.say(summary + detail);
 }

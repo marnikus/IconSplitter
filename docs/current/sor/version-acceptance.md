@@ -79,8 +79,9 @@ existing SVGs (N)** in the bulk bar (`svg-register-existing`, 2026-11-01) closes
   so a silent no-op is impossible.
 - A pair another process holds (a run, an export) is refused with the usual busy message, and
   a failed write says so and changes no row. Nothing on disk is renamed or deleted.
-- All three register passes run on one engine (`registerpool.ts`, 2026-12-24): 16
-  folders at once, each listed once, one redraw; a folder that fails is named.
+- All three register passes run on one engine (`registerpool.ts`): many folders at
+  once, [through the helper](folder-saving.md#register-styles-existing-svgs-ai-sources),
+  each listed once, one redraw; a folder that fails is named.
 - Both passes show the shared [process bar](process-progress.md) while they read and
   write (`register-svg-progress-*` / `register-images-progress-*`: percent, pairs done,
   the pair being read, then "N registered · K skipped"), finish green and stay until ✕,

@@ -117,14 +117,17 @@ export function createFolderReader({ now = Date.now } = {}) {
       await each(files, READS_AT_ONCE, async (rel, i) => { if (isInside(rel) && inside.has(dirOf(rel))) out[i] = await textOf(at.root, rel); });
       return out;
     },
-    /** Per file `{ path, text }`: "saved", "none" (there is no such file) or "no" (not a record, behind a link, or held by another program). */
-    async replace(key, files) {
+    /**
+     * Per file `{ path, text }`: "saved", "none" (there is no such file; `make`: it is made), "nowhere" (its folder is not there
+     * either) or "no" (not a record, behind a link, or held by another program).
+     */
+    async replace(key, files, make = false) {
       const at = opened(key), out = files.map(() => "no"), mine = files.map((f, i) => ({ rel: f?.path, text: f?.text, i })).filter((f) => isInside(f.rel) && RECORD.test(f.rel));
       const inside = await insideOf(at, mine.map((f) => f.rel));
       const gone = async (rel) => (await stat(path.join(at.root, dirOf(rel))).catch(() => null)) === null;
       await each(mine, SAVES_AT_ONCE, async ({ rel, text, i }) => {
-        if (inside.has(dirOf(rel))) out[i] = await replaceRecord(path.join(at.root, rel), text);
-        else if (await gone(rel)) out[i] = "none";
+        if (inside.has(dirOf(rel))) out[i] = await replaceRecord(path.join(at.root, rel), text, make);
+        else if (await gone(rel)) out[i] = "nowhere";
       });
       return out;
     },
