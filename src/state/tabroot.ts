@@ -12,6 +12,7 @@
 //                         (`openTabRoot`), then the scan.
 //   * `rememberTabRoot` — after a pick.
 //   * `storedRoot`      — a remembered folder by key, for undo paths.
+//   * `workingRoot`     — the folder a tab really works in, also a borrowed one.
 //
 // No step here can hold a tab or throw: the handle store, the path lookup and
 // the browser's access answer are each waited for a bounded time only.
@@ -74,8 +75,18 @@ export async function keepRoot(key: string, handle: DirHandleLike): Promise<bool
   }
 }
 
+/** The folder each tab shows now. A borrowed one is kept under another tab's key, and that tab may have moved on since. */
+const shown = new Map<RootTab, DirHandleLike>();
+
+/** The folder the tab with this key works in (2026-12-26): the one it shows, else its own, else the one it would borrow. */
+export async function workingRoot(key: string): Promise<DirHandleLike | null> {
+  const tab = TAB_ROOTS.find((t) => ROOT_KEYS[t] === key);
+  return tab === undefined ? storedRoot(key) : shown.get(tab) ?? findRoot(tab);
+}
+
 /** Keeps `handle` as the tab's folder. False when it could not be saved (the session still has it). */
 export function rememberTabRoot(tab: RootTab, handle: DirHandleLike): Promise<boolean> {
+  shown.set(tab, handle);
   return keepRoot(ROOT_KEYS[tab], handle);
 }
 
@@ -104,7 +115,8 @@ export async function rootAccess(handle: DirHandleLike): Promise<TabRoot["access
  */
 export async function bootTabRoot(tab: RootTab, on: BootHooks): Promise<TabRoot | null> {
   const handle = await findRoot(tab);
-  if (handle === null) return null;
+  if (handle === null) { shown.delete(tab); return null; }
+  shown.set(tab, handle);
   on.show(handle);
   await restoreKnownRoot(handle).catch(() => undefined); // a failed lookup only leaves the path unknown
   const access = await rootAccess(handle);

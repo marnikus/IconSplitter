@@ -34,6 +34,24 @@ const pkg = (id: string, over: Record<string, unknown> = {}) => ({
   svg: SVG, epsBase64: EPS, sheet: null, ...over,
 });
 
+/** Undo of a Remove whose file is not in the folder (2026-12-26, docs/current/sor/remove-without-file.md). */
+describe("what was removed last comes back by its id", () => {
+  const icon = (id: string, label: string) => ({ id, name: id, label, svg: SVG, version: 1, fingerprint: "1:1", tags: [] });
+  it("icons and packages as they were; nothing for what is there, was put again, or was never there", async () => {
+    const l = await lib();
+    l.putIcons([icon("cat", "Cat"), icon("dog", "Dog"), icon("cow", "Cow")]);
+    l.putPackages({ items: [pkg("cat"), pkg("dog")] });
+    l.removeIcons(["cat", "dog"]);
+    l.putPackages({ remove: ["cat", "dog"] });
+    l.putIcons([icon("dog", "New dog")]);
+    expect(l.restoreRemoved({ icons: ["cat", "dog", "cow", "nope"], packages: ["cat"] })).toEqual({ icons: ["cat"], packages: ["cat"] });
+    expect(l.listIcons().map((i: { label: string }) => i.label).sort()).toEqual(["Cat", "Cow", "New dog"]);
+    expect(l.packageFiles("cat")).toEqual({ svg: SVG, epsBase64: EPS });
+    expect(l.packageFiles("dog")).toBeNull();
+    expect(l.restoreRemoved({ icons: ["cat"], packages: ["cat"] })).toEqual({ icons: [], packages: [] });
+  });
+});
+
 describe("packages in the library database", () => {
   it("keeps a package's record, SVG and EPS; lists it without the files; answers the files on request", async () => {
     const l = await lib();

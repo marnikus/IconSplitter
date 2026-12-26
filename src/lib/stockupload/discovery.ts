@@ -44,7 +44,7 @@ ${suffix}`;
 }
 
 /** The folder holding the pair an export folder belongs to; null = above the scanned root. */
-function pairDirOf(exportDir: string): string | null {
+export function pairDirOf(exportDir: string): string | null {
   if (exportDir === "") return null;
   const at = exportDir.lastIndexOf("/");
   return at < 0 ? "" : exportDir.slice(0, at);

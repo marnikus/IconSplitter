@@ -75,6 +75,12 @@ export function createJournal(db) {
         WHERE seq > (SELECT max(seq) FROM changes) - ? ORDER BY seq DESC LIMIT ?`).all(JOURNAL_KEEP, n)
         .map((r) => ({ seq: r.seq, at: r.at, kind: r.kind, id: r.id, name: typeof r.name === "string" ? r.name : "", op: opOf(r.no_before === 1 ? null : 1, r.no_after === 1 ? null : 1) }));
     },
+    /** Of these ids the items whose last change was their removal, as they were before it (2026-12-26). */
+    removed(kind, ids) {
+      const wanted = new Set(ids), get = db.prepare("SELECT before_json FROM changes WHERE seq = ? AND after_json IS NULL AND before_json IS NOT NULL");
+      const last = db.prepare("SELECT id, max(seq) AS seq FROM changes WHERE kind = ? GROUP BY id").all(kind).filter((r) => wanted.has(r.id));
+      return last.flatMap((r) => { const was = get.get(r.seq); return was === undefined ? [] : [JSON.parse(was.before_json)]; });
+    },
     /** The entry's kind, id and "before" (parsed), or null when it is not kept (any more). */
     entry(seq) {
       const row = db.prepare("SELECT kind, id, before_json FROM changes WHERE seq = ? AND seq > (SELECT max(seq) FROM changes) - ?").get(Number.isInteger(seq) ? seq : -1, JOURNAL_KEEP);

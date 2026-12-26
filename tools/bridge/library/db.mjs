@@ -67,6 +67,14 @@ function revertChange({ journal, state, icons, packages, sheets }, seq) {
   return { ok: true, kind: e.kind, id: e.id };
 }
 
+/** Icons and packages whose last change was their removal come back as they were, journaled like any write; answers their ids. */
+function restoreRemoved({ journal, icons, packages }, { icons: iconIds = [], packages: packageIds = [] }) {
+  const was = { icons: journal.removed("icon", idsOf(iconIds) ?? []), packages: journal.removed("package", idsOf(packageIds) ?? []) };
+  if (was.icons.length > 0) icons.putIcons(was.icons);
+  if (was.packages.length > 0) packages.putPackages({ items: was.packages });
+  return { icons: was.icons.map((i) => i.id), packages: was.packages.map((p) => p.id) };
+}
+
 function status(db, file, state) {
   const count = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
   return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages"), settings: state.count() } };
@@ -113,7 +121,7 @@ function libraryOf(parts, ready) {
     savedIcons: (ids = null) => read(ready.savedIcons(idsOf(ids)), "icons"), savedPackages: (ids = null) => read(ready.savedPackages(idsOf(ids)), "packages"),
     listPackages: () => read(ready.packages(), "packages").map((p) => ({ ...p, record: settings.whole(p.record) })),
     listTemplates: () => read(ready.templates(), "templates"), listArtboards: () => read(ready.artboards(), "artboards"),
-    listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(parts, seq), putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
+    listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(parts, seq), restoreRemoved: (ids) => restoreRemoved(parts, ids), putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
   };
 }
 

@@ -17,7 +17,7 @@ import { getAppState, patchSvg } from "../state/appstore";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import { savePairFiles } from "../selection/pairsave";
 import { shownVersion } from "./rowmodel";
-import { announceSvgReviews, bindSvgReviewApplier, writeReviewsToFiles, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
+import { announceSvgReviews, bindSvgReviewApplier, lostBecause, writeReviewsToFiles, type ReviewResults, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
 import { metaForSource } from "./sources";
 import { rebuiltRow } from "./styles";
 import type { DirHandleLike } from "../lib/fs";
@@ -29,7 +29,7 @@ import type { SvgSource } from "./sources";
 export function useReviewApplier(s: ReviewCtx): void {
   const latest = useRef(s);
   latest.current = s;
-  useEffect(() => bindSvgReviewApplier((patch) => applyReviewPatch(latest.current, patch)), []);
+  useEffect(() => bindSvgReviewApplier((patch, results) => applyReviewPatch(latest.current, patch, results)), []);
 }
 
 /** What the review actions need from the hook. */
@@ -54,31 +54,38 @@ function metaOf(s: ReviewCtx, row: SvgRow): PairMeta {
 }
 
 /** Undo/redo entry point: set the recorded item status on every named source. */
-export async function applyReviewPatch(s: ReviewCtx, patch: SvgReviewPatch): Promise<boolean> {
+export async function applyReviewPatch(s: ReviewCtx, patch: SvgReviewPatch, results: ReviewResults = new Map()): Promise<boolean> {
   const release = reserveSources(s, patch.recs.map((rec) => rec.id));
-  if (release === null) { s.say(SOURCE_BUSY, true); return false; }
-  try { return await writeReviewPatch(s, patch); } finally { release(); }
+  if (release === null) {
+    for (const rec of patch.recs) results.set(rec.id, "busy");
+    s.say(SOURCE_BUSY, true);
+    return false;
+  }
+  try { return await writeReviewPatch(s, patch, results); } finally { release(); }
 }
 
-async function writeReviewPatch(s: ReviewCtx, patch: SvgReviewPatch): Promise<boolean> {
+async function writeReviewPatch(s: ReviewCtx, patch: SvgReviewPatch, results: ReviewResults): Promise<boolean> {
   const root = s.refs.root.current as DirHandleLike | null;
   let changed = false;
   // an item this list does not show (another tab's Remove) goes straight to its file
   const unlisted = patch.recs.filter((rec) => !s.rows.some((r) => r.source.id === rec.id));
-  if (unlisted.length > 0) changed = await writeReviewsToFiles(unlisted);
+  if (unlisted.length > 0) changed = await writeReviewsToFiles(unlisted, results);
   const rows = new Map(s.rows.map((r) => [r.source.id, r]));
   // The status is the item's, so an undo needs no version: whatever version is
   // shown now, the row goes back to the status the entry recorded.
   const next = patch.recs.flatMap((rec) => {
     const row = rows.get(rec.id);
+    if (row !== undefined && row.review === rec.review) results.set(rec.id, "same");
     return row === undefined || row.review === rec.review ? [] : [{ row, meta: withReview(metaOf(s, row), rec.review) }];
   });
   if (next.length === 0) return changed;
   const failed = await saveReviews(root, next);
-  const done = next.filter(({ row }) => !failed.has(row.source.metaPath));
+  for (const { row } of next) results.set(row.source.id, root !== null && failed.has(row.source.metaPath) ? await lostBecause(root, row.source.metaPath) : "written");
+  const lost = next.filter(({ row }) => results.get(row.source.id) === "failed" || results.get(row.source.id) === "locked");
+  const done = next.filter((n) => !lost.includes(n)); // one whose folder is gone too: the list says what was decided
   for (const { row, meta } of done) s.refs.metas.set(row.source.id, meta);
   patchRows(s, done.map(({ row }) => row));
-  if (failed.size > 0) throw new Error(`${failed.size} of ${next.length} decisions could not be saved`);
+  if (lost.length > 0) throw new Error(`${lost.length} of ${next.length} decisions could not be saved`);
   return true;
 }
 

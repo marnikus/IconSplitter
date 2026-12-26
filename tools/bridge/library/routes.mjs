@@ -17,6 +17,7 @@
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
 //   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
+//   POST /library/restore         { icons?, packages? }       → { ok, icons, packages }   (what was removed last under these ids comes back; answers the ids that did)
 //   POST /library/documents/put   { items: [{ key, text }] }  → { ok, saved, path } (one of the app's own stores, whole; path: the database)
 //   POST /library/documents/get   { keys }                    → { ok, documents: { key: text }, path }
 //   POST /library/state/get       { since? }                  → { ok, path, rev, docs: { key: { text, rev, at } } }   (state.mjs: all the app saves)
@@ -74,6 +75,7 @@ const POSTS = {
   "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
+  "/library/restore": (lib, b) => lib.restoreRemoved({ icons: list(b.icons), packages: list(b.packages) }),
   "/library/documents/put": (lib, b) => ({ saved: lib.putDocuments(list(b.items)), path: lib.path }),
   "/library/documents/get": (lib, b) => ({ documents: lib.getDocuments(list(b.keys)), path: lib.path }),
   "/library/packages/put": (lib, b) => ({ saved: lib.putPackages({ items: list(b.items), remove: list(b.remove) }) }),

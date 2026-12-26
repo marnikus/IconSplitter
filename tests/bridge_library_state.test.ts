@@ -37,6 +37,17 @@ async function post(url: string, body: unknown = {}): Promise<Out> {
 const put = (items: unknown[], more = {}) => post("/library/state/put", { items, ...more });
 const get = (since = 0) => post("/library/state/get", { since });
 
+describe("the restore route (2026-12-26, remove-without-file.md)", () => {
+  it("brings back what was removed last and says which; a request that names nothing changes nothing", async () => {
+    const icon = { id: "cat", name: "cat", label: "Cat", svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg>', version: 1, fingerprint: "1:1", tags: [] };
+    expect((await post("/library/icons/put", { icons: [icon] })).status).toBe(200);
+    expect((await post("/library/icons/remove", { ids: ["cat"] })).body).toMatchObject({ ok: true, removed: 1 });
+    expect((await post("/library/restore", {})).body).toMatchObject({ ok: true, icons: [], packages: [] });
+    expect((await post("/library/restore", { icons: ["cat"], packages: ["cat"] })).body).toMatchObject({ ok: true, icons: ["cat"], packages: [] });
+    expect(((await post("/library/icons/list")).body as unknown as { icons: Array<{ id: string }> }).icons.map((i) => i.id)).toEqual(["cat"]);
+  });
+});
+
 describe("the app's state in the database", () => {
   it("keeps any text under its key, and answers all of it with the database's path", async () => {
     const got = await put([{ key: PROMPT, text: "a prompt, not JSON — ě 図" }, { key: "batch-prefs-v1", text: "{}" }]);

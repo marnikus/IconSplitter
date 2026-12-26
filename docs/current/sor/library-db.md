@@ -90,7 +90,7 @@ Tests: `bridge_library_journal.test.ts`, `svg_builder_database_undo.test.tsx`.
 decision (a click in any tab, an Undo, a Redo) is followed in Database mode —
 **approved**: the item's icon is found by a scan of its own folder only
 (`lib/narrowroot.ts`, the same rules as a full scan; [many together](folder-saving.md)) and saved whole;
-**anything else**: `POST /library/icons/remove`. Then `onLibraryChanged` says which icons changed; [who asks again](library-db-note.md#who-asks-again).
+**anything else**: `POST /library/icons/remove`; `declined` also takes out its finished files, an Undo brings them back ([remove without a file](remove-without-file.md)). Then `onLibraryChanged` says which icons changed; [who asks again](library-db-note.md#who-asks-again).
 A refusal is logged with its reason; each row says [if it is in the database](library-db-note.md). Test: `library_approval_sync.test.ts`.
 
 ## Stages

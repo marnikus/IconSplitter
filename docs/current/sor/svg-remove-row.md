@@ -62,10 +62,11 @@ it leaves SVG to upload as well (the user chose "decline the whole chain").
 |---|---|
 | Row `Remove` + bulk `🗑 Remove selected` in both tabs | `UploadRow.tsx`, `UploadBulkBar.tsx`, `StockUploadRow.tsx`, `StockUploadBulkBar.tsx` |
 | Writes Generate SVG's item decision `declined` through its own path `applySvgReviewPatch`, ONE `"svgReview"` entry (before approved): Undo approves again, Redo declines | `svg/declineitems.ts`, `svg/reviewundo.ts` |
-| Each record names its pair file (`at` = the tab's handle key + path), so the write lands even if Generate SVG never listed the item; a listed one goes through the mounted panel (its busy lock refuses) | `reviewundo.ts` `placeOf`, `reviewact.ts` |
+| Each record names its pair file (`at` = the tab's handle key + path), so the write lands even if Generate SVG never listed the item (the folder may be a borrowed one: `workingRoot`); a listed one goes through the mounted panel (its busy lock refuses) | `reviewundo.ts` `placeOf`, `reviewact.ts` |
 | Every applied item decision is announced (`onSvgReviewsWritten`, also Generate SVG's own ✓/✕); both lists drop declined rows and their checks, and rescan for a re-approved row only while the tab is open (a visit rescans anyway) | `upload/removerows.ts`, `stockupload/removerows.ts` |
-| Upload's scan reads the walk's pair files (`sourcePairsOf`, cached) and hides an export whose source pair is found and not approved (`audit.declinedSources`); no pair file under the folder (an `export/` picked alone) = still listed, Remove refused | `lib/stockupload/discovery.ts`, `stockupload/sourcepairs.ts` |
-| Refused, writing nothing: SVG to upload rows exporting / getting metadata; Upload while uploading or for an export without a pair file; a failed write records nothing | both `removerows.ts` |
+| Upload's scan reads the walk's pair files (`sourcePairsOf`, cached) and hides an export whose source pair is found and not approved (`audit.declinedSources`); no pair file under the folder (an `export/` picked alone) = still listed; on Folders Remove is refused | `lib/stockupload/discovery.ts`, `stockupload/sourcepairs.ts` |
+| Refused, writing nothing: SVG to upload rows exporting / getting metadata; Upload while uploading or, on Folders, for an export without a pair file | both `removerows.ts` |
+| An item whose file is not in the folder leaves the list and the database all the same; one whose file could not be written stays, with the reason | [remove without a file](remove-without-file.md) |
 
 Export files on disk are never deleted. Handles: `upload-remove-<id>`,
 `upload-remove-selected`, `stock-remove-<id>`, `stock-remove-selected`.

@@ -6,7 +6,10 @@
 //   * approved  → finds the item's icon by a scan of ITS OWN folder only
 //                 (lib/narrowroot; the same rules as a full scan) and saves it
 //                 whole: SVG code, words, pair / export / index documents;
-//   * otherwise → removes the item from the database.
+//   * otherwise → removes the item from the database; a declined one with its
+//                 finished files (2026-12-26, remove-without-file.md).
+// An approval brings back finished files that were removed last; one whose file
+// is not in a folder (`noFile`, the Undo of its Remove) comes back whole that way.
 // So taking an approval back — also by Undo — takes the icon out again, and the
 // database's own journal can still bring any of it back.
 // On Folders nothing is sent. Nothing here throws; a refusal is logged with its
@@ -14,7 +17,7 @@
 import { useEffect } from "react";
 import { beginFileLoad } from "../lib/fileload";
 import { readTextAt, type DirHandleLike } from "../lib/fs";
-import { putIcons, removeIcons, type LibraryIcon } from "../lib/library/client";
+import { putIcons, putPackages, removeIcons, restoreRemoved, type LibraryIcon } from "../lib/library/client";
 import { importBatches, libraryIconOf } from "../lib/library/importplan";
 import { mapLimited } from "../lib/limiter";
 import { narrowRoot } from "../lib/narrowroot";
@@ -25,6 +28,7 @@ import { libraryMode } from "../state/librarymode";
 import { createReviewPlaces, onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
 import { loadBridgeConfig } from "../upload/configstore";
+import { packagesRemoved, packagesSaved } from "./packagenotes";
 
 export interface SyncResult { saved: number; removed: number; notReady: number; failed: string | null }
 export interface SyncPlace { root: DirHandleLike; metaPath: string }
@@ -148,22 +152,36 @@ async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving):
   if (saved.length > 0) announceLibraryChanged({ saved, removed: out.untold.splice(0) });
 }
 
-/** Takes the items that are no longer approved out of the database. */
-async function removeGone(ids: readonly string[], base: string): Promise<Pick<SyncResult, "removed" | "failed">> {
-  if (ids.length === 0) return { removed: 0, failed: null };
-  const cut = await removeIcons([...ids], base);
-  return cut.ok ? { removed: ids.length, failed: null } : { removed: 0, failed: cut.reason };
+/** Takes the items that are no longer approved out of the database; a declined one's finished files too, or they could still be uploaded. */
+async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Pick<SyncResult, "removed" | "failed">> {
+  if (recs.length === 0) return { removed: 0, failed: null };
+  const cut = await removeIcons(recs.map((r) => r.id), base);
+  if (!cut.ok) return { removed: 0, failed: cut.reason };
+  const declined = recs.filter((r) => r.review === "declined").map((r) => r.id);
+  const files = declined.length === 0 ? null : await putPackages([], declined, base);
+  if (files !== null && files.ok) packagesRemoved(declined);
+  return { removed: recs.length, failed: files === null || files.ok ? null : files.reason };
+}
+
+/** What was removed and is approved again. An older helper cannot: then a click on the row's note saves it. */
+async function bringBack(recs: readonly SvgReviewRec[], base: string): Promise<string[]> {
+  if (recs.length === 0) return [];
+  const got = await restoreRemoved(recs.filter((r) => r.noFile === true).map((r) => r.id), recs.map((r) => r.id), base);
+  if (!got.ok) return [];
+  packagesSaved(got.value.packages ?? []);
+  return got.value.icons ?? [];
 }
 
 /** Follows the decisions into the database (Database mode only). Answers what happened; never throws. */
 export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: createReviewPlaces() }): Promise<SyncResult> {
   if (libraryMode() !== "database" || recs.length === 0) return { saved: 0, removed: 0, notReady: 0, failed: null };
   const base = loadBridgeConfig().url;
-  const gone = recs.filter((r) => r.review !== "approved").map((r) => r.id);
+  const gone = recs.filter((r) => r.review !== "approved"), approved = recs.filter((r) => r.review === "approved");
   const cut = await removeGone(gone, base);
-  const { untold, ...put } = await saveApproved(recs.filter((r) => r.review === "approved"), io, base, cut.removed > 0 ? gone : []);
-  if (untold.length > 0) announceLibraryChanged({ saved: [], removed: untold });
-  return { ...put, removed: cut.removed, failed: put.failed ?? cut.failed };
+  const { untold, ...put } = await saveApproved(approved.filter((r) => r.noFile !== true), io, base, cut.removed > 0 ? gone.map((r) => r.id) : []);
+  const back = put.failed === null ? await bringBack(approved, base) : [];
+  if (untold.length + back.length > 0) announceLibraryChanged({ saved: back, removed: untold });
+  return { ...put, saved: put.saved + back.length, removed: cut.removed, failed: put.failed ?? cut.failed };
 }
 
 /** One approved icon saved now (the note on its row, svg/DbNoteLine.tsx); null when it is, else why not. */

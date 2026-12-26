@@ -3,11 +3,18 @@
 // item there (svg/declineitems): it leaves SVG to upload as well, and Upload's
 // scan hides an export whose source is no longer approved. The list follows
 // every announced decision (`reactToStockReviews`) — a click, an undo, a redo.
+// In Database mode the items come without their pair files (2026-12-26): the
+// path is made from the record, and an item with no file leaves the database.
 
 import { useCallback, useEffect, useRef } from "react";
+import { pairId } from "../lib/pairing";
+import { metaFileName } from "../lib/pairpath";
+import { pairDirOf } from "../lib/stockupload/discovery";
+import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { getAppState, patchStockUpload } from "../state/appstore";
-import { declineItems, plural, type DeclineCtx } from "../svg/declineitems";
+import { libraryMode } from "../state/librarymode";
+import { declineItems, plural, type DeclineCtx, type DeclineTarget } from "../svg/declineitems";
 import { onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { STOCK_UPLOAD_HANDLE_KEY } from "./scan";
 
@@ -25,8 +32,17 @@ function refusal(c: StockRemoveCtx, items: readonly ExportedItem[]): string | nu
   if (items.length === 0) return "Select the items to remove";
   if (c.uploading) return "An upload is running — wait or cancel it first; nothing was removed";
   const orphans = items.filter((it) => !it.source).length;
-  if (orphans === 0) return null;
+  if (orphans === 0 || libraryMode() === "database") return null;
   return `${plural(orphans)} ${orphans === 1 ? "has" : "have"} no pair file under this folder — open the folder that holds the sources, not only export/; nothing was removed`;
+}
+
+/** The item's source: its pair file where the scan found it, else where the record says it was. A sheet has none. */
+function targetOf(it: ExportedItem): DeclineTarget {
+  if (it.source) return { id: it.source.id, metaPath: it.source.metaPath };
+  const dir = pairDirOf(it.exportDir), { base, suffix } = it.record.pair;
+  if (dir === null || base === "" || isSheetItem(it)) return { id: it.id, metaPath: "" };
+  const id = pairId(dir, base, suffix), name = metaFileName(`${base}_AI${suffix}.png`);
+  return { id, metaPath: dir === "" ? name : `${dir}/${name}`, ...(id === it.id ? {} : { packageId: it.id }) };
 }
 
 /** Declines the items' sources in Generate SVG, which takes them out of this list. */
@@ -34,8 +50,7 @@ export async function removeStockItems(c: StockRemoveCtx, ids: readonly string[]
   const items = c.items.filter((it) => ids.includes(it.id));
   const why = refusal(c, items);
   if (why !== null) { c.say(why, true); return false; }
-  const targets = items.flatMap((it) => (it.source ? [{ id: it.source.id, metaPath: it.source.metaPath }] : []));
-  return declineItems(c, targets, SPEC);
+  return declineItems(c, items.map(targetOf), SPEC);
 }
 
 interface FollowParts {

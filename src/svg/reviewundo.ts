@@ -11,7 +11,7 @@
 // it. Every applied change is announced (`onSvgReviewsWritten`) so each list
 // follows a click, an undo and a redo the same way.
 
-import { storedRoot } from "../state/tabroot";
+import { rootAccess, workingRoot } from "../state/tabroot";
 import { withReview, type PairMeta } from "../lib/pairmeta";
 import type { ReviewStatus } from "../lib/svgmodel";
 import type { DirHandleLike } from "../lib/fs";
@@ -33,7 +33,18 @@ export interface SvgReviewRec {
   review: ReviewStatus;
   /** Where the pair file is, when the decision comes from another tab's list. */
   at?: ReviewAt;
+  /** There was no pair file when the item was removed (2026-12-26): the lists and the database follow all the same, also on Undo. */
+  noFile?: boolean;
 }
+
+/**
+ * What became of one decision. "same": its file says so already. "gone": the folder has no file for it. "nowhere": no folder
+ * is known. "locked": the browser may not read the folder — never taken for "gone". The other two changed nothing.
+ */
+export type ReviewResult = "written" | "same" | "gone" | "nowhere" | "locked" | "failed" | "busy";
+/** By item id; filled by a write for a caller that says more than yes or no. */
+export type ReviewResults = Map<string, ReviewResult>;
+export const isAway = (result: ReviewResult | undefined): boolean => result === "gone" || result === "nowhere";
 
 /** A tab's remembered folder (its handle key) and the pair file's path in it. */
 export interface ReviewAt {
@@ -60,7 +71,7 @@ export interface SvgReviewPatch {
   recs: SvgReviewRec[];
 }
 
-export type SvgReviewApplier = (patch: SvgReviewPatch) => Promise<boolean>;
+export type SvgReviewApplier = (patch: SvgReviewPatch, results: ReviewResults) => Promise<boolean>;
 
 let live: SvgReviewApplier | null = null;
 
@@ -72,26 +83,49 @@ export function bindSvgReviewApplier(apply: SvgReviewApplier): () => void {
   };
 }
 
-/** Apply a review change. False means "nothing changed" — never a partial write. */
-export async function applySvgReviewPatch(patch: SvgReviewPatch): Promise<boolean> {
-  const changed = live ? await live(patch) : await writeReviewsToFiles(patch.recs);
-  if (changed) announceSvgReviews(patch.recs);
-  return changed;
+/** The decisions that hold now, as the lists hear them: written or so already, and those that never had a file. */
+function settled(recs: readonly SvgReviewRec[], results: ReviewResults, changed: boolean): SvgReviewRec[] {
+  return recs.flatMap((rec) => {
+    const result = results.get(rec.id);
+    if (isAway(result)) return rec.noFile === true ? [rec] : [];
+    if (result === "written" || result === "same" || (result === undefined && changed)) return [{ ...rec, ...(rec.noFile === undefined ? {} : { noFile: undefined }) }];
+    return [];
+  });
+}
+
+/** Apply a review change. False means "nothing changed". A decision that cannot be saved throws; the ones that were saved are told all the same. */
+export async function applySvgReviewPatch(patch: SvgReviewPatch, results: ReviewResults = new Map()): Promise<boolean> {
+  let changed = false;
+  try {
+    changed = live ? await live(patch, results) : await writeReviewsToFiles(patch.recs, results);
+  } finally {
+    announceSvgReviews(settled(patch.recs, results, changed));
+  }
+  return changed || patch.recs.some((rec) => rec.noFile === true && isAway(results.get(rec.id)));
 }
 
 /** Writes each decision straight into its pair file (no list involved). */
-export async function writeReviewsToFiles(recs: readonly SvgReviewRec[]): Promise<boolean> {
-  const placeOf = createPlaces(), byRoot = new Map<DirHandleLike, PairSave[]>();
-  const next = await mapLimited(recs, READ_AT_ONCE, async (rec) => {
-    const place = await placeOf(rec), meta = place === null ? null : await metaWith(place, rec);
-    return place === null || meta === null ? null : { root: place.root, save: { path: place.relPath, meta } };
-  });
-  for (const n of next) if (n !== null) byRoot.set(n.root, [...(byRoot.get(n.root) ?? []), n.save]);
-  let failed = 0;
-  for (const [root, saves] of byRoot) failed += (await savePairFiles(root, saves)).size;
-  if (failed > 0) throw new Error(`${failed} decision(s) could not be saved`);
-  return byRoot.size > 0;
+export async function writeReviewsToFiles(recs: readonly SvgReviewRec[], results: ReviewResults = new Map()): Promise<boolean> {
+  const placeOf = createPlaces(), byRoot = new Map<DirHandleLike, Array<PairSave & { id: string }>>();
+  const next = await mapLimited(recs, READ_AT_ONCE, async (rec) => ({ id: rec.id, next: await saveOf(await placeOf(rec), rec) }));
+  for (const { id, next: n } of next) {
+    if (typeof n === "string") results.set(id, n); else byRoot.set(n.root, [...(byRoot.get(n.root) ?? []), { id, ...n.save }]);
+  }
+  for (const [root, saves] of byRoot) {
+    const failed = await savePairFiles(root, saves);
+    for (const { id, path } of saves) results.set(id, failed.has(path) ? await lostBecause(root, path) : "written");
+  }
+  const lost = [...byRoot.values()].flat().filter(({ id }) => results.get(id) === "failed" || results.get(id) === "locked").length;
+  if (lost > 0) throw new Error(`${lost} decision(s) could not be saved`);
+  return [...results.values()].includes("written");
 }
+
+/** Why a pair file could not be read or written: it is there, the browser may not look, or it is gone. */
+export async function lostBecause(root: DirHandleLike, relPath: string): Promise<ReviewResult> {
+  if (!(await loadMetaAt(root, relPath)).missing) return "failed";
+  return (await rootAccess(root)) === "locked" ? "locked" : "gone";
+}
+
 /** Pair files the browser reads at a time. */
 const READ_AT_ONCE = 16;
 
@@ -105,7 +139,7 @@ interface Place { root: DirHandleLike; relPath: string; rebuild: PairMeta | null
 function createRoots(): (key: string) => Promise<DirHandleLike | null> {
   const roots = new Map<string, Promise<DirHandleLike | null>>();
   return (key) => {
-    const root = roots.get(key) ?? storedRoot(key);
+    const root = roots.get(key) ?? workingRoot(key);
     roots.set(key, root);
     return root;
   };
@@ -148,10 +182,12 @@ function isAt(at: unknown): at is ReviewAt {
   return typeof v?.handleKey === "string" && typeof v.metaPath === "string" && v.metaPath !== "";
 }
 
-/** The pair's record with this decision; null when there is nothing to change. */
-async function metaWith(place: Place, rec: SvgReviewRec): Promise<PairMeta | null> {
+/** The pair's record with this decision, or why there is nothing to write. */
+async function saveOf(place: Place | null, rec: SvgReviewRec): Promise<{ root: DirHandleLike; save: PairSave } | ReviewResult> {
+  if (place === null) return "nowhere";
   const meta = (await loadMetaAt(place.root, place.relPath)).meta ?? place.rebuild;
-  return meta === null || meta.review === rec.review ? null : withReview(meta, rec.review);
+  if (meta === null) return lostBecause(place.root, place.relPath);
+  return meta.review === rec.review ? "same" : { root: place.root, save: { path: place.relPath, meta: withReview(meta, rec.review) } };
 }
 
 /** A pair file rebuilt from the index when the real one is gone or unreadable. */

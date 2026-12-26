@@ -71,6 +71,15 @@ async function askSaved(): Promise<void> {
   tell();
 }
 
+/** These items' files just left the database: nothing has to be asked. */
+export function packagesRemoved(ids: readonly string[]): void {
+  if (saved === null || !ids.some((id) => saved!.has(id))) return;
+  saves += 1;
+  const gone = new Set(ids);
+  saved = new Map([...saved].filter(([id]) => !gone.has(id)));
+  tell();
+}
+
 /** The Upload tab lists the packages again once, when no more arrive: its list is every package's whole record. */
 function tellArrivals(): void {
   if (arrivalTimer !== null) clearTimeout(arrivalTimer);
