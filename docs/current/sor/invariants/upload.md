@@ -19,7 +19,7 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
   before that badge, shrinking uniformly or failing `no-fit`. With default/null padding the
   authored source viewBox (or width/height-only frame) is also an unpainted
   layout frame, extended only when the shadow overflows; an extension that
-  would reveal formerly clipped geometry fails `unsupported`. Minor stroke-only
+  would reveal formerly clipped geometry fails `unsupported`. Minor
   viewport overshoot is repaired under the [bounded policy](../upload-auto-repair.md). Fully
   transparent or hidden paint has no sizing effect. The placement passes are recorded,
   with a bounded measured pinned-fit recovery after the four-pass fast path;

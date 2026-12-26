@@ -67,19 +67,17 @@ fallback or unchecked success. Impossible stroke/board combinations still fail.
 The recovery applies to pinned dimensions; existing content/MP fit rules remain.
 The source-frame shadow path keeps its phantom source frame in every probe.
 
-## Minor source-frame stroke overflow
+## Minor source-frame overflow
 
 A source whose ray ends exactly at its viewBox boundary can paint half a round
 cap outside it. Enabling a shadow used to refuse even this small accidental
-viewport defect. The exporter now compares visible geometry without stroke reach
-against painted bounds. If all visible geometry lies inside the declared frame
-and paint overshoot is at most 2% of its smaller dimension, the in-memory source
-frame is extended only to contain that paint. Shadow placement then proceeds
-normally. Transforms, hidden shapes and non-origin frames use the shared geometry
+viewport defect. If the painted bounds (a shape too, since 2026-12-26) stick out by
+at most 2% of the frame's smaller dimension, the in-memory source frame is extended
+only to contain that paint, and shadow placement proceeds normally. Transforms, hidden shapes and non-origin frames use the shared geometry
 traversal. The source SVG file is never rewritten.
 
-This is not permission to expose truly clipped geometry: out-of-frame shapes,
-large stroke overflow, explicit unsupported clips/masks and other unsupported
+This is not permission to expose truly clipped geometry: larger overflow (the message
+names side and share, [path reading](upload-path-reading.md)), explicit unsupported clips/masks and other unsupported
 content retain their existing failures. Fully default/as-is exports remain byte
 identical. Corrections occur automatically in the shared preparation used by
 preview and SVG/JPEG/EPS export, without a dialog or provider call.
@@ -106,7 +104,7 @@ not authorize frame enlargement; unresolved ambiguous overflow still refuses.
 This affects source-viewport classification only. Conservative placement,
 padding and EPS bounds remain unchanged. Actual geometry exits, large stroke
 overshoot, unsupported content and explicit clipping keep their guards. Minor
-stroke-only enlargement remains bounded by **2%** of the smaller frame dimension;
+enlargement remains bounded by **2%** of the smaller frame dimension;
 containment tolerance stays **0.002**. No filename cases, control rewrites, raster fallback or provider calls.
 
 Tests: `upload_tightbounds.test.ts` (math, visibility and safety),

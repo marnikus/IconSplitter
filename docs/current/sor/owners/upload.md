@@ -27,8 +27,8 @@ Adobe saved-page regression and opt-in LIVE upload validation (local reader is n
 User-defined badge settings, SVG safety/parser, shared geometry and popup owners:
 [custom SVG templates](../upload-badge.md#custom-svg-templates).
 
-Automatic non-uniform stroke (`strokerepair.ts`/`bake.ts`), pinned-fit (including grid-aligned final centring) minor stroke-frame repair, and tight viewport classification (`viewportbounds.ts`,
-`geom/tightbounds.ts`, `geom/curvebounds.ts`) ownership/tests: [repair contract](../upload-auto-repair.md).
+Non-uniform stroke (`strokerepair.ts`/`bake.ts`), pinned-fit, overflow repair, path reading (`geom/path.ts`, `geom/soundpath.ts`) and tight viewport classification (`viewportbounds.ts`,
+`geom/tightbounds.ts`, `geom/curvebounds.ts`): [repairs](../upload-auto-repair.md), [reading](../upload-path-reading.md).
 
 `UploadSettingsGroup.tsx` shares native collapsed-by-default Badge/Size guide/Shadow
 disclosures; their existing section owners retain all control logic and state.

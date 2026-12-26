@@ -35,6 +35,11 @@ export interface PathCmd { cmd: string; nums: number[] }
 
 const ARITY: Record<string, number> = { M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0 };
 
+/** The command has every number it needs, and each one is a number. */
+export function isWholeCommand(step: PathCmd): boolean {
+  return step.nums.length === ARITY[step.cmd.toUpperCase()] && step.nums.every(Number.isFinite);
+}
+
 /** How many distinct path strings the tokenizer remembers (2026-11-08, export speed). */
 const TOKEN_CACHE_MAX = 4096;
 const tokenCache = new Map<string, PathCmd[]>();
@@ -87,11 +92,17 @@ function tokenizeUncached(d: string): PathCmd[] {
     if (isSep(ch)) { i += 1; continue; }
     const lower = ch | 32;
     if (lower >= 97 && lower <= 122) { takeLetter(d[i], out); i += 1; continue; }
-    const end = scanNumberEnd(d, i, len);
+    const end = atArcFlag(out, ch) ? i + 1 : scanNumberEnd(d, i, len);
     if (end > i) { takeNumber(Number(d.slice(i, end)), out); i = end; } else i += 1;
   }
   flush(out);
   return out.steps;
+}
+
+/** An arc's two flags are ONE digit each and may touch what follows them: "a131 131 0 01165-152"
+ *  is 0, 1, 165, -152 (SVG grammar; minifiers write it so). */
+function atArcFlag(out: Tokenizer, ch: number): boolean {
+  return out.arity === ARITY.A && (out.nums.length === 3 || out.nums.length === 4) && (ch === 48 || ch === 49);
 }
 
 interface Tokenizer { steps: PathCmd[]; cmd: string; arity: number; nums: number[] }
@@ -190,7 +201,7 @@ function axisLine(cmd: PathCmd, cur: Cursor): void {
 
 function closePath(cur: Cursor): void {
   const sub = last(cur.subs);
-  if (sub === null) return;
+  if (sub === null || sub.closed) return;
   if (sub.segs.length > 0 || cur.x !== cur.sx || cur.y !== cur.sy) {
     pushSeg(cur, lineSeg([cur.x, cur.y], [cur.sx, cur.sy]));
   }
@@ -255,9 +266,10 @@ function curveSeg(cur: Cursor, d: CurveDraft): Seg {
   };
 }
 
+/** A segment with no open subpath — at the very start, or after Z — opens a new one where the pen stands. */
 function pushSeg(cur: Cursor, seg: Seg): void {
   const sub = last(cur.subs);
-  if (sub === null) {
+  if (sub === null || sub.closed) {
     cur.subs.push({ segs: [seg], closed: false });
     cur.x = seg.x2; cur.y = seg.y2;
     return;

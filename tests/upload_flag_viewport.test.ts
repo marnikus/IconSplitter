@@ -9,7 +9,7 @@ import { enforceExportSvg } from "../src/lib/upload/clean";
 import { optimizeSvg } from "../src/lib/upload/optimize";
 import { writeEps, verifyEps } from "../src/lib/upload/eps";
 import { measureViewportBounds } from "../src/lib/upload/viewportbounds";
-import { repairStrokeFrame } from "../src/lib/upload/viewrepair";
+import { repairSmallOverflow } from "../src/lib/upload/viewrepair";
 
 const folder = "tests/assets/bug with SVG export expl temp/";
 const files = [
@@ -48,7 +48,7 @@ describe.each(files)("actual flag viewport: %s", (file, hash, size) => {
     expect(measured.method).toBe("outlined-tight");
     expect(measured.unsupported).toEqual([]);
     expect(measured.painted!.minY).toBeCloseTo(size === 224 ? 7.560711 : 8.191972, 5);
-    expect(repairStrokeFrame(root, frame, measured)).toEqual(frame);
+    expect(repairSmallOverflow(root, frame, measured)).toEqual(frame);
     expect(root.outerHTML).toBe(before);
     expect(prepareExportSvg(source, { ...DEFAULT_UPLOAD_SETTINGS, ...AS_IS_SETTINGS })).toMatchObject({ ok: true, svg: source, asIs: true });
   });

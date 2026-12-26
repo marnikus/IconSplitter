@@ -1,8 +1,8 @@
 // preparebuild.ts — place → artboard → strokes-once → re-root: the export copy
 // of a cleaned, measurable source, plus the shadow-frame repair and the two
 // artboard decoration stages (2026-11-17, split out of prepare.ts).
-import { measureViewportBounds } from "./viewportbounds";
-import { repairStrokeFrame } from "./viewrepair";
+import { measureViewportBounds, type ViewportBounds } from "./viewportbounds";
+import { outsideText, repairSmallOverflow } from "./viewrepair";
 import { appendCornerBadge } from "./cornerbadge";
 import { appendSizeGuide } from "./sizeguide";
 import { overflowsSourceFrame, placeArtwork, shippedBounds } from "./place";
@@ -17,13 +17,19 @@ import { fail, type PrepareFailure, type PrepareResult } from "./preparetypes";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
-/** Repair minor cap overflow, but do not reveal genuinely clipped geometry. */
+/** Repair a small overflow, but do not reveal genuinely clipped geometry. */
 export function shadowSourceFrame(root: Element, frame: Bounds | null, enabled: boolean): { frame: Bounds | null; failure: PrepareFailure | null } {
   if (!enabled || frame === null) return { frame, failure: null };
   const measured = measureViewportBounds(root, frame);
-  const repaired = repairStrokeFrame(root, frame, measured);
+  const repaired = repairSmallOverflow(root, frame, measured);
   if (measured.unsupported.length === 0 && repaired !== null && !overflowsSourceFrame(root, repaired, measured.painted)) return { frame: repaired, failure: null };
-  return { frame, failure: fail("unsupported", "source paint extends outside its viewBox/viewport; a shadow cannot preserve the original clipping") };
+  return { frame, failure: fail("unsupported", outsideReason(measured, frame)) };
+}
+
+/** Why a shadow is refused, in words the user can act on: the hidden part would show in the exported file. */
+function outsideReason({ painted, unsupported }: ViewportBounds, frame: Bounds): string {
+  if (unsupported.length > 0 || painted === null) return `the drawing cannot be measured against its frame (${unsupported.join(", ") || "nothing visible"}), so no shadow can be placed`;
+  return `a part of the drawing lies outside its frame (${outsideText(painted, frame)}); it is clipped away now and would show in the file — remove that part in the editor or choose another version`;
 }
 
 /** Place → artboard → strokes defined once → re-rooted: the export copy of a cleaned, measurable source. */

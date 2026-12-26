@@ -17,15 +17,17 @@ import {
 
 export type { Pen } from "./pen";
 
-/** The outline's subpaths: split at every M, `Z` marks closed. */
+/** The outline's subpaths: split at every M; `Z` marks closed, and drawing on after it opens a new line at that start (SVG 1.1 §8.3.3). */
 export function subpathsOf(o: Outline): Subpath[] {
   const subs: Subpath[] = [];
   let cur: Subpath | null = null;
   let at: Pt = [0, 0];
+  const open = (start: Pt): Subpath => { const sub: Subpath = { segs: [], closed: false, start }; subs.push(sub); return sub; };
   for (const op of o.ops) {
-    if (op.op === "M") { cur = { segs: [], closed: false, start: [op.x, op.y] }; subs.push(cur); at = [op.x, op.y]; continue; }
+    if (op.op === "M") { cur = open([op.x, op.y]); at = [op.x, op.y]; continue; }
     if (cur === null) continue;
     if (op.op === "Z") { if (!same(at, cur.start)) cur.segs.push({ kind: "L", a: at, b: cur.start }); cur.closed = true; at = cur.start; continue; }
+    if (cur.closed) cur = open(cur.start);
     if (op.op === "C") cur.segs.push({ kind: "C", p0: at, p1: [op.x1, op.y1], p2: [op.x2, op.y2], p3: [op.x, op.y] });
     else cur.segs.push({ kind: "L", a: at, b: [op.x, op.y] });
     at = [op.x, op.y];

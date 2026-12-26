@@ -4,7 +4,7 @@ import { pathOutline, transformOutline } from "../src/lib/upload/geom/outline";
 import { tightGeometryBounds } from "../src/lib/upload/geom/tightbounds";
 import { visibleBounds } from "../src/lib/upload/geom/bounds";
 import { measureViewportBounds } from "../src/lib/upload/viewportbounds";
-import { repairStrokeFrame } from "../src/lib/upload/viewrepair";
+import { repairSmallOverflow } from "../src/lib/upload/viewrepair";
 import { prepareExportSvg } from "../src/lib/upload/prepare";
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
 
@@ -61,26 +61,26 @@ describe("safe viewport paint classification and minor repair", () => {
     // This curve genuinely exits: y reaches -7.5, unlike its endpoints.
     const before = r.outerHTML, measured = measureViewportBounds(r, frame);
     expect(measured.method).toBe("outlined-tight"); expect(measured.geometry!.minY).toBeCloseTo(-7.5);
-    expect(repairStrokeFrame(r, frame, measured)).toEqual(frame); expect(r.outerHTML).toBe(before);
+    expect(repairSmallOverflow(r, frame, measured)).toEqual(frame); expect(r.outerHTML).toBe(before);
     const contained = root('<path d="M10 50C20 -15 80 -15 90 50" fill="#000"/>');
     expect(visibleBounds(contained)!.bounds.minY).toBeLessThan(0);
     const m = measureViewportBounds(contained, frame);
     expect(m.method).toBe("outlined-tight"); expect(m.geometry!.minY).toBeCloseTo(1.25);
     expect(m.painted!.minY).toBeGreaterThan(0.7); expect(m.unsupported).toEqual([]);
-    expect(repairStrokeFrame(contained, frame, m)).toEqual(frame);
+    expect(repairSmallOverflow(contained, frame, m)).toEqual(frame);
   });
   it("repairs small actual stroke overshoot even if conservative geometry controls exit", () => {
     const r = root('<path d="M10 45C20 -15 80 -15 90 45" fill="none" stroke="#000" stroke-width="1" stroke-linecap="round"/>');
-    expect(repairStrokeFrame(r, frame)!.minY).toBeCloseTo(-0.5, 2);
+    expect(repairSmallOverflow(r, frame)!.minY).toBeCloseTo(-0.5, 2);
     expect(prepareExportSvg(r.outerHTML, { ...DEFAULT_UPLOAD_SETTINGS, shadowEnabled: true }).ok).toBe(true);
   });
   it.each([
-    '<path d="M10 44C20 -16 80 -16 90 44" fill="none" stroke="#000"/>',
+    '<path d="M10 41C20 -19 80 -19 90 41" fill="none" stroke="#000"/>', // 4 % outside; up to 2 % is taken in
     '<path d="M10 45C20 -15 80 -15 90 45" fill="none" stroke="#000" stroke-width="10"/>',
     '<path d="M10 45C20 -15 80 -15 90 45" fill="none" stroke="url(#g)"/>',
   ])("refuses genuinely clipped geometry, wide stroke or unresolvable stroke: %s", (body) => {
     const r = root(body);
-    expect(repairStrokeFrame(r, frame)).toEqual(frame);
+    expect(repairSmallOverflow(r, frame)).toEqual(frame);
     const result = prepareExportSvg(r.outerHTML, { ...DEFAULT_UPLOAD_SETTINGS, shadowEnabled: true });
     expect(result).toMatchObject({ ok: false, code: "unsupported" });
   });

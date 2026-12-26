@@ -8,6 +8,7 @@
 // place so this file stays the map, not the territory.
 import { cleanExportDom, unsupportedContent } from "./clean";
 import { visibleBounds } from "./geom/bounds";
+import { brokenPathReason } from "./geom/soundpath";
 import { expandTextToFills } from "./expandtext";
 import { rescaleSvg } from "./rescale";
 import { isAsIs } from "./asis";
@@ -71,13 +72,14 @@ function finishCopy(built: PreparedSvg, settings: UploadSettings): PrepareResult
 /**
  * Only failures the SOURCE itself causes, checked before anything is built:
  * a root that is not a plain `<svg>`, a root transform, and the content the
- * clean policy refuses outright (raster, unfoldable stylesheets) — fail-closed,
- * because cleaning those WOULD change the picture.
+ * clean policy refuses outright (raster, unfoldable stylesheets) or a path that
+ * cannot be read to its end — fail-closed, because building from those WOULD
+ * change the picture.
  */
 function sourceVeto(root: Element | null): PrepareFailure | null {
   if (root === null || name(root) !== "svg") return fail("parse", "the document root is not an <svg> element");
   if (root.getAttribute("transform") !== null) return fail("unsupported", "a transform on the root <svg> element");
-  const unsupported = unsupportedContent(root);
+  const unsupported = unsupportedContent(root) ?? brokenPathReason(root);
   return unsupported === null ? null : fail("unsupported", unsupported);
 }
 

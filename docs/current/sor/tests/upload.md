@@ -111,8 +111,8 @@ User-defined badge validation, editor, persistence/undo/live preview and
 supplied-file export tests: [custom templates](../upload-badge.md#custom-svg-templates).
 
 * `upload_auto_repair.test.ts`, `upload_viewrepair.test.ts`,
-  `upload_fitfallback.test.ts` — real bulbs, bounded pinned-fit and minor-frame
-  recovery, safety, source immutability, vector EPS. [Cases/policy](../upload-auto-repair.md).
+  `upload_fitfallback.test.ts` — pinned-fit, small overflow. [Policy](../upload-auto-repair.md).
+* `upload_path_grammar.test.ts` — [path reading](../upload-path-reading.md).
 
 * `upload_centred_fit.test.ts` — leaf64×64/50px/8% centering; grid/padded containment, presets, EPS, cleaning, impossible fits.
 * `upload_offset_equivalence.test.ts`, `upload_offset_distance.test.ts` — hash/threshold equivalence.
