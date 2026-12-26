@@ -16,7 +16,7 @@ const MAX_FILES = 20_000;
 /** How often the page is read; the end-to-end test asks faster, and its page needs no long waits. */
 const pollMs = Number(process.env.RF123_WEB_POLL_MS);
 const timing = () => ({
-  pollMs, emptyMs: pollMs * 20, arriveMs: pollMs * 40, idleMs: pollMs * 30, refreshMs: pollMs * 5, proceedMs: pollMs * 5, reloadMs: pollMs * 5, draftMs: pollMs * 100, lagMs: pollMs * 5,
+  pollMs, emptyMs: pollMs * 20, arriveMs: pollMs * 40, loadMs: pollMs * 200, idleMs: pollMs * 30, refreshMs: pollMs * 5, proceedMs: pollMs * 5, reloadMs: pollMs * 5, draftMs: pollMs * 100, lagMs: pollMs * 5,
 });
 const runs = createRf123Runs({ open: () => openRf123Browser(), timing: pollMs > 0 ? timing() : {} });
 

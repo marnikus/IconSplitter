@@ -10,10 +10,10 @@ import { pastedPages } from "./localpage";
 const HTML = `<!doctype html><meta charset="utf-8"><title>Manage Content</title><body></body><script type="module">
 import { fakeRf123 } from "/fakeclient.mjs";
 const ask = async (what, body = null) => (await fetch("/api/" + what, { method: "POST", body: JSON.stringify(body) })).json();
-const { flags, pages } = await ask("setup");
+const { flags, pages, words } = await ask("setup");
 let waiting = false;
 const client = fakeRf123(window, {
-  flags, pages, load: async (n) => { waiting = (await ask("waiting")).waiting; return ask("load", n); }, take: () => ask("take"), refresh: () => ask("refresh"), proceed: () => ask("proceed"),
+  flags, pages, words, load: async (n) => { waiting = (await ask("waiting")).waiting; return ask("load", n); }, take: () => ask("take"), refresh: () => ask("refresh"), proceed: () => ask("proceed"),
   submit: (ids) => ask("submit", ids), waiting: () => waiting, note: (what) => ask("note", what),
 });
 await client.open();
@@ -26,7 +26,7 @@ if (flags.ask !== undefined) setInterval(() => {
 
 function answer(site: Rf123State, what: string, body: any): unknown {
   const calls: Record<string, () => unknown> = {
-    setup: () => ({ flags: site.flags, pages: pastedPages() }), waiting: () => ({ waiting: site.ftp.length > 0 }), load: () => site.load(body), take: () => site.take(),
+    setup: () => ({ flags: site.flags, pages: pastedPages(), words: site.words }), waiting: () => ({ waiting: site.ftp.length > 0 }), load: () => site.load(body), take: () => site.take(),
     refresh: () => site.refresh(), proceed: () => site.proceed(), submit: () => site.submit(body), note: () => site.notes.push(body),
   };
   return calls[what]?.() ?? null;

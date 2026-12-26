@@ -14,6 +14,10 @@ export interface Rf123Flags {
   afterRefresh?: FakeFile[];
   /** What the site does with an empty FTP folder: an empty queue (default), one that says "Completed", or the page before it stays. */
   nothing?: "completed" | "stays";
+  /** The page in another language: `#` stands for the number. */
+  words?: { completed?: string; total?: string; submit?: string };
+  /** After Proceed so many loads of Draft do not get ready: they show no number, or only that. */
+  slowLoads?: number; slowShows?: "number";
   /** Taken in, but not in Draft before so many loads, so many with each; so many never come. */
   arriveLoads?: number; arrivePerLoad?: number; lost?: number;
   /** These stay in Draft although they are complete. */
@@ -26,7 +30,7 @@ export interface Rf123Flags {
 export interface Rf123State {
   ftp: FakeFile[]; draft: FakeFile[]; listed: FakeFile[]; refused: FakeFile[]; pending: number; flags: Rf123Flags; loads: number; submits: string[][]; notes: string[];
   /** How often 123RF's agreement was accepted. */
-  terms: number;
+  terms: number; slowed: number; words: { completed: string; total: string; submit: string };
   load(n: number): any; take(): any; refresh(): void; proceed(): void; submit(ids: string[]): any;
 }
 export function fakeFile(n: number, patch?: Partial<FakeFile>): FakeFile;

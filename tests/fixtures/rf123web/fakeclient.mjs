@@ -1,6 +1,6 @@
 // fakeclient.mjs — the stand-in of 123RF's contributor site in any document (happy-dom or a
 // real Chrome). It IS the pages the user pasted on 2026-12-26 (the .html files here), with
-// the files of the test in them and its buttons working. `server` = { flags, pages, load,
+// the files of the test in them and its buttons working. `server` = { flags, words, pages, load,
 // take, refresh, proceed, submit, note }; `pages` = the pasted pages by name.
 /* global setTimeout */
 
@@ -9,7 +9,7 @@ export const PAGES = ["manage", "choose", "license", "upload", "queue", "selecte
 const FORBIDDEN = ["delete-button", "ai-keyworder-btn-multiple-select", "icon-info-upload-csv", "save-draft-button", "select-existing-release-button", "select-multiple-files-button"];
 
 export function fakeRf123(win, server) {
-  const doc = win.document, { flags, pages } = server;
+  const doc = win.document, { flags, pages, words } = server;
   const s = { list: { files: [], of: 1 }, n: 1, picked: new Set(), notice: "", dead: new Set(flags.deadOnce ?? []), loaded: 0 };
   /** A request the page still makes; a load of the page in the meantime cuts it off, as in a browser. */
   const request = async (ms, what, act) => {
@@ -56,7 +56,7 @@ export function fakeRf123(win, server) {
 
   const edit = () => {
     byId("contributor-side-layout").insertAdjacentHTML("beforeend", panel);
-    say("save-img-details-btn", `Submit (${s.picked.size}) Photos`);
+    say("save-img-details-btn", words.submit.replace("#", s.picked.size));
     byId("save-img-details-btn").disabled = flags.deadSubmit === true;
     on("save-img-details-btn", () => { if (flags.ask === undefined) void send(); else ask(); });
     on("delete-button", () => { server.note("delete-button"); });
@@ -94,7 +94,7 @@ export function fakeRf123(win, server) {
     table.innerHTML = `<tbody>${rows(names)}</tbody>`;
     if (refused.length > 0) table.parentElement.insertAdjacentHTML("beforeend", `<table id="failed-upload-table-list"><tbody>${rows(refused)}</tbody></table>`);
     say("uploading-percentage-status", status);
-    say("total-uploaded-file", `Total: ${names.length} files`);
+    say("total-uploaded-file", words.total.replace("#", names.length));
     on("textlink-refresh-ftp", () => { void Promise.resolve(server.refresh()).then(queue); });
     on("goto-manage-content", () => {
       if (flags.proceedMs === undefined) { void Promise.resolve(server.proceed()).then(() => open(1)); return; }

@@ -18,7 +18,7 @@ Address `/contributor/manage-content?tab=draft`. All names are ids; class names 
 - Manage Content: `manage-content-tabs`, `draft-tab` / `pending-tab` (class with "active"), `draft-total-counter`, `pending-total-counter`, `upload-content-button`.
 - Pop-up 1 `upload-content-modal`: `upload-vectors-card`. Pop-up 2 `license-type-modal`: `licensetype-rb-commercial`, Proceed = `upload-new-release-button` (Cancel = `select-existing-release-button`).
 - Upload Media: `goto-ftp-upload` "Upload via FTP".
-- Upload Queue: `upload-progress-wrapper`, `uploading-percentage-status` "Completed", `textlink-refresh-ftp`, `success-upload-table-list` (twice: head and rows) with `file-name` per icon, without ending; `total-uploaded-file` "Total: 14 files"; Proceed = `goto-manage-content` (twice).
+- Upload Queue: `upload-progress-wrapper`, `uploading-percentage-status` "Completed" / "Dokončeno", `textlink-refresh-ftp`, `success-upload-table-list` (twice: head and rows) with `file-name` per icon, without ending; `total-uploaded-file` "Total: 14 files" / "Celkem: 14 souborů"; Proceed = `goto-manage-content` (twice).
 - Files: `manage-content-gallery` with one checkbox per file, its id = 123RF's number; `file-<number>-icon-green-tick-images` = its data is complete; `selectAll`; `pagination-manage-content-input` (`max` = pages).
 - With files ticked: `save-img-details-btn` "Submit (15) Photos". Never used: `delete-button`, `ai-keyworder-btn-multiple-select`, `icon-info-upload-csv`, `save-draft-button`.
 - A question: `.modal.show`, or a dialog that is `aria-modal`, other than the two pop-ups and a cookie banner.

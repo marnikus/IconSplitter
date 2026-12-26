@@ -6,11 +6,14 @@ import { checkCancel, PERSON_MS, StopRun } from "../webdriver/waits.mjs";
 
 export const DEFAULTS = Object.freeze({
   pollMs: 400, calmReads: 3, loginMs: PERSON_MS, humanMs: PERSON_MS, loadMs: 60_000, emptyMs: 6_000, reopenMs: 8_000, arriveMs: 15_000,
-  // One press on the way to the queue; a queue with files that stands still; one that stays empty; between two looks into the FTP folder.
-  stepMs: 30_000, queueMs: 600_000, idleMs: 30_000, refreshMs: 15_000, refreshes: 4,
-  // The files need 1 to 3 minutes to come to Draft (user, 2026-12-26): it is loaded again until none has come for five. A load right
-  // after Proceed could cut off what 123RF's page still sends.
-  proceedMs: 20_000, reloadMs: 20_000, draftMs: 300_000,
+  // Draft is loaded so often before it counts as not loading.
+  loads: 3,
+  // One press on the way to the queue; a queue with files that stands still: for ever, or with all files and a word the robot does
+  // not know; one that stays empty; between two looks into the FTP folder.
+  stepMs: 30_000, queueMs: 600_000, settleMs: 25_000, idleMs: 30_000, refreshMs: 15_000, refreshes: 4,
+  // The files need 1 to 3 minutes to come to Draft (user, 2026-12-26): it is loaded again until none has come for ten: on that
+  // day 123RF was still "Processing 1 of 1" when a shorter wait gave up. A load right after Proceed could cut off what its page sends.
+  proceedMs: 20_000, reloadMs: 20_000, draftMs: 600_000,
   fieldMs: 30_000, barMs: 4_000, againMs: 5_000, tickMs: 100, sendMs: 60_000, lagMs: 4_000, lagTries: 4, maxRounds: 200,
 });
 
@@ -32,17 +35,33 @@ function filled(o) {
   };
 }
 
-/** Loads tab Draft and goes to page `n`; answers its calm reading, or null when that page did not open. */
-export async function openDraft(page, n, o, phase = "loading") {
+/** What a tab that did not get ready showed: the only clue afterwards. */
+function notReady(last) {
+  const n = last?.screen === "manage" ? last.counts.draft : null;
+  return `123RF’s tab Draft did not finish loading: it ${n === null ? "shows no number of files" : `says ${n} ${n === 1 ? "file" : "files"}, but shows none`}`;
+}
+
+/** Loads tab Draft once. `shown` = its calm reading; null when it did not get ready, and `why`. */
+export async function loadDraft(page, o, phase) {
   await page.open();
   await waitSignedIn(page, o, SITE);
   o.tally.done("signed-in");
   o.phase(phase);
-  const shown = await lookCalm(page, filled(o), o.loadMs, o);
-  if (shown === null) throw new StopRun("page", "123RF’s tab Draft did not finish loading");
+  const ready = filled(o);
+  let last = null;
+  const shown = await lookCalm(page, (r) => { last = r; return ready(r); }, o.loadMs, o);
+  if (shown === null) return { shown, why: notReady(last) };
   o.tally.done("opened");
   o.tally.inNew(shown.counts.draft);
   o.waiting = shown.counts.draft;
+  return { shown, why: "" };
+}
+
+/** Loads tab Draft, again when it does not get ready, and goes to page `n`; null when that page did not open. */
+export async function openDraft(page, n, o, phase = "loading") {
+  let { shown, why } = await loadDraft(page, o, phase);
+  for (let i = 1; i < o.loads && shown === null; i += 1) ({ shown, why } = await loadDraft(page, o, phase));
+  if (shown === null) throw new StopRun("page", why);
   if (n === 1) return shown;
   await page.goTo(n);
   const first = shown.cards[0]?.id;

@@ -6,6 +6,8 @@ import { leaveFreely, load, sourceOf, stepRunner } from "../webdriver/pagesteps.
 import * as steps from "./steps.mjs";
 
 export const RF123_ORIGIN = "https://www.123rf.com";
+/** 123RF has the same site under an address per language, "cz.123rf.com"; a test's own page is only itself. */
+const LANGUAGE_SITE = /^https:\/\/[a-z]{2}\.123rf\.com$/;
 /** The user's own address of tab Draft. */
 export const DRAFT_PATH = "/contributor/manage-content?tab=draft";
 
@@ -16,7 +18,7 @@ export function pageOf(run, open, origin) {
     /** `onSite`: the sign-in may happen on another address, which the robot must leave alone. */
     read: async () => {
       const r = await run(steps.readPage);
-      return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin };
+      return r === null || r === undefined ? null : { ...r, onSite: r.origin === origin || (origin === RF123_ORIGIN && LANGUAGE_SITE.test(r.origin)) };
     },
     uploadContent: () => run(steps.pressUpload),
     vectors: () => run(steps.pressVectors),

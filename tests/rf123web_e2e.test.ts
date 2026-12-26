@@ -42,7 +42,7 @@ async function runToEnd(sent: FakeFile[], patch: Record<string, unknown> = {}): 
 }
 
 function reset(files: { ftp?: FakeFile[]; draft?: FakeFile[] }, flags: Rf123Flags = {}): void {
-  Object.assign(site, { ftp: files.ftp ?? [], draft: files.draft ?? [], listed: [], refused: [], pending: 0, loads: 0, submits: [], notes: [], terms: 0 });
+  Object.assign(site, { ftp: files.ftp ?? [], draft: files.draft ?? [], listed: [], refused: [], pending: 0, loads: 0, submits: [], notes: [], terms: 0, slowed: 0 });
   for (const key of Object.keys(site.flags)) delete (site.flags as Record<string, unknown>)[key];
   Object.assign(site.flags, flags);
 }
@@ -82,6 +82,13 @@ describe.skipIf(!findBrowser(process.env, RF123_NAMING).found)("the 123RF run in
     expect([site.submits, site.terms]).toEqual([[], 1]);
     expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 0, submitted: 6, submits: 2, unsure: 0, inNew: 0, stuck: [] });
     expect([site.submits.map((s) => s.length), site.terms, site.notes.filter((n) => n !== "Refresh FTP")]).toEqual([[4, 2], 1, []]);
+  }, 60_000);
+
+  it("goes the whole way in Czech, also when Draft is slow after Proceed", async () => {
+    const ftp = fakeFiles(3);
+    reset({ ftp }, { slowLoads: 1, slowShows: "number" });
+    Object.assign(site.words, { completed: "Dokončeno", total: "Celkem: # souborů", submit: "Odeslat (#) fotografií" });
+    expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [], inNew: 0 });
   }, 60_000);
 
   it("turns the page of Draft when 123RF does not take the files of the first one", async () => {

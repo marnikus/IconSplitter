@@ -1,6 +1,6 @@
 import type { CdpConnection } from "../webdriver/cdp.mjs";
 type Press<A extends unknown[] = []> = (...args: A) => Promise<boolean | null>;
-export interface Rf123Queue { status: string; done: boolean; names: string[]; total: number; refused: string[] }
+export interface Rf123Queue { status: string; done: boolean; working: boolean; names: string[]; total: number; refused: string[] }
 export interface Rf123Reading {
   origin: string; path: string; signIn: boolean; signedIn: boolean; home: boolean; onSite: boolean;
   screen: "" | "manage" | "choose" | "license" | "upload" | "queue"; onTab: boolean; commercial: boolean;

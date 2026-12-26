@@ -5,7 +5,7 @@
 
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it } from "vitest";
-import { stepSource } from "../tools/bridge/rf123web/page.mjs";
+import { pageOf, RF123_ORIGIN, stepSource } from "../tools/bridge/rf123web/page.mjs";
 import * as steps from "../tools/bridge/rf123web/steps.mjs";
 
 const show = (...names: string[]) => { document.body.innerHTML = names.map((name) => readFileSync(`tests/fixtures/rf123web/${name}.html`, "utf8")).join("\n"); };
@@ -73,6 +73,35 @@ describe("123RF's own pages", () => {
     expect(steps.pressRefresh(kit())).toBe(true);
     expect(steps.pressProceed(kit())).toBe(true);
     expect(seen).toEqual(["textlink-refresh-ftp", "goto-manage-content"]);
+  });
+
+  it("reads the queue in Czech as the user pasted it: Dokončeno, 14 files, Pokračovat", () => {
+    show("queue_cs");
+    const { screen, signedIn, queue } = read();
+    expect([screen, signedIn]).toEqual(["queue", true]);
+    expect(queue).toMatchObject({ status: "Dokončeno", done: true, working: false, total: 14, refused: [] });
+    expect([queue.names.length, queue.names[4]]).toEqual([14, "0001-two-pizza-slices_04_v1"]);
+    const seen = pressed();
+    expect(steps.pressProceed(kit())).toBe(true);
+    expect(seen).toEqual(["goto-manage-content"]);
+  });
+
+  it.each([["100 %", true, false], ["Nahrávání 40 %", false, true], ["%40 yüklendi", false, true], ["Zakończono", false, false], ["Incomplete", false, false], ["Nedokončeno", false, false], ["Completed 99%", false, true]])(
+    "reads the state “%s” in any language: done %s, still working %s", (status, done, working) => {
+      show("queue_cs");
+      document.querySelector("#uploading-percentage-status")!.textContent = status;
+      expect(read().queue).toMatchObject({ status, done, working });
+    });
+
+  it.each([["Celkem: 1 234 souborů", 1234], ["Celkem: 1\u00a0234 souborů", 1234], ["Total: 1,234 files", 1234], ["Total: 1.234", 1234], ["14 z 100", 14]])("reads the number in “%s”", (text, n) => {
+    show("queue_cs");
+    document.querySelector("#total-uploaded-file")!.textContent = text;
+    expect(read().queue.total).toBe(n);
+  });
+
+  it("knows 123RF's own language addresses as its site, and no other", () => {
+    const onSite = async (origin: string) => (await pageOf(async () => ({ origin }), async () => undefined, RF123_ORIGIN).read() as { onSite: boolean }).onSite;
+    return expect(Promise.all(["https://www.123rf.com", "https://cz.123rf.com", "https://accounts.google.com", "https://cz.123rf.com.evil.example"].map(onSite))).resolves.toEqual([true, true, false, false]);
   });
 
   it("does not take a queue that still works for a finished one, and never proceeds with an empty list", () => {

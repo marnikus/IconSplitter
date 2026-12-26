@@ -56,6 +56,39 @@ describe("the user's six steps", () => {
   });
 });
 
+describe("in another language (user, 2026-12-26: \"can be also in cz language\")", () => {
+  const CZECH = { completed: "Dokončeno", total: "Celkem: # souborů", submit: "Odeslat (#) fotografií" };
+
+  it("goes the whole way in Czech, without waiting for an English word", async () => {
+    const ftp = fakeFiles(14);
+    const { page, site } = localRf123({ ftp }, { words: CZECH, takeAtOnce: 5, arriveLoads: 2 });
+    const from = Date.now();
+    expect(await runRf123Submit(page, want(ftp), { ...FAST, queueMs: 60_000, settleMs: 60_000 })).toMatchObject({ ok: true, taken: 14, submitted: 14, stuck: [], inNew: 0 });
+    expect([site.terms, Date.now() - from < 20_000]).toEqual([1, true]);
+  });
+
+  it("goes on with a word it does not know, once the whole list has stood still for a while", async () => {
+    const ftp = fakeFiles(3);
+    const { page } = localRf123({ ftp }, { words: { ...CZECH, completed: "Zakończono" } });
+    expect(await runRf123Submit(page, want(ftp), { ...FAST, queueMs: 60_000, settleMs: 40 })).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [] });
+  });
+
+  it("does not take such a word for the end while 123RF counts more files than it lists", async () => {
+    const { page, site } = localRf123({ ftp: fakeFiles(3) }, { words: { completed: "Zakończono", total: "Celkem: 1#" } });
+    expect(await runRf123Submit(page, want(), { ...FAST, settleMs: 10, queueMs: 120 })).toMatchObject({ ok: false, reason: expect.stringMatching(/did not finish.*Zakończono/) });
+    expect(site.terms).toBe(0);
+  });
+
+  it("goes on when the person has pressed Proceed in the window themselves", async () => {
+    const ftp = fakeFiles(4);
+    const { page, calls } = localRf123({ ftp }, { queueStatus: "Čekejte", arriveLoads: 3 });
+    const run = runRf123Submit(page, want(ftp), { ...FAST, settleMs: 60_000, queueMs: 60_000 });
+    const hand = setInterval(() => { if (calls.includes("pressFtp")) document.querySelector<HTMLElement>("#goto-manage-content")?.click(); }, 60);
+    expect(await run).toMatchObject({ ok: true, taken: 4, submitted: 4, stuck: [] });
+    clearInterval(hand);
+  });
+});
+
 describe("were all images uploaded?", () => {
   it("looks into the FTP folder again for files that are not in the list yet", async () => {
     const files = fakeFiles(5);
@@ -96,6 +129,33 @@ describe("tab Draft", () => {
     const { page, site } = localRf123({ ftp }, { arriveLoads: 3, arrivePerLoad: 2 });
     expect(await runRf123Submit(page, want(ftp), FAST)).toMatchObject({ ok: true, submitted: 6, submits: 1, stuck: [] });
     expect(site.submits).toHaveLength(1);
+  });
+
+  it.each([undefined, "number"] as const)("loads Draft again when it does not get ready after Proceed (it shows: %s)", async (slowShows) => {
+    const ftp = fakeFiles(14);
+    const { page, site } = localRf123({ ftp }, { slowLoads: 2, slowShows });
+    expect(await runRf123Submit(page, want(ftp), { ...FAST, loadMs: 40 })).toMatchObject({ ok: true, taken: 14, submitted: 14, stuck: [], inNew: 0 });
+    expect(site.terms).toBe(1);
+  });
+
+  it("says what the tab showed when it never gets ready", async () => {
+    const run = (slowShows?: "number") => { const ftp = fakeFiles(3); return runRf123Submit(localRf123({ ftp }, { slowLoads: 99, slowShows }).page, want(ftp), { ...FAST, loadMs: 80, draftMs: 200 }); };
+    expect(await run()).toMatchObject({ ok: false, code: "page", taken: 3, submitted: 0, reason: expect.stringMatching(/Draft did not finish loading.*no number/) });
+    expect(await run("number")).toMatchObject({ ok: false, code: "page", reason: expect.stringMatching(/says 3 files.*shows none/) });
+  });
+
+  it("waits for the last file 123RF still works on, and sends all together (user: \"it wait not enough\")", async () => {
+    const ftp = fakeFiles(14);
+    const { page, site } = localRf123({ ftp }, { slowLoads: 1, arrivePerLoad: 13, arriveLoads: 2 });
+    expect(await runRf123Submit(page, want(ftp), { ...FAST, loadMs: 40 })).toMatchObject({ ok: true, taken: 14, submitted: 14, submits: 1, stuck: [] });
+    expect(site.submits.map((s) => s.length)).toEqual([14]);
+  });
+
+  it("loads Draft again before it gives up, also when nothing was taken in", async () => {
+    const { page } = localRf123({ draft: fakeFiles(2) }), open = page.open;
+    let first = true;
+    page.open = async () => { if (first) { first = false; document.body.innerHTML = '<ul id="manage-content-tabs"></ul>'; } else await open(); };
+    expect(await runRf123Submit(page, want(), { ...FAST, loadMs: 40 })).toMatchObject({ ok: true, submitted: 2 });
   });
 
   it("sends the others when some do not come in time, and counts those", async () => {

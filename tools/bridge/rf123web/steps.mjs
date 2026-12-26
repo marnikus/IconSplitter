@@ -11,8 +11,8 @@ export function pageKit() {
   const q = (sel, root = document) => root.querySelector(sel);
   const textOf = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
   const usable = (el) => el !== null && el !== undefined && el.disabled !== true && el.getAttribute("aria-disabled") !== "true";
-  /** The first number in a text: "Total: 14 files"; null when there is none. */
-  const numberIn = (el) => { const found = /\d[\d.,]*/.exec(textOf(el)); return found === null ? null : Number(found[0].replace(/\D/g, "")); };
+  /** The first number in a text, in any language: "Total: 14 files", "Celkem: 1 234 souborů"; null when there is none. */
+  const numberIn = (el) => { const found = /\d+(?:[ .,]\d{3}(?!\d))*/.exec(textOf(el)); return found === null ? null : Number(found[0].replace(/\D/g, "")); };
   /** What is in front now: a pop-up lies over the page it was opened from. */
   const SCREENS = [["license", "#license-type-modal"], ["choose", "#upload-content-modal"], ["queue", "#upload-progress-wrapper"], ["upload", "#goto-ftp-upload"], ["manage", "#manage-content-tabs"]];
   const screen = () => SCREENS.find(([, sel]) => q(sel) !== null)?.[0] ?? "";
@@ -25,11 +25,16 @@ export function pageKit() {
   return { all, q, textOf, usable, numberIn, screen, boxes, names, press, pressOn };
 }
 
-/** The Upload Queue: what 123RF took out of its FTP folder, and whether it is through. */
+/**
+ * The Upload Queue: what 123RF took out of its FTP folder, and whether it is through. The site is in
+ * English or in Czech, whatever the account says; a number below 100 % is `working` in any language.
+ * A word that is neither: the flow waits until the list stands still.
+ */
 function readQueue(kit) {
   if (kit.screen() !== "queue") return null;
   const status = kit.textOf(kit.q("#uploading-percentage-status")).slice(0, 80), names = kit.names(true);
-  return { status, done: /complete|\b100\s*%/i.test(status), names, total: kit.numberIn(kit.q("#total-uploaded-file")) ?? names.length, refused: kit.names(false) };
+  const percent = /(\d+)\s*%|%\s*(\d+)/.exec(status), working = percent !== null && Number(percent[1] ?? percent[2]) < 100;
+  return { status, done: !working && (percent !== null || /^\W*(completed?|dokon[cč]eno)(?!\p{L})/iu.test(status)), working, names, total: kit.numberIn(kit.q("#total-uploaded-file")) ?? names.length, refused: kit.names(false) };
 }
 
 /** A pop-up that is neither of the two the robot knows: something is asked that it must not guess. */

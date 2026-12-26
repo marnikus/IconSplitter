@@ -9,21 +9,24 @@ export const sentFor = (files, at = 1000) => files.flatMap((f) => ["eps", "jpg"]
 
 export function createRf123State({ ftp = [], draft = [] } = {}, flags = {}) {
   let coming = [], wait = 0;
+  const words = { completed: "Completed", total: "Total: # files", submit: "Submit (#) Photos", ...flags.words };
   const site = {
-    ftp: [...ftp], draft: [...draft], listed: [], refused: [], pending: flags.pending ?? 0, flags, loads: 0, submits: [], notes: [], terms: 0,
+    words, ftp: [...ftp], draft: [...draft], listed: [], refused: [], pending: flags.pending ?? 0, flags, loads: 0, submits: [], notes: [], terms: 0, slowed: 0,
     load(n) {
       site.loads += 1;
       if ((flags.signedOutLoads ?? 0) >= site.loads) return { signedOut: true };
       if ((flags.homeLoads ?? 0) >= site.loads) return { home: true };
       if (coming.length > 0 && (wait -= 1) <= 0) site.draft.unshift(...coming.splice(0, flags.arrivePerLoad ?? coming.length));
       const size = flags.pageSize ?? 100;
+      // Right after Proceed 123RF is busy with the new files: the tab says nothing, or only their number.
+      if (site.terms > 0 && site.slowed < (flags.slowLoads ?? 0)) { site.slowed += 1; return { files: [], draft: flags.slowShows === "number" ? site.draft.length : "", pending: site.pending, of: 1 }; }
       return { files: site.draft.slice((n - 1) * size, n * size), draft: site.draft.length, pending: site.pending, of: Math.max(1, Math.ceil(site.draft.length / size)) };
     },
     /** The queue page looks how far the server is. */
     take() {
       for (const file of site.ftp.splice(0, flags.takeAtOnce ?? site.ftp.length)) ((flags.refusedOnFtp ?? []).includes(file.name) ? site.refused : site.listed).push(file);
       const done = site.ftp.length === 0 && flags.queueStatus === undefined && (site.listed.length > 0 || flags.nothing === "completed");
-      return { status: flags.queueStatus ?? (done ? "Completed" : "0%"), done, names: site.listed.map((f) => f.name), refused: site.refused.map((f) => f.name) };
+      return { status: flags.queueStatus ?? (done ? words.completed : "0%"), done, names: site.listed.map((f) => f.name), refused: site.refused.map((f) => f.name) };
     },
     refresh() { site.notes.push("Refresh FTP"); site.ftp.push(...(flags.afterRefresh ?? []).splice(0)); },
     proceed() {
