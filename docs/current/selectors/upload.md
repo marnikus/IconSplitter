@@ -26,6 +26,7 @@ Source bar (always rendered — `upload-open-folder` is the one way in;
 | `upload-open-folder` | green `Open folder` button | the shared control (I-44), offered whether or not a root is loaded; `upload-root-empty`'s button is `upload-open-folder-empty` |
 | `upload-folder-path` | read-only path row | the picked folder's **complete path**, full-width below the bar (I-46) |
 | `upload-rescan` | `↻ Rescan` | re-walks the root (busy label while scanning) |
+| `upload-only-db` | checkbox "🗄 Only from the database" | on 🗄 Database only; ticked: the list and every save are the database's, no path row ([contract](../sor/upload-only-database.md)) |
 | `upload-scope-copy` | text | "Approved SVGs only · recursive · N icons" |
 | `upload-audit` | text | the scan's one audit line: rows · SVG files · pairs not listed · corrupt pair files |
 | `upload-count-{icons,processed,partial,failed,stale}` | counter chips | live counts; a failed run counts even with record null |

@@ -13,7 +13,7 @@ import type { ExportedItem } from "../lib/stockupload/types";
 import { loadBridgeConfig } from "../upload/configstore";
 import { renderPackageJpeg } from "./packagejpeg";
 import { packagesSaved } from "./packagenotes";
-import { createPackageRoot, type PackageIo, type PackageSave } from "./packageroot";
+import { createPackageRoot, type PackageIo, type PackageRow, type PackageSave } from "./packageroot";
 import { withDrawnPicture } from "./sheetpicture";
 
 /** Packages per request: SVG code and a base64 EPS each. */
@@ -27,11 +27,14 @@ function packageIo(base: string): PackageIo {
   };
 }
 
+/** These packages as a folder; their files are read from the database at `base`. */
+export const packageRootOf = (rows: readonly PackageRow[], base: string): DirHandleLike => createPackageRoot(rows, packageIo(base));
+
 export async function openPackageRoot(): Promise<{ ok: true; root: DirHandleLike; count: number } | { ok: false; reason: string }> {
   const base = loadBridgeConfig().url;
   const got = await listPackages(base);
   if (!got.ok) return { ok: false, reason: got.reason };
-  return { ok: true, root: createPackageRoot(got.value.packages, packageIo(base)), count: got.value.packages.length };
+  return { ok: true, root: packageRootOf(got.value.packages, base), count: got.value.packages.length };
 }
 
 export const b64 = (bytes: Uint8Array): string => { let bin = ""; for (const b of bytes) bin += String.fromCharCode(b); return btoa(bin); };

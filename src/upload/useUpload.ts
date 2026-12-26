@@ -8,23 +8,23 @@
 // panel reads.
 
 import { isSelectionSort } from "../lib/statesort";
-import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore, type Dispatch } from "react";
 import { useShownChecks } from "../ui/useShownChecks";
 import { fsSupported } from "../batch/picker";
-import type { DirHandleLike } from "../lib/fs";
 import { SCAN_IDLE } from "../lib/scanseq";
 import { useAppSlice } from "../state/useAppState";
 import { useHistoryActions } from "../state/HistoryProvider";
 import { loadGeminiConfig, saveGeminiConfig } from "./configstore";
 import { readGeminiKey } from "./keystore";
 import { log } from "../log/logstore";
-import { interruptedIds, takeRestoreNote } from "./jobstore";
+import { takeRestoreNote } from "./jobstore";
+import { useLoadAll } from "./loadlist";
+import { onlyDatabase } from "./onlydatabase";
 import { restoredSpec } from "./uploadlog";
 import { createStoredJournal } from "./journal";
-import { scanUpload, type UploadScanSetters } from "./scan";
 import { bootTabRoot } from "../state/tabroot";
 import { loadUploadPrefs, saveUploadPrefs } from "./prefsstore";
-import { assembleRows, countsOf, pruneChecked, type UploadCounts } from "./rowmodel";
+import { countsOf, type UploadCounts } from "./rowmodel";
 import { headerState, visibleRows } from "./rowlist";
 import { getRowBadgeState, subscribeRowBadges } from "./rowbadgestore";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
@@ -33,7 +33,7 @@ import { useUploadActions, type UploadActions, type UploadCtx } from "./actions"
 import { loadPresets, loadPrompt, savePrompt } from "./promptstore";
 import { bindUploadSettingsApplier } from "./uploadundo";
 import { useUploadModel, type Boot, type UploadAction, type UploadModel } from "./statemodel";
-import type { UploadDiscovery, UploadRowSource } from "./discovery";
+import type { UploadDiscovery } from "./discovery";
 import type { UploadRefs, UploadRow } from "./types";
 
 /** What the panel sees: the model plus every action, flattened (RULE 24). */
@@ -107,48 +107,6 @@ function useSay(dispatch: Dispatch<UploadAction>): (msg: string, err?: boolean) 
   }, [dispatch]);
 }
 
-/**
- * The scan bridge: scanUpload commits the discovered SOURCES; this hook then
- * assembles the UI rows (export.json + source hash per pair) and commits those
- * once. The snapshot key inside scanUpload still makes an unchanged scan a
- * no-op.
- */
-function useLoadAll(
-  refs: UploadRefs, dispatch: Dispatch<UploadAction>, say: (m: string, e?: boolean) => void, model: UploadModel,
-): (audible?: boolean) => void {
-  const modelRef = useRef(model);
-  modelRef.current = model;
-  const setters = useMemo<UploadScanSetters>(() => ({
-    setRootName: (name) => dispatch({ type: "root", name }),
-    setRows: (sources) => assembleAndCommit(refs, dispatch, modelRef, sources),
-    setDiscovery: (d) => dispatch({ type: "discovery", discovery: d }),
-    setBusy: (b) => dispatch({ type: "busy", busy: b }),
-    say,
-  }), [dispatch, refs, say]);
-  return useCallback((audible = false) => {
-    const root = refs.root.current as DirHandleLike | null;
-    if (root === null) return;
-    void scanUpload(refs, root, setters, audible);
-  }, [refs, setters]);
-}
-
-/** Reads every pair's record + source hash, then commits the assembled rows. */
-async function assembleAndCommit(
-  refs: UploadRefs, dispatch: Dispatch<UploadAction>,
-  modelRef: { current: UploadModel }, sources: UploadRowSource[],
-): Promise<void> {
-  const root = refs.root.current as DirHandleLike | null;
-  if (root === null) return;
-  const interrupted = new Set(refs.journal.current.pending().map((e) => e.rowId));
-  const interruptedJobs = new Set(interruptedIds());
-  const m = modelRef.current;
-  const rows = await assembleRows(root, sources, {
-    defaults: m.defaults, overrides: m.overrides, applied: m.applied, interrupted, interruptedJobs,
-  });
-  dispatch({ type: "rows", rows });
-  pruneChecked(rows);
-}
-
 /** Once per mount: the stored key, then the remembered root (this tab's, else svg's, else selection's). */
 function useBoot(b: { refs: UploadRefs; dispatch: Dispatch<UploadAction>; loadAll: () => void; say: (msg: string, err?: boolean) => void }): void {
   const { refs, dispatch, loadAll, say } = b;
@@ -163,9 +121,9 @@ function useBoot(b: { refs: UploadRefs; dispatch: Dispatch<UploadAction>; loadAl
       dispatch({ type: "key", key: read.key, source: read.source });
       // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
       await bootTabRoot("upload", {
-        show: (h) => { refs.root.current = h; dispatch({ type: "root", name: h.name }); },
-        scan: () => loadAll(),
-        say,
+        show: (h) => { if (!onlyDatabase()) { refs.root.current = h; dispatch({ type: "root", name: h.name }); } },
+        scan: () => { if (!onlyDatabase()) loadAll(); }, // else the database's list is there already (onlydatabase.ts)
+        say: (msg, err) => { if (!onlyDatabase()) say(msg, err); },
       });
     })();
   }, [refs, dispatch, loadAll, say]);

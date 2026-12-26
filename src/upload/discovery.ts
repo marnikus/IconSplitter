@@ -34,6 +34,8 @@ export interface UploadRowSource {
   metaPath: string;
   /** How many generated versions of the approved item are valid + on disk. */
   approvedValid: number;
+  /** The icon comes from the library database (library/iconroot.ts), and so do its finished files. */
+  database?: true;
 }
 
 export type UploadExclusionKind =
@@ -65,6 +67,8 @@ export interface UploadDiscovery {
   corruptFiles: string[];
   /** Files that could not be read (locked or being written). */
   unreadable: { relPath: string; reason: string }[];
+  /** The rows are the library database's icons, no folder was read (library/iconroot.ts); `stamp` changes with their finished files. */
+  database?: { stamp: string };
 }
 
 /** Optional scope changes for another tab; defaults preserve upload behaviour. */

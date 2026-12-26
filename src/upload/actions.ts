@@ -40,6 +40,7 @@ import { useRowBadgeActions } from "./rowbadgeactions";
 import { useSizeGuideActions } from "./sizeguideactions";
 import { useSelectedSettingsActions } from "./settingsreset";
 import { useOverrideActions, useOverrideResetActions } from "./overrideactions";
+import { onlyDatabase, setOnlyDatabase } from "./onlydatabase";
 import { useUploadRemoveAction, useUploadReviewFollower } from "./removerows";
 import { getAppState } from "../state/appstore";
 import type { UploadAction, UploadModel } from "./statemodel";
@@ -205,6 +206,7 @@ function useSourceActions(ctx: UploadCtx): Slice<"chooseRoot" | "rescan"> {
         c.refs.root.current = h;
         c.dispatch({ type: "root", name: h.name });
         void rememberTabRoot("upload", h);
+        setOnlyDatabase(false); // a folder the user opens is worked from
       });
       if (!picked) return c.say("Folder picking needs Chrome or Edge — or was cancelled", true);
       c.loadAll(true);
@@ -214,6 +216,7 @@ function useSourceActions(ctx: UploadCtx): Slice<"chooseRoot" | "rescan"> {
   const rescan = useCallback(() => {
     const c = latest.current;
     // before any await: the click's own gesture is what allows the read (I-52)
+    if (onlyDatabase()) return c.loadAll(true); // no folder is read
     const root = c.refs.root.current as DirHandleLike | null;
     void retryCapture(root).then((captured) => { if (captured !== null) c.say(captured); }).catch(() => undefined);
     // the click is the one moment the browser may be asked to re-open a restored folder

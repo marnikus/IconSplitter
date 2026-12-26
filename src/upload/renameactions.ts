@@ -8,6 +8,7 @@ import { useCallback, useRef } from "react";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { exportDirOf, stemOf, type ExportRecord } from "../lib/upload/export";
 import { buildUploadName, effectiveExportStem, sanitizeUploadName } from "../lib/upload/uploadname";
+import { isPackageRoot } from "../library/packageroot";
 import type { Slice, UploadCtx } from "./actions";
 import { renameExportPackage, type RenameExportResult } from "./renameexport";
 import { announceItemRename, singleRenameMessage } from "./renamefeedback";
@@ -21,6 +22,12 @@ interface RowBatch {
   root: DirHandleLike | null;
   names: Array<{ id: string; uploadName: string | null; workName: string }>;
   records: Map<string, ExportRecord>;
+}
+
+/** Where exported files can be renamed. The database's are not files: they get the new name when they are saved again. */
+function exportRootOf(c: UploadCtx): DirHandleLike | null {
+  const root = c.refs.root.current as DirHandleLike | null;
+  return isPackageRoot(root) ? null : root;
 }
 
 function patchRowRecord(c: UploadCtx, id: string, record: ExportRecord): void {
@@ -75,7 +82,7 @@ async function applyOneRowRename(c: UploadCtx, row: UploadRow, rawName: string |
   const workName = stemOf(row.source.svgName);
   const prevEffective = effectiveExportStem(workName, getUploadName(row.source.id) ?? row.record?.uploadName ?? null);
   const desired = desiredRowStem(rawName);
-  const root = batch === null ? c.refs.root.current as DirHandleLike | null : batch.root;
+  const root = batch === null ? exportRootOf(c) : batch.root;
   const res = await renameRowOnDisk(root, row.source.dirPath, workName, desired);
   if (!res.ok) {
     if (batch === null) announceItemRename(row.source.id, `Could not rename exported files — ${res.reason}`, c.say, true);
@@ -96,7 +103,7 @@ async function renameBatch(c: UploadCtx, ids: readonly string[]): Promise<void> 
   const want = new Set(ids);
   const selected = c.rows.filter((r) => want.has(r.source.id));
   if (selected.length === 0) return c.say("Check the icons to rename first", true);
-  const picked = c.refs.root.current as DirHandleLike | null;
+  const picked = exportRootOf(c);
   const batch: RowBatch = { root: picked === null ? null : withDirCache(picked), names: [], records: new Map() }; // folders resolve once per batch
   const summary = await runRenameBatch({
     source: "upload", items: selected, label: (row) => row.source.svgName,

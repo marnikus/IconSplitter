@@ -26,6 +26,8 @@ import UploadRowBadgeFilter from "./UploadRowBadgeFilter";
 import UploadStyleFilter from "./UploadStyleFilter";
 import type { UploadDiscovery } from "./discovery";
 import type { UploadCounts } from "./rowmodel";
+import { isPackageRoot } from "../library/packageroot";
+import OnlyDatabaseCheck from "./OnlyDatabaseCheck";
 import { auditLine } from "./scan";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
@@ -82,14 +84,16 @@ export default function UploadControls(p: UploadControlsProps) {
 
 /** The folder button, the rescan, the scope copy, the audit line, the chips. */
 function SourceLine({ p }: { p: UploadControlsProps }) {
+  const folder = isPackageRoot(p.root) ? null : p.root;
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} root={p.root} />
+          <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} root={folder} />
           {p.rootName !== "" && <RescanButton root={p.root} busy={p.busy} signal={p.discovery} onClick={p.onRescan} testid="upload-rescan" />}
+          <OnlyDatabaseCheck busy={p.busy !== null} />
           <span className="svg-recursive" data-testid="upload-scope-copy">
-            Approved SVGs only · recursive · {p.discovery?.rows.length ?? 0} icons
+            Approved SVGs only{folder === null ? "" : " · recursive"} · {p.discovery?.rows.length ?? 0} icons
           </span>
           {p.discovery !== null && <span className="svg-audit" data-testid="upload-audit">{auditLine(p.discovery)}</span>}
         </div>
@@ -101,7 +105,7 @@ function SourceLine({ p }: { p: UploadControlsProps }) {
           <Chip value={p.counts.stale} label="stale" testid="upload-count-stale" />
         </div>
       </div>
-      <FolderPathRow root={p.root} testid="upload-folder-path" />
+      <FolderPathRow root={folder} testid="upload-folder-path" />
     </>
   );
 }

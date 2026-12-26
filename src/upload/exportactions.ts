@@ -16,7 +16,10 @@ import { log } from "../log/logstore";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { publishedJpegPath, stemOf } from "../lib/upload/export";
 import { rowSettings } from "../lib/upload/decorations";
+import { isPackageRoot } from "../library/packageroot";
+import { runDbSave } from "./dbsave";
 import { browserConverterDeps, exportArgsOf } from "./exportargs";
+import { folderOf } from "./onlydatabase";
 import { runExport, type ExportRunResult } from "./runexport";
 import { setUploadName } from "./uploadnamestore";
 import { poolSize } from "../lib/upload/jpegworker";
@@ -68,7 +71,7 @@ export function useExportActions(ctx: UploadCtx): ExportSlice {
 function copyLocation(c: UploadCtx, id: string): void {
   const row = rowOf(c, id);
   if (row === null) return;
-  void locateFolder(c.refs.root.current as DirHandleLike | null, artifactPathOf(row), c.say);
+  void folderOf(c.refs.root.current as DirHandleLike | null).then((folder) => locateFolder(folder, artifactPathOf(row), c.say));
 }
 
 /** The file that decides which folder a copy names: committed first, plan second. */
@@ -100,6 +103,7 @@ export async function runExportBatch(
   const c = latest.current;
   const picked = c.refs.root.current as DirHandleLike | null;
   if (picked === null || c.refs.abortExport.current !== null) return;
+  if (isPackageRoot(picked)) return runDbSave(latest, ids, freshMeta); // ☑ Only from the database: its finished files are the export
   const root = withDirCache(picked); // folders resolve once per batch, not once per file
   const abort = new AbortController();
   c.refs.abortExport.current = abort;

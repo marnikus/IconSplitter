@@ -8,6 +8,7 @@ import { startCompletionSound } from "../ui/completionSound";
 import type { DirHandleLike } from "../lib/fs";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { fnv1a32 } from "../lib/pairing";
+import { iconsIn } from "../library/iconroot";
 import { openFolder } from "../state/folderscan";
 import { ROOT_KEYS } from "../state/tabroot";
 import { discoverUploadSources, type UploadDiscovery, type UploadRowSource } from "./discovery";
@@ -44,7 +45,7 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
   setters.setBusy("Scanning approved SVGs…");
   const folder = await openFolder(root); // open until the rows are there: they read their records through it too (rowmodel)
   try {
-    const found = await discoverUploadSources(folder.from);
+    const found = iconsIn(root) ?? await discoverUploadSources(folder.from);
     if (!isCurrent(refs.seq, ticket.id)) return; // a newer scan took over
     const key = scanKeyOf(root.name, found);
     if (key === refs.scanKey.current) return; // same folder, same snapshot: nothing to do
@@ -67,6 +68,7 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
 
 /** The one audit line the source bar shows and the scan logs (RULE 10). */
 export function auditLine(found: UploadDiscovery): string {
+  if (found.database !== undefined) return `${found.rows.length} icons from the database · the folder is not read`;
   return `${found.rows.length} approved SVG(s) · ${found.audit.svgFiles} SVG file(s) · ${found.excluded.length} pair(s) not listed · ${found.corruptFiles.length} corrupt pair file(s)`;
 }
 
@@ -77,6 +79,7 @@ function scanKeyOf(rootName: string, found: UploadDiscovery): string {
     rows: found.rows.map((r) => [r.id, r.svgPath, r.fingerprint, r.version]),
     excluded: found.excluded.map((e) => [e.id, e.kind]),
     audit: found.audit,
+    ...(found.database === undefined ? {} : { database: found.database.stamp }),
   });
   return fnv1a32(canonical).toString(16);
 }

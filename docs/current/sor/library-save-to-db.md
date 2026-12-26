@@ -1,6 +1,6 @@
 # Finished files in the database — the note and 🗄 Save to DB (2026-12-25)
 
-Parent: [library database](library-db.md) · [packages](library-db-packages.md) · [SVG to upload](upload.md) · [SVG builder](svg-builder.md)
+Parent: [library database](library-db.md) · [packages](library-db-packages.md) · [SVG to upload](upload.md), [only from the database](upload-only-database.md) · [SVG builder](svg-builder.md)
 
 User: *"if file in DB should be also visible in SVG to Upload and SVG builder on artboards rows"*, *"no option to save it DB without exporting.
 Add option Save to DB — it save it in EPS + SVG versions. PNG is not saving and generation on fly from DB file if required."*

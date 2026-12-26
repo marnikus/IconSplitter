@@ -28,8 +28,8 @@ function sameName(row: UploadRow, saved: SavedPackage, wanted: string): boolean 
   return saved.name === null || sanitizeUploadName(saved.name) === sanitizeUploadName(wanted) || (saved.name === row.record?.uploadName && wanted.startsWith(`${saved.name}_`));
 }
 
-const sameSettings = (saved: SavedPackage, now: UploadSettings): boolean =>
-  saved.settings === settingsFingerprint(now) || saved.settings === settingsFingerprint(dbSettings(now));
+/** Files with this settings mark are what these settings make; the database's own are always SVG + EPS, whatever the export would make. */
+export const madeWith = (mark: string | null, now: UploadSettings): boolean => mark === settingsFingerprint(now) || mark === settingsFingerprint(dbSettings(now));
 
 /** A row without text loses nothing: what the database has comes back to it (dbtexts.ts). */
 function sameText(row: UploadRow, saved: SavedPackage): boolean {
@@ -44,6 +44,6 @@ export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | 
   if (saved === undefined) return null;
   if (saved === null) return "out";
   if (madeDamaged(saved.source.fingerprint, saved.at)) return "changed"; // parts of the drawing are missing in them
-  if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !sameSettings(saved, p.settings)) return "changed";
+  if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !madeWith(saved.settings, p.settings)) return "changed";
   return saved.eps ? "in" : "no-eps";
 }

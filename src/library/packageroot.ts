@@ -184,5 +184,16 @@ export function createPackageRoot(rows: readonly PackageRow[], io: PackageIo): D
   return root;
 }
 
+/** A file whose content is asked for when it is first read (an icon's drawing, iconroot.ts); null from `read` = it is not there. */
+export function addSourceFile(root: DirHandleLike, path: string, at: { size: number; mtime: number }, read: () => Promise<string | null>): void {
+  if (!(root instanceof MemDir)) return;
+  const name = baseOf(path, path);
+  root.at(parentOf(path)).children.set(name, new MemFile(name, { ...at }, async () => {
+    const text = await read();
+    if (text === null) throw new DOMException(`"${name}" is not in the library database`, "NotFoundError");
+    return new Blob([text]);
+  }));
+}
+
 /** Whether a folder handle is the database's package tree (Database mode) rather than a real folder. */
 export const isPackageRoot = (root: DirHandleLike | null): boolean => root instanceof MemDir;

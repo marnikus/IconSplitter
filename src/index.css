@@ -707,6 +707,7 @@
 .svg-source { display: flex; align-items: center; gap: 9px; min-width: 0; flex-wrap: wrap; }
 .svg-summary { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
+.up-only-db { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; white-space: nowrap; }
 .svg-recursive { color: var(--v2-muted); font-size: 11px; }
 .svg-audit { color: var(--v2-muted); font-size: 10px; }
 

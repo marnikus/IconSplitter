@@ -19,6 +19,7 @@ import { getAppState, patchUpload } from "../state/appstore";
 import { listTargetsKnown, rememberListTargets } from "../state/listtargets";
 import { pruneRowSelection, sameRowSelection } from "../lib/reviewselect";
 import { cachedMeta, restoredMeta } from "./metacache";
+import { madeWith } from "./dbstate";
 import { draftFromRecord, savedMetadataMoved } from "./recorddraft";
 import type { UploadRowSource } from "./discovery";
 import {
@@ -101,7 +102,7 @@ export interface StaleInput {
 export function staleOf(input: StaleInput): boolean {
   if (input.record === null) return false;
   return sourceMoved(input.record, input.source, input.sourceHash)
-    || settingsMoved(input.record, input.effective)
+    || settingsMoved(input.record, input.effective, input.source.database === true)
     || metadataMoved(input.record, input.meta)
     || losesParts(input.record);
 }
@@ -112,8 +113,8 @@ function sourceMoved(record: ExportRecord, source: UploadRowSource, sourceHash: 
   return sourceHash !== null && record.source.fingerprint !== sourceHash;
 }
 
-function settingsMoved(record: ExportRecord, effective: UploadSettings): boolean {
-  return record.settings.fingerprint !== settingsFingerprint(effective);
+function settingsMoved(record: ExportRecord, effective: UploadSettings, database: boolean): boolean {
+  return database ? !madeWith(record.settings.fingerprint, effective) : record.settings.fingerprint !== settingsFingerprint(effective);
 }
 
 /** The accepted text differs from what the record carries (null = none). */

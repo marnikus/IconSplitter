@@ -19,8 +19,8 @@ import LibraryDatabasesDialog from "./LibraryDatabasesDialog";
 const holds = (s: LibraryStatus): string => {
   const c = s.counts;
   if (c !== undefined && c.icons + c.templates + c.artboards + (c.packages ?? 0) === 0) return "The database is empty — open a folder to work from it, or import into the database first (⚙ Databases says how)";
-  // stage 4 (docs/current/sor/library-db.md): the SVG builder and the Upload tab work from the database; the other tabs still read folders
-  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — SVG builder and Upload read it; other tabs still read folders`;
+  // stage 4 (docs/current/sor/library-db.md): the SVG builder and the Upload tab work from the database, SVG to upload with ☑ Only from the database (2026-12-26); the other tabs read folders
+  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — SVG builder and Upload read it, SVG to upload with ☑ Only from the database; other tabs still read folders`;
 };
 
 /** Asks the helper; on "no" the app goes (or stays) on Folders. Answers the line to show; null = the choice was changed while a kept one was checked. */
