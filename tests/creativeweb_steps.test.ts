@@ -68,6 +68,15 @@ describe("one field at a time", () => {
     });
   });
 
+  it("reads what the page has against the title, not a mere counter", async () => {
+    const { page } = await start();
+    const note = async (title: string) => { await page.title(title); return (await page.read())!; };
+    expect(await note("Accounting and bookkeeping line icon collection")).toMatchObject({ problems: expect.stringMatching(/too long/), form: { titleNote: "Product title is too long. (47 / 36 characters)" } });
+    expect(await note("Accounting & Bookkeeping Icons")).toMatchObject({ problems: "", form: { titleNote: "" } });
+    document.querySelector(".product-title__note")!.textContent = "30 / 36 characters";
+    expect((await page.read())!).toMatchObject({ problems: "", form: { titleNote: "" } });
+  });
+
   it("switches off a property that is not meant", async () => {
     const local = await start();
     await local.page.properties(["Tileable", "Vector"]); await pause();

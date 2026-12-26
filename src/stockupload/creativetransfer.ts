@@ -8,6 +8,7 @@ import { subscribeProcess } from "../lib/processslot";
 import { readTextAt } from "../lib/fs";
 import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { PlannedTransfer, StockUploadPlan } from "../lib/stockupload/plan";
+import { CREATIVE_TITLE_MOST } from "../lib/stockupload/shorttitle";
 import type { ExportedItem, StockFtpPreset } from "../lib/stockupload/types";
 import { buildRepresentationZip, packFiles, type PackedFile } from "../lib/stockupload/zippack";
 import { withDrawnPicture } from "../library/sheetpicture";
@@ -15,6 +16,8 @@ import { adobeRunning, adobeSlot, makeCreativeProducts, stopAdobeRun } from "./a
 import type { ItemTracker, RunCounters, UploadBatchDeps } from "./batchtypes";
 import { drawCreativePreviews } from "./creativepreview";
 import { creativeRefusal, loadCreativeSettings } from "./creativesettings";
+import { creativeTitleOf, withoutCreativeTitle } from "./creativetitles";
+import { writeCreativeTitles } from "./creativetitlerun";
 import { creativeNow } from "./creativewords";
 import { groupEspTasks } from "./esptransfer";
 import { buildTrackers } from "./filetransfers";
@@ -22,7 +25,10 @@ import { markUploadInFlight } from "./journal";
 import { flushTargetStatuses, recordTaskResult } from "./statusflush";
 import { resolveTransferBytes, type TransferPayload } from "./transferpayload";
 
-interface CreativeRun { plan: StockUploadPlan; target: StockFtpPreset; deps: UploadBatchDeps; counters: RunCounters; trackers: Map<string, ItemTracker> }
+interface CreativeRun {
+  plan: StockUploadPlan; target: StockFtpPreset; deps: UploadBatchDeps; counters: RunCounters; trackers: Map<string, ItemTracker>;
+  /** Why Gemini wrote no title for some; null = it did, or was not asked. */ noTitle: string | null;
+}
 interface Ready { tasks: PlannedTransfer[]; product: CreativeProduct }
 type Prepared = { ok: true; product: CreativeProduct } | { ok: false; reason: string };
 const no = (reason: string): { ok: false; reason: string } => ({ ok: false, reason });
@@ -52,27 +58,37 @@ async function handOver({ deps }: CreativeRun, files: ReadonlyArray<[name: strin
 
 /** One product: its files are with the helper afterwards, not in this page's memory. */
 async function prepare(run: CreativeRun, item: ExportedItem, tasks: readonly PlannedTransfer[]): Promise<Prepared> {
-  const { deps } = run, { metadata } = item.record;
+  const { deps } = run, { metadata } = item.record, title = creativeTitleOf(item);
+  if (title === null) return no(`its title is longer than ${CREATIVE_TITLE_MOST} characters, and there is no short one for Creative Market${run.noTitle === null ? "" : `: ${run.noTitle}`}`);
   const svg = item.files.svg === null ? null : await readTextAt(deps.root, item.files.svg.relPath);
   if (svg === null || metadata === null) return no("it has no SVG to draw the previews from");
-  const previews = await drawCreativePreviews(svg, item.record, isSheetItem(item));
+  const previews = await drawCreativePreviews(svg, isSheetItem(item));
   if (previews === null) return no("its previews could not be drawn from the SVG");
   const files = tasks.filter((t) => t.format !== "zip"), zip = await saleZip(run, item, files);
   if (!zip.ok) return zip;
   const given = await handOver(run, [[`${item.stem}.zip`, zip.bytes], ...previews.map((jpg, k): [string, Uint8Array] => [`${item.stem}${k === 0 ? "" : "_white"}.jpg`, jpg])]);
   if (!given.ok) return given;
   const { width, height } = withDrawnPicture(item.record, svg, item.stem).jpeg;
-  return { ok: true, product: creativeProductOf({ id: item.id, metadata, packed: files.map((t) => t.fileName), size: { width, height }, files: { sale: given.words[0], previews: given.words.slice(1) } }) };
+  return { ok: true, product: creativeProductOf({ id: item.id, title, metadata, packed: files.map((t) => t.fileName), size: { width, height }, files: { sale: given.words[0], previews: given.words.slice(1) } }) };
 }
 
 function record({ target, trackers, counters, deps }: CreativeRun, tasks: readonly PlannedTransfer[], res: { ok: true } | { ok: false; reason: string }): void {
   for (const task of tasks) recordTaskResult(task, res, { target, trackers, counters, deps });
 }
 
+/** Titles too long for the site get their short twin first, all in one question. */
+async function shortenTitles(run: CreativeRun, items: readonly ExportedItem[]): Promise<void> {
+  const long = withoutCreativeTitle(items), { deps, counters, target } = run;
+  if (long.length === 0) return;
+  deps.onProgress?.({ done: counters.done, total: counters.total, phase: "uploading", label: `${target.name} · Gemini writes ${long.length} short title${long.length === 1 ? "" : "s"}` });
+  run.noTitle = (await writeCreativeTitles(long, { signal: deps.signal })).reason;
+}
+
 /** Every item's product, one after the other; an item that cannot be one is told why and left out. */
 async function prepareAll(run: CreativeRun, groups: readonly PlannedTransfer[][]): Promise<Ready[]> {
   const { deps, counters, target } = run, items = new Map(run.plan.selectedRows.map((row) => [row.id, row]));
   const ready: Ready[] = [];
+  await shortenTitles(run, groups.slice(0, CREATIVE_MOST).flatMap((tasks) => items.get(tasks[0].itemId) ?? []));
   for (const [k, tasks] of groups.entries()) {
     if (deps.signal.aborted) break;
     const item = items.get(tasks[0].itemId);
@@ -129,7 +145,7 @@ async function sendAll(run: CreativeRun, groups: readonly PlannedTransfer[][]): 
 export async function runCreativeTarget(plan: StockUploadPlan, target: StockFtpPreset, deps: UploadBatchDeps, counters: RunCounters): Promise<void> {
   const mine = plan.tasks.filter((t) => t.targetId === target.id);
   if (mine.length === 0) return;
-  const run: CreativeRun = { plan, target, deps, counters, trackers: buildTrackers(mine) };
+  const run: CreativeRun = { plan, target, deps, counters, trackers: buildTrackers(mine), noTitle: null };
   try { await sendAll(run, groupEspTasks(mine)); }
   finally { flushTargetStatuses(target.id, run.trackers); }
 }

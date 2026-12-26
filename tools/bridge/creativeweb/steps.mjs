@@ -14,6 +14,8 @@ export function pageKit() {
   const plain = (text) => String(text ?? "").replace(/\s+/g, " ").trim().toLowerCase();
   const usable = (el) => el !== null && el !== undefined && el.disabled !== true && el.getAttribute("aria-disabled") !== "true";
   const visible = (el) => { const look = getComputedStyle(el); return look.display !== "none" && look.visibility !== "hidden" && el.getAttribute("aria-hidden") !== "true"; };
+  /** A sentence against what was filled in. The page's standing hints ("must be at least 10 words") and counters are none. */
+  const complains = (text) => /\btoo (long|short|large|big|small|many|few)\b/i.test(text);
   const press = (el) => { if (!usable(el)) return false; el.click(); return true; };
   /** Types into a field the way the page hears it. */
   const type = (field, value) => {
@@ -39,7 +41,7 @@ export function pageKit() {
   /** The field of a chosen property that has a value ("Dimensions", "DPI"). */
   const valueOf = (name) => q(".property-type-vari__input", all(".selected-property").find((el) => plain(textOf(q(".selected-property__title", el))) === plain(name)) ?? document.createElement("i"));
   const editor = () => q("#product-description-editor .ProseMirror");
-  return { all, q, textOf, plain, usable, visible, press, type, fill, select, options, chosen, prices, chips, properties, valueOf, editor };
+  return { all, q, textOf, plain, usable, visible, complains, press, type, fill, select, options, chosen, prices, chips, properties, valueOf, editor };
 }
 
 /** Where files go: its words and pictures tell when one has arrived; there is no other sign the app knows. */
@@ -49,7 +51,7 @@ function readZone(kit, sel) {
   const said = kit.textOf(zone);
   const pictures = kit.all("img, video, canvas, [style*='background-image']", zone).length;
   return {
-    pictures, mark: `${pictures} ${said}`.slice(0, 1500), busy: /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
+    mark: `${pictures} ${said}`.slice(0, 1500), busy: /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
     wrong: /\b(error|failed|invalid|too (?:large|big|small)|not supported|try again)\b/i.test(said) ? said.slice(0, 200) : "",
   };
 }
@@ -68,8 +70,18 @@ function readDialog(kit) {
 
 /** What the page complains about; the red marks of a form that is not filled in yet are not complaints. */
 function readProblems(kit) {
-  const found = kit.all('[class*="error" i], [role="alert"]').filter((el) => kit.visible(el)).map(kit.textOf).filter((text) => text !== "");
+  const marked = kit.all('[class*="error" i], [role="alert"]'), said = kit.all("section *").filter((el) => el.children.length === 0 && kit.complains(kit.textOf(el)));
+  const found = [...marked, ...said].filter((el) => kit.visible(el)).map(kit.textOf).filter((text) => text !== "");
   return [...new Set(found)].join(" · ").slice(0, 300);
+}
+
+/** What the page has against the title, e.g. "Product title is too long. (47 / 36 characters)" (user's picture, 2026-12-27). */
+function readTitleNote(kit) {
+  const field = kit.q('input[name="productTitle"]'), box = field?.closest("section")?.cloneNode(true) ?? null;
+  if (box === null) return "";
+  for (const el of kit.all("h2, input", box)) el.remove();
+  const said = kit.textOf(box);
+  return kit.complains(said) ? said.slice(0, 200) : "";
 }
 
 /** What the form says now, to be checked against what was meant. */
@@ -77,14 +89,14 @@ function readForm(kit) {
   const ai = kit.q('.generative-ai-check input[type="radio"]:checked');
   return {
     category: kit.chosen(0), subcategory: kit.chosen(1), options: [kit.options(0).map(kit.textOf), kit.options(1).map(kit.textOf)],
-    title: kit.q('input[name="productTitle"]')?.value ?? null, words: [...(kit.editor()?.childNodes ?? [])].map(kit.textOf).join(" ").split(" ").filter((word) => word !== "").length,
+    title: kit.q('input[name="productTitle"]')?.value ?? null, titleNote: readTitleNote(kit), words: [...(kit.editor()?.childNodes ?? [])].map(kit.textOf).join(" ").split(" ").filter((word) => word !== "").length,
     ai: ai === null ? null : ai.value === "true", prices: Object.fromEntries(kit.prices().map(([name, field]) => [name, field.value.replace(/[^\d.]/g, "")])),
     properties: kit.properties().filter((c) => c.on).map((c) => c.label),
   };
 }
 
 /** The helpers `readPage` calls by name; they are shipped along. */
-export const READ_HELPERS = [readZone, readDialog, readProblems, readForm];
+export const READ_HELPERS = [readZone, readDialog, readProblems, readTitleNote, readForm];
 
 /** Everything the flow needs to know about the page, in one reading. */
 export function readPage(kit) {

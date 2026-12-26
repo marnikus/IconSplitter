@@ -13,6 +13,7 @@ import { useRowShown } from "../ui/rowwindow";
 import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
+import CreativeTitleField from "./CreativeTitleField";
 import DeclinedBadge from "./DeclinedBadge";
 import type { WantedFiles } from "./MissingFilesNote";
 import { StockRowButtons, StockRowNotes } from "./StockRowActions";
@@ -107,6 +108,7 @@ function ExpandedRowMeta({ item, a }: { item: ExportedItem; a: StockRowPresentat
         onAccept={() => a.acceptMeta(item)}
         onCopy={(f) => a.copyMeta(item, f)}
       />
+      {item.record.metadata !== null && <CreativeTitleField item={item} />}
     </div>
   );
 }

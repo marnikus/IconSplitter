@@ -9,7 +9,7 @@
 
 import {
   DEFAULT_GEMINI_CONFIG, buildGeminiRequest, isTruncatedFinish, sendGemini,
-  type FetchLike, type GeminiConfig, type GeminiFailure, type GeminiUsage,
+  type FetchLike, type GeminiConfig, type GeminiFailure, type GeminiRequest, type GeminiUsage,
 } from "../lib/upload/gemini";
 import {
   DEFAULT_METADATA_PROMPT, metadataFingerprint, parseMetadata, validateUploadMetadata,
@@ -165,8 +165,8 @@ interface Sent {
  * failures (rate_limit/provider), honouring Retry-After; everything else
  * (auth, payload, timeout, network, cancel) stops immediately.
  */
-async function sendWithPolicy(args: {
-  config: GeminiConfig; apiKey: string; request: ReturnType<typeof buildGeminiRequest>;
+export async function sendWithPolicy(args: {
+  config: GeminiConfig; apiKey: string; request: GeminiRequest;
   signal?: AbortSignal; deps: MetadataDeps;
 }): Promise<Sent> {
   const sleep = args.deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));

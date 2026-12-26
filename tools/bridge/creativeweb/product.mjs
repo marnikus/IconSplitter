@@ -44,26 +44,40 @@ async function chooseCategory(page, { category, subcategory }, o) {
   }
 }
 
-/** All files start at once and arrive while the form is filled in; the field for pictures takes several in one go. */
+/** The ZIP and the first picture start at once and arrive while the form is filled in. */
 async function attachFiles(page, files, o) {
   const before = await need(page, (r) => r.sale !== null && r.gallery !== null, o.stepMs, o, "the page has no field for files");
-  for (const [field, paths] of [["gallery", files.previews], ["sale", [files.sale]]]) {
+  for (const [field, paths] of [["gallery", files.previews.slice(0, 1)], ["sale", [files.sale]]]) {
     checkCancel(o);
     if (await page.attach(field, paths) !== true) throw wrong("the page has no field for files");
   }
-  return { gallery: before.gallery.mark, sale: before.sale.mark, pictures: before.gallery.pictures + files.previews.length };
+  return { gallery: before.gallery.mark, sale: before.sale.mark };
 }
 
 const arrived = (zone, before) => zone !== null && !zone.busy && zone.mark !== before;
 
 async function waitForFiles(page, before, o) {
-  o.phase("files");
   const seen = await lookCalm(page, (r) => r.sale?.wrong !== "" || r.gallery?.wrong !== "" || (arrived(r.sale, before.sale) && arrived(r.gallery, before.gallery)), o.uploadMs, o);
   if (seen === null) throw wrong("the files did not arrive at Creative Market");
   const refused = seen.gallery?.wrong || seen.sale?.wrong;
   if (refused) throw wrong(`Creative Market did not take a file: ${refused}`);
-  // The second picture may come a moment after the first. A page that shows them another way is no reason to stop.
-  await look(page, (r) => (r.gallery?.pictures ?? 0) >= before.pictures, o.arriveMs, o);
+  return seen;
+}
+
+/**
+ * The other pictures one by one: sent together, the smaller one arrives first and becomes the one buyers see
+ * first (user's picture, 2026-12-27: the white one stood in front).
+ */
+async function finishFiles(page, files, before, o) {
+  o.phase("files");
+  let { gallery: { mark } } = await waitForFiles(page, before, o);
+  for (const path of files.previews.slice(1)) {
+    checkCancel(o);
+    if (await page.attach("gallery", [path]) !== true) throw wrong("the page has no field for files");
+    const began = await look(page, (r) => r.gallery !== null && (r.gallery.busy || r.gallery.mark !== mark), o.arriveMs, o);
+    // A page that shows a further picture another way is no reason to stop.
+    if (began !== null) ({ gallery: { mark } } = await waitForFiles(page, { gallery: "", sale: "" }, o));
+  }
   o.tally.done("files");
 }
 
@@ -75,7 +89,8 @@ async function writeTexts(page, product, o) {
   await page.describe(product.paragraphs);
   if (await look(page, (r) => r.form !== null && taken(r), o.pasteMs, o) === null) await page.typeDescription(product.paragraphs);
   await need(page, taken, o.stepMs, o, "the description could not be written");
-  await need(page, (r) => r.form.title === product.title, o.stepMs, o, "the title could not be written");
+  const { form: { titleNote } } = await need(page, (r) => r.form.title === product.title, o.stepMs, o, "the title could not be written");
+  if (titleNote !== "") throw wrong(`Creative Market does not take the title: ${titleNote}`);
   // Without its own text the site makes one: no reason to give the product up.
   await page.openSeo();
   await page.seo(product.seo);
@@ -141,6 +156,8 @@ async function saveDraft(page, o) {
   const isSaved = saved(before), isAgainst = against(before);
   const seen = await look(page, (r) => isSaved(r) || isAgainst(r), o.saveMs, o);
   if (seen !== null && !isSaved(seen)) throw wrong(`Creative Market did not save it: ${seen.problems}`);
+  // What it complained of before the press already holds it back: then nothing was saved.
+  if (seen === null && before.path === NEW_PATH && before.problems !== "") throw wrong(`Creative Market did not save it: ${before.problems}`);
   // The site may save by itself while the form is filled in: the draft has its address then already.
   if (seen === null && before.path === NEW_PATH) throw new StopRun("unknown", NOWHERE);
   o.tally.done("saved");
@@ -176,7 +193,7 @@ export async function makeProduct(page, product, want, o) {
   await writeAnswers(page, product, want.form, o);
   o.tally.done("form");
   const tags = await writeTags(page, product.tags, o);
-  await waitForFiles(page, before, o);
+  await finishFiles(page, product.files, before, o);
   const own = { unknownTags: tags.unknown, leftTags: tags.left };
   const noTag = tags.added.length === 0;
   if (!want.publish || noTag) return { state: "draft", path: await saveDraft(page, o), note: noTag ? NO_TAG : "", ...own };

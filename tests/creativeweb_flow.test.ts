@@ -90,6 +90,19 @@ describe("what goes wrong", () => {
     expect(result).toMatchObject({ ok: false, code: "cancelled", submitted: 0, products: [{ id: "item-1", title: "Healthy food icons 1", state: "unknown", note: expect.stringMatching(/not known whether/) }] });
   });
 
+  it("says what the site has against a title, and saves nothing", async () => {
+    const { result, site } = await run({}, { products: [fakeProduct(1, { title: "Accounting and bookkeeping line icon collection" }), fakeProduct(2)] });
+    expect(result.products).toMatchObject([{ state: "failed", note: "Creative Market does not take the title: Product title is too long. (47 / 36 characters)" }, { state: "draft" }]);
+    expect(site.drafts.map((d) => d.title)).toEqual(["Healthy food icons 2"]);
+  });
+
+  it("knows that nothing was saved when the site had a complaint before the press and stayed still", async () => {
+    const local = localCreative({ silent: true }), read = local.page.read;
+    const page = { ...local.page, read: async () => { const r = await read(); return r === null ? null : { ...r, problems: "Dimensions are too large" }; } };
+    const result = await runCreative(page, { products: [fakeProduct()], form: FORM, publish: false }, { ...FAST, saveMs: 60 });
+    expect(result.products).toMatchObject([{ state: "failed", note: "Creative Market did not save it: Dimensions are too large" }]);
+  });
+
   it("says why a draft was not saved", async () => {
     const { result } = await run({ refuseSave: "Title is too long" });
     expect(result).toMatchObject({ ok: true, submitted: 0, products: [{ state: "failed", note: "Creative Market did not save it: Title is too long" }] });

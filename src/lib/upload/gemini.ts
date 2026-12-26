@@ -100,8 +100,11 @@ function urlOf(value: unknown): string {
 // --- wire shapes ------------------------------------------------------------
 
 export interface GeminiRequest {
-  contents: [{ role: "user"; parts: [{ text: string }, { inlineData: { mimeType: string; data: string } }] }];
+  contents: [{ role: "user"; parts: [{ text: string }] | [{ text: string }, { inlineData: { mimeType: string; data: string } }] }];
 }
+
+/** A question in words only. */
+export const buildGeminiTextRequest = (prompt: string): GeminiRequest => ({ contents: [{ role: "user", parts: [{ text: prompt }] }] });
 
 /** The multimodal body: prompt text + the icon as a base64 inline image. */
 export function buildGeminiRequest(prompt: string, imageDataUrl: string): GeminiRequest {

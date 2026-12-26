@@ -15,7 +15,7 @@ export const STOCKUPLOAD_LOG_ACTIONS = [
   "run-started", "uploaded", "failed", "page-reloaded", "batch-submitted", "batch-ready", "batch-split",
   "run-finished", "adobe-run-started", "adobe-run-finished", "auto-upload",
   "shutterstock-run-started", "shutterstock-run-finished", "123rf-run-started", "123rf-run-finished",
-  "creative-run-started", "creative-run-finished",
+  "creative-run-started", "creative-run-finished", "creative-titles",
 ] as const;
 
 export type StockUploadLogAction = (typeof STOCKUPLOAD_LOG_ACTIONS)[number];
@@ -98,6 +98,14 @@ export function creativeFinishedSpec(input: { ok: boolean; submitted: number; le
   return {
     level: input.ok ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "creative-run-finished",
     ids: { submitted: input.submitted, left: input.left }, detail: `Creative Market: ${input.detail}`,
+  };
+}
+
+/** Gemini was asked for short titles: how many, never which. */
+export function creativeTitlesSpec(input: { asked: number; made: number }): StockUploadLogSpec {
+  return {
+    level: input.made === input.asked ? "info" : "warn", feature: STOCKUPLOAD_FEATURE, action: "creative-titles",
+    ids: { asked: input.asked, made: input.made }, detail: `Creative Market: Gemini wrote ${input.made} of ${input.asked} short title(s)`,
   };
 }
 

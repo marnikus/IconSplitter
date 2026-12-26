@@ -80,21 +80,31 @@ export function cutAtWord(text: string, most: number): string {
 export const listed = (names: readonly string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`);
 const kindOf = (fileName: string): string => (fileName.split(".").pop() ?? "").toUpperCase().replace("JPEG", "JPG");
 
-export interface ProductSource {
-  id: string; metadata: { title: string; description: string; tags: readonly string[] };
-  /** Names of the files in the ZIP; none = the ZIP is a ready one. */
-  packed: readonly string[];
-  size: { width: number; height: number }; files: CreativeProduct["files"];
+/** The most its field "Dimensions" takes (user, 2026-12-27: "dimensions has max allowed size - 3,640 × 10,920 px"). */
+export const CREATIVE_SIZE_MOST = { width: 3640, height: 10920 } as const;
+interface Size { width: number; height: number }
+
+/** The same proportions, no side over the most. */
+export function fittedSize({ width, height }: Size): Size {
+  const k = Math.min(1, CREATIVE_SIZE_MOST.width / width, CREATIVE_SIZE_MOST.height / height);
+  return { width: Math.round(width * k), height: Math.round(height * k) };
 }
 
-export function creativeProductOf({ id, metadata, packed, size, files }: ProductSource): CreativeProduct {
-  const title = metadata.title.trim(), description = metadata.description.trim();
+export interface ProductSource {
+  id: string; /** Short enough for the site (shorttitle.ts). */ title: string; metadata: { title: string; description: string; tags: readonly string[] };
+  /** Names of the files in the ZIP; none = the ZIP is a ready one. */
+  packed: readonly string[];
+  size: Size; files: CreativeProduct["files"];
+}
+
+export function creativeProductOf({ id, title, metadata, packed, size, files }: ProductSource): CreativeProduct {
+  const full = metadata.title.trim(), shown = fittedSize(size), description = metadata.description.trim();
   const inside = packed.length === 0 ? "One ZIP file" : `Included files: ${listed(packed.map(kindOf))} in one ZIP file`;
   return {
     id, title, paragraphs: [description, `${inside}. Size of the artwork: ${size.width} × ${size.height} px.`].filter((p) => p !== ""),
     tags: [...new Set(metadata.tags.map((t) => t.trim()).filter((t) => t !== ""))].slice(0, MAX_TAGS),
-    seo: { title: cutAtWord(title, SEO.title), description: cutAtWord(description === "" ? title : description, SEO.description) },
-    size: `${size.width}x${size.height}`, files,
+    seo: { title: cutAtWord(full, SEO.title), description: cutAtWord(description === "" ? full : description, SEO.description) },
+    size: `${shown.width}x${shown.height}`, files,
   };
 }
 

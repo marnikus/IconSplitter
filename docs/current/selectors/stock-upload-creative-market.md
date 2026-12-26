@@ -8,6 +8,10 @@ Behavior: [Creative Market](../sor/stock-upload-creative-market.md) · Main Uplo
   `stock-creative-settings` with `stock-creative-subcategory`, `-ai` (empty = not answered), `-dpi`, `-personal`, `-commercial`, `-extended`,
   `-finish-draft`, `-finish-publish`. `stock-open-creative` — link to the products.
 - `stock-creative-note` — in the confirmation: how many products, draft or on sale, prices, AI answer.
+- `stock-creative-titles` — below it: `stock-creative-titles-missing` with `stock-creative-titles-write` ("✨ Write now"), `stock-creative-titles-said`
+  (why not), and the list of titles.
+- `stock-creative-title-field-<id>` — one title, in that list and in the row's Metadata: `stock-creative-title-<id>` (input),
+  `stock-creative-title-count-<id>` ("17 / 36"), `stock-creative-title-write-<id>` ("✨ Gemini"), `stock-creative-title-said-<id>`.
 - While the upload works its own bar shows the robot (`stock-upload-progress*`); after a reload it is `stock-adobe-progress*`, shared with
   Adobe. Warning for the person: `stock-attention*`.
 - `stock-creative-result` (`data-good`), `-backdrop`, `-hint`, `-close`, `stock-creative-products` (link); one
@@ -19,7 +23,7 @@ Address `/account/products/new`; a saved product is `/account/products/<number>/
 `tests/fixtures/creativeweb/editor.html`, without the shop's name.
 
 - Category and subcategory: the two `.multiselect` boxes, options `.multiselect__option`, chosen `.ui-select__single-label`.
-- `input[name="productTitle"]`; description `#product-description-editor .ProseMirror`, filled by a paste, else typed.
+- `input[name="productTitle"]`, and what its section says against it ("Product title is too long. (47 / 36 characters)"); description `#product-description-editor .ProseMirror`, filled by a paste, else typed.
 - `#product-seo-page-title`, `#product-seo-meta-description`.
 - Files: `#product-gallery-file-input-input`, `[data-testid="product-file-input"]`.
 - AI: `.generative-ai-check input[type="radio"]` with the value `true` / `false`.

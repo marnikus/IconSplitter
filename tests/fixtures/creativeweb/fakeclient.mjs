@@ -5,12 +5,16 @@
 
 const CLEAR = { category: "", subcategory: "", title: "", text: "", ai: null, seoTitle: "", seoText: "" };
 
+/** Seen on the page on 2026-12-27: "Product title is too long. (47 / 36 characters)"; Save draft does nothing then. */
+export const TITLE_MOST = 36;
+
 /** `api` = { note(what), tags(query), file(kind, file), save(product), publish(product) }, all but `note` answer later. */
 export function fakeCreative(win, { html, flags, api }) {
   const doc = win.document;
   const q = (sel, root = doc) => root.querySelector(sel), all = (sel, root = doc) => [...root.querySelectorAll(sel)];
   const textOf = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
   let mem = null;
+  const tooLong = () => mem.title.length > TITLE_MOST;
   let loads = 0;
 
   const say = (cls, text, where = q(".product-editor-app") ?? doc.body) => {
@@ -39,6 +43,8 @@ export function fakeCreative(win, { html, flags, api }) {
   function wireTexts() {
     const keep = (sel, key) => q(sel).addEventListener("input", (e) => { mem[key] = e.target.value; });
     keep('input[name="productTitle"]', "title");
+    const title = q('input[name="productTitle"]'), note = say("product-title__note", "", title.closest("section"));
+    title.addEventListener("input", () => { note.textContent = tooLong() ? `Product title is too long. (${mem.title.length} / ${TITLE_MOST} characters)` : ""; });
     keep("#product-seo-page-title", "seoTitle");
     keep("#product-seo-meta-description", "seoText");
     const editor = q("#product-description-editor .ProseMirror");
@@ -75,11 +81,11 @@ export function fakeCreative(win, { html, flags, api }) {
     });
   }
 
-  /** Words come and go while a file travels, then its name (or its picture) stays. */
+  /** Words come and go while a file travels, then its name (or its picture) stays. Of several sent together the last one, the smaller one, arrives first. */
   function wireFile(sel, kind) {
     const input = q(sel), zone = input.closest("section");
     input.addEventListener("change", async () => {
-      for (const file of [...input.files]) {
+      for (const file of [...input.files].reverse()) {
         const shown = say("travels", "Uploading 40%", zone), got = await api.file(kind, file);
         shown.textContent = got.said ?? file.name;
         if (got.said !== undefined) return;
@@ -130,6 +136,7 @@ export function fakeCreative(win, { html, flags, api }) {
 
   function wireEnds() {
     q('[data-cypress="product-editor-save-button"]').addEventListener("click", async () => {
+      if (tooLong()) return;
       const got = await api.save(product());
       if (got.said !== undefined) { say("form-error", got.said); return; }
       if (flags.silent === true) return;

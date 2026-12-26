@@ -136,7 +136,7 @@ export const CREATIVE_SITE: RunSite = {
     human: "Waiting for your answer",
   },
   turn: {
-    "sign-in": ["Your turn: sign in at Creative Market", "Sign in to Creative Market in the browser window that opened. The run goes on by itself."],
+    "sign-in": ["Your turn: sign in at Creative Market", "Sign in to Creative Market in the browser window that opened. The run goes on by itself. If it only asks whether you are human and does not let you pass: close that window, sign in once with stock_login.bat, then start again."],
     human: ["Your turn: Creative Market asks something", "The app does not know this question yet: answer it in the browser window. The run then goes on by itself."],
   },
   steps: [],

@@ -85,14 +85,20 @@ describe("Creative Market in the stock list", () => {
 });
 
 describe("what a product says", () => {
-  const source = { id: "a", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, files: { sale: "s", previews: ["p", "w"] } };
+  const source = { id: "a", title: "Food Icons", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, files: { sale: "s", previews: ["p", "w"] } };
 
   it("comes from the metadata and the files", () => {
     expect(creativeProductOf(source)).toEqual({
-      id: "a", title: "Healthy food icons", tags: ["icon", "vector"], size: "5500x3000", files: { sale: "s", previews: ["p", "w"] }, seo: { title: "Healthy food icons", description: "Concepts of nutrition." },
+      id: "a", title: "Food Icons", tags: ["icon", "vector"], size: "3640x1985", files: { sale: "s", previews: ["p", "w"] }, seo: { title: "Healthy food icons", description: "Concepts of nutrition." },
       paragraphs: ["Concepts of nutrition.", "Included files: JPG, SVG and EPS in one ZIP file. Size of the artwork: 5500 × 3000 px."],
     });
     expect(creativeProductOf({ ...source, packed: [] }).paragraphs[1]).toMatch(/^One ZIP file\. Size/);
+  });
+
+  it("has dimensions the site takes, in the same proportions; the text tells the real size", () => {
+    const of = (width: number, height: number) => creativeProductOf({ ...source, size: { width, height } });
+    expect([[5811, 2752], [3640, 10920], [2000, 21840], [1200, 1200]].map(([w, h]) => of(w, h).size)).toEqual(["3640x1724", "3640x10920", "1000x10920", "1200x1200"]);
+    expect(of(5811, 2752).paragraphs[1]).toContain("5811 × 2752 px");
   });
 
   it("cuts the texts for search engines at a word", () => {
@@ -139,20 +145,22 @@ describe("the saved answers", () => {
 describe("the two previews", () => {
   const read = (svg: string) => new DOMParser().parseFromString(svg, "image/svg+xml").documentElement;
 
-  it("fit the whole artboard into the middle of 1820 × 1214, as it is and on white", () => {
-    const [own, plain] = framedPair('<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5500 3000" width="5500" height="3000" preserveAspectRatio="none"><rect width="5500" height="3000" fill="#EBFAF7"/><g fill="none" stroke="#175044"><path d="M0 0h9"/></g></svg>', { sheet: true, background: "#ffffff" });
-    for (const { svg } of [own, plain]) {
-      const root = read(svg), inner = root.firstElementChild!;
-      expect([root.getAttribute("viewBox"), inner.getAttribute("viewBox"), inner.getAttribute("width"), inner.getAttribute("height"), inner.hasAttribute("preserveAspectRatio")]).toEqual(["0 0 1820 1214", "0 0 5500 3000", "1820", "1214", false]);
-    }
-    expect([own.background, own.svg.includes("#175044"), own.svg.includes("#EBFAF7")]).toEqual(["#ebfaf7", true, true]);
-    const line = read(plain.svg).querySelector("path")!;
-    expect([plain.background, plain.svg.includes("#EBFAF7"), line.getAttribute("stroke")]).toEqual(["#ffffff", false, "#000000"]);
+  const SHEET = '<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 5460 2730" width="5460" height="2730" preserveAspectRatio="none"><rect width="5460" height="2730" fill="#EBFAF7"/><rect y="2400" width="5460" height="330" fill="#3F4962"/><path d="M9 2500h9" fill="#fff"/><g fill="none" stroke="#175044"><path d="M900 500h3000v1000"/></g></svg>';
+  const frameOf = (svg: string) => { const root = read(svg), inner = root.firstElementChild!; return { size: root.getAttribute("viewBox"), inner, at: ["x", "y", "width", "height"].map((n) => Number(inner.getAttribute(n))) }; };
+
+  it("show the whole artboard as it is in the middle of 1820 × 1214, with nothing around it", () => {
+    const { size, inner, at } = frameOf(framedPair(SHEET, true)[0]);
+    expect([size, inner.getAttribute("viewBox"), at, inner.hasAttribute("preserveAspectRatio")]).toEqual(["0 0 1820 1214", "0 0 5460 2730", [0, 152, 1820, 910], false]);
+    expect([...inner.querySelectorAll("rect")].map((r) => [r.getAttribute("height"), r.getAttribute("fill")])).toEqual([["2730", "#EBFAF7"], ["330", "#3F4962"]]);
   });
 
-  it("work without a viewBox, and take the chosen background when the drawing has no page", () => {
-    const [own] = framedPair('<svg xmlns="http://www.w3.org/2000/svg" width="40px" height="20px"><path d="M0 0h9"/></svg>', { sheet: false, background: "#abcdef" });
-    expect([own.svg.includes('viewBox="0 0 40 20"'), own.background]).toEqual([true, "#abcdef"]);
+  it("show only the icons of a line sheet on white, over the whole picture", () => {
+    const { inner, at } = frameOf(framedPair(SHEET, true)[1]);
+    expect([at.map(Math.round), [...inner.querySelectorAll("rect,path")].map((el) => el.closest("g")?.localName), inner.querySelector("path")!.getAttribute("stroke")]).toEqual([[0, 0, 1820, 1214], ["g"], "#000000"]);
+  });
+
+  it("work without a viewBox", () => {
+    expect(framedPair('<svg xmlns="http://www.w3.org/2000/svg" width="40px" height="20px"><path d="M0 0h9"/></svg>', false)[0]).toContain('viewBox="0 0 40 20"');
   });
 });
 

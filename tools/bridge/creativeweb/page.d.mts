@@ -1,10 +1,10 @@
 import type { CdpConnection } from "../webdriver/cdp.mjs";
 type Press<A extends unknown[] = []> = (...args: A) => Promise<boolean | null>;
-export interface CreativeZone { /** How many are shown. */ pictures: number; mark: string; busy: boolean; wrong: string }
+export interface CreativeZone { mark: string; busy: boolean; wrong: string }
 export interface CreativeReading {
   origin: string; path: string; signIn: boolean; signedIn: boolean; editor: boolean; home: boolean; onSite: boolean; locked: boolean;
   form: {
-    category: string; subcategory: string; options: [string[], string[]]; title: string | null; words: number; ai: boolean | null; prices: Record<string, string>; properties: string[];
+    category: string; subcategory: string; options: [string[], string[]]; title: string | null; /** What the page has against it. */ titleNote: string; words: number; ai: boolean | null; prices: Record<string, string>; properties: string[];
   } | null;
   sale: CreativeZone | null; gallery: CreativeZone | null; can: { save: boolean; publish: boolean };
   dialog: { text: string; buttons: Array<{ text: string; handle: string }> } | null; problems: string; notice: string;
