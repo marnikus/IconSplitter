@@ -29,6 +29,13 @@ export interface AutoLine { clock: string; what: string; then: string }
 
 const uploadedWords = (n: number, tab: string): string => `${files(n)} ${n === 1 ? "was" : "were"} uploaded; once they are in ${tab}, everything there is submitted`;
 
+/** 123RF's submit fetches the uploaded files itself. */
+function submitWords({ stock, state }: AutoDoc): string {
+  const { short, tab, takesIn } = autoSiteOf(stock), n = state.sent;
+  if (takesIn !== true || n === 0) return `everything in ${tab} is submitted; until then nothing is added`;
+  return `${files(n)} ${n === 1 ? "was" : "were"} uploaded; ${short} takes them in, then everything in ${tab} is submitted`;
+}
+
 /** Why it does not go on although it is on: its folder is not open (`folder`), or another stock's step runs (`turn`). */
 export type AutoHold = "folder" | "turn" | null;
 
@@ -53,7 +60,7 @@ function nextLine(doc: AutoDoc, forecast: AutoForecast | null, now: number): Aut
     case "upload": return { clock: "", what: "Uploads as soon as nothing else runs", then: addWords(settings.below, forecast) };
     case "uploading": return { clock: "", what: "Uploading now", then: "see the bar at the top" };
     case "arrive": return at(`Next: ${short} submit`, `${short} submit now`, uploadedWords(state.sent, tab));
-    case "submit": return at(`Next: ${short} submit`, `${short} submit now`, `everything in ${tab} is submitted; until then nothing is added`);
+    case "submit": return at(`Next: ${short} submit`, `${short} submit now`, submitWords(doc));
   }
 }
 

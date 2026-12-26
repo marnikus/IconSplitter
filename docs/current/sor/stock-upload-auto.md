@@ -1,6 +1,6 @@
-# Upload — ⏱ Auto upload: keeps enough files in review at Adobe Stock and Shutterstock (2026-12-23)
+# Upload — ⏱ Auto upload: keeps enough files in review at Adobe Stock, Shutterstock and 123RF (2026-12-23)
 
-[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · [Shutterstock submit](stock-upload-shutterstock-web.md) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · [Shutterstock submit](stock-upload-shutterstock-web.md) · [123RF submit](stock-upload-123rf-web.md) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
 
 User: "connect automatically to Adobe Stock every x h and check the tab In review. If
 it is below x files (below 50) run the factory (Adobe v1) x times … after 1h check the
@@ -10,16 +10,20 @@ added soon, turn on of the feature in upload section. Full automation."
 
 User, 2026-12-24: "make automatic upload part for Shutterstock same as for Adobe. Make
 checkboxes for each stock on top of this dialog … as user clicks on the stock, the individual
-presets are here for each stock."
+presets are here for each stock." 2026-12-26: "add also auto upload for 123RF."
 
 ## The circle (each stock has its own)
 
 | Step (`AutoStep`) | What is done | Then |
 |---|---|---|
-| `check` | reads how many files are in review (Adobe: **In review**, Shutterstock: **Pending**) and not submitted yet (**New**, **Not submitted**) | fewer than N in review → `upload`; else again in X hours |
-| `upload`, `uploading` | the stock's chosen factory, its lines repeated as often as asked, as ONE plan | W hours later `arrive` |
+| `check` | reads how many files are in review (Adobe: **In review**, Shutterstock and 123RF: **Pending**) and not submitted yet (**New**, **Not submitted**, **Draft**) | fewer than N in review → `upload`; else again in X hours |
+| `upload`, `uploading` | the stock's chosen factory, its lines repeated as often as asked, as ONE plan | W hours later `arrive`; 123RF: `submit` |
 | `arrive` | are the uploaded files in **New** / **Not submitted**? | all there → `submit`; else again in 10 min; no more came since → `submit` with a warning |
-| `submit` | the whole [Adobe submit](stock-upload-adobe-web.md) or [Shutterstock submit](stock-upload-shutterstock-web.md) run | `check` in X hours |
+| `submit` | the whole submit run of that stock | `check` in X hours |
+
+**123RF has no `arrive`** (`takesIn`): what goes there over FTP is in no tab until its submit run takes it in, and that run waits
+for the files itself. So W is a quarter of an hour there at first. An upload of which nothing came to Draft is a failure, else its FTP
+folder would be filled again and again; a few icons that did not come are a warning.
 
 ## Contract
 
@@ -28,15 +32,15 @@ presets are here for each stock."
   whose settings stay the same keeps its clock.
 - **One step at a time for all stocks together** (one robot, one upload): of those that are
   due, the one that waits longest.
-- **Shutterstock belongs to one folder**, the one open when it is turned on, or the one chosen
+- **Shutterstock and 123RF belong to one folder** each, the one open when it is turned on, or the one chosen
   in the window. The user keeps the icons for it in a folder of their own, and their texts are
-  typed in from there; with another folder open it does nothing and its line says which one it
+  typed in from there; 123RF takes hand-made vectors only. With another folder open it does nothing and its line says which one it
   waits for. Adobe Stock takes whatever is listed.
 - **No question about AI for Shutterstock**, no filter and no reminder: what goes there is the
   user's choice of folder and factory (user, 2026-12-23 and 24).
 - **Turning it on is the confirmation** ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)) for
   every upload and submit that follows: the window shows the rules, what one upload would
-  add now, the stock's answers and Adobe's statements. The answers are the ones of the stock's
+  add now, the stock's answers, and the statements of Adobe or of 123RF's "Proceed". The answers are the ones of the stock's
   submit window (Shutterstock: category, page code or vision). Nothing is asked of a stock
   that is off.
 - **Only at its times**, if the user sets them (2026-12-24: "uploading only if it is 21:00 Monday –
@@ -83,7 +87,8 @@ presets are here for each stock."
 - `ui/Workbench.tsx` mounts the Upload tab at the start while it is on, whatever tab is shown.
 - Helper: `POST /adobe-web/counts` → `adobeweb/counts.mjs` opens both tabs; `POST
   /shutter-web/counts` `{vision}` → `shutterweb/counts.mjs` reads both numbers from the page Not
-  submitted. They press nothing and are runs like the others (`job: "counts"`, `"shutter-counts"`),
+  submitted; `POST /rf123-web/counts` → `rf123web/counts.mjs`, both from Manage Content, believed once they stay the same for
+  6 s (the page shows 0 first). They press nothing and are runs like the others (`job: "counts"`, `"shutter-counts"`, `"rf123-counts"`),
   one at a time; `adoberun.ts` runs them quietly.
 
 ## Known limits
@@ -95,13 +100,14 @@ presets are here for each stock."
   page after a reload (the browser's rule) and is off with the app's sounds.
 - When Chrome asks again for the folder after a restart, uploads fail until the user allows it.
 - The whole circle is proven on local stand-ins. Live (2026-12-24): the submits of both stocks
-  and the counting at Adobe are; the counting at Shutterstock and a circle of hours are **not yet**.
+  and the counting at Adobe are; the counting at Shutterstock, anything of 123RF's circle and a circle of hours are **not yet**.
+- 123RF shows the last 30 days on that page; whether its number of Pending leaves older files out is not known.
 - A folder is known by its name: two folders of the same name are one.
 - The terms note of [Adobe submit](stock-upload-adobe-web.md#known-limits) weighs more here.
 
 ## Tests
 
-`adobeweb_counts`, `shutterweb_counts`, `adobeweb_e2e`, `shutterweb_e2e`, `shutterweb_sight_e2e` (the
+`adobeweb_counts`, `shutterweb_counts`, `rf123web_counts`, `rf123web_e2e`, `adobeweb_e2e`, `shutterweb_e2e`, `shutterweb_sight_e2e` (the
 look, also in a real browser), `stockupload_auto` (what follows what, storage, words), `stockupload_auto_times`, `stockupload_auto_lease`,
-`stockupload_auto_draft` (typed settings, Save), `stockupload_auto_ui` (window, lines, both circles,
+`stockupload_auto_draft` (typed settings, Save), `stockupload_auto_ui` (window, lines, all circles,
 one at a time, folder, failures, reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).

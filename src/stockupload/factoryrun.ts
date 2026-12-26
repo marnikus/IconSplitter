@@ -25,6 +25,8 @@ interface FactoryRun {
   runId: string;
   controller: AbortController;
   gettyMaxBytes?: number;
+  /** Started by ⏱ Auto upload, which does what comes next itself. */
+  quiet: boolean;
 }
 
 /** What became of one line; `broken` = it ended by an error of the app, not of a file. */
@@ -97,7 +99,7 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   const failed = sum((r) => r.failed), stopped = outcomes.includes("not started") || run.controller.signal.aborted;
   const lines = outcomes.map((o, k) => `line ${k + 1}: ${outcomeText(o, plan.lines[k])}`).join(" · ");
   const files = sum((r) => r.files), trouble = failed > 0 || done.some((r) => r.lastError !== null);
-  const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}${rf123AfterRun(plan.stock, files)}`;
+  const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}${run.quiet ? "" : rf123AfterRun(plan.stock, files)}`;
   c.dispatch({ type: "patch", patch: { uploading: false, progress: {
     runId: run.runId, done: files, total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
   } } });
@@ -134,7 +136,7 @@ async function runNow(run: FactoryRun): Promise<FactoryEnd> {
 export async function runFactory(c: OpsCtx, factory: UploadFactory, plan: FactoryPlan, quiet = false): Promise<FactoryEnd> {
   const no = refusal(c, plan), root = c.r.root.current;
   if (no !== null || root === null) { c.say(no ?? "", true); return nothingSent(no ?? ""); }
-  const run: FactoryRun = { c, factory, plan, root, runId: crypto.randomUUID(), controller: new AbortController() };
+  const run: FactoryRun = { c, factory, plan, root, runId: crypto.randomUUID(), controller: new AbortController(), quiet };
   c.r.abort.current = run.controller; // before anything is asked: a second click finds it, and Cancel reaches it
   c.dispatch(startProgress(run.runId, plan.files, quiet));
   try {

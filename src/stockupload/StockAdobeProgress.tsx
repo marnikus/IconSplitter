@@ -20,7 +20,7 @@ import StockAdobeResult from "./StockAdobeResult";
 import { siteOf } from "./runsites";
 import type { StockUploadApi } from "./useStockUpload";
 
-const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf, "123rf": adobeBarOf };
+const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf, "123rf": adobeBarOf, "rf123-counts": countsBarOf };
 
 /** The window at the end of a run, while it is open. */
 function ResultWindow({ p }: { p: AdobeProcess }) {

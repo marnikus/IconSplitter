@@ -91,6 +91,14 @@ describe.skipIf(!findBrowser(process.env, RF123_NAMING).found)("the 123RF run in
     expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [], inNew: 0 });
   }, 60_000);
 
+  it("only counts for Auto upload: files in review and files in Draft, nothing pressed", async () => {
+    reset({ draft: fakeFiles(2), ftp: fakeFiles(3, 20) });
+    site.pending = 212;
+    const { body } = await post("counts", {});
+    expect(await until(body.runId, (view) => view.state === "ended")).toMatchObject({ job: "rf123-counts", result: { ok: true, inReview: 212, inNew: 2, blocked: null } });
+    expect([site.submits, site.terms, site.notes, site.ftp.length]).toEqual([[], 0, [], 3]);
+  }, 40_000);
+
   it("turns the page of Draft when 123RF does not take the files of the first one", async () => {
     const draft = fakeFiles(5);
     reset({ draft }, { pageSize: 3, refuse: draft.slice(0, 3).map((f) => f.id) });

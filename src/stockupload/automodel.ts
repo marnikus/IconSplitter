@@ -1,4 +1,4 @@
-// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock and, since 2026-12-24, Shutterstock (docs/current/sor/
+// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock, Shutterstock (2026-12-24) and 123RF (2026-12-26; docs/current/sor/
 // stock-upload-auto.md; user: "check every x h the tab In review; below x files run
 // the factory … after 1h check the tab New … submit all … then keep checking").
 // What comes next, and when, after each look, upload and submit. Pure; the doing is
@@ -9,12 +9,13 @@ import { isRecord } from "../lib/isrecord";
 import { files } from "./adobewords";
 import { isOpen, opensAt, parseTimes, type AutoTimes } from "./autotimes";
 import type { FactoryEnd } from "./factoryrun";
-import { ADOBE_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
+import { ADOBE_SITE, RF123_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
 
 /** The stocks it works for, by their id in the app's list of stocks. */
-export type AutoStockId = "adobe-stock" | "shutterstock";
-export const AUTO_STOCKS: readonly AutoStockId[] = ["adobe-stock", "shutterstock"];
-export const autoSiteOf = (stock: AutoStockId): RunSite => (stock === "shutterstock" ? SHUTTER_SITE : ADOBE_SITE);
+export type AutoStockId = "adobe-stock" | "shutterstock" | "123rf";
+const AUTO_SITES: Readonly<Record<AutoStockId, RunSite>> = { "adobe-stock": ADOBE_SITE, shutterstock: SHUTTER_SITE, "123rf": RF123_SITE };
+export const AUTO_STOCKS = Object.keys(AUTO_SITES) as readonly AutoStockId[];
+export const autoSiteOf = (stock: AutoStockId): RunSite => AUTO_SITES[stock];
 
 export interface AutoSettings {
   /** The only folder its icons and texts come from; "" = whichever is open. */
@@ -41,7 +42,7 @@ export interface AutoState {
 }
 export interface AutoDoc { stock: AutoStockId; settings: AutoSettings; state: AutoState }
 export type AutoCounts = { ok: true; inReview: number; inNew: number; blocked: string | null } | { ok: false; code: string; reason: string };
-export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number }
+export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const AGAIN_MS = 10 * MIN, GRACE_MS = MIN;
@@ -51,6 +52,10 @@ const MIN_HOURS = 0.25, MAX_HOURS = 168;
 
 export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1, window: null };
 export const AUTO_OFF: AutoState = { since: 0, step: "check", nextAt: 0, before: 0, sent: 0, looks: 0, seen: 0, fails: 0, last: null };
+/** 123RF's own robot waits for the files itself, so there it may start soon. */
+export const defaultsOf = (stock: AutoStockId): AutoSettings => (autoSiteOf(stock).takesIn === true ? { ...DEFAULT_AUTO, waitH: MIN_HOURS } : DEFAULT_AUTO);
+/** What follows an upload: a look for the files, or the submit that takes them in. */
+const afterFiles = (stock: AutoStockId): AutoStep => (autoSiteOf(stock).takesIn === true ? "submit" : "arrive");
 const STEPS: readonly AutoStep[] = ["check", "upload", "uploading", "arrive", "submit"];
 
 const whole = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= max;
@@ -66,13 +71,13 @@ export function parseHours(text: string): number | null {
   return hours(n) ? n : null;
 }
 
-function parseSettings(raw: unknown): AutoSettings {
-  if (!isRecord(raw)) return DEFAULT_AUTO;
+function parseSettings(raw: unknown, base: AutoSettings): AutoSettings {
+  if (!isRecord(raw)) return base;
   return {
     folder: typeof raw.folder === "string" ? raw.folder : "",
     factoryId: typeof raw.factoryId === "string" ? raw.factoryId : "",
-    times: whole(raw.times, MAX_TIMES) ? raw.times : DEFAULT_AUTO.times, below: whole(raw.below, MAX_BELOW) ? raw.below : DEFAULT_AUTO.below,
-    everyH: hours(raw.everyH) ? raw.everyH : DEFAULT_AUTO.everyH, waitH: hours(raw.waitH) ? raw.waitH : DEFAULT_AUTO.waitH, window: parseTimes(raw.window),
+    times: whole(raw.times, MAX_TIMES) ? raw.times : base.times, below: whole(raw.below, MAX_BELOW) ? raw.below : base.below,
+    everyH: hours(raw.everyH) ? raw.everyH : base.everyH, waitH: hours(raw.waitH) ? raw.waitH : base.waitH, window: parseTimes(raw.window),
   };
 }
 
@@ -94,7 +99,8 @@ function parseState(raw: unknown): AutoState {
 export function parseAuto(stock: AutoStockId, stored: string | null): AutoDoc {
   let raw: unknown;
   try { raw = JSON.parse(stored ?? "null"); } catch { raw = null; }
-  return isRecord(raw) && raw.v === 1 ? { stock, settings: parseSettings(raw.settings), state: parseState(raw.state) } : { stock, settings: DEFAULT_AUTO, state: AUTO_OFF };
+  const base = defaultsOf(stock);
+  return isRecord(raw) && raw.v === 1 ? { stock, settings: parseSettings(raw.settings, base), state: parseState(raw.state) } : { stock, settings: base, state: AUTO_OFF };
 }
 
 export const isOn = ({ state }: AutoDoc): boolean => state.since > 0;
@@ -124,11 +130,17 @@ export const turnedOff = (now: number, text: string, err = false): AutoState => 
 
 const sameSettings = (a: AutoSettings, b: AutoSettings): boolean => (Object.keys(DEFAULT_AUTO) as Array<keyof AutoSettings>).every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 
+/** The wait that runs now, in hours; null = none that a setting names. A submit that failed waits for its next try. */
+function waitOf({ stock, state: { step, sent, fails } }: AutoDoc, { everyH, waitH }: AutoSettings): number | null {
+  if (step === "check") return everyH;
+  return step === "arrive" || (step === afterFiles(stock) && sent > 0 && fails === 0) ? waitH : null;
+}
+
 /** Other settings while it is on: the running wait starts again with the new time. The same settings change nothing. */
 export function withSettings(doc: AutoDoc, settings: AutoSettings, now: number): AutoDoc {
   const { state } = doc;
   if (!isOn(doc) || sameSettings(doc.settings, settings)) return { ...doc, settings };
-  const wait = state.step === "check" ? settings.everyH : state.step === "arrive" ? settings.waitH : null;
+  const wait = waitOf(doc, settings);
   return { ...doc, settings, state: wait === null ? state : { ...state, nextAt: now + wait * HOUR } };
 }
 
@@ -138,7 +150,7 @@ export function resumed(doc: AutoDoc, now: number): AutoState {
   if (state.since === 0) return state;
   if (state.step === "uploading") {
     const last = { at: now, text: "The page was closed during the upload — what arrived will be submitted", err: true };
-    return { ...state, step: "arrive", nextAt: now + settings.waitH * HOUR, sent: 0, looks: 0, seen: 0, last };
+    return { ...state, step: afterFiles(doc.stock), nextAt: now + settings.waitH * HOUR, sent: 0, looks: 0, seen: 0, last };
   }
   return state.nextAt >= now + GRACE_MS ? state : { ...state, nextAt: now + GRACE_MS };
 }
@@ -200,17 +212,30 @@ export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoSta
   if (end.cancelled) return turnedOff(now, `${CANCELLED}. ${files(end.files)} had been uploaded`);
   if (end.files === 0) return failed(doc, "check", `Nothing was uploaded: ${end.reason ?? "no reason given"}`, now);
   const bad = end.failed > 0 ? ` · ${end.failed} could not be uploaded: ${end.reason ?? "no reason given"}` : "";
-  return { ...doc.state, step: "arrive", nextAt: now + doc.settings.waitH * HOUR, sent: end.files, looks: 0, seen: 0, last: { at: now, text: `${files(end.files)} uploaded${bad}`, err: end.failed > 0 } };
+  return { ...doc.state, step: afterFiles(doc.stock), nextAt: now + doc.settings.waitH * HOUR, sent: end.files, looks: 0, seen: 0, last: { at: now, text: `${files(end.files)} uploaded${bad}`, err: end.failed > 0 } };
+}
+
+/** What was not sent: files that stayed in the tab, and uploaded ones the stock did not take in. */
+function leftWords({ left, away = 0 }: AutoSubmitEnd, tab: string): string {
+  return `${left > 0 ? ` · ${left} stayed in ${tab}` : ""}${away > 0 ? ` · ${away} did not arrive in ${tab}` : ""}`;
+}
+
+/** A run that went well and sent nothing, although there was something to send. */
+function sentNothing({ stock, state }: AutoDoc, { submitted, left }: AutoSubmitEnd): string | null {
+  const { tab, takesIn } = autoSiteOf(stock);
+  if (submitted > 0) return null;
+  if (left > 0) return `No file in ${tab} could be submitted · ${left} stayed in ${tab}`;
+  return takesIn === true && state.sent > 0 ? `None of the ${files(state.sent)} uploaded came to ${tab}: not taken in, or already submitted by hand` : null;
 }
 
 export function afterSubmit(doc: AutoDoc, end: AutoSubmitEnd, now: number): AutoState {
   const { state, settings } = doc, { short, tab } = autoSiteOf(doc.stock);
   if (end.code === "cancelled") return turnedOff(now, `${CANCELLED}. ${files(end.submitted)} had been sent to review`);
-  const stayed = end.left > 0 ? ` · ${end.left} stayed in ${tab}` : "";
+  const stayed = leftWords(end, tab), nothing = sentNothing(doc, end);
   const later = { ...state, nextAt: now + settings.everyH * HOUR };
   if (!end.ok && end.code === "limit") return { ...later, last: { at: now, text: `${short}’s limit is reached: ${files(end.submitted)} sent to review${stayed} — tries again later`, err: false } };
-  if (!end.ok) return failed({ ...doc, state: end.submitted > 0 ? { ...state, fails: 0 } : state }, "submit", `Not everything was submitted (${files(end.submitted)} sent): ${end.reason}`, now);
-  if (end.submitted === 0 && end.left > 0) return failed(doc, "check", `No file in ${tab} could be submitted${stayed}`, now);
+  if (!end.ok) return failed({ ...doc, state: end.submitted > 0 ? { ...state, fails: 0, sent: 0 } : state }, "submit", `Not everything was submitted (${files(end.submitted)} sent): ${end.reason}`, now);
+  if (nothing !== null) return failed(doc, "check", nothing, now);
   const text = end.submitted === 0 ? `${upper(tab)} was empty — nothing to submit` : `${files(end.submitted)} sent to review${stayed}`;
-  return { ...later, step: "check", fails: 0, last: { at: now, text, err: end.left > 0 } };
+  return { ...later, step: "check", fails: 0, last: { at: now, text, err: stayed !== "" } };
 }

@@ -6,11 +6,12 @@ import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import { shutterFilesOf } from "../lib/stockupload/shutterstock";
 import { log } from "../log/logstore";
 import { playWarningSound } from "../ui/completionSound";
-import { adobeRunning, countAdobeTabs, countShutterTabs, submitAdobeQuietly, submitShutterQuietly } from "./adoberun";
+import { adobeRunning, countAdobeTabs, countRf123Tabs, countShutterTabs, submitAdobeQuietly, submitRf123Quietly, submitShutterQuietly } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
 import { afterCounts, afterSubmit, afterUpload, autoSiteOf, dueAt, folderAway, isOn, lookAgain, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId } from "./automodel";
 import { autoDocs, getAuto, setAuto, setAutoState } from "./autostore";
+import { rf123WantOf } from "./rf123want";
 import { loadShutterSettings, shutterCombines } from "./shuttersettings";
 import { autoUploadSpec } from "./stockuploadlog";
 import type { StockUploadApi } from "./useStockUpload";
@@ -36,6 +37,7 @@ const SIDES: Record<AutoStockId, AutoSide> = {
     count: (g) => countShutterTabs(g.model.prefs.bridgeUrl, loadShutterSettings().vision),
     submit: (g) => submitShutterQuietly(g.model.prefs.bridgeUrl, { ...loadShutterSettings(), files: shutterFilesOf(g.items, shutterCombines(g)), stopBeforeSubmit: false }),
   },
+  "123rf": { count: (g) => countRf123Tabs(g.model.prefs.bridgeUrl), submit: (g) => submitRf123Quietly(g.model.prefs.bridgeUrl, rf123WantOf(g, false)) },
 };
 
 function countsOf(end: AdobeEnd, stock: AutoStockId): AutoCounts {
@@ -58,8 +60,8 @@ async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
 }
 
 async function submit(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  const end = await SIDES[doc.stock].submit(g);
-  return afterSubmit(doc, { ok: end.ok, code: end.code, reason: end.reason, submitted: end.submitted, left: end.inNew ?? end.stuck.length }, Date.now());
+  const end = await SIDES[doc.stock].submit(g), away = end.stuck.filter((file) => file.away === true).length;
+  return afterSubmit(doc, { ok: end.ok, code: end.code, reason: end.reason, submitted: end.submitted, left: end.inNew ?? end.stuck.length - away, away }, Date.now());
 }
 
 /** `uploading` is never started from: it means an upload was cut off, and it is not repeated. */

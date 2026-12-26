@@ -1,5 +1,6 @@
 // routes.mjs — loopback routes of the 123RF run (2026-12-26):
 //   POST /rf123-web/start   { sent: [{ name, at }], stopBeforeSubmit }  → { runId } at once
+//   POST /rf123-web/counts   {}  → { runId }: files in Pending and in Draft (looks only)
 //   GET  /rf123-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /rf123-web/cancel { runId } · /rf123-web/show · /rf123-web/close
 // `sent` = the files the app uploaded to 123RF, to check 123RF's own list against. The log of
@@ -24,6 +25,9 @@ export const rf123WebBusy = () => runs.holds();
 
 const fileOf = (raw) => (typeof raw?.name === "string" && raw.name !== "" && raw.name.length <= 255 && Number.isFinite(raw.at) ? { name: raw.name, at: raw.at } : null);
 
+/** The look of ⏱ Auto upload: nothing to ask for. */
+export const parseCounts = () => ({ ok: true, want: { job: "rf123-counts" } });
+
 /** What a request may ask for, or why it is refused. */
 export function parseStart(text) {
   const raw = parsedBody(text);
@@ -34,4 +38,4 @@ export function parseStart(text) {
   return { ok: true, want: { sent, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
 }
 
-export const handleRf123Web = runRoutes(runs, "/rf123-web/", { start: parseStart }, MAX_BODY);
+export const handleRf123Web = runRoutes(runs, "/rf123-web/", { start: parseStart, counts: parseCounts }, MAX_BODY);

@@ -1,6 +1,6 @@
 // adobewebclient.ts — the loopback helper's /adobe-web, /shutter-web and /rf123-web routes (2026-12-22):
 // start a run on a stock's website (Adobe: submit tab New, or read why files were declined;
-// Shutterstock and 123RF: submit; the first two: count the files in review), look at it, cancel it. Only the answers
+// Shutterstock and 123RF: submit; all three: count the files in review), look at it, cancel it. Only the answers
 // of the window travel, for Shutterstock with the icons' titles and keywords, for 123RF with the uploaded files' names; no
 // sign-in ever passes through the app. Every answer is checked before it is used.
 
@@ -45,15 +45,15 @@ export interface AdobeEnd {
   /** Only the look at In review and New has it. */
   counts?: AdobeCounts;
 }
-/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted; on 123RF from its FTP folder to review. */
-export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts" | "123rf";
+/** What a run is for: on Adobe sending tab New to review, reading tab Not accepted, or counting In review and New; on Shutterstock submitting, or counting Pending and Not submitted; on 123RF from its FTP folder to review, or counting Pending and Draft. */
+export type AdobeJob = "submit" | "declined" | "counts" | "shutterstock" | "shutter-counts" | "123rf" | "rf123-counts";
 /** Each stock's run has its own routes in the helper. */
 const BASES: Readonly<Record<AdobeJob, string>> = {
-  submit: "adobe-web", declined: "adobe-web", counts: "adobe-web", shutterstock: "shutter-web", "shutter-counts": "shutter-web", "123rf": "rf123-web",
+  submit: "adobe-web", declined: "adobe-web", counts: "adobe-web", shutterstock: "shutter-web", "shutter-counts": "shutter-web", "123rf": "rf123-web", "rf123-counts": "rf123-web",
 };
 const JOBS = Object.keys(BASES) as readonly AdobeJob[];
 /** The short look of ⏱ Auto upload. */
-export const isCount = (job: AdobeJob): boolean => job === "counts" || job === "shutter-counts";
+export const isCount = (job: AdobeJob): boolean => job === "counts" || job === "shutter-counts" || job === "rf123-counts";
 /** Files in review and files not submitted yet, null = not read; `blocked` = why this account may not submit now. */
 export interface AdobeCounts { inReview: number | null; inNew: number | null; blocked: string | null }
 /** Tab Not accepted: files looked at, Adobe's own total, files without an answer. */
@@ -141,6 +141,8 @@ export const startDeclinedCheck = (bridgeUrl: string, count: number): Promise<Ad
 export const startAdobeCounts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "adobe-web/counts", {});
 /** The same at Shutterstock: tabs Pending and Not submitted. */
 export const startShutterCounts = (bridgeUrl: string, vision: boolean): Promise<AdobeStart> => start(bridgeUrl, "shutter-web/counts", { vision });
+/** The same at 123RF: tabs Pending and Draft. */
+export const startRf123Counts = (bridgeUrl: string): Promise<AdobeStart> => start(bridgeUrl, "rf123-web/counts", {});
 
 /** Starts a run. One already working (another tab started it) is named, so it can be followed. */
 async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {

@@ -2,7 +2,7 @@
 // rule here keeps it from sending twice, or from sending on when nothing arrives.
 
 import { describe, expect, it } from "vitest";
-import { afterCounts, afterSubmit, afterUpload, folderAway, AUTO_OFF, DEFAULT_AUTO, parseAuto, parseHours, parseWhole, resumed, turnedOn, withSettings, type AutoDoc } from "../src/stockupload/automodel";
+import { defaultsOf, afterCounts, afterSubmit, afterUpload, folderAway, AUTO_OFF, DEFAULT_AUTO, parseAuto, parseHours, parseWhole, resumed, turnedOn, withSettings, type AutoDoc } from "../src/stockupload/automodel";
 import { autoClock, autoLine } from "../src/stockupload/autowords";
 
 const HOUR = 3_600_000, MIN = 60_000, NOW = 1_800_000_000_000;
@@ -155,6 +155,45 @@ describe("the words", () => {
     expect(at({ step: "arrive", sent: 41 })).toMatchObject({ what: "Next: Adobe submit", then: "41 files were uploaded; once they are in tab New, everything there is submitted" });
     expect(at({ step: "uploading" })).toMatchObject({ clock: "", what: "Uploading now" });
     expect(autoLine(doc(), { icons: 0, files: 0, name: "Adobe v1", problem: "Everything listed is already on Adobe Stock." }, NOW).then).toContain("cannot add anything now: Everything listed");
+  });
+});
+
+describe("123RF: what goes over FTP is in no tab until the submit takes it in", () => {
+  const rf123 = (patch: Partial<AutoDoc["state"]> = {}, settings = { ...SET, folder: "hand-made", waitH: 0.25 }) => doc(patch, settings, "123rf");
+  const uploaded = afterUpload(rf123({ step: "uploading", before: 1 }), { files: 28, failed: 0, cancelled: false, reason: null }, NOW);
+
+  it("so after the upload comes the submit, not a look for the files; a quarter of an hour later when nothing else is set", () => {
+    expect(uploaded).toMatchObject({ step: "submit", nextAt: NOW + HOUR / 4, sent: 28 });
+    expect([defaultsOf("123rf").waitH, defaultsOf("adobe-stock").waitH, parseAuto("123rf", null).settings.waitH]).toEqual([0.25, 1, 0.25]);
+    expect(resumed(rf123({ step: "uploading" }), NOW)).toMatchObject({ step: "submit", nextAt: NOW + HOUR / 4, sent: 0 });
+  });
+
+  it("says so in its line", () => {
+    expect(autoLine(rf123({ ...uploaded, nextAt: NOW + 90_000 }), null, NOW)).toEqual({ clock: "0:01:30", what: "Next: 123RF submit", then: "28 files were uploaded; 123RF takes them in, then everything in tab Draft is submitted" });
+    expect(autoLine(rf123({ step: "submit", nextAt: NOW + 90_000 }), null, NOW).then).toBe("everything in tab Draft is submitted; until then nothing is added");
+    expect(afterCounts(rf123(), counts(50), NOW).last?.text).toBe("50 files in review — enough, nothing added");
+  });
+
+  it("other settings start that wait again, but not the longer one after a failure", () => {
+    const sooner = { ...SET, folder: "hand-made", waitH: 2 };
+    expect(withSettings(rf123(uploaded), sooner, NOW).state.nextAt).toBe(NOW + 2 * HOUR);
+    expect(withSettings(rf123({ ...uploaded, fails: 1, nextAt: NOW + 5 * HOUR }), sooner, NOW).state.nextAt).toBe(NOW + 5 * HOUR);
+  });
+
+  it("goes on after the submit, and warns of icons that did not come", () => {
+    expect(afterSubmit(rf123(uploaded), end({ submitted: 14, left: 0 }), NOW)).toMatchObject({ step: "check", nextAt: NOW + HOUR, last: { err: false, text: "14 files sent to review" } });
+    expect(afterSubmit(rf123(uploaded), end({ submitted: 13, left: 0, away: 1 }), NOW)).toMatchObject({ step: "check", fails: 0, last: { err: true, text: "13 files sent to review · 1 did not arrive in tab Draft" } });
+  });
+
+  it("an upload of which nothing came is a failure: it must not go on filling the FTP folder", () => {
+    expect(afterSubmit(rf123(uploaded), end({ submitted: 0, left: 0 }), NOW)).toMatchObject({ step: "check", fails: 1, last: { err: true, text: expect.stringMatching(/None of the 28 files uploaded came to tab Draft/) } });
+    expect(afterSubmit(rf123({ step: "submit", sent: 0 }), end({ submitted: 0, left: 0 }), NOW)).toMatchObject({ step: "check", fails: 0, last: { err: false } }); // cut off, or sent before
+  });
+
+  it("a submit that failed is tried again, nothing is added before; what it had sent is not missed the next time", () => {
+    const again = afterSubmit(rf123(uploaded), end({ ok: false, code: "page", reason: "Draft did not finish loading", submitted: 0 }), NOW);
+    expect(again).toMatchObject({ step: "submit", nextAt: NOW + HOUR, fails: 1, sent: 28 });
+    expect(afterSubmit(rf123(uploaded), end({ ok: false, code: "page", reason: "x", submitted: 9 }), NOW)).toMatchObject({ step: "submit", fails: 1, sent: 0 });
   });
 });
 

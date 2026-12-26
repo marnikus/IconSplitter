@@ -5,7 +5,7 @@
 // So a page reload never stops a run: its name is kept, and the bar finds it again.
 
 import {
-  cancelAdobeRun, isCount, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startRf123Run, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
+  cancelAdobeRun, isCount, lookAtAdobeRun, startAdobeCounts, startAdobeRun, startDeclinedCheck, startRf123Counts, startRf123Run, startShutterCounts, startShutterRun, type AdobeEnd, type AdobeJob, type AdobeLive, type AdobeRunView, type AdobeStart, type AdobeWant,
 } from "../lib/stockupload/adobewebclient";
 import type { DeclinedMatch } from "../lib/stockupload/declined";
 import type { Rf123Want } from "../lib/stockupload/rf123submit";
@@ -50,7 +50,8 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 interface StoredRun { runId: string; ended: boolean; auto: boolean; job: AdobeJob }
 
 /** Kept to know which stock's run to ask for after a reload; which of its jobs it is, the helper tells. */
-const jobOf = (raw: unknown): AdobeJob => (raw === "shutterstock" || raw === "shutter-counts" || raw === "123rf" ? raw : "submit");
+const KEPT: readonly AdobeJob[] = ["shutterstock", "shutter-counts", "123rf", "rf123-counts"];
+const jobOf = (raw: unknown): AdobeJob => KEPT.find((job) => job === raw) ?? "submit";
 
 function storedRun(): StoredRun | null {
   try {
@@ -72,7 +73,7 @@ const shownJob = (): AdobeJob => adobeSlot.value?.job ?? "submit";
 const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefined ? null : applyDeclined(end.check.files));
 
 /** Each stock's own line in the log. */
-const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec };
+const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec, "rf123-counts": rf123FinishedSpec };
 
 function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
   const job = shownJob();
@@ -185,6 +186,13 @@ export const countAdobeTabs = (bridgeUrl: string): Promise<AdobeEnd> => quietly(
 
 export const countShutterTabs = (bridgeUrl: string, vision: boolean): Promise<AdobeEnd> =>
   quietly(bridgeUrl, "shutter-counts", () => startShutterCounts(bridgeUrl, vision));
+
+export const countRf123Tabs = (bridgeUrl: string): Promise<AdobeEnd> => quietly(bridgeUrl, "rf123-counts", () => startRf123Counts(bridgeUrl));
+
+export function submitRf123Quietly(bridgeUrl: string, want: Rf123Want): Promise<AdobeEnd> {
+  log(rf123StartedSpec({ trial: false }));
+  return quietly(bridgeUrl, "123rf", () => startRf123Run(bridgeUrl, want));
+}
 
 export function submitAdobeQuietly(bridgeUrl: string, want: AdobeWant): Promise<AdobeEnd> {
   log(adobeStartedSpec({ trial: false }));

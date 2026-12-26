@@ -50,8 +50,8 @@ Then from the first page again, until nothing in Draft can go.
 ## Owners
 
 Helper `tools/bridge/rf123web/`: `steps` (inside the page), `page`, `look` (Draft, ticking), `folder` (from FTP to Draft), `send`,
-`flow`, `run`, `browser`, `routes` (`/rf123-web/…`); shared parts in `webdriver/`, since this run also `looking`. App:
-`rf123submit.ts` (what is sent, 123RF's words), `StockRf123Dialog.tsx`, `runsites.ts` (`RF123_SITE`); run, bar, warning and end
+`flow`, `counts` (Pending and Draft, for [Auto upload](stock-upload-auto.md), which starts this run by itself), `run`, `browser`, `routes` (`/rf123-web/…`); shared parts in `webdriver/`, since this run also `looking`. App:
+`rf123submit.ts`, `rf123want.ts` (what is sent, 123RF's words), `StockRf123Dialog.tsx`, `StockRf123Terms.tsx`, `runsites.ts` (`RF123_SITE`); run, bar, warning and end
 window are those of [Adobe submit](stock-upload-adobe-web.md). One robot at a time.
 
 ## Known limits
@@ -60,7 +60,6 @@ window are those of [Adobe submit](stock-upload-adobe-web.md). One robot at a ti
   a Draft that did not get ready within a minute while 123RF was "Processing 1 of 1 Photos". Both mended, **Submit not yet seen live**.
   Not seen, so guessed: an empty FTP folder, files 123RF refuses in its queue, a second page of Draft (its number field and Enter),
   123RF under an address per language (`cz.123rf.com`).
-- ⏱ Auto upload does not know 123RF.
 - On 2026-12-26, by hand, 14 of 15 files went; one with a green tick stayed in Draft, without a word from 123RF.
 
 ## Tests

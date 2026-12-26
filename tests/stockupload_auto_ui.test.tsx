@@ -6,9 +6,11 @@
 import { act, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { RF123_STATEMENTS } from "../src/lib/stockupload/rf123submit";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { resetAdobeRun } from "../src/stockupload/adoberun";
 import { resetAutoTick } from "../src/stockupload/autodriver";
+import { appendStockUploadBatch, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { autoUploadIsOn, getAuto, resetAuto } from "../src/stockupload/autostore";
 import { putStockFactory, resetStockFactories } from "../src/stockupload/factorystore";
 import type { FactoryEnd } from "../src/stockupload/factoryrun";
@@ -31,6 +33,7 @@ let upload: ReturnType<typeof vi.fn>;
 let uploading = false;
 let folder = "ws";
 let shutterLooks: Array<Record<string, unknown>>;
+let rf123Looks: Array<Record<string, unknown>>;
 const byId = (id: string) => document.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const text = (id: string) => byId(id)?.textContent ?? "";
 const press = async (id: string) => { await act(async () => { byId(id)!.click(); }); };
@@ -40,7 +43,7 @@ const type = async (id: string, value: string) => {
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!.call(el, value); el.dispatchEvent(new Event("input", { bubbles: true })); });
 };
 const started = (what: string, of = "adobe") => calls.filter((c) => c.path === `/${of}-web/${what}`).length;
-const ITEMS = packages("line", 6, { eps: true, jpg: false });
+const ITEMS = packages("line", 6); // Adobe and Shutterstock take the EPS alone here (EPS_ONLY), 123RF has its own two files
 const ROW_BADGES = badgesOn({});
 
 function Tab() {
@@ -71,11 +74,13 @@ const lineOf = (stock: AutoStockId) => document.querySelector(`[data-testid="sto
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2026-12-23T12:00:00Z") });
   localStorage.clear();
-  resetAdobeRun(); resetLogStore(); resetStockFactories(); resetAutoTick(); resetAuto();
+  resetAdobeRun(); resetLogStore(); resetStockFactories(); resetAutoTick(); resetAuto(); resetStockUploadBatches();
   putStockFactory({ id: "f1", stockId: "adobe-stock", name: "Adobe v1", updatedAt: "", lines: [{ id: "l1", count: 2, filter: { ...ALL_STOCK_FILTER } }] });
   putStockFactory({ id: "f2", stockId: "shutterstock", name: "Other stock", updatedAt: "", lines: [{ id: "l2", count: 1, filter: { ...ALL_STOCK_FILTER } }] });
+  putStockFactory({ id: "f3", stockId: "123rf", name: "123 v1", updatedAt: "", lines: [{ id: "l3", count: 1, filter: { ...ALL_STOCK_FILTER } }] });
   uploading = false;
   folder = "ws";
+  rf123Looks = [{ inReview: 9, inNew: 0, blocked: null }];
   shutterLooks = [{ inReview: 9, inNew: 0, blocked: null }];
   calls = [];
   looks = [{ inReview: 12, inNew: 0, blocked: null }];
@@ -85,6 +90,13 @@ beforeEach(() => {
     const path = String(url).replace("http://127.0.0.1:47391", "");
     calls.push({ path, body: typeof init?.body === "string" ? JSON.parse(init.body) : null });
     const say = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
+    if (path === "/rf123-web/counts") return say({ ok: true, runId: `rc${started("counts", "rf123")}` });
+    if (path === "/rf123-web/start") return say({ ok: true, runId: `rs${started("start", "rf123")}` });
+    if (path.startsWith("/rf123-web/progress")) {
+      const id = /runId=(\w+)/.exec(path)![1], looked = id.startsWith("rc");
+      const got = looked ? { ok: true, ...(rf123Looks.length > 1 ? rf123Looks.shift() : rf123Looks[0]) } : { ...submitEnd, taken: 2, asked: [] };
+      return say({ ok: true, run: { runId: id, job: looked ? "rf123-counts" : "123rf", state: "ended", progress: null, result: got } });
+    }
     if (path === "/shutter-web/counts") return say({ ok: true, runId: `sc${started("counts", "shutter")}` });
     if (path === "/shutter-web/start") return say({ ok: true, runId: `ss${started("start", "shutter")}` });
     if (path.startsWith("/shutter-web/progress")) {
@@ -351,6 +363,57 @@ describe("Shutterstock's circle", () => {
     await wait(8000);
     expect(getAuto("shutterstock").state).toMatchObject({ since: 0, last: { err: false, text: expect.stringMatching(/disk full/) } });
     expect(lineOf("shutterstock")).toBe("");
+  });
+});
+
+describe("123RF's circle", () => {
+  it("its window says what every upload agrees to, and that 123RF takes the files out of its FTP folder first", async () => {
+    await open();
+    await press("stock-auto-open");
+    await press("stock-auto-use-123rf");
+    expect((byId("stock-auto-folder") as HTMLSelectElement).value).toBe("ws");
+    expect((byId("stock-auto-wait") as HTMLInputElement).value).toBe("0.25");
+    expect(text("stock-auto-settings")).toMatch(/tab Pending.*FTP folder.*tab Draft/s);
+    for (const line of RF123_STATEMENTS) expect(text("stock-rf123-terms")).toContain(line);
+    expect(text("stock-rf123-terms")).toMatch(/again and again without asking.*only original, manually created vector artwork/s);
+    expect([byId("stock-adobe-ai"), byId("stock-shutter-category")]).toEqual([null, null]);
+    expect(calls).toEqual([]);
+  });
+
+  it("looks, uploads its own factory, submits a quarter of an hour later with the uploaded names, and looks again", async () => {
+    const at = Date.now();
+    upload.mockImplementation(async (): Promise<FactoryEnd> => {
+      appendStockUploadBatch({
+        id: "b", stockId: "123rf", stockName: "123RF", uploadedAt: new Date(at).toISOString(), uploadedCount: 1, failedCount: 0, cancelled: false, rootPath: "",
+        files: [{ itemId: "a", fileName: "apple.eps", format: "eps", relPath: null, fullPath: null }],
+      });
+      return { files: 2, failed: 0, cancelled: false, reason: null };
+    });
+    rf123Looks = [{ inReview: 9, inNew: 0, blocked: null }, { inReview: 70, inNew: 0, blocked: null }];
+    await turnOn("123rf");
+    await wait(5000);
+    expect(calls.find((c) => c.path === "/rf123-web/counts")?.body).toEqual({});
+    expect(upload.mock.calls.map(([factory, plan]) => [factory.name, plan.files])).toEqual([["123 v1", 2]]);
+    expect(lineOf("123rf")).toContain("2 files were uploaded; 123RF takes them in, then everything in tab Draft is submitted");
+    expect(started("start", "rf123")).toBe(0);
+    await wait(15 * MIN + 5000);
+    expect(calls.find((c) => c.path === "/rf123-web/start")?.body).toEqual({ sent: [{ name: "apple.eps", at }], stopBeforeSubmit: false });
+    expect(started("counts", "rf123")).toBe(1); // no look for files that are in no tab yet
+    expect(lineOf("123rf")).toContain("2 files sent to review");
+    expect(byId("stock-adobe-result")).toBeNull();
+    await wait(HOUR);
+    expect(lineOf("123rf")).toContain("70 files in review — enough");
+    expect([upload.mock.calls.length, started("counts"), started("counts", "shutter")]).toEqual([1, 0, 0]);
+    expect(JSON.stringify(getLogState())).toContain("Auto upload · 123RF: 70 files in review");
+  });
+
+  it("goes on after a reload with its own clock, and never repeats the upload", async () => {
+    await turnOn("123rf");
+    await wait(5000);
+    await reload();
+    expect(lineOf("123rf")).toContain("On");
+    await wait(16 * MIN);
+    expect([started("start", "rf123"), upload.mock.calls.length]).toEqual([1, 1]);
   });
 });
 

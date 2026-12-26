@@ -16,9 +16,10 @@ export interface AutoDraft extends Record<AutoField, string> {
 
 /**
  * Shutterstock works for one folder: the user keeps their hand-made icons in it, and an icon's
- * texts are typed in from there. So another folder that is open meanwhile is never sent to it.
+ * texts are typed in from there. 123RF takes hand-made vectors only. So another folder that is
+ * open meanwhile is never sent to either of them.
  */
-export const hasFolder = (stock: AutoStockId): boolean => stock === "shutterstock";
+export const hasFolder = (stock: AutoStockId): boolean => stock !== "adobe-stock";
 
 /** `open` = the folder that is open now. Turned on anew, it takes that one; while it is on, it keeps its own. */
 export function draftOf(doc: AutoDoc, open: string): AutoDraft {

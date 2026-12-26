@@ -1,16 +1,17 @@
 // StockAutoSettings.tsx — the settings of ONE stock in the window ⏱ Auto upload: when to
 // look, when to upload what, when to submit, what would go now, and the stock's own
 // answers (Adobe: category, AI box and its statements; Shutterstock: folder, category and
-// how the robot works the page).
+// how the robot works the page; 123RF: folder and what its "Proceed" agrees to).
 import type { ReactNode } from "react";
 import { files } from "./adobewords";
 import { factoryOf, hasFolder, type AutoDraft, type AutoField } from "./autodraft";
-import { autoSiteOf, MAX_TIMES, parseWhole, type AutoDoc } from "./automodel";
+import { autoSiteOf, MAX_TIMES, parseWhole, type AutoDoc, type AutoStockId } from "./automodel";
 import { useAutoForecast } from "./autoplan";
 import { icons } from "./autowords";
 import type { UploadFactory } from "./factorymodel";
 import { AdobeAnswers, AdobeTerms, useAdobeAnswers } from "./StockAdobeAnswers";
 import StockAutoTimes from "./StockAutoTimes";
+import StockRf123Terms from "./StockRf123Terms";
 import { ShutterAnswers, useShutterAnswers } from "./StockShutterAnswers";
 import type { StockUploadApi } from "./useStockUpload";
 
@@ -56,7 +57,7 @@ function FolderChoice({ p }: { p: P }) {
 }
 
 function Rules({ p }: { p: P }) {
-  const { short, tab, review } = autoSiteOf(p.doc.stock);
+  const { short, tab, review, takesIn } = autoSiteOf(p.doc.stock);
   return (
     <ol className="stock-auto-rules">
       <li><NumberField p={p} name="every" step={0.25}>Look at {short}’s <b>{review}</b> every</NumberField> hours.</li>
@@ -64,7 +65,9 @@ function Rules({ p }: { p: P }) {
         <NumberField p={p} name="below" step={1}>When fewer than</NumberField> files are there, run the factory <FactoryChoice p={p} />{" "}
         <NumberField p={p} name="times" step={1}>{null}</NumberField> time(s){hasFolder(p.doc.stock) && <FolderChoice p={p} />}.
       </li>
-      <li><NumberField p={p} name="wait" step={0.25}>After</NumberField> hours look at <b>{tab}</b>. When the uploaded files are there, submit <b>all</b> files in it.</li>
+      <li><NumberField p={p} name="wait" step={0.25}>After</NumberField> hours {takesIn === true
+        ? <>let {short} take the files out of its FTP folder and wait until they are in <b>{tab}</b>. Then submit <b>all</b> files in it.</>
+        : <>look at <b>{tab}</b>. When the uploaded files are there, submit <b>all</b> files in it.</>}</li>
       <li>Then look at <b>{review}</b> again as before.</li>
     </ol>
   );
@@ -97,8 +100,14 @@ function ShutterConsent() {
   );
 }
 
+const Rf123Consent = () => (
+  <StockRf123Terms intro="Turned on, it uploads and submits again and again without asking: everything in 123RF’s FTP folder and in tab Draft goes, also files you put there yourself." />
+);
+
+const CONSENT: Readonly<Record<AutoStockId, () => ReactNode>> = { "adobe-stock": AdobeConsent, shutterstock: ShutterConsent, "123rf": Rf123Consent };
+
 export default function StockAutoSettings(p: StockSettingsProps) {
-  const { stock, state } = p.doc, { short, name } = autoSiteOf(stock);
+  const { stock, state } = p.doc, { short, name } = autoSiteOf(stock), Consent = CONSENT[stock];
   const asks = stock === "adobe-stock" ? "its “are you a human” question" : "a question it may ask";
   return (
     <section className="stock-auto-settings" aria-label={`Settings for ${name}`} data-testid="stock-auto-settings" data-stock={stock}>
@@ -106,7 +115,7 @@ export default function StockAutoSettings(p: StockSettingsProps) {
       <StockAutoTimes draft={p.draft} edit={p.edit} />
       <Forecast p={p} />
       <p className="svg-note">Keep this page and the helper running; other tabs of the app may be used. {short}’s sign-in and {asks} still need you: the bar at the top says so, and nothing is sent until then. After 3 failures in a row it turns itself off.</p>
-      {stock === "adobe-stock" ? <AdobeConsent /> : <ShutterConsent />}
+      <Consent />
       {state.last !== null && <small className={`stock-auto-last${state.last.err ? " is-error" : ""}`} data-testid="stock-auto-settings-last">Last, {new Date(state.last.at).toLocaleString()}: {state.last.text}</small>}
     </section>
   );

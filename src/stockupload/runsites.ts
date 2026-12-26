@@ -17,6 +17,8 @@ export interface RunSite {
   onePage: string;
   /** A question of this stock is one the app does not know: its words are shown. */
   quotes?: true;
+  /** What goes there over FTP is in no tab before its submit run has taken it in: there is nothing to look for. */
+  takesIn?: true;
 }
 
 export const ADOBE_SITE: RunSite = {
@@ -84,7 +86,7 @@ export const SHUTTER_SITE: RunSite = {
 };
 
 export const RF123_SITE: RunSite = {
-  name: "123RF", short: "123RF", tab: "tab Draft", review: "tab Pending", onePage: "one page", quotes: true,
+  name: "123RF", short: "123RF", tab: "tab Draft", review: "tab Pending", onePage: "one page", quotes: true, takesIn: true,
   phases: {
     opening: "Opening the browser",
     "sign-in": "Waiting for your sign-in",
@@ -118,7 +120,7 @@ export const RF123_SITE: RunSite = {
 };
 
 const SITES: Readonly<Record<AdobeJob, RunSite>> = {
-  submit: ADOBE_SITE, declined: ADOBE_SITE, counts: ADOBE_SITE, shutterstock: SHUTTER_SITE, "shutter-counts": SHUTTER_SITE, "123rf": RF123_SITE,
+  submit: ADOBE_SITE, declined: ADOBE_SITE, counts: ADOBE_SITE, shutterstock: SHUTTER_SITE, "shutter-counts": SHUTTER_SITE, "123rf": RF123_SITE, "rf123-counts": RF123_SITE,
 };
 export const siteOf = (job: AdobeJob): RunSite => SITES[job];
 

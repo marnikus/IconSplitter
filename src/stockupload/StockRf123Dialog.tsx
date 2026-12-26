@@ -4,10 +4,10 @@
 // nothing is sent before it. It needs no open folder.
 
 import { useState } from "react";
-import { RF123_STATEMENTS, RF123_VECTOR_RULE, rf123SentOf } from "../lib/stockupload/rf123submit";
 import { useProcessSlot } from "../ui/useProcessSlot";
 import { adobeSlot, beginRf123Run } from "./adoberun";
-import { getStockUploadBatches } from "./batchhistorystore";
+import { rf123WantOf } from "./rf123want";
+import StockRf123Terms from "./StockRf123Terms";
 import type { StockUploadApi } from "./useStockUpload";
 
 function useRf123Window(g: StockUploadApi) {
@@ -20,8 +20,7 @@ function useRf123Window(g: StockUploadApi) {
   const start = async () => {
     if (why !== null || asking) return;
     setAsking(true);
-    const stocks = new Set(g.presetState.presets.filter((p) => p.template === "123rf").map((p) => p.id));
-    const refused = await beginRf123Run(g.model.prefs.bridgeUrl, { sent: rf123SentOf(getStockUploadBatches(), stocks, Date.now()), stopBeforeSubmit: trial });
+    const refused = await beginRf123Run(g.model.prefs.bridgeUrl, rf123WantOf(g, trial));
     setProblem(refused);
     setAsking(false);
     if (refused === null) g.closeDialog(); // the bar under this window tells what to do next: sign in
@@ -39,16 +38,6 @@ function Steps() {
       <li><b>Selects all files</b> on the page and presses <b>Submit</b>, page by page. Files that already waited in Draft go too.</li>
       <li>At the end a window tells how many files were sent, how many stayed, and why. Nothing is deleted.</li>
     </ol>
-  );
-}
-
-function Terms() {
-  return (
-    <div className="stock-adobe-terms" data-testid="stock-rf123-terms">
-      <p>With <b>Proceed</b> you agree to 123RF’s <a href="https://www.123rf.com/contributor/agreement" target="_blank" rel="noopener noreferrer">Content Contributor Agreement</a>, and you state for all these files:</p>
-      <ul>{RF123_STATEMENTS.map((line) => <li key={line}>{line}</li>)}</ul>
-      <p>123RF’s rule for vectors: “{RF123_VECTOR_RULE}”</p>
-    </div>
   );
 }
 
@@ -73,7 +62,7 @@ export default function StockRf123Dialog({ g }: { g: StockUploadApi }) {
         </header>
         <div className="svg-modal-body stock-adobe-body">
           <Steps />
-          <Terms />
+          <StockRf123Terms />
           <TrialChoice on={w.trial} set={w.setTrial} />
           {w.problem !== null && <p className="stock-factory-note is-error" role="alert" data-testid="stock-rf123-problem">Not started: {w.problem}</p>}
         </div>

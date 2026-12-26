@@ -19,6 +19,11 @@ describe("the folder", () => {
     expect(draftOf(on("shutterstock", { folder: "hand-made" }), "other").folder).toBe("hand-made");
   });
 
+  it("is the same for 123RF: it takes hand-made vectors only, so no other folder is ever sent to it", () => {
+    expect(draftOf(off("123rf"), "hand-made").folder).toBe("hand-made");
+    expect(settingsOf("123rf", { ...draftOf(off("123rf"), ""), on: true }, F)).toBe("Open the folder with the icons for 123RF first.");
+  });
+
   it("is no matter for Adobe Stock: whatever is listed goes, as before", () => {
     expect(draftOf(off("adobe-stock"), "any").folder).toBe("");
     expect(settingsOf("adobe-stock", { ...draftOf(off("adobe-stock"), "any"), on: true }, F)).toMatchObject({ folder: "", factoryId: "a" });

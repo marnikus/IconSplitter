@@ -108,7 +108,7 @@ function OffLine({ g, docs }: { g: StockUploadApi; docs: readonly AutoDoc[] }) {
     <section className="stock-auto" aria-label="Auto upload" data-testid="stock-auto">
       <strong>⏱ Auto upload</strong>
       <span className="stock-auto-state" data-testid="stock-auto-state">Off</span>
-      <span className="stock-auto-line">Keeps enough files in review at Adobe Stock and Shutterstock: looks there, uploads your factory, submits.</span>
+      <span className="stock-auto-line">Keeps enough files in review at Adobe Stock, Shutterstock and 123RF: looks there, uploads your factory, submits.</span>
       <span className="stock-auto-actions"><TurnOn g={g} /></span>
       {docs.map((doc) => <Last key={doc.stock} doc={doc} named />)}
     </section>
