@@ -5,7 +5,7 @@ import type { StockUploadPlan } from "../lib/stockupload/plan";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { deletedWords } from "../lib/svgBuilder/losticons";
 import { losesParts } from "../lib/upload/damagedexports";
-import { useSheetFollow } from "../library/sheetfollow";
+import { useFileFollow } from "../library/filefollow";
 
 export function DamagedFilesNote({ item }: { item: ExportedItem }) {
   if (!losesParts(item.record)) return null;
@@ -35,23 +35,25 @@ export function DeletedIconNote({ item }: { item: ExportedItem }) {
   );
 }
 
+/** Such files are made again by themselves (2026-12-27, library/filefollow.ts); what was stopped or cannot be made says so. */
 export function OldFilesNote({ item, onUpdate }: { item: ExportedItem; onUpdate: (id: string) => void }) {
+  const follow = useFileFollow(), why = follow.failed.get(item.id)?.reason;
   if (item.olderThanDrawing !== true || item.deletedIcons !== undefined) return null; // that one is said first: it stops the row
-  const sheet = item.record.icons !== undefined;
-  if (!sheet) {
-    return (
-      <div className="stock-old-files" data-testid={`stock-old-files-${item.id}`} title="The approved drawing was changed after these files were made. ↻ Update makes them again from the current one: badges, text, name and history stay">
-        ⚠ Older than the icon’s drawing <button type="button" className="svg-btn tiny" data-testid={`stock-old-files-update-${item.id}`} onClick={(e) => { e.stopPropagation(); onUpdate(item.id); }}>↻ Update</button>
-      </div>
-    );
-  }
-  return <OldSheetNote id={item.id} />;
+  const itself = follow.on && !follow.stopped && why === undefined;
+  return item.record.icons === undefined ? <OldIconNote id={item.id} itself={itself} why={why} onUpdate={onUpdate} /> : <OldSheetNote id={item.id} itself={itself} why={why} />;
+}
+interface OldNote { id: string; /** Nothing has to be done. */ itself: boolean; /** Why its files could not be made. */ why: string | undefined }
+
+function OldIconNote({ id, itself, why, onUpdate }: OldNote & { onUpdate: (id: string) => void }) {
+  return (
+    <div className="stock-old-files" data-testid={`stock-old-files-${id}`} title="The approved drawing was changed after these files were made. They are made again from the current one by themselves, when the mouse and the keyboard are still for a moment: badges, text, name and history stay">
+      {itself ? "↻ The icon was changed — its files are made again by themselves" : `⚠ Older than the icon’s drawing${why === undefined ? "" : ` — ${why}`}`}
+      {!itself && <> <button type="button" className="svg-btn tiny" data-testid={`stock-old-files-update-${id}`} onClick={(e) => { e.stopPropagation(); onUpdate(id); }}>↻ Update</button></>}
+    </div>
+  );
 }
 
-/** A sheet's files are made again by themselves (2026-12-27, library/sheetfollow.ts); what cannot be made says why. */
-function OldSheetNote({ id }: { id: string }) {
-  const follow = useSheetFollow(), why = follow.failed.get(id)?.reason;
-  const itself = follow.on && !follow.stopped && why === undefined;
+function OldSheetNote({ id, itself, why }: OldNote) {
   return (
     <div className="stock-old-files" data-testid={`stock-old-files-${id}`}
       title="The approved drawing of an icon on it was changed after these files were made. They are made again by themselves, when the mouse and the keyboard are still for a moment; 🗄 Save to DB in the SVG builder does it at once">
@@ -62,13 +64,13 @@ function OldSheetNote({ id }: { id: string }) {
 
 /** The run's older ones: they are sent as they are. */
 export function OldFilesRunNote({ plan }: { plan: StockUploadPlan }) {
-  const old = plan.selectedRows.filter((r) => r.olderThanDrawing === true), { on, stopped, failed } = useSheetFollow();
+  const old = plan.selectedRows.filter((r) => r.olderThanDrawing === true), { on, stopped, failed } = useFileFollow();
   if (old.length === 0) return null;
-  const soon = on && !stopped ? old.filter((r) => r.record.icons !== undefined && !failed.has(r.id)).length : 0;
+  const soon = on && !stopped ? old.filter((r) => !failed.has(r.id)).length : 0;
   return (
     <p className="svg-warning" data-testid="stock-upload-old-files">
       ⚠ {old.length} selected row(s) have files older than the approved drawing and are sent as they are: {old.slice(0, 3).map((r) => r.stem).join(", ")}{old.length > 3 ? " …" : ""}
-      {soon > 0 && <> — {soon} of them {soon === 1 ? "is a sheet that is" : "are sheets that are"} being made again: wait a moment to send the new files</>}
+      {soon > 0 && <> — {soon} of them {soon === 1 ? "is" : "are"} being made again: wait a moment to send the new files</>}
     </p>
   );
 }

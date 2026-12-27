@@ -2,13 +2,15 @@
 // docs/current/sor/library-file-links.md; user: "update to a newest without losing the badges and other connections").
 // Everything comes from the database: the drawing, its version and place from the icon; the settings, the text and the file
 // name from the package's own record. It is saved under the id it has, so badges, history and names stay with it. No folder
-// is read or written, no text is paid for.
+// is read or written, no text is paid for. Since 2026-12-28 it happens by itself (library/filefollower.ts); ↻ Update is left for
+// what was stopped or could not be made.
 import type { DirHandleLike } from "../lib/fs";
-import { packageRecords } from "../lib/library/filelinks";
+import { canUpdate, packageRecords } from "../lib/library/filelinks";
 import { parseApplied } from "../lib/upload/decorations";
 import { parseExportRecord, stemOf, type ExportRecord } from "../lib/upload/export";
 import { normalizeSettings, parseOverrides, type UploadSettings } from "../lib/upload/settings";
 import { effectiveExportStem } from "../lib/upload/uploadname";
+import type { FilesMaker } from "../library/filefollower";
 import { openIconsRoot } from "../library/iconroot";
 import type { PackageSave } from "../library/packageroot";
 import { loadBridgeConfig } from "./configstore";
@@ -65,3 +67,6 @@ export async function readFilesUpdate(ids: readonly string[], signal: AbortSigna
     },
   };
 }
+
+/** The finished files of a single icon follow it by themselves. */
+export const iconFiles: FilesMaker = { takes: canUpdate, open: readFilesUpdate };

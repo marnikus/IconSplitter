@@ -33,7 +33,7 @@ Behaviour: [sor/stock-upload](../sor/stock-upload.md).
 - `stock-upload-drawn-jpg` — the confirmation's count of JPGs made from the SVG for this upload; `stock-incomplete-{id}` (row error) and `stock-upload-skipped-incomplete` (confirmation note, one per stock) — a file the stock wants is missing: [all files or none](../sor/stock-upload-complete-files.md).
 - `stock-deleted-icon-{id}` (row error) and `stock-upload-skipped-deleted` (confirmation) — the sheet [shows a deleted icon](../sor/svg-builder-deleted-icons.md).
 - `stock-damaged-{id}` (row error) — an old export [lost parts of the drawing](../sor/upload-path-reading.md); it goes to no stock.
-- [`stock-links`](../sor/library-file-links.md); `stock-old-files-{id}` (row) and `stock-upload-old-files` (confirmation) — [older than the drawing](../sor/stock-upload-old-files.md), a warning only.
+- [`stock-links`](../sor/library-file-links.md); `stock-old-files-{id}` (row) and `stock-upload-old-files` (confirmation) — [older than the drawing](../sor/stock-upload-old-files.md); `stock-files-follow`.
 - `stock-upload-getty-batches` — the confirmation's Getty line whenever `getty-web` is a target (`250 icon(s) → 3 batches (Getty takes 100 uploads per batch; a JPEG + EPS pair counts once)`, singular `1 batch` for a short run), so the chunking (100 icons, 64 MB) is visible before Upload.
 
 ## Rows & local metadata (`StockUploadRow.tsx`, `StockUploadMetaFields.tsx`)

@@ -1,6 +1,7 @@
 // FileLinksBar.tsx — above the lists of SVG to upload and Upload: finished files that are not of the icon as it is now, and
 // what can be done about them (2026-12-26, docs/current/sor/library-file-links.md; user: "automatically ask me remove them
-// now or update to a newest"). It comes by itself; "Not now" leaves one quiet line until something new is found.
+// now or update to a newest"). Older ones are made again by themselves since 2026-12-28 (filefollow.ts): it asks about the
+// rest. It comes by itself; "Not now" leaves one quiet line until something new is found.
 // Database mode only: on Folders the rows say it themselves (Stale).
 import { useEffect, useMemo, useState } from "react";
 import { asksFor, canUpdate, groupWords, problemsIn, type FileProblem } from "../lib/library/filelinks";
@@ -9,8 +10,8 @@ import FileLinksList from "./FileLinksList";
 import { allPutOff, putOff, useFileLinks, useNotNow, type KnownFileLinks } from "./filelinks";
 import { removeFiles, stopFileWork, updateFiles, useFileWork, type Say } from "./filework";
 import { findIcons } from "./findicons";
-import { isFollowed, useSheetFollow } from "./sheetfollow";
-import SheetsFollowLine from "./SheetsFollowLine";
+import { isFollowed, useFileFollow } from "./filefollow";
+import FilesFollowLine from "./FilesFollowLine";
 
 interface Props { on: boolean; /** Starts the test ids: "upload", "stock". */ ids: string; say: Say }
 const idsOf = (problems: readonly FileProblem[]): string[] => problems.map((p) => p.id);
@@ -23,13 +24,13 @@ function useLookups(on: boolean, problems: readonly FileProblem[], say: Say): vo
 
 export default function FileLinksBar({ on, ids, say }: Props) {
   const known = useFileLinks(on), [open, setOpen] = useState(false);
-  const all = useMemo(() => (known === null ? [] : problemsIn(known.links)), [known]), follow = useSheetFollow();
-  const problems = useMemo(() => all.filter((p) => !isFollowed(p, follow)), [all, follow]); // a changed sheet that is made again by itself is no question
+  const all = useMemo(() => (known === null ? [] : problemsIn(known.links)), [known]), follow = useFileFollow();
+  const problems = useMemo(() => all.filter((p) => !isFollowed(p, follow)), [all, follow]); // what is made again by itself is no question
   useNotNow();
   useLookups(on, problems, say);
   if (known === null) return null;
   const asking = problems.filter(asksFor);
-  const line = <SheetsFollowLine ids={ids} problems={all} />;
+  const line = <FilesFollowLine ids={ids} problems={all} />;
   if (asking.length === 0 || allPutOff(asking)) return <>{line}<Quiet ids={ids} known={known} asking={asking} waiting={all.length > problems.length} /></>;
   return (
     <>{line}<section className="file-links" data-testid={`${ids}-links`} aria-label="Finished files that are not of the current icons">

@@ -9,6 +9,8 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
+import { newExportRecord } from "../src/lib/upload/export";
+import { DEFAULT_UPLOAD_SETTINGS, settingsFingerprint } from "../src/lib/upload/settings";
 import { DEFAULT_FORMAT_OPTIONS } from "../src/lib/exportformats";
 import { markRunning } from "../src/lib/runbusy";
 import { newArtboard, type FinalArtboard } from "../src/lib/svgBuilder/artboards";
@@ -17,11 +19,11 @@ import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { announceLibraryChanged } from "../src/library/approvalsync";
 import { resetFileLinks } from "../src/library/filelinks";
 import { onPackagesChanged, resetPackageNotes } from "../src/library/packagenotes";
-import { resetSheetFollow } from "../src/library/sheetfollow";
+import { followTiming } from "../src/library/filefollower";
+import { resetFileFollow } from "../src/library/filefollow";
 import { resetAppStore } from "../src/state/appstore";
 import { setLibraryMode } from "../src/state/librarymode";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
-import { followTiming } from "../src/svgBuilder/sheetfollower";
 import { saveBuilderFormats } from "../src/svgBuilder/formatstore";
 import { resetSheetWorld } from "../src/svgBuilder/sheetworld";
 import { clearUploadNamesInMemory } from "../src/upload/uploadnamestore";
@@ -76,7 +78,7 @@ async function finish(ids: string[]): Promise<void> {
 
 const TIMING = { ...followTiming };
 beforeEach(async () => {
-  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetSheetWorld(); resetPackageNotes(); resetFileLinks(); resetSheetFollow(); clearUploadNamesInMemory();
+  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetSheetWorld(); resetPackageNotes(); resetFileLinks(); resetFileFollow(); clearUploadNamesInMemory();
   Object.assign(followTiming, { gatherMs: 20, restMs: 0, lookMs: 20, againMs: 200 });
   db = startStateHelper();
   vi.stubGlobal("showDirectoryPicker", vi.fn()); // Chrome or Edge
@@ -133,6 +135,42 @@ describe("only the drawings change", () => {
   });
 });
 
+/** The finished files of the icon alone, made in SVG to upload. */
+async function finishedAlone(id: string): Promise<void> {
+  const record = newExportRecord({ pair: { id, base: id, suffix: "", dir: "food" }, workName: id, uploadName: `Nice_${id}`,
+    source: { svgPath: `food/${id}.svg`, version: 1, approval: "approved", fingerprint: `sha256:${createHash("sha256").update(OLD).digest("hex")}` },
+    settings: { defaults: DEFAULT_UPLOAD_SETTINGS, overrides: {}, effective: DEFAULT_UPLOAD_SETTINGS, fingerprint: settingsFingerprint(DEFAULT_UPLOAD_SETTINGS) },
+    svgo: { enabled: true, version: "3", config: "default", beforeBytes: 10, afterBytes: 10, beforeHash: "0", afterHash: "0" }, epsEnabled: true, now: NOW });
+  await db.post("/library/packages/put", { items: [{ id, kind: "icon", exportDir: "food/export", stem: `Nice_${id}`, svg: OLD, epsBase64: btoa("%!PS-Adobe-3.0"), sheet: null, record: { ...record, stage: "committed", status: "processed", timestamps: { preparedAt: NOW, committedAt: NOW } } }] });
+}
+
+describe("an icon that has finished files of its own and is on a sheet", () => {
+  it("both are made again, the lists hear of them together", async () => {
+    await finishedAlone("apple");
+    await start("tab-stock-upload");
+    const told: string[] = [], off = onPackagesChanged((news) => { if (news.saved.length > 0) told.push([...news.saved].sort().join(" ")); });
+    await redraw("apple", NEW, 2);
+    await until(async () => Object.keys(await links()).length === 0, "nothing is older");
+    await waitUntil(() => told.length > 0, "the lists were told");
+    off();
+    expect([sent(), told]).toEqual([["apple", "art-1"], ["apple art-1"]]);
+  });
+
+  it("behind another window its own files are made, the sheet with words waits; an icon changed meanwhile does not wait for the sheet", async () => {
+    const seen = vi.spyOn(document, "hidden", "get").mockImplementation(() => true);
+    vi.stubGlobal("queryLocalFonts", async () => { throw new DOMException("Page needs to be visible.", "SecurityError"); });
+    saveBuilderFormats({ ...DEFAULT_FORMAT_OPTIONS, expandText: true });
+    await finishedAlone("apple"); await finishedAlone("cake");
+    await start("tab-stock-upload");
+    await redraw("apple", NEW, 2);
+    await until(async () => sent().join(",") === "apple", "the icon's own");
+    await redraw("cake", NEW, 2);
+    await until(async () => sent().join(",") === "apple,cake", "another one, while the sheet waits");
+    expect((await links())["art-1"].state).toBe("older"); // made when the page is seen: the test of the words below
+    seen.mockRestore();
+  });
+});
+
 describe("a finished sheet follows its icons", () => {
   it("an icon is saved with a new drawing: the files of its finished sheet are made again without a click, nothing else is touched", async () => {
     const other = await recordOf("art-2"), before = await boardsNow();
@@ -184,7 +222,7 @@ describe("a finished sheet follows its icons", () => {
     markRunning("library-import", true);
     await start("tab-stock-upload");
     await redraw("apple", NEW, 2);
-    await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-sheets-follow")), "the line says what waits");
+    await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-files-follow")), "the line says what waits");
     await settle(400);
     expect(sent()).toEqual([]);
     followTiming.restMs = 60_000;
@@ -214,10 +252,10 @@ describe("a finished sheet follows its icons", () => {
     saveBuilderFormats({ ...DEFAULT_FORMAT_OPTIONS, expandText: true });
     await start("tab-stock-upload");
     await redraw("apple", NEW, 2);
-    await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-sheets-follow")), "the line says what waits");
+    await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-files-follow")), "the line says what waits");
     await settle(400);
     expect(sent()).toEqual([]);
-    expect(text("stock-sheets-follow")).toMatch(/made again by themselves/); // not given up
+    expect(text("stock-files-follow")).toMatch(/made again by themselves/); // not given up
     hidden = false;
     await until(shows("art-1", { apple: NEW, bread: OLD }), "in front again");
     seen.mockRestore();
@@ -227,15 +265,15 @@ describe("a finished sheet follows its icons", () => {
     markRunning("library-import", true);
     await db.post("/library/icons/put", { icons: [icon("bread", NEW, 2)] });
     await start("tab-stock-upload");
-    await waitUntil(() => /2 sheets with a changed icon/.test(text("stock-sheets-follow")), "two wait");
+    await waitUntil(() => /2 sheets with a changed icon/.test(text("stock-files-follow")), "two wait");
     expect(q("stock-links")).toBeNull(); // nothing is asked of the user
     expect(q("stock-old-files-art-1")!.textContent).toMatch(/made again by (itself|themselves)/);
-    await click("stock-sheets-follow-stop");
+    await click("stock-files-follow-stop");
     markRunning("library-import", false);
     await settle(400);
     expect(sent()).toEqual([]);
-    expect(text("stock-sheets-follow")).toMatch(/2 sheets with a changed icon .*stopped/i);
-    await click("stock-sheets-follow-go");
+    expect(text("stock-files-follow")).toMatch(/2 sheets with a changed icon .*stopped/i);
+    await click("stock-files-follow-go");
     await until(shows("art-2", { bread: NEW }), "made");
   });
 
@@ -246,7 +284,7 @@ describe("a finished sheet follows its icons", () => {
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-links")), "it is asked about", 8000);
     expect(text("stock-old-files-art-1")).toMatch(/Older than a drawing on it — EPS:/);
     await settle(600);
-    expect([sent(), (await links())["art-1"].state, q("stock-sheets-follow")]).toEqual([[], "older", null]);
+    expect([sent(), (await links())["art-1"].state, q("stock-files-follow")]).toEqual([[], "older", null]);
   });
 
   it("a database that refuses is asked again later", async () => {

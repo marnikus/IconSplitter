@@ -94,4 +94,4 @@ under `upload-sheet-` (`-size-{96…512}`). Tools of the pointed icon: `upload-s
 
 ## Files that are not of the current icon
 
-`upload-links` and its parts, `file-links-list`: [finished files linked to their icon](../sor/library-file-links.md).
+`upload-links` and its parts, `file-links-list`: [finished files linked to their icon](../sor/library-file-links.md); `upload-files-follow`: [made again by themselves](../sor/library-sheets-follow.md).

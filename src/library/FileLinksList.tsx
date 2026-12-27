@@ -10,7 +10,7 @@ import { useHistoryActions } from "../state/HistoryProvider";
 import { loadBridgeConfig } from "../upload/configstore";
 import { removeFiles, updateFiles, useFileWork, type Say } from "./filework";
 import { wasLookedFor } from "./findicons";
-import { useSheetFollow } from "./sheetfollow";
+import { useFileFollow } from "./filefollow";
 
 const AT_A_TIME = 50, PICTURE_PX = 56; // the height in index.css (.file-link-picture)
 type Pictures = Readonly<Record<string, string>>;
@@ -41,13 +41,13 @@ function Picture({ svg, alt }: { svg: string | undefined; alt: string }) {
 }
 
 function Line({ p, was, now, say }: { p: FileProblem; was: string | undefined; now: string | undefined; say: Say }) {
-  const hist = useHistoryActions(), busy = useFileWork() !== null, why = useSheetFollow().failed.get(p.id)?.reason;
+  const hist = useHistoryActions(), busy = useFileWork() !== null, why = useFileFollow().failed.get(p.id)?.reason;
   return (
     <li className="file-link" data-testid={`file-link-${p.id}`}>
       <Picture svg={was} alt="The finished file" />
       <span aria-hidden="true">{canUpdate(p) ? "→" : ""}</span>
       {canUpdate(p) ? <Picture svg={now} alt="The icon now" /> : <span className="file-link-picture none" />}
-      <span className="file-link-words"><strong>{p.link.name}</strong> <span>{reasonWords(p, wasLookedFor(p.id))}{p.kind === "sheetOlder" && why !== undefined ? ` (its files could not be made: ${why})` : ""}</span></span>
+      <span className="file-link-words"><strong>{p.link.name}</strong> <span>{reasonWords(p, wasLookedFor(p.id))}{(p.kind === "sheetOlder" || canUpdate(p)) && why !== undefined ? ` (its files could not be made: ${why})` : ""}</span></span>
       {canUpdate(p) && <button type="button" className="svg-btn tiny" data-testid={`file-link-update-${p.id}`} disabled={busy} onClick={() => { void updateFiles([p.id], say); }}>↻ Update</button>}
       <button type="button" className="svg-btn tiny danger" data-testid={`file-link-remove-${p.id}`} disabled={busy}
         title="Takes these finished files out of the database (Undo brings them back). The icon and the files in your folders stay" onClick={() => { void removeFiles([p.id], { say, hist }); }}>🗑 Remove</button>

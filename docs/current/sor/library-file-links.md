@@ -34,7 +34,7 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 | Part | Does |
 |---|---|
 | `{upload,stock}-links` | how many of each kind |
-| `-links-update` ↻ Update n to the newest | older ones and those with lines missing |
+| `-links-update` ↻ Update n to the newest | older ones and those with lines missing, [made by themselves](library-sheets-follow.md) since 2026-12-28: asked only when that failed |
 | `-links-remove` 🗑 Remove n from the database | those of declined icons |
 | `-links-show` | the list: the files' picture → the icon's now, the reason, `file-link-update-<id>`, `file-link-remove-<id>`; `file-links-more` |
 | `-links-later` Not now | one quiet line (`-links-quiet`, `-links-again`) until something new is found; remembered (`iconSplitter.library.fileLinksNotNow.v1`) |
@@ -48,8 +48,8 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 - **Remove** takes the finished files out, one Undo step (`libraryFiles`). The icon, its decision and its badges stay.
 - Both wait: refused while an upload, an export or a save runs.
 - The files in the user's folders are never written or deleted here.
-- A **sheet** whose icon was redrawn [is made again by itself](library-sheets-follow.md): the bar names only sheets that need the user (a declined icon, files that
-  cannot be made).
+- Files of a redrawn icon, a **sheet**'s and a single icon's, [are made again by themselves](library-sheets-follow.md): the bar names only what needs the user (a
+  declined icon, files that cannot be made).
 
 ## A declined icon
 

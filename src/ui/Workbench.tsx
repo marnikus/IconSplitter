@@ -12,7 +12,7 @@ import { autoUploadIsOn } from "../stockupload/autostore";
 import StockUploadPanel from "../stockupload/StockUploadPanel";
 import UploadPanel from "../upload/UploadPanel";
 import SvgBuilderPanel from "../svgBuilder/SvgBuilderPanel";
-import { useSheetsFollow } from "../svgBuilder/sheetfollower";
+import { useFilesFollow } from "../library/filefollower";
 import { setAppState, type AppState } from "../state/appstore";
 import { HistoryProvider } from "../state/HistoryProvider";
 import { useAppSlice } from "../state/useAppState";
@@ -53,7 +53,7 @@ function Shell() {
   const rebuild = useRebuildWatch();
   useSessionAutosave();
   usePrefsAutosave();
-  useSheetsFollow(); // on every tab: finished sheets follow their icons (2026-12-27)
+  useFilesFollow(); // on every tab: finished files follow their icons (2026-12-27)
   // each tab keeps its scroll position across a reload and a tab switch (2026-11-06)
   useScrollMemory(mainRef, tab);
   return (
