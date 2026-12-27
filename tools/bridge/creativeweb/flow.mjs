@@ -15,6 +15,8 @@ export const DEFAULTS = Object.freeze({
   uploadMs: 900_000,
   // The site works on a picture after it has it; its box is empty so long, and it refuses to publish.
   pictureMs: 300_000, againMs: 4_000,
+  // For so long each picture is waited for before the tags; after them, before the site itself is asked; and at most.
+  firstMs: 30_000, settleMs: 15_000, lostMs: 120_000,
   tagMs: 2_500, tagsAtOnce: 5,
   // So many products in a row that could not be filled in: the page has changed, the next one fails too.
   wrongInRow: 3,

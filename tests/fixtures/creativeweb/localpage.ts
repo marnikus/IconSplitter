@@ -47,5 +47,5 @@ export function localCreative(flags: CreativeFlags = {}): LocalCreative {
 
 /** Real timing shrunk. What only ends a wait that failed stays long enough for a busy computer. */
 export const FAST = {
-  pollMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, reopenMs: 40, arriveMs: 40, stepMs: 900, pasteMs: 150, saveMs: 500, uploadMs: 900, pictureMs: 900, againMs: 40, tagMs: 120,
+  pollMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, reopenMs: 40, arriveMs: 40, stepMs: 900, pasteMs: 150, saveMs: 500, uploadMs: 900, pictureMs: 900, firstMs: 600, settleMs: 60, lostMs: 900, againMs: 40, tagMs: 120,
 };

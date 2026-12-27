@@ -81,16 +81,19 @@ export function fakeCreative(win, { html, flags, api }) {
     });
   }
 
-  const put = (name, width, where) => { const img = doc.createElement("img"); img.src = `/picture/${encodeURIComponent(name)}`; img.style.width = `${width}px`; where.append(img); };
+  const put = (name, width, where) => { const img = doc.createElement("img"); img.src = `/picture/${encodeURIComponent(name)}`; img.style.width = width; where.append(img); return img; };
 
-  /** An empty box without a word stands for a picture until it is there (user's picture, 2026-12-27). The first one is shown large; the row of small ones comes with the second. */
+  /** An empty box without a word stands for a picture until it is there (user's picture, 2026-12-27). Alone, the first one is as wide as the place for files above it; with the second come a row of small ones and "2 of 2". */
   async function showPicture(file, zone) {
     const box = say("thumb-box", "", zone), nth = all(".thumb-box", zone).length;
     box.style.cssText = "width: 120px; height: 80px";
-    if (nth === 2 && mem.gallery.length > 0) put(mem.gallery[0], 120, q(".thumb-box", zone));
+    const large = q(".large", zone);
+    api.note("picture");
+    if (nth === 2 && large !== null) { large.style.width = "542px"; put(mem.gallery[0], "120px", q(".thumb-box", zone)); }
+    if (nth > 1) { q(".count", zone)?.remove(); say("count", `${nth} of ${nth}`, zone); }
     // Each box has its tools at once: small drawings, no pictures.
     for (const tool of ["Edit Alt Text", "To Start", "To End"]) say("tool", tool, box).style.cssText = "width: 24px; height: 24px; font-size: 0; background-image: url('/picture/tool.png')";
-    if (flags.looksReady === true) put(file.name, 120, box);
+    if (flags.looksReady === true) put(file.name, "120px", box);
     mem.working += 1;
     if (flags.lostPicture === nth) return;
     await new Promise((resolve) => { win.setTimeout(resolve, flags.pictureTakes ?? 0); });
@@ -98,8 +101,8 @@ export function fakeCreative(win, { html, flags, api }) {
     if (got.said !== undefined) { box.textContent = got.said; return; }
     mem.gallery = [...mem.gallery, file.name];
     mem.working -= 1;
-    if (flags.looksReady === true) return;
-    if (nth === 1) put(file.name, 542, zone); else put(file.name, 120, box);
+    if (flags.looksReady === true || flags.unseen === true) return;
+    if (nth === 1) { box.style.display = "none"; put(file.name, "100%", zone).className = "large"; } else { q(".thumb-box", zone).style.display = ""; put(file.name, "120px", box); }
   }
 
   /** Words come and go while the ZIP travels, then its name stays. Of several pictures sent together the last one, the smaller one, arrives first. */

@@ -1,6 +1,6 @@
 import type { CdpConnection } from "../webdriver/cdp.mjs";
 type Press<A extends unknown[] = []> = (...args: A) => Promise<boolean | null>;
-export interface CreativeZone { mark: string; /** How many can be seen; an empty box is none. */ pictures: number; busy: boolean; wrong: string }
+export interface CreativeZone { mark: string; /** How many can be seen; an empty box is none. */ pictures: number; /** How many the site counts ("2 of 2"), finished or not; 0 = it does not say. */ listed: number; busy: boolean; wrong: string }
 export interface CreativeReading {
   origin: string; path: string; signIn: boolean; signedIn: boolean; editor: boolean; home: boolean; onSite: boolean; locked: boolean;
   form: {

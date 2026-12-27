@@ -63,29 +63,40 @@ async function waitForFile(page, test, ms, o) {
   return seen;
 }
 
-/** How many pictures can be seen once there is one more than `before`; null when its box stays empty. */
-async function nextPicture(page, before, o) {
-  const seen = await waitForFile(page, (r) => r.gallery !== null && !r.gallery.busy && r.gallery.pictures > before, o.pictureMs, o);
-  return seen === null ? null : seen.gallery.pictures;
+/** So many pictures can be seen, and the site works on none. */
+const finished = (r, count) => r.gallery !== null && !r.gallery.busy && r.gallery.pictures >= count;
+
+/** Keeps how the place for pictures is built, for a repair (page.mjs `outline`). */
+async function keepOutline(page, when, o) { o.outline += `# ${when}\n${await page.outline() ?? ""}\n`; }
+
+/**
+ * All pictures before the tags (user, 2026-12-27), one by one: sent together, the smaller one arrives first and becomes
+ * the one buyers see first. A picture the app does not recognize holds nothing up: after a while it goes on.
+ */
+async function sendPictures(page, previews, before, o) {
+  o.phase("files");
+  await page.show("gallery");
+  for (const [k, path] of previews.entries()) {
+    checkCancel(o);
+    if (k > 0 && await page.attach("gallery", [path]) !== true) throw wrong("the page has no field for files");
+    await waitForFile(page, (r) => finished(r, before.gallery + k + 1), o.firstMs, o);
+    await keepOutline(page, `picture ${k + 1}`, o);
+  }
 }
 
 /**
- * The other pictures one by one: sent together, the smaller one arrives first and becomes the one buyers see
- * first (user's picture, 2026-12-27: the white one stood in front). Answers whether every picture is there.
+ * Waits for the ZIP and the pictures; answers whether every picture is there. Before Publish it is enough that the site
+ * counts them all: it refuses by itself while one is not finished.
  */
-async function finishFiles(page, files, before, o) {
+async function finishFiles(page, { previews }, { before, publish: asks }, o) {
   o.phase("files");
   await page.show("gallery");
   const sold = await waitForFile(page, ({ sale }) => sale !== null && !sale.busy && sale.mark !== before.sale, o.uploadMs, o);
   if (sold === null) throw wrong("the files did not arrive at Creative Market");
-  let seen = await nextPicture(page, before.gallery, o);
-  for (const path of files.previews.slice(1)) {
-    if (seen === null) return false;
-    checkCancel(o);
-    if (await page.attach("gallery", [path]) !== true) throw wrong("the page has no field for files");
-    seen = await nextPicture(page, seen, o);
-  }
-  o.outline = await page.outline() ?? "";
+  const all = before.gallery + previews.length, since = Date.now();
+  const counted = (r) => asks && r.gallery !== null && r.gallery.listed >= all && Date.now() - since >= o.settleMs;
+  const seen = await waitForFile(page, (r) => finished(r, all) || counted(r), o.lostMs, o);
+  await keepOutline(page, "before the end", o);
   if (seen !== null) o.tally.done("files");
   return seen !== null;
 }
@@ -230,6 +241,7 @@ const NO_PICTURE = "a preview picture did not arrive: add it there by hand befor
  * does not publish is kept as a draft, with what the site said.
  */
 export async function makeProduct(page, product, want, o) {
+  o.outline = "";
   await openEditor(page, o);
   o.phase("form");
   await chooseCategory(page, want.form, o);
@@ -237,8 +249,9 @@ export async function makeProduct(page, product, want, o) {
   await writeTexts(page, product, o);
   await writeAnswers(page, product, want.form, o);
   o.tally.done("form");
+  await sendPictures(page, product.files.previews, before, o);
   const tags = await writeTags(page, product.tags, o);
-  const pictures = await finishFiles(page, product.files, before, o);
+  const pictures = await finishFiles(page, product.files, { before, publish: want.publish }, o);
   const own = { unknownTags: tags.unknown, leftTags: tags.left };
   const missing = [...(pictures ? [] : [NO_PICTURE]), ...(tags.added.length === 0 ? [NO_TAG] : [])].join("; ");
   if (!want.publish || missing !== "") return { state: "draft", path: await saveDraft(page, o), note: missing, ...own };

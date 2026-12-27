@@ -22,7 +22,7 @@ the confirmation, the badge, the history and "already there → skipped" are tho
 | Title | the Creative Market title, at most 36 characters (below) |
 | Description, Tags | the accepted metadata; the description gets a line "Included files: … Size of the artwork: …" (the site wants 10 words) |
 | Page title and description for search engines | the metadata's title and description, cut at a word to 55 and 155 characters |
-| Preview Images, Product Upload | the preview as it is and the ZIP; when they are there, the one on white. Sent together, the smaller white one came first and became the main picture. The next step waits until each one can be seen; an empty box is a picture on its way |
+| Preview Images, Product Upload | the preview as it is and the ZIP, then the one on white, both before the tags (user, 2026-12-27). Sent together, the smaller white one came first and became the main picture. An empty box is a picture on its way; each is waited for 30 s, then it goes on |
 | Prices Personal / Commercial / Extended Commercial | the card (14 / 17 / 56 at first, as in the user's picture) |
 | Properties | Layered, Dimensions (the picture's pixels, scaled down to fit 3,640 × 10,920; the description names the real size), DPI (the card), Vector |
 | "Was generative AI used?" | the user's own answer in the card. It has no default, and nothing starts without it |
@@ -75,7 +75,7 @@ from how fast the site answers. Singular and plural count as the same. Keywords 
   pass there, `stock_login.bat` (an ordinary Chrome, same profile) does, once; the profile is the one all stocks share. No password is kept.
 - A question or human check the robot does not know is left to the user; it is quoted.
 - A product the site does not publish stays there as a draft, with the site's words. One without a single known tag, or with a picture
-  whose box is still empty after 5 minutes, is only saved, and says so. While the site answers "Please wait for all images to finish",
+  that neither the app sees nor the site counts ("2 of 2") after 2 minutes, is only saved, and says so. While the site answers "Please wait for all images to finish",
   Publish is pressed again every few seconds, up to 5 minutes: a draft would lose the picture. A pop-up with good news after Publish is an answer, no question.
 - The site's sentence against a title ("too long") ends that product before anything is saved. A complaint that stood there before Save draft
   was pressed, with no answer after it, means: not saved. The page's standing hints ("must be at least 10 words") are no complaints.
@@ -90,7 +90,7 @@ from how fast the site answers. Singular and plural count as the same. Keywords 
 ## Proven live, and not
 
 Live on 2026-12-26/27: opening, sign-in, category, texts, tags, prices, properties, both previews and the ZIP. Save draft
-works (address `/account/products/edit/<number>`). Twice a product had one picture: the robot had not waited. Not seen yet: what the page shows after Publish, whether it reviews a product first, its limit of tags.
+works (address `/account/products/edit/<number>`). Not seen yet: what the page shows after Publish, whether it reviews a product first, its limit of tags.
 
 ## Code
 

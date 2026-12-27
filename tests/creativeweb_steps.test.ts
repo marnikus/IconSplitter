@@ -58,6 +58,19 @@ describe("the pasted page", () => {
     expect(gallery()).toMatchObject({ pictures: 1, busy: true });
   });
 
+  it("does not take the place for files above one wide picture for an empty box, and reads the site's own count", () => {
+    document.body.innerHTML = editorHtml();
+    const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!, img = document.createElement("img");
+    const box = (top: number, height: number) => ({ value: () => ({ width: 670, height, left: 253, right: 923, top, bottom: top + height }) });
+    img.setAttribute("src", "/first.jpg");
+    Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 1820 }, getBoundingClientRect: box(600, 440) });
+    zone.append(img);
+    Object.defineProperty(zone.querySelector(".product-gallery__file-input")!, "getBoundingClientRect", box(100, 240));
+    expect(steps.readPage(kit()).gallery).toMatchObject({ pictures: 1, listed: 0, busy: false });
+    zone.insertAdjacentHTML("beforeend", "<span>2 of 2</span>");
+    expect(steps.readPage(kit()).gallery).toMatchObject({ pictures: 1, listed: 2 });
+  });
+
   it("finds the one sentence when a whole part of the form wears the mark", () => {
     document.body.innerHTML = editorHtml();
     const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!, problems = () => steps.readPage(kit()).problems;

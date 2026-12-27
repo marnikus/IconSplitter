@@ -44,15 +44,18 @@ export function pageKit() {
   return { all, q, textOf, plain, usable, visible, complains, press, type, fill, select, options, chosen, prices, chips, properties, valueOf, editor };
 }
 
-/** A box in the column of the small pictures, as wide as they are, without one: the site still works on it. */
+/**
+ * A box in the column of the small pictures, as wide as they are, without one: the site still works on it. A single
+ * picture is as wide as the place for files above it (a run stood still there, 2026-12-27): no column, no box.
+ */
 function hasEmptyBox(kit, zone, pictures) {
   const taken = pictures.map((el) => el.getBoundingClientRect()), [small] = [...taken].sort((a, b) => a.width - b.width);
-  if (small === undefined) return false;
+  if (small === undefined || small.width > 240) return false;
   const near = (a, b) => Math.abs(a - b) <= 2;
   const apart = (a, b) => a.bottom <= b.top + 2 || a.top >= b.bottom - 2 || a.right <= b.left + 2 || a.left >= b.right - 2;
   return kit.all("*", zone).some((el) => {
     const box = el.getBoundingClientRect();
-    return near(box.width, small.width) && near(box.left, small.left) && box.height >= 40 && kit.visible(el) && taken.every((other) => apart(box, other));
+    return near(box.width, small.width) && near(box.left, small.left) && box.height >= 40 && kit.visible(el) && kit.q("input", el) === null && taken.every((other) => apart(box, other));
   });
 }
 
@@ -77,7 +80,7 @@ function readZone(kit, sel) {
   const said = kit.textOf(zone);
   const { pictures, loading } = readPictures(kit, zone);
   return {
-    mark: `${pictures} ${said}`.slice(0, 1500), pictures, busy: loading || /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
+    mark: `${pictures} ${said}`.slice(0, 1500), pictures, listed: Math.max(0, ...[...said.matchAll(/\d+ of (\d+)/g)].map((m) => Number(m[1]))), busy: loading || /\d\s*%|uploading|processing/i.test(said) || kit.q('[role="progressbar"], progress', zone) !== null,
     wrong: /\b(error|failed|invalid|too (?:large|big|small)|not supported|try again)\b/i.test(said) ? said.slice(0, 200) : "",
   };
 }

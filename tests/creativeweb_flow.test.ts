@@ -39,14 +39,31 @@ describe("a product", () => {
 
   it("is not put on sale without its second picture: it stays a draft and says so", async () => {
     for (const lostPicture of [1, 2]) {
-      const { result, site } = await run({ lostPicture }, { publish: true }, { pictureMs: 120 });
-      expect(result.products).toMatchObject([{ state: "draft", note: expect.stringMatching(/preview picture did not arrive.*add it there by hand/) }]);
+      const short = { firstMs: 60, lostMs: 120, pictureMs: 120, againMs: 30 };
+      const { result, site } = await run({ lostPicture }, { publish: true }, short), draft = await run({ lostPicture }, {}, short);
+      expect(result.products).toMatchObject([{ state: "draft", note: "Creative Market did not publish it: Please wait for all images to finish uploading." }]);
       expect([site.published, site.drafts.length]).toEqual([[], 1]);
+      expect(draft.result.products).toMatchObject([{ state: "draft", note: expect.stringMatching(/preview picture did not arrive.*add it there by hand/) }]);
     }
   });
 
+  it("has both pictures there before the first tag, the one as it is first", async () => {
+    const { site } = await run({ pictureTakes: 40 }, { publish: true });
+    expect(site.notes.filter((note, k, all) => note !== all[k - 1])).toEqual(["picture", "search"]);
+    expect(site.notes.filter((note) => note === "picture")).toHaveLength(2);
+    expect(site.published[0].gallery).toEqual(["food-1.jpg", "food-1_white.jpg"]);
+  });
+
+  it("does not stand still when it cannot recognize the pictures: the site counts them and says when they are finished", async () => {
+    const { result, site } = await run({ unseen: true, pictureTakes: 200 }, { publish: true }, { firstMs: 60, settleMs: 40 });
+    expect(result.products).toMatchObject([{ state: "published", note: "" }]);
+    expect(site.published[0].gallery).toHaveLength(2);
+    expect(result.outline).toMatch(/^# picture 1\n[\s\S]*# picture 2\n[\s\S]*# before the end\n/);
+    expect(result.outline).not.toMatch(/food-1|Drag or click/);
+  });
+
   it("presses Publish again when the site still works on a picture, until it takes it", async () => {
-    const { result, site } = await run({ pictureTakes: 250, looksReady: true }, { publish: true }, { againMs: 40 });
+    const { result, site } = await run({ pictureTakes: 900, looksReady: true }, { publish: true }, { againMs: 40, pictureMs: 4000 });
     expect(result).toMatchObject({ ok: true, products: [{ state: "published", note: "" }] });
     expect(site.published.map((p) => p.gallery)).toEqual([["food-1.jpg", "food-1_white.jpg"]]);
     expect(site.notes.filter((note) => note === "too early").length).toBeGreaterThan(1);
