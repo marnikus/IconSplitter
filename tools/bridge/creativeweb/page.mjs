@@ -41,6 +41,7 @@ export function pageOf(run, io, origin) {
     tags: (want) => run(addTags, want),
     attach: (field, paths) => io.attach(FIELDS[field], paths),
     show: (field) => run(steps.showZone, FIELDS[field]),
+    outline: () => run(steps.outlinePictures),
     save: () => run(steps.pressSave),
     publish: () => run(steps.pressPublish),
   };

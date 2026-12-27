@@ -15,7 +15,7 @@ export interface CreativePage {
   open(): Promise<void>; read(): Promise<CreativeReading | null>;
   pick: Press<[number, string]>; title: Press<[string]>; openSeo: Press; seo: Press<[{ title: string; description: string }]>; describe: Press<[string[]]>; typeDescription(paragraphs: string[]): Promise<boolean>;
   ai: Press<[boolean]>; prices(wanted: Record<string, number>): Promise<string[] | null>; properties(names: string[]): Promise<string[] | null>; values(values: Record<string, string>): Promise<string[] | null>;
-  occasions(tags: string[]): Promise<string[] | null>; tags(want: TagsWant): Promise<TagsDone | null>; attach(field: "gallery" | "sale", paths: string[]): Promise<boolean>; show: Press<["gallery" | "sale"]>; save: Press; publish: Press;
+  occasions(tags: string[]): Promise<string[] | null>; tags(want: TagsWant): Promise<TagsDone | null>; attach(field: "gallery" | "sale", paths: string[]): Promise<boolean>; show: Press<["gallery" | "sale"]>; outline(): Promise<string | null>; save: Press; publish: Press;
 }
 export type StepRunner = (step: (kit: any, arg?: any) => unknown, arg?: unknown) => Promise<any>;
 export interface PageIo { open(): Promise<void>; attach(selector: string, paths: string[]): Promise<boolean>; write(text: string): Promise<void> }

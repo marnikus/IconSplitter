@@ -35,22 +35,36 @@ describe("the pasted page", () => {
   it("counts the pictures a person can see: no empty box, no small drawing, none still on its way", () => {
     document.body.innerHTML = editorHtml();
     const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!, gallery = () => steps.readPage(kit()).gallery;
-    const image = (src: string, complete: boolean, naturalWidth: number) => {
+    const wide = (width: number, top = 0) => ({ value: () => ({ width, height: 80, left: 0, right: width, top, bottom: top + 80 }) });
+    const image = (src: string, complete: boolean, naturalWidth: number, width = 120) => {
       const img = document.createElement("img");
       if (src !== "") img.setAttribute("src", src);
-      Object.defineProperties(img, { complete: { value: complete }, naturalWidth: { value: naturalWidth } });
+      Object.defineProperties(img, { complete: { value: complete }, naturalWidth: { value: naturalWidth }, getBoundingClientRect: wide(width) });
       zone.append(img);
       return img;
     };
     zone.append(document.createElement("div"));
-    image("", true, 0); image("/spinner.svg", true, 20); image("data:image/gif;base64,R0lGOD", true, 1); image("/broken.jpg", true, 0);
+    image("", true, 0); image("/spinner.svg", true, 20); image("data:image/gif;base64,R0lGOD", true, 1); image("/broken.jpg", true, 0); image("/tool.png", true, 48, 24);
     expect(gallery()).toMatchObject({ pictures: 0, busy: false });
     image("/first.jpg", true, 1820);
     const second = image("/second.jpg", false, 0);
     expect(gallery()).toMatchObject({ pictures: 1, busy: true });
     second.remove();
     zone.insertAdjacentHTML("beforeend", `<div style="background-image: url('/third.jpg')"></div>`);
+    const third = zone.lastElementChild!;
+    Object.defineProperty(third, "getBoundingClientRect", { ...wide(120, 90), configurable: true });
     expect(gallery()).toMatchObject({ pictures: 2, busy: false });
+    third.removeAttribute("style"); // the box is there, the picture not yet
+    expect(gallery()).toMatchObject({ pictures: 1, busy: true });
+  });
+
+  it("finds the one sentence when a whole part of the form wears the mark", () => {
+    document.body.innerHTML = editorHtml();
+    const zone = document.querySelector("#product-gallery-file-input-input")!.closest("section")!, problems = () => steps.readPage(kit()).problems;
+    zone.classList.add("section--error");
+    expect(problems()).toMatch(/at least 3 images perform best$/);
+    zone.insertAdjacentHTML("beforeend", "<p>Please wait for all images to finish uploading.</p>");
+    expect(problems()).toBe("Please wait for all images to finish uploading.");
   });
 
   it("does not take the large view of a picture for another picture", () => {
@@ -59,7 +73,7 @@ describe("the pasted page", () => {
     const counts = [542, 120, 120].map((width) => {
       const img = document.createElement("img");
       img.setAttribute("src", `/${width}.jpg`);
-      Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 1820 }, getBoundingClientRect: { value: () => ({ width }) } });
+      Object.defineProperties(img, { complete: { value: true }, naturalWidth: { value: 1820 }, getBoundingClientRect: { value: () => ({ width, height: 80, left: width, right: 2 * width, top: 0, bottom: 80 }) } });
       zone.append(img);
       return steps.readPage(kit()).gallery!.pictures;
     });

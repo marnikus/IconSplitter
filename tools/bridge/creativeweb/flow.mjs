@@ -13,8 +13,8 @@ export const DEFAULTS = Object.freeze({
   stepMs: 15_000, pasteMs: 3_000, saveMs: 90_000,
   // A ZIP with an EPS and a JPG has some megabytes; a slow line needs its time.
   uploadMs: 900_000,
-  // The site works on a picture after it has it; its box is empty so long.
-  pictureMs: 180_000,
+  // The site works on a picture after it has it; its box is empty so long, and it refuses to publish.
+  pictureMs: 300_000, againMs: 4_000,
   tagMs: 2_500, tagsAtOnce: 5,
   // So many products in a row that could not be filled in: the page has changed, the next one fails too.
   wrongInRow: 3,
@@ -60,15 +60,15 @@ async function makeAll(page, want, products, o) {
  */
 export async function runCreative(page, want, options = {}) {
   const tally = createTally(options.onProgress, {});
-  const o = { ...DEFAULTS, ...options, tally, asked: [], title: "" };
+  const o = { ...DEFAULTS, ...options, tally, asked: [], title: "", outline: "" };
   /** The product's name stays in the bar through all its steps; a question has words of its own. */
   o.phase = (phase) => { if (tally.phaseNow() !== phase) tally.set({ phase, name: phase === "human" ? "" : o.title }); };
   const products = [];
   try {
     await makeAll(page, want, products, o);
-    return { ok: true, publish: want.publish, asked: o.asked, products, ...tally.result() };
+    return { ok: true, publish: want.publish, asked: o.asked, products, outline: o.outline, ...tally.result() };
   } catch (err) {
     const done = tally.result();
-    return { ok: false, publish: want.publish, asked: o.asked, products, ...failureOf(err, done.steps, o.site, "Creative Market"), ...done };
+    return { ok: false, publish: want.publish, asked: o.asked, products, outline: o.outline, ...failureOf(err, done.steps, o.site, "Creative Market"), ...done };
   }
 }

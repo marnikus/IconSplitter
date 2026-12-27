@@ -15,7 +15,7 @@ export function pageKit() {
   const usable = (el) => el !== null && el !== undefined && el.disabled !== true && el.getAttribute("aria-disabled") !== "true";
   const visible = (el) => { const look = getComputedStyle(el); return look.display !== "none" && look.visibility !== "hidden" && el.getAttribute("aria-hidden") !== "true"; };
   /** A sentence against what was filled in. The page's standing hints ("must be at least 10 words") and counters are none. */
-  const complains = (text) => /\btoo (long|short|large|big|small|many|few)\b/i.test(text);
+  const complains = (text) => /\btoo (long|short|large|big|small|many|few)\b|\bplease wait\b/i.test(text);
   const press = (el) => { if (!usable(el)) return false; el.click(); return true; };
   /** Types into a field the way the page hears it. */
   const type = (field, value) => {
@@ -44,16 +44,30 @@ export function pageKit() {
   return { all, q, textOf, plain, usable, visible, complains, press, type, fill, select, options, chosen, prices, chips, properties, valueOf, editor };
 }
 
+/** A box in the column of the small pictures, as wide as they are, without one: the site still works on it. */
+function hasEmptyBox(kit, zone, pictures) {
+  const taken = pictures.map((el) => el.getBoundingClientRect()), [small] = [...taken].sort((a, b) => a.width - b.width);
+  if (small === undefined) return false;
+  const near = (a, b) => Math.abs(a - b) <= 2;
+  const apart = (a, b) => a.bottom <= b.top + 2 || a.top >= b.bottom - 2 || a.right <= b.left + 2 || a.left >= b.right - 2;
+  return kit.all("*", zone).some((el) => {
+    const box = el.getBoundingClientRect();
+    return near(box.width, small.width) && near(box.left, small.left) && box.height >= 40 && kit.visible(el) && taken.every((other) => apart(box, other));
+  });
+}
+
 /**
- * Pictures a person can see. The site shows an empty box while one is on its way (user's picture, 2026-12-27), so a
- * new box is no sign of it; its small drawings (svg, data:) are no pictures. One of them is shown large as well, next to
- * a row of small ones that may come later: what counts is how many have the same width.
+ * Pictures a person can see. The site shows an empty box while one is on its way, with its tools on it already (user's
+ * pictures, 2026-12-27): neither a new box nor a small drawing (narrow, svg, data:) is a picture. One of them is shown
+ * large as well, next to a row of small ones that may come later: what counts is how many have the same width.
  */
 function readPictures(kit, zone) {
   const images = kit.all("img", zone).filter((el) => { const from = el.currentSrc || el.src; return from !== "" && !/^data:|\.svg(\?|$)/i.test(from); });
   const painted = kit.all("*", zone).filter((el) => el.matches("video, canvas") || /url\(/.test(getComputedStyle(el).backgroundImage));
-  const widths = [...images.filter((el) => el.complete && el.naturalWidth > 0), ...painted].map((el) => Math.round(el.getBoundingClientRect().width));
-  return { pictures: Math.max(0, ...widths.map((width) => widths.filter((other) => other === width).length)), loading: images.some((el) => !el.complete) };
+  const seen = [...images.filter((el) => el.complete && el.naturalWidth > 0), ...painted]
+    .filter((el) => el.getBoundingClientRect().width >= 60 && el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false);
+  const widths = seen.map((el) => Math.round(el.getBoundingClientRect().width));
+  return { pictures: Math.max(0, ...widths.map((width) => widths.filter((other) => other === width).length)), loading: images.some((el) => !el.complete) || hasEmptyBox(kit, zone, seen) };
 }
 
 /** Where files go: its words and pictures tell when one has arrived; there is no other sign the app knows. */
@@ -80,11 +94,15 @@ function readDialog(kit) {
   return { text: kit.textOf(words).slice(0, 400), buttons: buttons.slice(0, 8) };
 }
 
-/** What the page complains about; the red marks of a form that is not filled in yet are not complaints. */
+/**
+ * What the page complains about; the red marks of a form that is not filled in yet are not complaints. The mark can be on
+ * a whole part of the form (seen live, 2026-12-27): then the sentence in it is the complaint, or else the end of its words.
+ */
 function readProblems(kit) {
-  const marked = kit.all('[class*="error" i], [role="alert"]'), said = kit.all("section *").filter((el) => el.children.length === 0 && kit.complains(kit.textOf(el)));
-  const found = [...marked, ...said].filter((el) => kit.visible(el)).map(kit.textOf).filter((text) => text !== "");
-  return [...new Set(found)].join(" · ").slice(0, 300);
+  const shown = (els) => els.filter((el) => kit.visible(el) && kit.textOf(el) !== "");
+  const said = shown(kit.all("section *").filter((el) => el.children.length === 0 && kit.complains(kit.textOf(el)))), marked = shown(kit.all('[class*="error" i], [role="alert"]'));
+  const inner = marked.filter((el) => !said.some((one) => el.contains(one)) && !marked.some((other) => other !== el && el.contains(other)));
+  return [...new Set([...said, ...inner].map((el) => kit.textOf(el).slice(-200)))].join(" · ").slice(0, 300);
 }
 
 /** What the page has against the title, e.g. "Product title is too long. (47 / 36 characters)" (user's picture, 2026-12-27). */
@@ -108,7 +126,7 @@ function readForm(kit) {
 }
 
 /** The helpers `readPage` calls by name; they are shipped along. */
-export const READ_HELPERS = [readPictures, readZone, readDialog, readProblems, readTitleNote, readForm];
+export const READ_HELPERS = [hasEmptyBox, readPictures, readZone, readDialog, readProblems, readTitleNote, readForm];
 
 /** Everything the flow needs to know about the page, in one reading. */
 export function readPage(kit) {
@@ -122,6 +140,18 @@ export function readPage(kit) {
     can: { save: kit.usable(save), publish: kit.usable(publish) }, dialog: readDialog(kit), problems: readProblems(kit),
     notice: kit.all('[class*="toast" i], [class*="snackbar" i], [role="status"]').filter((el) => kit.visible(el)).map(kit.textOf).filter((text) => text !== "").join(" · ").slice(0, 200),
   };
+}
+
+/** How the place for pictures is built: tags, classes and sizes, no words and no addresses. For a repair, when one did not arrive. */
+export function outlinePictures(kit) {
+  const zone = kit.q("#product-gallery-file-input-input")?.closest("section") ?? null;
+  if (zone === null) return "";
+  return kit.all("*", zone).filter((el) => el.closest("svg") === null).map((el) => {
+    const { left, top, width, height } = el.getBoundingClientRect(), [x, y, w, h] = [left, top, width, height].map(Math.round);
+    const image = el.tagName === "IMG" ? ` ${el.complete ? "loaded" : "loading"} ${el.naturalWidth} ${(el.currentSrc || el.src).split(":")[0]}` : "";
+    const painted = /url\(/.test(getComputedStyle(el).backgroundImage) ? " painted" : "";
+    return `${el.tagName.toLowerCase()}.${el.getAttribute("class") ?? ""} ${w}x${h}@${x},${y}${image}${painted}`;
+  }).join("\n").slice(0, 8000);
 }
 
 /** Brings the place of a file field into view: a page may load its pictures only there. */

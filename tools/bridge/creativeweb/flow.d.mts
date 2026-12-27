@@ -13,6 +13,7 @@ export interface CreativeProgress { phase: string; /** The how manieth product. 
 export interface CreativeDone {
   submitted: number; submits: number; tried: null; unsure: number; stuck: Array<{ id: string; name: string; reason: string }>; steps: string[]; inNew: null;
   asked: AskedDialog[]; products: CreativeMade[]; publish: boolean;
+  /** How the place for pictures was built (no words, no addresses), when the last picture was waited for. */ outline: string;
 }
 export type CreativeResult = ({ ok: true } & CreativeDone) | ({ ok: false; code: string; reason: string } & CreativeDone);
 export interface CreativeOptions { signal?: AbortSignal; onProgress?: (p: CreativeProgress) => void; [timing: string]: unknown }

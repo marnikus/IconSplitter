@@ -85,6 +85,7 @@ async function finishFiles(page, files, before, o) {
     if (await page.attach("gallery", [path]) !== true) throw wrong("the page has no field for files");
     seen = await nextPicture(page, seen, o);
   }
+  o.outline = await page.outline() ?? "";
   if (seen !== null) o.tally.done("files");
   return seen !== null;
 }
@@ -142,8 +143,12 @@ const inside = (r) => r.onSite && (r.editor || r.home);
 const says = (r, before, words) => r.notice !== before.notice && words.test(r.notice);
 /** A saved product has an address of its own, and its category is fixed. */
 const saved = (before) => (r) => inside(r) && (r.path !== before.path || (r.locked && !before.locked) || says(r, before, /\bsaved\b/i));
-const live = (before) => (r) => inside(r) && (!r.editor || r.news || says(r, before, /\b(publish|live|submitted|review)/i));
-const against = (before) => (r) => r.editor && r.problems !== "" && r.problems !== before.problems;
+/** A note that asks for something or says no, whatever else it speaks of. */
+const REFUSES = /\b(please|before|must|cannot|can[’']t|could ?n[o’']t|unable|error|failed|wrong)\b/i;
+const live = (before) => (r) => inside(r) && (!r.editor || r.news || (!REFUSES.test(r.notice) && says(r, before, /\b(publish|live|submitted|review)/i)));
+const against = (before) => (r) => r.editor && ((r.problems !== "" && r.problems !== before.problems) || says(r, before, REFUSES));
+/** What it has against the product, in its own words. */
+const wordsOf = (r) => r.problems || r.notice;
 
 /** A pop-up that only tells that it is on sale is an answer, not a question to the person. */
 const GOOD_NEWS = /\b(congratulations|congrats|(is|are) (now )?(live|published|on sale)|(has|have) been (published|submitted)|(was|successfully) (published|submitted))\b/i;
@@ -173,7 +178,7 @@ async function saveDraft(page, o) {
   if (!await pressed(page.save, o)) throw wrong("“Save draft” could not be pressed");
   const isSaved = saved(before), isAgainst = against(before);
   const seen = await look(page, (r) => isSaved(r) || isAgainst(r), o.saveMs, o);
-  if (seen !== null && !isSaved(seen)) throw wrong(`Creative Market did not save it: ${seen.problems}`);
+  if (seen !== null && !isSaved(seen)) throw wrong(`Creative Market did not save it: ${wordsOf(seen)}`);
   // What it complained of before the press already holds it back: then nothing was saved.
   if (seen === null && before.path === NEW_PATH && before.problems !== "") throw wrong(`Creative Market did not save it: ${before.problems}`);
   // The site may save by itself while the form is filled in: the draft has its address then already.
@@ -182,24 +187,39 @@ async function saveDraft(page, o) {
   return (seen ?? before).path;
 }
 
+/** The site's own word that a picture is not finished: Publish came too early (seen live, 2026-12-27). */
+const working = (text) => /\bplease wait\b/i.test(text);
+
 const SILENT = "Creative Market kept it but did not say that it is on sale: open it there and look";
 
 /** Presses Publish. `said` = null when it is on sale, else what the site has against it; `kept` = it is there all the same. */
-async function publish(page, o) {
-  o.phase("publishing");
+async function publishOnce(page, o) {
   const before = await look(page, (r) => r.form !== null && r.can.publish, o.stepMs, o);
   checkCancel(o);
   if (before === null || !await pressed(page.publish, o)) return { path: "", said: "“Publish” could not be pressed" };
-  const isLive = live(before), isAgainst = against(before);
-  const seen = await look(hearing(page), (r) => isLive(r) || isAgainst(r), o.saveMs, o);
+  const isLive = live(before), isAgainst = against(before), since = Date.now();
+  /** The same sentence as before the press: it was refused again. */
+  const isWorking = (r) => r.editor && working(r.problems) && Date.now() - since >= o.againMs;
+  const seen = await look(hearing(page), (r) => isLive(r) || isAgainst(r) || isWorking(r), o.saveMs, o);
   if (seen === null) {
     const now = await page.read();
     if (now === null || !inside(now) || now.path === NEW_PATH) throw new StopRun("unknown", NOWHERE);
     return { path: now.path, said: SILENT, kept: true };
   }
-  if (!isLive(seen)) { o.pressed = false; return { path: "", said: seen.problems }; }
+  if (!isLive(seen)) { o.pressed = false; return { path: "", said: wordsOf(seen) }; }
   o.tally.done("published");
   return { path: seen.path, said: null };
+}
+
+/** Presses Publish until the site no longer works on a picture; a draft saved meanwhile would lose it. */
+async function publish(page, o) {
+  o.phase("publishing");
+  const until = Date.now() + o.pictureMs;
+  for (;;) {
+    const sent = await publishOnce(page, o);
+    if (sent.said === null || !working(sent.said) || Date.now() >= until) return sent;
+    await look(page, (r) => !working(r.problems), o.againMs, o);
+  }
 }
 
 const NO_TAG = "Creative Market knows none of its keywords: add tags there by hand before you publish it";

@@ -18,7 +18,7 @@ const MAX_TAGS = 60;
 const MAX_PREVIEWS = 10;
 /** How often the page is read; the end-to-end test asks faster, and its page needs no long waits. */
 const pollMs = Number(process.env.CREATIVE_WEB_POLL_MS);
-const timing = () => ({ pollMs, stepMs: pollMs * 100, pasteMs: pollMs * 15, saveMs: pollMs * 100, uploadMs: pollMs * 400, tagMs: pollMs * 15, arriveMs: pollMs * 40, pictureMs: pollMs * 200, reopenMs: pollMs * 60 });
+const timing = () => ({ pollMs, stepMs: pollMs * 100, pasteMs: pollMs * 15, saveMs: pollMs * 100, uploadMs: pollMs * 400, tagMs: pollMs * 15, arriveMs: pollMs * 40, pictureMs: pollMs * 200, againMs: pollMs * 10, reopenMs: pollMs * 60 });
 const box = createFileBox();
 const runs = createCreativeRuns({ open: () => openCreativeBrowser(), done: box.clear, timing: pollMs > 0 ? timing() : {} });
 

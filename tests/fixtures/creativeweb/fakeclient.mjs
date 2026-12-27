@@ -86,12 +86,19 @@ export function fakeCreative(win, { html, flags, api }) {
   /** An empty box without a word stands for a picture until it is there (user's picture, 2026-12-27). The first one is shown large; the row of small ones comes with the second. */
   async function showPicture(file, zone) {
     const box = say("thumb-box", "", zone), nth = all(".thumb-box", zone).length;
+    box.style.cssText = "width: 120px; height: 80px";
     if (nth === 2 && mem.gallery.length > 0) put(mem.gallery[0], 120, q(".thumb-box", zone));
+    // Each box has its tools at once: small drawings, no pictures.
+    for (const tool of ["Edit Alt Text", "To Start", "To End"]) say("tool", tool, box).style.cssText = "width: 24px; height: 24px; font-size: 0; background-image: url('/picture/tool.png')";
+    if (flags.looksReady === true) put(file.name, 120, box);
+    mem.working += 1;
     if (flags.lostPicture === nth) return;
     await new Promise((resolve) => { win.setTimeout(resolve, flags.pictureTakes ?? 0); });
     const got = await api.file("gallery", file);
     if (got.said !== undefined) { box.textContent = got.said; return; }
     mem.gallery = [...mem.gallery, file.name];
+    mem.working -= 1;
+    if (flags.looksReady === true) return;
     if (nth === 1) put(file.name, 542, zone); else put(file.name, 120, box);
   }
 
@@ -149,6 +156,15 @@ export function fakeCreative(win, { html, flags, api }) {
     dialog.remove();
   }
 
+  /** Seen live, 2026-12-27: the whole part of the form gets the mark, with one more sentence at its end. */
+  function unfinished() {
+    const zone = q("#product-gallery-file-input-input").closest("section");
+    q(".wait-note", zone)?.remove();
+    zone.classList.toggle("product-editor-content__section--error", mem.working > 0);
+    if (mem.working > 0) { api.note("too early"); say("wait-note", "Please wait for all images to finish uploading.", zone); }
+    return mem.working > 0;
+  }
+
   function wireEnds() {
     q('[data-cypress="product-editor-save-button"]').addEventListener("click", async () => {
       if (tooLong()) return;
@@ -159,9 +175,10 @@ export function fakeCreative(win, { html, flags, api }) {
       say("toast", "Draft saved");
     });
     q('[data-cypress="product-editor-publish-button"]').addEventListener("click", async () => {
+      if (unfinished()) return;
       await ask();
       const got = await api.publish(product());
-      if (got.said !== undefined) { say("form-error", got.said); return; }
+      if (got.said !== undefined) { say(flags.saysInToast === true ? "toast" : "form-error", got.said); return; }
       if (flags.news !== undefined) { say("news", flags.news).setAttribute("role", "dialog"); return; }
       if (flags.staysOpen === true) { win.history.replaceState({}, "", "/account/products/edit/2001"); return; }
       if (flags.silent === true) return;
@@ -176,7 +193,7 @@ export function fakeCreative(win, { html, flags, api }) {
       loads += 1;
       win.history.replaceState({}, "", "/account/products/new");
       if (loads <= (flags.signedOutLoads ?? 0)) { doc.body.innerHTML = '<form><input type="password"></form>'; return; }
-      mem = { ...CLEAR, prices: {}, properties: [], values: {}, chips: [], tags: [], gallery: [], sale: null };
+      mem = { ...CLEAR, prices: {}, properties: [], values: {}, chips: [], tags: [], gallery: [], sale: null, working: 0 };
       doc.body.innerHTML = html;
       for (const field of all("input, textarea")) if (field.type !== "radio" && field.type !== "file") field.value = "";
       wireCategory(); wireTexts(); wireProperties(); wireTags(); wireEnds();

@@ -2,8 +2,9 @@ import type { CreativeForm, CreativeProduct } from "../../../tools/bridge/creati
 export interface CreativeFlags {
   /** So many loads show a sign-in page. */ signedOutLoads?: number; /** The editor does not take a paste. */ noPaste?: boolean;
   /** No more tags than this go in. */ maxTags?: number; /** The open list shows every tag at once. */ listsAll?: boolean;
-  refuseFile?: "gallery" | "sale"; refuseSave?: string; refusePublish?: string; /** A question after Publish. */ ask?: string;
+  refuseFile?: "gallery" | "sale"; refuseSave?: string; refusePublish?: string; /** Its refusal to publish is a small note over the page. */ saysInToast?: boolean; /** A question after Publish. */ ask?: string;
   /** So long a picture is an empty box. */ pictureTakes?: number; /** This one stays an empty box (1 = the first). */ lostPicture?: number;
+  /** A picture is shown while the site still works on it. */ looksReady?: boolean;
   /** What a pop-up says after Publish; the editor stays behind it. */ news?: string; /** After Publish the editor stays, at the product's own address, without a word. */ staysOpen?: boolean;
   /** A press is taken, but nothing on the page tells so. */ silent?: boolean;
   personMs?: number;

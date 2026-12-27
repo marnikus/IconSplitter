@@ -45,6 +45,19 @@ describe("a product", () => {
     }
   });
 
+  it("presses Publish again when the site still works on a picture, until it takes it", async () => {
+    const { result, site } = await run({ pictureTakes: 250, looksReady: true }, { publish: true }, { againMs: 40 });
+    expect(result).toMatchObject({ ok: true, products: [{ state: "published", note: "" }] });
+    expect(site.published.map((p) => p.gallery)).toEqual([["food-1.jpg", "food-1_white.jpg"]]);
+    expect(site.notes.filter((note) => note === "too early").length).toBeGreaterThan(1);
+  });
+
+  it("stays a draft, with the site's sentence, when a picture is never finished", async () => {
+    const { result, site } = await run({ lostPicture: 2, looksReady: true }, { publish: true }, { againMs: 30, pictureMs: 150 });
+    expect(result.products).toMatchObject([{ state: "draft", note: "Creative Market did not publish it: Please wait for all images to finish uploading." }]);
+    expect([site.published, site.drafts.length]).toEqual([[], 1]);
+  });
+
   it("takes a pop-up with the good news for what it is, not for a question", async () => {
     const { result } = await run({ news: "Congratulations! Your product is now live." }, { publish: true });
     expect(result).toMatchObject({ ok: true, asked: [], products: [{ state: "published" }] });
@@ -67,6 +80,12 @@ describe("a product", () => {
     const { result, site } = await run({ refusePublish: "Please add 3 preview images" }, { publish: true });
     expect(result).toMatchObject({ ok: true, submitted: 1, products: [{ state: "draft", note: "Creative Market did not publish it: Please add 3 preview images" }] });
     expect(site.drafts).toHaveLength(1);
+  });
+
+  it("does not take a refusal in a small note for good news", async () => {
+    const refusePublish = "Please add a tag before you publish";
+    const { result } = await run({ refusePublish, saysInToast: true }, { publish: true });
+    expect(result.products).toMatchObject([{ state: "draft", note: `Creative Market did not publish it: ${refusePublish}` }]);
   });
 
   it("is not published without a tag: the site wants one", async () => {
