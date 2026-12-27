@@ -9,6 +9,8 @@ import FileLinksList from "./FileLinksList";
 import { allPutOff, putOff, useFileLinks, useNotNow, type KnownFileLinks } from "./filelinks";
 import { removeFiles, stopFileWork, updateFiles, useFileWork, type Say } from "./filework";
 import { findIcons } from "./findicons";
+import { isFollowed, useSheetFollow } from "./sheetfollow";
+import SheetsFollowLine from "./SheetsFollowLine";
 
 interface Props { on: boolean; /** Starts the test ids: "upload", "stock". */ ids: string; say: Say }
 const idsOf = (problems: readonly FileProblem[]): string[] => problems.map((p) => p.id);
@@ -21,20 +23,22 @@ function useLookups(on: boolean, problems: readonly FileProblem[], say: Say): vo
 
 export default function FileLinksBar({ on, ids, say }: Props) {
   const known = useFileLinks(on), [open, setOpen] = useState(false);
-  const problems = useMemo(() => (known === null ? [] : problemsIn(known.links)), [known]);
+  const all = useMemo(() => (known === null ? [] : problemsIn(known.links)), [known]), follow = useSheetFollow();
+  const problems = useMemo(() => all.filter((p) => !isFollowed(p, follow)), [all, follow]); // a changed sheet that is made again by itself is no question
   useNotNow();
   useLookups(on, problems, say);
   if (known === null) return null;
   const asking = problems.filter(asksFor);
-  if (asking.length === 0 || allPutOff(asking)) return <Quiet ids={ids} known={known} asking={asking} />;
+  const line = <SheetsFollowLine ids={ids} problems={all} />;
+  if (asking.length === 0 || allPutOff(asking)) return <>{line}<Quiet ids={ids} known={known} asking={asking} waiting={all.length > problems.length} /></>;
   return (
-    <section className="file-links" data-testid={`${ids}-links`} aria-label="Finished files that are not of the current icons">
+    <>{line}<section className="file-links" data-testid={`${ids}-links`} aria-label="Finished files that are not of the current icons">
       <div className="file-links-head">
         <p className="file-links-text">⚠ <strong>Finished files in the database that are not of the icon as it is now:</strong> {groupWords(asking).join(" · ")}</p>
         <Buttons ids={ids} asking={asking} open={open} setOpen={setOpen} say={say} />
       </div>
       {open && <FileLinksList problems={problems} say={say} />}
-    </section>
+    </section></>
   );
 }
 
@@ -65,8 +69,8 @@ function Buttons({ ids, asking, open, setOpen, say }: { ids: string; asking: Fil
 const files = (n: number): string => `${n.toLocaleString("en-US")} finished file${n === 1 ? "" : "s"}`;
 
 /** Everything is as it should be, or was put off. */
-function Quiet({ ids, known, asking }: { ids: string; known: KnownFileLinks; asking: readonly FileProblem[] }) {
-  if (asking.length === 0 && known.current === 0) return null;
+function Quiet({ ids, known, asking, waiting }: { ids: string; known: KnownFileLinks; asking: readonly FileProblem[]; waiting: boolean }) {
+  if (asking.length === 0 && (waiting || known.current === 0)) return null;
   return (
     <p className="file-links-quiet" data-testid={`${ids}-links-quiet`}>
       {asking.length === 0 ? `✓ All ${files(known.current)} are of the current icons` : `${files(asking.length)} ${asking.length === 1 ? "is not of the current icon" : "are not of the current icons"}`}

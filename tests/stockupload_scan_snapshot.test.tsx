@@ -11,10 +11,12 @@ import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { idbPut } from "../src/batch/store";
+import type { DirHandleLike } from "../src/lib/fs";
 import { clearKnownRoots } from "../src/lib/knownroots";
 import { discoverExportedItems } from "../src/lib/stockupload/discovery";
 import { newExportRecord, serializeExportRecord } from "../src/lib/upload/export";
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
+import { createPackageRoot } from "../src/library/packageroot";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
 import StockUploadPanel from "../src/stockupload/StockUploadPanel";
@@ -73,6 +75,38 @@ describe("the kept scan", () => {
     expect(await loadScanSnapshot(root)).toBeNull();
     await idbPut(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root), "nonsense");
     expect(await loadScanSnapshot(root)).toBeNull();
+  });
+});
+
+describe("the packages of the database (2026-12-27)", () => {
+  const io = { files: async () => null, renderJpeg: async () => null, save: async () => true };
+  async function packages(n: number): Promise<DirHandleLike> {
+    const found = await discoverExportedItems(workspace("stock_ws", n));
+    return createPackageRoot(found.items.map((it) => ({ id: it.id, kind: "icon" as const, exportDir: it.exportDir, stem: it.stem, record: it.record, svgBytes: 6, epsBytes: 0, sheet: null, updatedAt: "2026-12-27T10:00:00.000Z" })), io);
+  }
+
+  it("their list is not kept a second time: at the next start the database gives it", async () => {
+    stored.clear();
+    const root = await packages(2);
+    expect(await saveScanSnapshot(root, await discoverExportedItems(root))).toBe(false);
+    expect(await loadScanSnapshot(root)).toBeNull();
+  });
+
+  it("the page gets its turns while they are listed", async () => {
+    const root = await packages(60);
+    let clock = 0, turns = 0;
+    const later = setTimeout;
+    vi.spyOn(performance, "now").mockImplementation(() => (clock += 1));
+    vi.stubGlobal("MessageChannel", undefined); // the turn is a timer then (lib/yield.ts)
+    vi.stubGlobal("setTimeout", (fn: () => void, ms?: number) => { turns += 1; return later(fn, ms); });
+    try {
+      const seen: number[] = [], json = JSON.parse;
+      vi.spyOn(JSON, "parse").mockImplementation((text, reviver) => { seen.push(turns); return json(text, reviver); });
+      expect((await discoverExportedItems(root)).items).toHaveLength(60);
+      expect(new Set(seen).size).toBeGreaterThan(3); // the records are not read in one piece
+    } finally {
+      vi.restoreAllMocks(); vi.unstubAllGlobals();
+    }
   });
 });
 

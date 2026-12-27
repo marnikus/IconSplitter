@@ -48,7 +48,8 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 - **Remove** takes the finished files out, one Undo step (`libraryFiles`). The icon, its decision and its badges stay.
 - Both wait: refused while an upload, an export or a save runs.
 - The files in the user's folders are never written or deleted here.
-- A **sheet** is only named: it is made again in the SVG builder (🗄 Save to DB).
+- A **sheet** whose icon was redrawn [is made again by itself](library-sheets-follow.md): the bar names only sheets that need the user (a declined icon, files that
+  cannot be made).
 
 ## A declined icon
 

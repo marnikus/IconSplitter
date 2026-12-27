@@ -16,6 +16,7 @@ import { cachedOne, putCached } from "../state/previewcache";
 import { orNull } from "../lib/bounded";
 import { membersOf } from "../lib/combinedroot";
 import type { DirHandleLike } from "../lib/fs";
+import { isPackageRoot } from "../library/packageroot";
 import { isRecord } from "../lib/isrecord";
 import type { StockDiscovery } from "../lib/stockupload/discovery";
 import type { ExportedItem } from "../lib/stockupload/types";
@@ -32,7 +33,9 @@ export function snapshotKeyOf(root: DirHandleLike): string {
   return `stock\n${root.name}\n${membersOf(root).map((m) => m.name).join("\n")}`;
 }
 
+/** Not of the database's own packages (2026-12-27): it gives them itself at the next start, and writing them held the page for a second. */
 export async function saveScanSnapshot(root: DirHandleLike, discovery: StockDiscovery): Promise<boolean> {
+  if (isPackageRoot(root)) return false;
   const value: Stored = { v: 1, root: root.name, savedAt: new Date().toISOString(), discovery };
   if (currentDatabase() !== null) return putCached(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root), value);
   try { return await idbPut(SCAN_SNAPSHOT_STORE, snapshotKeyOf(root), value); } catch { return false; }

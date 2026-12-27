@@ -6,7 +6,7 @@ import { composeSheet } from "../../lib/svgBuilder/compose";
 import { computeLayout } from "../../lib/svgBuilder/layout";
 import { sheetStateOf } from "../../lib/svgBuilder/sheetstate";
 import type { SheetTemplate } from "../../lib/svgBuilder/templates";
-import type { SheetDocument } from "../../lib/svgBuilder/types";
+import type { BuilderIconAsset, SheetDocument } from "../../lib/svgBuilder/types";
 import type { ConvertResult, EpsConverterId, EpsConvertInput } from "../../lib/upload/epsconv/types";
 import { converterOf } from "../../lib/upload/epsconv/registry";
 import { jpegWorkersAvailable, poolSize } from "../../lib/upload/jpegworker";
@@ -15,7 +15,7 @@ import { effectiveExportStem } from "../../lib/upload/uploadname";
 import { loadBridgeConfig } from "../../upload/configstore";
 import { loadUploadSettings } from "../../upload/settingsstore";
 import { getUploadName } from "../../upload/uploadnamestore";
-import type { BuilderActionContext } from "../actiontypes";
+import type { BuilderModel } from "../model";
 import { builderFormats, loadBuilderFormats } from "../formatstore";
 
 /**
@@ -38,7 +38,13 @@ export const epsOf = (converter: EpsConverterId, signal?: AbortSignal) => (input
 /** The name an artboard's files want: its own upload name, else its sheet's working name. */
 export const wantedStemOf = (artboard: FinalArtboard, workName: string): string => effectiveExportStem(workName, artboard.uploadName ?? getUploadName(artboard.id));
 
-interface OneSheet { ctx: BuilderActionContext; artboard: FinalArtboard; template: SheetTemplate }
+/** What sheets are made from: the lists and the icons — the builder's own, or the database's as they are now (sheetfollower.ts). */
+export interface SheetSource {
+  assets: readonly BuilderIconAsset[];
+  model: Pick<BuilderModel, "artboards" | "templates" | "prompt" | "gemini" | "seed" | "recipe">;
+}
+
+interface OneSheet { ctx: Pick<SheetSource, "assets">; artboard: FinalArtboard; template: SheetTemplate }
 
 export function sheetDocumentOf({ ctx, artboard, template }: OneSheet, svgTexts: Record<string, string>): SheetDocument {
   const config = artboardConfig(template, artboard);

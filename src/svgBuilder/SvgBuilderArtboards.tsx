@@ -29,6 +29,7 @@ import ArtboardDbNote from "./ArtboardDbNote";
 import { DeletedIconNote } from "./SvgBuilderDeleted";
 import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
+import { BuilderSheetsFollow } from "../library/SheetsFollowLine";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   useUploadNames(); // the File name filter follows a rename at once
@@ -42,6 +43,7 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
     <div className="bld-artboards-top" data-testid="builder-artboards-top">{/* pinned under the builder header while the list scrolls (2026-12-15) */}
       <SvgBuilderArtboardFilters b={b} shown={ids.length} listed={listed} invalid={invalidArtboardCount(b)} />
       <ArtboardsHead b={b} ids={ids} />
+      <BuilderSheetsFollow on={b.libraryRepo !== null} />
     </div>
     {groups.length === 0
       ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{listed > 0

@@ -63,10 +63,10 @@ const svgFetcher = (base: string) => async (ids: readonly string[]): Promise<Rec
 /** The app went to Folders while the database was asked: a late answer never replaces the folder's library (2026-12-22). */
 const leftDatabase = (): boolean => libraryMode() !== "database";
 
-interface Arrived { templates: SheetTemplate[]; artboards: FinalArtboard[]; removed: Readonly<Record<string, string>> }
+export interface Arrived { templates: SheetTemplate[]; artboards: FinalArtboard[]; removed: Readonly<Record<string, string>> }
 
 /** The database's lists as they are in it; the reason when it did not give both: half an answer would leave the app without its artboards (2026-12-25). */
-async function listsFrom(base: string): Promise<Arrived | string> {
+export async function listsFrom(base: string): Promise<Arrived | string> {
   const [tpls, arts] = await Promise.all([listTemplates(base), listArtboards(base)]);
   if (!tpls.ok) return tpls.reason;
   if (!arts.ok) return arts.reason;
@@ -118,7 +118,7 @@ function sayRedrawn(ctx: BuilderActionContext, redrawn: readonly BuilderIconAsse
   const ids = new Set(redrawn.map((a) => a.id)), on = ctx.model.artboards.filter((a) => a.placedIds.some((id) => ids.has(id))).length;
   if (on === 0) return;
   const what = redrawn.length === 1 ? `“${redrawn[0].label}” is a new drawing now` : `${redrawn.length} icons are new drawings now`;
-  ctx.say(`${what} — ${on} artboard${on === 1 ? "" : "s"} drawn with ${redrawn.length === 1 ? "it" : "them"}. Files made before: save or export them again`);
+  ctx.say(`${what} — ${on} artboard${on === 1 ? "" : "s"} drawn with ${redrawn.length === 1 ? "it" : "them"}. Finished files follow by themselves`);
 }
 
 /**
@@ -153,7 +153,7 @@ export function leaveLibrary(get: Get): void {
 }
 
 /** Sends the templates and artboards that changed since the last send; a refusal is said once (false) and tried again at the next change. */
-async function pushLibraryLists(get: Get): Promise<boolean> {
+export async function pushLibraryLists(get: Get): Promise<boolean> {
   const m = get().model;
   return m.libraryRepo === null || !onDatabase() ? true : sendLists(get, m);
 }

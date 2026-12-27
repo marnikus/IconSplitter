@@ -28,6 +28,7 @@ export function useLibrarySource(model: BuilderModel, actions: BuilderActions, a
   const live = model.libraryRepo !== null;
   useDatabaseNews(live, { assets: model.discovery?.assets ?? [], active }, actions);
   // before the app moves to another database, what is not sent yet goes to this one (library/switchdb.ts)
+  useEffect(() => (live ? actions.joinFollower() : undefined), [live, actions]); // finished files follow their icons (2026-12-27, sheetfollower.ts)
   useEffect(() => (live ? beforeDatabaseSwitch(() => actions.pushLibraryLists()) : undefined), [live, actions]);
   useEffect(() => {
     if (!live) return undefined;

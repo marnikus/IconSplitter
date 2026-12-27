@@ -84,6 +84,9 @@ cannot be that quick. `src/stockupload/scansnapshot.ts`:
 - validated on read (RULE 13): every record is parsed again, a damaged or
   foreign entry is ignored. Nothing is written to disk from it.
 
+Not kept for 🗄 Database (2026-12-27): the database gives its packages itself, and writing their list a second time held
+the page for a second after every refresh. Their records are read with turns for the page (`breather`).
+
 Until the scan ends, a row may show a package that was removed or changed
 outside the app since the last session. Test: `stockupload_scan_snapshot.test.tsx`.
 

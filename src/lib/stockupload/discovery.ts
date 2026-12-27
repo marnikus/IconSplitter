@@ -14,6 +14,7 @@ import { compareNames, walkTree, type FileEntry } from "../scan";
 import { parseExportRecord, stemOf, type ExportRecord } from "../upload/export";
 import type { ExportedFileRef, ExportedFiles, ExportedItem } from "./types";
 import { isSheetItem, sheetFactsOf } from "./itemstyle";
+import { breather } from "../yield";
 
 export interface StockDiscoveryAudit {
   exportFolders: number;
@@ -196,10 +197,12 @@ export async function discoverExportedItems(root: DirHandleLike, opts: StockDisc
   const tree = await readDirTree(root, [], { stat: (name, path) => needsStat(name, path, root.name), handles: walk });
   const entries = walkTree(tree, []);
   const buckets = groupExportDirs(entries, root.name);
-  // the pair files and every folder's record are read side by side, a bounded number at once — then listed in path order
+  // the pair files and every folder's record are read side by side, a bounded number at once — then listed in path order.
+  // Records that are in memory (the database's packages) are read without waiting: the page must still get its turns
+  const breathe = breather();
   const [pairs, prepared] = await Promise.all([
     opts.sourcePairs ? opts.sourcePairs(root, entries, walk.files) : null,
-    mapLimited(buckets, readsAtOnce(root, RECORD_READS), (bucket) => prepareBucket(root, bucket, walk)),
+    mapLimited(buckets, readsAtOnce(root, RECORD_READS), async (bucket) => { await breathe(); return prepareBucket(root, bucket, walk); }),
   ]);
   const items: ExportedItem[] = [];
   const corruptRecords: string[] = [];

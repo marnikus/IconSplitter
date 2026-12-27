@@ -3,13 +3,13 @@
 [Upload](stock-upload.md) · [Linked database](library-db-linked.md) · [Save to DB](library-save-to-db.md)
 
 An approved icon that is changed goes to the database by itself, and every artboard draws it at once. The **finished files**
-— the SVG and EPS of the icon, and of each sheet it is on — are made again only by the user. Until then they show the
-older drawing. The user said yes to being told.
+— the SVG and EPS — of each **sheet** it is on [are made again by themselves](library-sheets-follow.md) (2026-12-27); those of the
+**icon** itself only by the user. Until then they show the older drawing. The user said yes to being told.
 
 ## Contract
 
 - **On the row**: "⚠ Older than the icon's drawing" with **↻ Update**, which [makes its files again](library-file-links.md); on a sheet
-  "Older than a drawing on it — export it or 🗄 Save it to DB again".
+  "↻ An icon on it was changed — its files are made again by themselves", or "⚠ Older than a drawing on it — reason" when they cannot be made.
 - **Before a run**: "2 selected row(s) have files older than the approved drawing and are sent as they are".
 - A sheet that shows a deleted icon, and a single icon that was declined, say only that: they are not sent at all.
 - **A warning, not a stop.** The older drawing was approved too. The factory and ⏱ Auto upload send such files as well.
