@@ -3,7 +3,9 @@
 
 import { memo, useState } from "react";
 import type { DirHandleLike } from "../lib/fs";
+import { iconCountText } from "../lib/iconcount";
 import { selectIntent, type SelectIntent } from "../lib/reviewselect";
+import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem } from "../lib/stockupload/types";
 import type { PreviewBackground } from "../lib/svgbackground";
 import type { IconMetadata } from "../lib/upload/meta";
@@ -147,6 +149,7 @@ function FormatsCell({ item }: { item: ExportedItem }) {
   return (
     <div className="svg-cell" data-testid={`stock-formats-${item.id}`}>
       <small>{list.join(" · ")}</small>
+      {isSheetItem(item) && item.sheetIcons !== undefined && <small data-testid={`stock-icons-${item.id}`}>{iconCountText(item.sheetIcons)}</small>}
       {item.missingRecorded.length > 0 && (
         <small className="svg-error">{item.missingRecorded.length} recorded file(s) missing</small>
       )}

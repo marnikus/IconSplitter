@@ -1,10 +1,11 @@
 // artboardview.ts — which final artboards the list shows (2026-11-13): those of
 // the CHECKED templates, else of the active template; grouped in template order.
 // Since 2026-12-08 narrowed by the list's filters (lib/svgBuilder/artboardfilter.ts):
-// one result for the rows, the header checkbox, the gestures and the bulk scope.
+// one result for the rows, the header checkbox, the gestures and the bulk scope — in the order picked beside them.
+import { compareIconCounts } from "../lib/iconcount";
 import { checkedInView } from "../lib/reviewselect";
 import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
-import { cellsOn, idsOf } from "../lib/svgBuilder/artboardcells";
+import { cellsOn, iconsShown, idsOf } from "../lib/svgBuilder/artboardcells";
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
@@ -37,6 +38,26 @@ export function invalidArtboardCount(m: View): number {
   return listedGroups(m).reduce((n, g) => n + g.artboards.filter((a) => a.metadata?.state === "invalid").length, 0);
 }
 
+type Counted = Partial<Pick<BuilderModel, "discovery">>;
+const knownIn = (m: Counted): ReadonlySet<string> | null => (m.discovery == null ? null : idsOf(m.discovery.assets));
+
+/** How many icons each artboard of the selected templates shows, whatever the filters (the Number of icons options). */
+export function listedIconCounts(m: View): number[] {
+  const known = knownIn(m);
+  return listedGroups(m).flatMap((g) => g.artboards.map((a) => iconsShown(a, cellsOn(g.template, a), known)));
+}
+
+/** By the number of icons (2026-12-27): inside each template, and the templates by their first artboard. The saved list keeps its order. */
+function inOrder(groups: ArtboardGroup[], { sort }: ArtboardFilter, m: Counted): ArtboardGroup[] {
+  if (sort === "template") return groups;
+  const known = knownIn(m);
+  const sorted = groups.map((g) => {
+    const rows = g.artboards.map((a) => ({ a, n: iconsShown(a, cellsOn(g.template, a), known) })).sort((x, y) => compareIconCounts(x.n, y.n, sort));
+    return { n: rows[0]?.n ?? null, group: { template: g.template, artboards: rows.map((r) => r.a) } };
+  });
+  return sorted.sort((x, y) => compareIconCounts(x.n, y.n, sort)).map((s) => s.group);
+}
+
 /**
  * The groups the list draws. With a filter on, only the matching artboards, and a template with no match is not
  * drawn; with none, every shown template keeps its group — also an empty one, where ＋ Add artboard lives.
@@ -44,14 +65,14 @@ export function invalidArtboardCount(m: View): number {
 export function artboardGroups(m: View): ArtboardGroup[] {
   const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
   const groups = listedGroups(m);
-  if (!isFilteringArtboards(filter)) return groups;
+  if (!isFilteringArtboards(filter)) return inOrder(groups, filter, m);
   const passes = passerOf(filter, m);
-  return groups.map((g) => ({ template: g.template, artboards: g.artboards.filter((a) => passes(g.template, a)) })).filter((g) => g.artboards.length > 0);
+  return inOrder(groups.map((g) => ({ template: g.template, artboards: g.artboards.filter((a) => passes(g.template, a)) })).filter((g) => g.artboards.length > 0), filter, m);
 }
 
 /** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
-function passerOf(filter: ArtboardFilter, m: Partial<Pick<BuilderModel, "discovery">>): (template: SheetTemplate, a: FinalArtboard) => boolean {
-  const names = getUploadNames(), known = m.discovery == null ? null : idsOf(m.discovery.assets);
+function passerOf(filter: ArtboardFilter, m: Counted): (template: SheetTemplate, a: FinalArtboard) => boolean {
+  const names = getUploadNames(), known = knownIn(m);
   return (template, a) => matchesArtboard(a, filter, { cells: cellsOn(template, a), known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
 }
 
@@ -77,15 +98,15 @@ export function templateArtboards(m: Pick<BuilderModel, "artboards">, templateId
 /**
  * The artboards of `templateId` the stage strip draws and ↑ ↓ walk (2026-12-15): with "Filter previews" on
  * (`prefs.stripFiltered`) and a filter set, only those that pass the Final artboards filters — the open
- * artboard always stays, so the stage never loses its place. Otherwise every artboard of the template.
+ * artboard always stays, so the stage never loses its place — in the list's order. Otherwise every artboard of the template.
  */
 export function stripArtboardsOf(m: StripView, templateId: string | null): FinalArtboard[] {
   const mine = templateArtboards(m, templateId);
   const template = m.templates.find((t) => t.id === templateId);
   const filter = m.artboardFilter ?? DEFAULT_ARTBOARD_FILTER;
-  if (template === undefined || m.prefs?.stripFiltered !== true || !isFilteringArtboards(filter)) return mine;
-  const passes = passerOf(filter, m);
-  return mine.filter((a) => a.id === m.editingArtboardId || passes(template, a));
+  if (template === undefined || m.prefs?.stripFiltered !== true) return mine;
+  const passes = isFilteringArtboards(filter) ? passerOf(filter, m) : () => true;
+  return inOrder([{ template, artboards: mine.filter((a) => a.id === m.editingArtboardId || passes(template, a)) }], filter, m)[0].artboards;
 }
 
 /** The strip of the template the stage works on now. */

@@ -36,15 +36,30 @@ export function isSheetItem(item: Pick<ExportedItem, "recordPath" | "record">): 
   return svgPath.startsWith(dir === "" ? "export/" : `${dir}/export/`);
 }
 
-/** The styles of the icons a sheet.json lists, each once, by name; none when it cannot be read. */
-export function sheetStylesOf(sheetJson: string): string[] {
+/** The icons a sheet.json lists, without its empty cells (null: also the three cells under a big icon); null when it cannot be read. */
+function iconsListed(sheetJson: string): unknown[] | null {
   let raw: unknown;
-  try { raw = JSON.parse(sheetJson); } catch { return []; }
+  try { raw = JSON.parse(sheetJson); } catch { return null; }
   const icons = typeof raw === "object" && raw !== null ? (raw as { icons?: unknown }).icons : null;
-  if (!Array.isArray(icons)) return [];
-  const ids = icons.map((i: unknown) => (typeof i === "object" && i !== null ? (i as { id?: unknown }).id : null)).filter((id): id is string => typeof id === "string" && id !== "");
+  return Array.isArray(icons) ? icons.filter((i: unknown) => i !== null && i !== undefined) : null;
+}
+
+function stylesIn(icons: readonly unknown[]): string[] {
+  const ids = icons.map((i) => (typeof i === "object" && i !== null ? (i as { id?: unknown }).id : null)).filter((id): id is string => typeof id === "string" && id !== "");
   return [...new Set(ids.map(styleOfId))].sort((a, b) => a.localeCompare(b));
 }
+
+/** The styles of the icons a sheet.json lists, each once, by name; none when it cannot be read. */
+export const sheetStylesOf = (sheetJson: string): string[] => stylesIn(iconsListed(sheetJson) ?? []);
+
+/** What the lists sort a sheet by: its styles and how many icons it shows (the number absent when it cannot be read). */
+export function sheetFactsOf(sheetJson: string): Required<Pick<ExportedItem, "sheetStyles">> & Pick<ExportedItem, "sheetIcons"> {
+  const icons = iconsListed(sheetJson);
+  return { sheetStyles: stylesIn(icons ?? []), ...(icons === null ? {} : { sheetIcons: icons.length }) };
+}
+
+/** How many icons the package shows: a sheet's own number, 1 for a single icon, null for a sheet of unknown number. */
+export const itemIconCount = (item: Pick<ExportedItem, "recordPath" | "record" | "sheetIcons">): number | null => (isSheetItem(item) ? item.sheetIcons ?? null : 1);
 
 /** The styles a package answers to: its single object's one style, or the styles of its sheet's icons. */
 export function itemStyles(item: Item): readonly string[] {

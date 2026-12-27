@@ -1,4 +1,4 @@
-# Library database — tables, and what belongs to what (schema 8, 2026-12-26)
+# Library database — tables, and what belongs to what (schema 9, 2026-12-27)
 
 [Database](library-db.md) · [Sheets in the database](library-db-sheets.md) · [Speed](library-db-speed.md) · [Packages](library-db-packages.md)
 

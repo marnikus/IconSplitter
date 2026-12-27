@@ -7,12 +7,13 @@
 // and, asked when needed: `icon_counts` (how often an icon is used), `artboard_overview` (a line per sheet), `item_badges` and
 // `item_uploads` (the stocks a sheet or an icon went to, out of the app's own stores).
 
-const REAL = (v) => `typeof(${v}) = 'text' AND ${v} <> '' AND ${v} NOT LIKE '~empty:%'`;
+/** An icon's id, not an empty cell's placeholder. */
+export const REAL_ICON = (v) => `typeof(${v}) = 'text' AND ${v} <> '' AND ${v} NOT LIKE '~empty:%'`;
 /** The cells of a row (`r` = NEW, or the table's name). */
 const CELLS_OF = (r, from = "") => `INSERT OR IGNORE INTO artboard_cells (artboard_id, cell, icon_id)
-  SELECT ${r}.id, j.key, j.value FROM ${from}json_each(${r}.json, '$.placedIds') j WHERE ${REAL("j.value")};
+  SELECT ${r}.id, j.key, j.value FROM ${from}json_each(${r}.json, '$.placedIds') j WHERE ${REAL_ICON("j.value")};
   INSERT OR IGNORE INTO artboard_cells (artboard_id, cell, icon_id)
-  SELECT ${r}.id, -1, json_extract(${r}.json, '$.heroIconId') ${from === "" ? "" : `FROM ${r}`} WHERE ${REAL(`json_extract(${r}.json, '$.heroIconId')`)};`;
+  SELECT ${r}.id, -1, json_extract(${r}.json, '$.heroIconId') ${from === "" ? "" : `FROM ${r}`} WHERE ${REAL_ICON(`json_extract(${r}.json, '$.heroIconId')`)};`;
 
 export const CELL_TABLES = `
 CREATE TABLE IF NOT EXISTS artboard_cells (artboard_id TEXT NOT NULL, cell INTEGER NOT NULL, icon_id TEXT NOT NULL, PRIMARY KEY (artboard_id, cell)) WITHOUT ROWID;

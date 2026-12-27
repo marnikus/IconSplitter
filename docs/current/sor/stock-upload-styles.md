@@ -1,13 +1,14 @@
-# Upload: Type and Styles filters (sheets, single icons, their styles)
+# Upload: Type, Styles and Number of icons (sheets, single icons, their styles)
 
 [Upload](stock-upload.md) · [selectors](../selectors/stock-upload.md)
 
 Owner: `src/lib/stockupload/itemstyle.ts` (pure), `src/lib/stockupload/discovery.ts`
-(`sheetStylesAt`: a sheet's styles), `src/stockupload/rowlist.ts`
-(`StockListFilter.kind`, `.style`), `listview.ts` (remembered, validated on read),
+(`sheetFactsAt`: a sheet's styles and number of icons), `src/stockupload/rowlist.ts`
+(`StockListFilter.kind`, `.style`, `.iconCount`), `listview.ts` (remembered, validated on read),
 `StockUploadControls.tsx` (the two lists). Tests:
 `tests/stockupload_style_filter.test.ts`, `tests/stockupload_ui.test.tsx`
-("filters by Type … and by Styles").
+("filters by Type … and by Styles"),
+`tests/icon_count_filter.test.ts`, `tests/stockupload_icon_count_ui.test.tsx`.
 
 - 2026-12-04 (user): filter the Upload list by style, as one checkbox list.
 - 2026-12-08 (user): "easily filter sheets only or single only, then between
@@ -50,3 +51,17 @@ Owner: `src/lib/stockupload/itemstyle.ts` (pure), `src/lib/stockupload/discovery
   filters (`iconSplitter.stockUpload.listView.v1`: `kind`, `style`).
 - A view saved while Sheets was an entry of the Styles list (key `:sheets`) still
   opens: the entry leaves the styles; when it was the only pick, Type = Sheets.
+
+## Number of icons (`stock-filter-iconcount`, 2026-12-27)
+
+User: "keep this number in DB tables so I can sort in filters by this, in Uploads and SVG builder tabs".
+
+- **The number:** the entries of the sheet's `sheet.json` that are no empty cell (`ExportedItem.sheetIcons`, read with
+  its styles: no extra file); a single icon is 1. The row says it under Formats ("18 icons", `stock-icons-<id>`). The
+  database keeps the same as [`packages.icon_count`](library-db-sheets.md).
+- **Filter:** Any number, then every number the list has, small to large; one or several, Invert. It combines with
+  the others (AND) and is remembered with them (`iconCount`).
+- **Sort:** *Most icons first* / *Fewest icons first*; equal ones follow the folders.
+- A sheet whose number is not known (no `sheet.json`) matches no number and is last in both orders.
+- A line of an [upload factory](stock-upload-factory.md) has the same filter (`factory-line-<k>-iconcount`) and says it in its text.
+- Shared with the SVG builder: `src/lib/iconcount.ts`.

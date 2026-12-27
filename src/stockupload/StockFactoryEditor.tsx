@@ -4,8 +4,9 @@
 // Lines are dragged by their handle (factorylinedrag.ts) or moved with ↑ ↓.
 
 import { useEffect, useMemo, useRef, type MouseEvent } from "react";
+import { iconCountOptions } from "../lib/iconcount";
 import type { Multi } from "../lib/multifilter";
-import { STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
+import { itemIconCount, STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
 import DraftNumberInput from "../ui/DraftNumberInput";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
@@ -28,11 +29,12 @@ function showWholeMenu(e: MouseEvent<HTMLElement>): void {
 /** The filters of one line: the list's own, except that "not on this stock yet" is always on. */
 function LineFilters({ g, k, line, onFilter }: { g: StockUploadApi; k: number; line: FactoryLine; onFilter: (patch: Partial<StockListFilter>) => void }) {
   const f = line.filter;
-  const pick = (key: "kind" | "style" | "badge" | "format") => (value: Multi<string>) => onFilter({ [key]: value } as Partial<StockListFilter>);
+  const pick = (key: "kind" | "style" | "iconCount" | "badge" | "format") => (value: Multi<string>) => onFilter({ [key]: value } as Partial<StockListFilter>);
   return (
     <>
       <MultiSelect label="Type" testid={`factory-line-${k}-kind`} value={f.kind} options={STOCK_KIND_OPTIONS} onChange={pick("kind")} />
       <MultiSelect label="Styles" testid={`factory-line-${k}-style`} value={f.style} options={stockStyleOptions(g.items, f.style)} onChange={pick("style")} />
+      <MultiSelect label="Number of icons" testid={`factory-line-${k}-iconcount`} value={f.iconCount} options={iconCountOptions(g.items.map(itemIconCount), f.iconCount)} onChange={pick("iconCount")} />
       <MultiSelect label="Badge" testid={`factory-line-${k}-badge`} value={f.badge} options={badgeFilterOptions(g.rowBadges.catalog)} onChange={pick("badge")} />
       <MultiSelect label="Format present" testid={`factory-line-${k}-format`} value={f.format} options={STOCK_FORMAT_OPTIONS} onChange={pick("format")} />
       <label className="svg-field"><span className="svg-label">Search</span>

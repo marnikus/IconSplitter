@@ -126,6 +126,26 @@ describe("SVG builder: the Final artboards filters", () => {
     expect(rows()).toEqual(["art-1", "art-2", "art-3"]);
   });
 
+  // 2026-12-27 (user): "keep this number so I can sort in filters by this"
+  it("Number of icons narrows the rows, Sort puts most or fewest first; × Clear filters keeps the order, a reload both", async () => {
+    await mount();
+    expect([...host.querySelectorAll("[data-testid^='builder-artboard-filter-iconcount-opt-']")].map((el) => (el as HTMLElement).dataset.testid!.split("-opt-")[1])).toEqual(["all", "1", "4"]);
+    const sort = async (value: string) => { await act(async () => { const el = q("builder-artboard-sort") as HTMLSelectElement; el.value = value; el.dispatchEvent(new Event("change", { bubbles: true })); }); await settle(0); };
+    await sort("icons-fewest");
+    expect(rows()).toEqual(["art-3", "art-1", "art-2"]);
+    expect(text("builder-artboard-filter-count")).toBe("3 artboards");
+    await pickOnly(host, "builder-artboard-filter-iconcount", "4");
+    expect(rows()).toEqual(["art-1", "art-2"]);
+    expect(text("builder-artboard-filter-count")).toBe("2 of 3 shown");
+    expect(JSON.parse(localStorage.getItem(LIST_VIEW_KEYS.builderArtboards)!)).toMatchObject({ iconCount: "4", sort: "icons-fewest" });
+    unmount();
+    resetAppStore();
+    await mount();
+    expect(rows()).toEqual(["art-1", "art-2"]);
+    await click("builder-artboard-clear-filters");
+    expect(rows()).toEqual(["art-3", "art-1", "art-2"]);
+  });
+
   // 2026-12-08 (user, on "7 invalid left as they are — open them to see why"): "add the warning to see which one
   // has problems, and apply to the others — do not block the others of course".
   it("✓ Accept metadata accepts the valid ones, marks the invalid ones on their rows, and ⚠ N invalid shows only them", async () => {

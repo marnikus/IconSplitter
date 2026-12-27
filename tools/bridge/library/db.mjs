@@ -12,12 +12,13 @@
 // it gets a reason, never a crash. Nothing here logs a document's content.
 //
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
-// sheets.mjs, cells.mjs, aliases.mjs, links.mjs and filelinks.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
+// sheets.mjs, cells.mjs, counts.mjs, aliases.mjs, links.mjs and filelinks.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { ALIAS_TABLE, createAliases } from "./aliases.mjs";
 import { CELL_TABLES, clearOldLinks, fillCellsFirst, SHEET_COLUMNS, SHEET_VIEWS } from "./cells.mjs";
+import { COUNT_COLUMNS, COUNT_TRIGGERS, countFirst } from "./counts.mjs";
 import { openFiles } from "./files.mjs";
 import { createFileLinks, FILE_LINK_TABLES, linkFilesFirst } from "./filelinks.mjs";
 import { createIcons, ICON_TABLES } from "./icons.mjs";
@@ -29,10 +30,10 @@ import { createSettings, SETTINGS_TABLE } from "./settings.mjs";
 import { createSheets, SHEET_TABLES } from "./sheets.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
-export const LIBRARY_SCHEMA = 8;
+export const LIBRARY_SCHEMA = 9;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
-const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS];
+const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS, ...COUNT_COLUMNS];
 
 const META = "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);";
 /**
@@ -93,7 +94,7 @@ function prepare(db) {
   for (const [table, column, type] of ADDED_COLUMNS) { // table_xinfo: generated columns too
     if (!db.prepare(`PRAGMA table_xinfo(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
-  db.exec(SHEET_VIEWS);
+  db.exec(SHEET_VIEWS + COUNT_TRIGGERS);
   const memory = createMemory(db), settings = createSettings(db), journal = createJournal(db);
   const log = foldLater(db, journal), step = inOneStep(db, { wrote: log.wrote, forget: () => { memory.forget(); settings.forget(); } });
   const ctx = { db, memory, settings, journal, step, aliases: createAliases({ db, memory, step }) };
@@ -103,6 +104,7 @@ function prepare(db) {
     linkFirst(db, before);
     fillCellsFirst(db, before);
     linkFilesFirst(db, before);
+    countFirst(db, before);
     db.prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema', ?)").run(String(LIBRARY_SCHEMA));
   });
   catchUp();

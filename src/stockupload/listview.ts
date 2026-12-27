@@ -1,7 +1,8 @@
 // listview.ts — Upload's remembered list view (2026-11-06): format, badge and
-// type (2026-12-08) and style (2026-12-04) filters (one value or several), the search text and the sort, restored after
+// type (2026-12-08), style (2026-12-04) and number-of-icons (2026-12-27) filters (one value or several), the search text and the sort, restored after
 // a reload and validated on read (RULE 13).
 
+import { ICON_SORT_OPTIONS, parseIconCount } from "../lib/iconcount";
 import { isRecord } from "../lib/isrecord";
 import { parseAnyMulti, parseMulti, pickedOf, type Multi } from "../lib/multifilter";
 import { LEGACY_SHEETS_KEY, STOCK_KINDS } from "../lib/stockupload/itemstyle";
@@ -11,7 +12,7 @@ import type { StockListFilter, StockUploadSort } from "./rowlist";
 export interface StockListView { filter: StockListFilter; sort: StockUploadSort }
 
 const FORMATS = ["all", "raster", "svg", "eps", "zip"] as const;
-const SORTS: StockUploadSort[] = ["name", "path", "selected"];
+const SORTS: StockUploadSort[] = ["name", "path", "selected", ...ICON_SORT_OPTIONS.map(([v]) => v)];
 
 export function parseStockListView(raw: unknown): StockListView {
   const v = isRecord(raw) ? raw : {};
@@ -21,6 +22,7 @@ export function parseStockListView(raw: unknown): StockListView {
       format: parseMulti(f.format, FORMATS, "all"),
       badge: parseAnyMulti(f.badge, "all"),
       ...kindAndStyle(f.kind, parseAnyMulti(f.style, "all")),
+      iconCount: parseIconCount(f.iconCount),
       search: typeof f.search === "string" ? f.search : "",
     },
     sort: SORTS.includes(v.sort as StockUploadSort) ? (v.sort as StockUploadSort) : "path",

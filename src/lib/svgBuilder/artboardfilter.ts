@@ -6,11 +6,14 @@
 //   Metadata   none / draft / edited / invalid / accepted
 //   Exported   yes / not yet
 //   Icons      every cell filled / has empty cells / no icons
+//   Number     how many icons it shows (lib/iconcount.ts, 2026-12-27)
 //   File name  has an upload file name / still the working name
 //   Search     name, banner title, id, template, upload file name, metadata text
+// `sort` is the order of what is left, no filter: it hides nothing.
 // Pure (RULE 3/8). The list, its header checkbox and its gestures read the same
 // result through svgBuilder/artboardview.ts.
 
+import { hasIconCount, isIconSort, parseIconCount, type IconSort } from "../iconcount";
 import { isRecord } from "../isrecord";
 import { anyOf, isAllPicked, parseMulti, type Multi } from "../multifilter";
 import { matchesSearch } from "../textsearch";
@@ -21,13 +24,17 @@ export type ArtboardMetaPick = "all" | "none" | "draft" | "edited" | "invalid" |
 export type ArtboardExportPick = "all" | "yes" | "no";
 export type ArtboardIconsPick = "all" | "full" | "gaps" | "none";
 export type ArtboardNamePick = "all" | "custom" | "work";
+/** "template" = as its template keeps them. */
+export type ArtboardSort = "template" | IconSort;
 
 export interface ArtboardFilter {
   metadata: Multi<ArtboardMetaPick>;
   exported: Multi<ArtboardExportPick>;
   icons: Multi<ArtboardIconsPick>;
+  iconCount: Multi<string>;
   fileName: Multi<ArtboardNamePick>;
   search: string;
+  sort: ArtboardSort;
 }
 
 /** What the filter needs beside the artboard itself (its template's grid and name, the name its files will carry). */
@@ -40,7 +47,7 @@ export interface ArtboardFacts {
   templateName: string;
 }
 
-export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", fileName: "all", search: "" };
+export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", sort: "template" };
 
 /** The dropdowns' options, "all" first (ui/MultiSelect). */
 export const ARTBOARD_META_OPTIONS: ReadonlyArray<readonly [ArtboardMetaPick, string]> = [
@@ -65,15 +72,17 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
     metadata: parseMulti(raw.metadata, valuesOf(ARTBOARD_META_OPTIONS), "all"),
     exported: parseMulti(raw.exported, valuesOf(ARTBOARD_EXPORT_OPTIONS), "all"),
     icons: parseMulti(raw.icons, valuesOf(ARTBOARD_ICONS_OPTIONS), "all"),
+    iconCount: parseIconCount(raw.iconCount),
     fileName: parseMulti(raw.fileName, valuesOf(ARTBOARD_NAME_OPTIONS), "all"),
     search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
+    sort: isIconSort(raw.sort) ? raw.sort : "template",
   };
 }
 
 /** True when anything narrows the list. */
 export function isFilteringArtboards(f: ArtboardFilter): boolean {
   return f.search.trim() !== "" || !isAllPicked(f.metadata, "all") || !isAllPicked(f.exported, "all")
-    || !isAllPicked(f.icons, "all") || !isAllPicked(f.fileName, "all");
+    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all");
 }
 
 /** No metadata yet and metadata still empty are one state to the user: nothing generated. */
@@ -97,6 +106,7 @@ export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: Artb
   return anyOf(f.metadata, "all", (w) => metaPickOf(a) === w)
     && anyOf(f.exported, "all", (w) => (a.exportedAt !== null) === (w === "yes"))
     && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts) === w)
+    && (isAllPicked(f.iconCount, "all") || hasIconCount(iconsShown(a, facts.cells, facts.known ?? null), f.iconCount))
     && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
     && inSearch(a, f.search, facts);
 }

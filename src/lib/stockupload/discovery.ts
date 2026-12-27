@@ -13,7 +13,7 @@ import { extOfFile, safeRecordedFileName } from "./recordfiles";
 import { compareNames, walkTree, type FileEntry } from "../scan";
 import { parseExportRecord, stemOf, type ExportRecord } from "../upload/export";
 import type { ExportedFileRef, ExportedFiles, ExportedItem } from "./types";
-import { isSheetItem, sheetStylesOf } from "./itemstyle";
+import { isSheetItem, sheetFactsOf } from "./itemstyle";
 
 export interface StockDiscoveryAudit {
   exportFolders: number;
@@ -183,12 +183,12 @@ function needsStat(name: string, path: string, rootName: string): boolean {
   return isExportDir(at < 0 ? "" : path.slice(0, at), rootName);
 }
 
-/** One export folder's record and, for a sheet package, its styles — read ahead, many folders at once. */
-interface Prepared { loaded: FolderRecord; sheetStyles: string[] | null }
+/** One export folder's record and, for a sheet package, its styles and number of icons — read ahead, many folders at once. */
+interface Prepared { loaded: FolderRecord; sheet: ReturnType<typeof sheetFactsOf> | null }
 
 async function prepareBucket(root: DirHandleLike, bucket: ExportFolderBucket, walk: WalkHandles): Promise<Prepared> {
   const loaded = await readFolderRecord(root, bucket, walk);
-  return { loaded, sheetStyles: loaded.kind === "ok" ? await sheetStylesAt(root, bucket, loaded, walk) : null };
+  return { loaded, sheet: loaded.kind === "ok" ? await sheetFactsAt(root, bucket, loaded, walk) : null };
 }
 
 export async function discoverExportedItems(root: DirHandleLike, opts: StockDiscoveryOptions = {}): Promise<StockDiscovery> {
@@ -249,7 +249,7 @@ function skipRecord(st: CollectState, record: ExportRecord, source: SourcePair |
   return false;
 }
 
-function collectBucket(bucket: ExportFolderBucket, { loaded, sheetStyles }: Prepared, st: CollectState): void {
+function collectBucket(bucket: ExportFolderBucket, { loaded, sheet }: Prepared, st: CollectState): void {
   if (loaded.kind !== "ok") { noteUnusable(bucket, loaded, st); return; }
   const source = sourceOf(st, bucket, loaded.record);
   if (skipRecord(st, loaded.record, source)) return;
@@ -270,18 +270,18 @@ function collectBucket(bucket: ExportFolderBucket, { loaded, sheetStyles }: Prep
     files: resolved.files,
     missingRecorded: resolved.missing,
     ...(st.pairs === null ? {} : { source: source === null ? null : { id: source.id, metaPath: source.metaPath } }),
-    ...(sheetStyles === null ? {} : { sheetStyles }),
+    ...sheet,
   });
 }
 
 /**
- * A sheet package's icon styles (2026-12-08, the Styles filter covers sheets too): read from the sheet.json in the
+ * A sheet package's icon styles and number of icons (2026-12-08, the Styles filter covers sheets too): read from the sheet.json in the
  * folder above its export folder. Null for a single icon's package — no file is read for those — and for a sheet
  * whose sheet.json is not there (its styles stay unknown, never guessed).
  */
-async function sheetStylesAt(root: DirHandleLike, bucket: ExportFolderBucket, loaded: { record: ExportRecord; recordPath: string }, walk: WalkHandles): Promise<string[] | null> {
+async function sheetFactsAt(root: DirHandleLike, bucket: ExportFolderBucket, loaded: { record: ExportRecord; recordPath: string }, walk: WalkHandles): Promise<Prepared["sheet"]> {
   if (!isSheetItem(loaded)) return null;
   const dir = pairDirOf(bucket.exportDir);
   const text = dir === null ? null : await walkedText(root, dir === "" ? "sheet.json" : `${dir}/sheet.json`, walk);
-  return text === null ? null : sheetStylesOf(text);
+  return text === null ? null : sheetFactsOf(text);
 }

@@ -37,7 +37,7 @@ export function artboardActions(get: () => BuilderActionContext): ArtboardAction
     toggleArtboardCheck: (id) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: toggleChecked(c.model.artboardSel.checked, id) } }); },
     setArtboardChecks: (ids, on) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: setCheckedIds(c.model.artboardSel.checked, ids, on) } }); },
     setArtboardFilter: (patch) => keepArtboardFilter(get(), { ...get().model.artboardFilter, ...patch }),
-    clearArtboardFilter: () => keepArtboardFilter(get(), DEFAULT_ARTBOARD_FILTER),
+    clearArtboardFilter: () => keepArtboardFilter(get(), { ...DEFAULT_ARTBOARD_FILTER, sort: get().model.artboardFilter.sort }), // the order hides nothing: it stays
     renameArtboard: (id, name) => renameArtboard(get(), id, name),
     closeArtboard: () => get().dispatch({ editingArtboardId: null }),
     resetArtboardLook: (id) => resetArtboardLooks(get(), [id]),

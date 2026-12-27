@@ -33,7 +33,7 @@ the browser's storage.
 
 ## Tables
 
-[Tables, links and icon versions](library-db-linked.md) (schema 8, `db.mjs` joins the modules), [the database's own sheets](library-db-sheets.md); [why the lists answer at once](library-db-speed.md).
+[Tables, links and icon versions](library-db-linked.md) (schema 9, `db.mjs` joins the modules), [the database's own sheets](library-db-sheets.md); [why the lists answer at once](library-db-speed.md).
 A second save of an id replaces its row (a newer approved version). A request is written whole or not at all. A file of an
 older schema is brought up to date when it is opened; its rows are kept.
 

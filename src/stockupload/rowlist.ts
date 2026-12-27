@@ -1,15 +1,16 @@
 // rowlist.ts — pure filtering, sorting, header state & metadata draft helper.
 
+import { compareIconCounts, hasIconCount, isIconSort, type IconSort } from "../lib/iconcount";
 import { compareNames } from "../lib/scan";
 import type { ExportedItem, UploadFormatKey } from "../lib/stockupload/types";
 import type { IconMetadata, MetadataValidation } from "../lib/upload/meta";
 import { metadataRights } from "../lib/upload/rights";
 import { badgesOf, rowMatchesBadges, type RowBadgeState } from "../lib/upload/rowbadge";
-import { anyOf, type Multi } from "../lib/multifilter";
+import { anyOf, isAllPicked, type Multi } from "../lib/multifilter";
 import { matchesSearch } from "../lib/textsearch";
-import { inStockKind, inStockStyle, type StockKind } from "../lib/stockupload/itemstyle";
+import { inStockKind, inStockStyle, itemIconCount, type StockKind } from "../lib/stockupload/itemstyle";
 
-export type StockUploadSort = "name" | "path" | "selected";
+export type StockUploadSort = "name" | "path" | "selected" | IconSort;
 
 export interface StockListFilter {
   search: string;
@@ -20,6 +21,8 @@ export interface StockListFilter {
   kind: Multi<StockKind>;
   /** The styles — of single icons and of the icons on sheets (2026-12-04; sheets 2026-12-08): one, several combined, or all. */
   style: Multi<string>;
+  /** How many icons it shows (2026-12-27, lib/iconcount): a single icon is one. */
+  iconCount: Multi<string>;
 }
 
 export const ALL_STOCK_FILTER: StockListFilter = {
@@ -28,6 +31,7 @@ export const ALL_STOCK_FILTER: StockListFilter = {
   format: "all",
   kind: "all",
   style: "all",
+  iconCount: "all",
 };
 
 export const STOCK_FORMAT_OPTIONS: ReadonlyArray<readonly [string, string]> = [
@@ -85,7 +89,24 @@ export function matchesStockFilter(item: ExportedItem, filter: StockListFilter, 
     && rowMatchesBadges(badgesOf(rowBadges, item.id), filter.badge)
     && anyOf(filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
     && inStockKind(item, filter.kind)
-    && inStockStyle(item, filter.style);
+    && inStockStyle(item, filter.style)
+    && (isAllPicked(filter.iconCount, "all") || hasIconCount(itemIconCount(item), filter.iconCount));
+}
+
+type Order = (a: ExportedItem, b: ExportedItem) => number;
+const byPath: Order = (a, b) => compareNames(a.recordPath, b.recordPath) || compareNames(a.stem, b.stem);
+const byName: Order = (a, b) => compareNames(a.stem, b.stem) || compareNames(a.recordPath, b.recordPath);
+
+/** The picked order; what is equal in it follows the folders. */
+function orderOf(sort: StockUploadSort, items: readonly ExportedItem[], checked: readonly string[]): Order {
+  if (sort === "name") return byName;
+  if (sort === "selected") {
+    const on = new Set(checked);
+    return (a, b) => Number(on.has(b.id)) - Number(on.has(a.id)) || byPath(a, b);
+  }
+  if (!isIconSort(sort)) return byPath;
+  const counts = new Map(items.map((item) => [item, itemIconCount(item)]));
+  return (a, b) => compareIconCounts(counts.get(a) ?? null, counts.get(b) ?? null, sort) || byPath(a, b);
 }
 
 export function filterAndSortItems(args: {
@@ -95,16 +116,8 @@ export function filterAndSortItems(args: {
   rowBadges: RowBadgeState;
   checked: readonly string[];
 }): ExportedItem[] {
-  const checkedSet = new Set(args.checked);
   const filtered = args.items.filter((item) => matchesStockFilter(item, args.filter, args.rowBadges));
-  return filtered.sort((a, b) => {
-    if (args.sort === "selected") {
-      const diff = Number(checkedSet.has(b.id)) - Number(checkedSet.has(a.id));
-      if (diff !== 0) return diff;
-    }
-    if (args.sort === "name") return compareNames(a.stem, b.stem) || compareNames(a.recordPath, b.recordPath);
-    return compareNames(a.recordPath, b.recordPath) || compareNames(a.stem, b.stem);
-  });
+  return filtered.sort(orderOf(args.sort, filtered, args.checked));
 }
 
 export function stockHeaderState(visible: readonly ExportedItem[], checked: readonly string[]): "none" | "some" | "all" {

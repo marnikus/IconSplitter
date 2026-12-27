@@ -6,6 +6,7 @@
 // press must never send an icon twice. Pure: parsing, joining two copies, the
 // checks before a save. Storage: factorystore.ts.
 
+import { iconCountText } from "../lib/iconcount";
 import { isRecord } from "../lib/isrecord";
 import { multiText } from "../lib/multifilter";
 import { STOCK_KIND_OPTIONS } from "../lib/stockupload/itemstyle";
@@ -119,13 +120,14 @@ export function copyFactory(factory: UploadFactory, stockId: string, state: Fact
 
 const labelIn = (options: ReadonlyArray<readonly [string, string]>) => (v: string): string => options.find(([k]) => k === v)?.[1] ?? v;
 
-/** "Single icons · Colored wiggle" — plus badge, format and search text when the line narrows by them. */
+/** "Single icons · Colored wiggle" — plus number of icons, badge, format and search text when the line narrows by them. */
 export function lineText(line: FactoryLine, catalog: readonly RowBadge[]): string {
   const f = line.filter;
   const badge = multiText(f.badge, "all", labelIn(badgeFilterOptions(catalog)));
   return [
     multiText<string>(f.kind, "all", labelIn(STOCK_KIND_OPTIONS)) || "All types",
     multiText(f.style, "all", styleLabel) || "All styles",
+    multiText(f.iconCount, "all", iconCountText),
     badge === "" ? "" : `Badge: ${badge}`,
     multiText<string>(f.format, "all", labelIn(STOCK_FORMAT_OPTIONS)),
     f.search.trim() === "" ? "" : `“${f.search.trim()}”`,

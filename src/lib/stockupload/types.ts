@@ -80,6 +80,8 @@ export interface ExportedItem {
    * (lib/stockupload/itemstyle.ts). Absent = not a sheet, or its sheet.json was not found (styles unknown).
    */
   sheetStyles?: string[];
+  /** A SHEET package only (2026-12-27): how many icons it shows, from the same file. Absent = not a sheet, or not known. */
+  sheetIcons?: number;
   /** A sheet that shows deleted icons (deletedgate.ts, 2026-12-26): their names. It goes to no stock. Absent = it shows none. */
   deletedIcons?: readonly string[];
   /** Its files are older than the approved drawing in the database (oldfiles.ts, 2026-12-26). A warning only. */

@@ -2,6 +2,7 @@
 // docs/current/sor/library-db-packages.md, library-save-to-db.md, library-db-speed.md). `packages` has a package whole: its
 // export record, SVG and EPS, never an image. `package_rows` has what is asked again and again, ready to be sent: `json`
 // (the Upload tab's list, the record's settings named once, settings.mjs) and `brief` (what the files were made from).
+import { packageIcons } from "./counts.mjs";
 import { answer, byPlace, idsOf, q } from "./memory.mjs";
 import { doc, orNull, text } from "./values.mjs";
 
@@ -24,13 +25,14 @@ function checkPackage(raw) {
   return raw;
 }
 
-const COLUMNS = ["id", "kind", "export_dir", "stem", "record_json", "svg", "eps_b64", "sheet_json", "updated_at"];
+const COLUMNS = ["id", "kind", "export_dir", "stem", "record_json", "svg", "eps_b64", "sheet_json", "updated_at", "icon_count"];
 const PUT = `INSERT INTO packages (${COLUMNS.join(", ")}) VALUES (${COLUMNS.map((c) => `$${c}`).join(", ")})
   ON CONFLICT (id) DO UPDATE SET ${COLUMNS.slice(1).map((c) => `${c} = excluded.${c}`).join(", ")}`;
 
 const columnsOf = (p, record, now) => ({
   id: p.id, kind: p.kind === "sheet" ? "sheet" : "icon", export_dir: text(p.exportDir), stem: text(p.stem, p.id), record_json: JSON.stringify(record),
   svg: p.svg, eps_b64: orNull(p.epsBase64), sheet_json: doc(p.sheet), updated_at: now,
+  icon_count: packageIcons(p.kind, p.sheet),
 });
 
 const at = (record, path) => path.split(".").reduce((v, key) => (v !== null && typeof v === "object" ? v[key] : undefined), record) ?? null;

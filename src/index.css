@@ -2382,7 +2382,7 @@
 .multi-select-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .multi-select-menu {
   position: absolute; z-index: 60; top: 100%; left: 0; min-width: 100%; margin-top: 4px; padding: 4px;
-  max-height: 320px; overflow: auto; background: var(--v2-surface); border: 1px solid var(--v2-line);
+  max-height: 320px; overflow: hidden auto; background: var(--v2-surface); border: 1px solid var(--v2-line);
   border-radius: 8px; box-shadow: 0 10px 24px rgb(0 0 0 / 45%);
 }
 .multi-select-option { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 6px; white-space: nowrap; color: var(--v2-text); font-size: 13px; cursor: pointer; }
@@ -2661,7 +2661,7 @@
 /* Find & filter: one row — wide search, then the filters and actions */
 .stock-filter-grid {
   display: grid;
-  grid-template-columns: minmax(240px, 1fr) minmax(120px, 150px) minmax(120px, 150px) auto minmax(120px, 150px) auto;
+  grid-template-columns: minmax(200px, 1fr) repeat(5, minmax(100px, 150px)) max-content minmax(120px, 150px) max-content; /* one row: search, five filters, Badges…, sort, reset */
   gap: 8px;
   align-items: end;
 }
@@ -2673,7 +2673,7 @@
   .stock-ftp-body { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .stock-ftp-body > [data-testid="stock-ftp-cred-box"] { grid-column: 1 / -1; }
 }
-@media (max-width: 1200px) {
+@media (max-width: 1320px) {
   .stock-filter-grid { grid-template-columns: minmax(180px, 1fr) repeat(2, minmax(120px, 150px)); }
 }
 @media (max-width: 900px) {

@@ -11,10 +11,11 @@ import StockFtpPanel from "./StockFtpPanel";
 import { STOCK_FORMAT_OPTIONS, type StockListFilter, type StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
 import type { StockUploadApi } from "./useStockUpload";
+import { ICON_SORT_OPTIONS, iconCountOptions } from "../lib/iconcount";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
-import { STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
+import { itemIconCount, STOCK_KIND_OPTIONS, stockStyleOptions } from "../lib/stockupload/itemstyle";
 
 export default function StockUploadControls({ g }: { g: StockUploadApi }) {
   return (
@@ -87,6 +88,8 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
         options={STOCK_KIND_OPTIONS} onChange={(kind) => g.setFilter({ kind: kind as StockListFilter["kind"] })} />
       <MultiSelect label="Styles" testid="stock-filter-style" value={f.style}
         options={stockStyleOptions(g.items, f.style)} onChange={(style) => g.setFilter({ style })} />
+      <MultiSelect label="Number of icons" testid="stock-filter-iconcount" value={f.iconCount}
+        options={iconCountOptions(g.items.map(itemIconCount), f.iconCount)} onChange={(iconCount) => g.setFilter({ iconCount })} />
     </>
   );
 }
@@ -113,6 +116,7 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
           <option value="path">Folder / path</option>
           <option value="name">Item name</option>
           <option value="selected">Selected first</option>
+          {ICON_SORT_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </label>
       <button type="button" className="svg-btn" data-testid="stock-clear-filters" onClick={g.clearFilters}>
