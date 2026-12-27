@@ -19,6 +19,8 @@ on it was changed. Nobody has to press anything.
 - **Files that cannot be made** are tried once; the row and the bar say why. Another change of an icon is a new try.
 - **Never felt:** it works while the mouse, the wheel and the keyboard are still for 1.2 s (or the page is in the background), sheet by sheet, and waits while an
   upload, an export, an import or a save runs (`lib/pagerest.ts`, `lib/runbusy.ts`). No reload of the page and no other database until a group is sent.
+- **Words need the computer's fonts**, and Chrome gives those to a page in front only: until it was seen once after a reload, a page in the background waits
+  (`textFontsReady`, `lib/upload/textoutline.ts`; a refusal is never remembered as a missing font).
 - **Stop / Go on** in one line above the lists: `{upload,stock,builder}-sheets-follow`, `-stop`, `-go`. Longer work also has a counted bar (`sheets-follow`).
 - Rehearsed on a copy of the user's database (461 sheets): names, words inside both files, badges, uploads and all other packages the same as before; with the
   mouse moving nothing is made, at rest the longest standstill is 0.1 s.
@@ -40,4 +42,4 @@ A Web Lock (`iconsplitter.sheet-files`) lets only one window work.
 ## Owners and tests
 
 `library/sheetfollow.ts` (state, Stop), `library/SheetsFollowLine.tsx` (the line), `svgBuilder/sheetfollower.ts` (the work), `svgBuilder/keptfiles.ts` (name and
-texts), `actions/sheetdbsave.ts`. Tests: `svg_builder_sheets_follow` (real database code), `svg_builder_save_to_db`, `stockupload_old_files`, `library_file_links`.
+texts), `actions/sheetdbsave.ts`. Tests: `svg_builder_sheets_follow` (real database code), `upload_text_fonts`, `svg_builder_save_to_db`, `stockupload_old_files`, `library_file_links`.

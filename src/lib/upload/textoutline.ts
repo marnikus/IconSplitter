@@ -17,16 +17,22 @@ const STYLE_WEIGHTS: [RegExp, number][] = [
 ];
 const weightOfStyle = (style: string): number => STYLE_WEIGHTS.find(([re]) => re.test(style))?.[1] ?? 400;
 
-/** family|weight → parsed font; "missing" remembers a refusal without retrying it. */
+/** family|weight → parsed font; "missing" = this computer does not have it, or it cannot be parsed. */
 const fonts = new Map<string, opentype.Font | "missing">();
 let localFonts: Promise<LocalFont[]> | null = null;
 
 function query(): Promise<LocalFont[]> {
   const api = (globalThis as { queryLocalFonts?: QueryLocalFonts }).queryLocalFonts;
   if (typeof api !== "function") return Promise.reject(new Error("no local font access"));
-  localFonts = localFonts ?? api();
+  localFonts ??= api().catch((refused: unknown) => { localFonts = null; throw refused; }); // asked again next time
   return localFonts;
 }
+
+/**
+ * Whether the fonts can be read now, or are not needed (no provider at all). Chrome gives the list to a page in front only,
+ * once the user has allowed it (2026-12-27: "Page needs to be visible"); a list once given stays for the session.
+ */
+export const textFontsReady = async (): Promise<boolean> => browserTextOutliner() === null || query().then(() => true, () => false);
 
 const candidatesOf = (family: string): string[] => family.split(",").map((part) => part.trim().replace(/^['"]|['"]$/g, "")).filter((part) => part !== "");
 
@@ -34,9 +40,10 @@ async function loadFont(family: string, weight: number): Promise<opentype.Font |
   const key = `${family.toLowerCase()}|${weight}`;
   const cached = fonts.get(key);
   if (cached !== undefined) return cached === "missing" ? null : cached;
+  const list = await query().catch(() => null);
+  if (list === null) return null; // refused now: that says nothing about the font
   let loaded: opentype.Font | "missing" = "missing";
   try {
-    const list = await query();
     const ofFamily = list.filter((f) => f.family.toLowerCase() === family.toLowerCase());
     if (ofFamily.length > 0) {
       const best = ofFamily.reduce((a, b) => (Math.abs(weightOfStyle(b.style ?? "") - weight) <= Math.abs(weightOfStyle(a.style ?? "") - weight) ? b : a));

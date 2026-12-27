@@ -207,6 +207,22 @@ describe("a finished sheet follows its icons", () => {
     expect([sent().sort(), told]).toEqual([["art-1", "art-2"], ["art-1 art-2"]]);
   });
 
+  it("words need the computer's fonts, which a page behind another window does not get: it waits, and makes them when it is seen", async () => {
+    let hidden = true;
+    const seen = vi.spyOn(document, "hidden", "get").mockImplementation(() => hidden);
+    vi.stubGlobal("queryLocalFonts", async () => { if (hidden) throw new DOMException("Page needs to be visible.", "SecurityError"); return []; });
+    saveBuilderFormats({ ...DEFAULT_FORMAT_OPTIONS, expandText: true });
+    await start("tab-stock-upload");
+    await redraw("apple", NEW, 2);
+    await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-sheets-follow")), "the line says what waits");
+    await settle(400);
+    expect(sent()).toEqual([]);
+    expect(text("stock-sheets-follow")).toMatch(/made again by themselves/); // not given up
+    hidden = false;
+    await until(shows("art-1", { apple: NEW, bread: OLD }), "in front again");
+    seen.mockRestore();
+  });
+
   it("Stop leaves the rest as it is, Go on makes it", async () => {
     markRunning("library-import", true);
     await db.post("/library/icons/put", { icons: [icon("bread", NEW, 2)] });

@@ -16,6 +16,7 @@ import { libraryArtboardOf } from "../lib/library/importplan";
 import { watchPageRest, type PageRest } from "../lib/pagerest";
 import { markRunning, runningKeys } from "../lib/runbusy";
 import { breather, sleep } from "../lib/yield";
+import { textFontsReady } from "../lib/upload/textoutline";
 import { onLibraryChanged } from "../library/approvalsync";
 import { packagesSaved } from "../library/packagenotes";
 import type { PackageSave } from "../library/packageroot";
@@ -57,6 +58,9 @@ function hasTime(f: Follower): boolean {
   if ((builder?.().model.busy ?? null) !== null || Date.now() < f.heldUntil) return false;
   return !runningKeys().some((key) => !NO_HINDRANCE.has(key)) && f.rest.resting(followTiming.restMs);
 }
+
+/** Words become shapes with the computer's fonts: a page behind another window does not get them, and waits until it is seen. */
+const fontsLater = async (): Promise<boolean> => sheetDbSettings().expandText && !(await textFontsReady()) && document.hidden;
 
 /** The finished sheets that show an older drawing and were not tried yet. */
 async function dueSheets(): Promise<FileProblem[]> {
@@ -148,7 +152,7 @@ async function round(f: Follower): Promise<void> {
   const load = beginFileLoad("sheets-follow", "Making the files of sheets with a changed icon again", { total: asked.length, delayMs: 1000 });
   try {
     while (due.length > 0 && !over(f)) {
-      if (hasTime(f)) due.splice(0, await group(f, due.slice(0, followTiming.group), load));
+      if (hasTime(f) && !(await fontsLater())) due.splice(0, await group(f, due.slice(0, followTiming.group), load));
       else { tell(f); await sleep(followTiming.lookMs); }
     }
   } finally {
