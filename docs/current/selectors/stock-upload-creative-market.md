@@ -8,8 +8,8 @@ Behavior: [Creative Market](../sor/stock-upload-creative-market.md) · Main Uplo
   `stock-creative-settings` with `stock-creative-subcategory`, `-ai` (empty = not answered), `-dpi`, `-personal`, `-commercial`, `-extended`,
   `-finish-draft`, `-finish-publish`. `stock-open-creative` — link to the products.
 - `stock-creative-note` — in the confirmation: how many products, draft or on sale, prices, AI answer.
-- `stock-creative-titles` — below it: `stock-creative-titles-missing` with `stock-creative-titles-write` ("✨ Write now"), `stock-creative-titles-said`
-  (why not), and the list of titles.
+- `stock-creative-titles` — below it: `stock-creative-titles-missing` (while Gemini writes, by itself; when it could not, with
+  `stock-creative-titles-write`, "✨ Write them"), `stock-creative-titles-said` (why not), and the list of titles.
 - `stock-creative-title-field-<id>` — one title, in that list and in the row's Metadata: `stock-creative-title-<id>` (input),
   `stock-creative-title-count-<id>` ("17 / 36"), `stock-creative-title-write-<id>` ("✨ Gemini"), `stock-creative-title-said-<id>`.
 - While the upload works its own bar shows the robot (`stock-upload-progress*`); after a reload it is `stock-adobe-progress*`, shared with

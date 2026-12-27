@@ -8,7 +8,7 @@ import { log } from "../log/logstore";
 import { loadGeminiConfig } from "../upload/configstore";
 import { loadGeminiKey } from "../upload/keystore";
 import { sendWithPolicy } from "../upload/runmetadata";
-import { saveCreativeTitles, withoutCreativeTitle, type TitledItem } from "./creativetitles";
+import { creativeTitleOf, saveCreativeTitles, withoutCreativeTitle, type TitledItem } from "./creativetitles";
 import { creativeTitlesSpec } from "./stockuploadlog";
 
 /** In one question; a run has at most 100. */
@@ -30,8 +30,8 @@ async function ask(items: readonly TitledItem[], apiKey: string, signal?: AbortS
   return { ok: true, titles: parseTitles(sent.text, items.length) };
 }
 
-/** One question, and a second one for what came back too long. An item Gemini left out stays without. */
-async function writeSome(items: readonly TitledItem[], apiKey: string, signal?: AbortSignal): Promise<{ made: number; reason: string | null }> {
+/** One question, and a second one for what came back too long. An item Gemini left out stays without; one that was given a title by hand meanwhile keeps it. */
+async function writeSome(items: readonly TitledItem[], apiKey: string, { signal, again = false }: TitleRun): Promise<{ made: number; reason: string | null }> {
   const first = await ask(items, apiKey, signal);
   if (!first.ok) return { made: 0, reason: first.reason };
   const got = new Map(items.map((item, k) => [item, first.titles[k]]));
@@ -39,17 +39,17 @@ async function writeSome(items: readonly TitledItem[], apiKey: string, signal?: 
   const second = long.length === 0 ? null : await ask(long, apiKey, signal, TITLE_SECOND_ASK);
   for (const [k, item] of long.entries()) got.set(item, cutTitle((second?.ok === true ? second.titles[k] : null) ?? got.get(item)!));
   const made = [...got].filter((pair): pair is [TitledItem, string] => pair[1] !== null);
-  saveCreativeTitles(made);
+  saveCreativeTitles(again ? made : made.filter(([item]) => creativeTitleOf(item) === null));
   return { made: made.length, reason: made.length === items.length ? null : "Gemini’s answer had no title for it" };
 }
 
-async function writeAll(items: readonly TitledItem[], { signal, again = false }: TitleRun): Promise<TitlesDone> {
-  const open = again ? items : withoutCreativeTitle(items), done: TitlesDone = { made: 0, reason: null };
+async function writeAll(items: readonly TitledItem[], run: TitleRun): Promise<TitlesDone> {
+  const open = run.again === true ? items : withoutCreativeTitle(items), done: TitlesDone = { made: 0, reason: null };
   if (open.length === 0) return done;
   const apiKey = await loadGeminiKey();
   if (apiKey === null) return { made: 0, reason: NO_GEMINI_KEY };
-  for (let i = 0; i < open.length && signal?.aborted !== true; i += AT_ONCE) {
-    const part = await writeSome(open.slice(i, i + AT_ONCE), apiKey, signal);
+  for (let i = 0; i < open.length && run.signal?.aborted !== true; i += AT_ONCE) {
+    const part = await writeSome(open.slice(i, i + AT_ONCE), apiKey, run);
     done.made += part.made;
     done.reason ??= part.reason;
   }

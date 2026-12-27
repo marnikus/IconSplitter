@@ -173,20 +173,38 @@ describe("on the screen", () => {
     expect([field(item).value, creativeTitleOf(item)]).toEqual(["Tax & Bookkeeping Icons", "Tax & Bookkeeping Icons"]);
   });
 
-  it("the confirmation says how many Gemini will shorten, and writes them now when asked", async () => {
-    gemini(answer("Bookkeeping Icons", "Spring Garden Icons"));
+  const confirm = (items = ITEMS) => act(async () => { root.render(<CreativeRunNote plan={planOf(items)} />); await new Promise((r) => { setTimeout(r, 20); }); });
+  const text = (id: string) => byId(id)?.textContent ?? null;
+
+  it("the confirmation has the short titles written by itself, once, and shows them", async () => {
+    const g = gemini(answer("Bookkeeping Icons", "Spring Garden Icons"), answer("Never asked", "Never asked"));
     await act(async () => { root.render(<CreativeRunNote plan={planOf(ITEMS)} />); });
-    expect(byId("stock-creative-titles-missing")!.textContent).toMatch(/2 titles are longer than 36 characters.*Gemini writes short ones when the upload starts/);
-    expect(field(ITEMS[0])).toBeNull();
-    await click("stock-creative-titles-write");
-    expect(byId("stock-creative-titles-missing")).toBeNull();
-    expect(ITEMS.map((i) => field(i).value)).toEqual(["Bookkeeping Icons", "Spring Garden Icons", "Garden icons"]);
+    await confirm();
+    expect([text("stock-creative-titles-missing"), ITEMS.map((i) => field(i).value)]).toEqual([null, ["Bookkeeping Icons", "Spring Garden Icons", "Garden icons"]]);
+    await type(field(ITEMS[0]), ""); await confirm();
+    expect([g.asked.length, field(ITEMS[0]).value]).toEqual([1, ""]);
   });
 
-  it("the confirmation says why none could be written", async () => {
+  it("the confirmation says so while Gemini writes, and asks nothing when every title fits", async () => {
+    let reply = (_: Response) => {};
+    const answered = new Promise<Response>((resolve) => { reply = resolve; }), asked = vi.fn(() => answered);
+    vi.stubGlobal("fetch", asked);
+    await confirm([ITEMS[2]]);
+    expect([asked.mock.calls.length, text("stock-creative-titles-missing"), field(ITEMS[2])]).toEqual([0, null, null]);
+    await act(async () => { root.render(<CreativeRunNote key="two" plan={planOf(ITEMS)} />); await new Promise((r) => { setTimeout(r, 20); }); });
+    expect([asked.mock.calls.length, text("stock-creative-titles-missing")]).toEqual([1, expect.stringMatching(/Gemini is writing 2 short titles.*title and keywords, no picture/)]);
+    expect(byId("stock-creative-titles-write")).toBeNull();
+    await type(field(ITEMS[0]), "My Own Icons");
+    await act(async () => { reply(new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: answer("Bookkeeping Icons", "Spring Garden Icons") }] }, finishReason: "STOP" }] }))); await new Promise((r) => { setTimeout(r, 20); }); });
+    expect([creativeTitleOf(ITEMS[0]), creativeTitleOf(ITEMS[1])]).toEqual(["My Own Icons", "Spring Garden Icons"]);
+  });
+
+  it("the confirmation says why none could be written, and tries again when asked", async () => {
     key = null;
-    await act(async () => { root.render(<CreativeRunNote plan={planOf(ITEMS)} />); });
+    await confirm();
+    expect([text("stock-creative-titles-said"), text("stock-creative-titles-missing")]).toEqual([expect.stringMatching(/no Gemini key is saved/), expect.stringMatching(/2 titles are longer than 36 characters/)]);
+    key = "a stand-in key"; gemini(answer("Bookkeeping Icons", "Spring Garden Icons"));
     await click("stock-creative-titles-write");
-    expect(byId("stock-creative-titles-said")!.textContent).toMatch(/no Gemini key is saved/);
+    expect([text("stock-creative-titles-said"), text("stock-creative-titles-missing"), creativeTitleOf(ITEMS[0])]).toEqual([null, null, "Bookkeeping Icons"]);
   });
 });

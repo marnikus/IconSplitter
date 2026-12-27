@@ -35,11 +35,11 @@ the confirmation, the badge, the history and "already there → skipped" are tho
 User, 2026-12-27: "ask generate metadata before uploading vs gemini so it shorter than this limit. Add one more metadata field for
 Creative Market. But do not keep it in files … only in DB." The site refuses more: "Product title is too long. (47 / 36 characters)".
 
-- A metadata title that fits is used as it is. For a longer one Gemini writes a short twin **when the upload starts**, a factory's
-  too: words only (title and 8 keywords, no picture), up to 50 in one question, with the key and model of "SVG to upload". One that
+- A metadata title that fits is used as it is. For a longer one Gemini writes a short twin **by itself**: as soon as the confirmation
+  opens (user, 2026-12-27: "do generation automatically"), a factory's when its upload starts. Words only (title and 8 keywords, no picture), up to 50 in one question, with the key and model of "SVG to upload". One that
   comes back too long is asked for once more with less room, then cut at a word.
-- The confirmation says how many are too long; "✨ Write now" shows them before the start, and each one can be edited there. The same
-  field is in every row's Metadata.
+- The confirmation shows them, and each one can be edited there; one typed while Gemini writes is kept. It asks once per opening; when
+  that fails it says why, with a button to try again. An upload started before the answer waits for it. Same field: the row's Metadata.
 - It is kept with the app's state in the library database (`creativetitles.ts`), never in `export.json`, XMP or a file. It belongs to
   the metadata title it was made from: when that one changes, a new one is written.
 - No key, or no answer: that item is left out and says why; the others are sent.
