@@ -9,6 +9,7 @@ import { useEffect, useRef } from "react";
 import type { BuilderActions } from "./actiontypes";
 import { bindArtboardsApplier } from "./artboardsundo";
 import type { BuilderModel } from "./model";
+import { bindRowChecksApplier } from "./rowchecks";
 
 export function useArtboardUndo(model: BuilderModel, actions: BuilderActions): void {
   const recent = useRef<string[]>([]);
@@ -17,4 +18,5 @@ export function useArtboardUndo(model: BuilderModel, actions: BuilderActions): v
     if (id !== null) recent.current = [id, ...recent.current.filter((x) => x !== id)].slice(0, 20);
   }, [model.editingArtboardId]);
   useEffect(() => bindArtboardsApplier((side) => actions.applySheetLists(side, recent.current)), [actions]);
+  useEffect(() => bindRowChecksApplier(actions.applyRowChecks), [actions]);
 }

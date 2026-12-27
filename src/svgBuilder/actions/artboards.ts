@@ -5,7 +5,7 @@
 // icons, locks and metadata — and every edit on the stage is written back to
 // it on ✓ Save artboard (artboarddraft.ts, 2026-11-14). A new artboard starts with
 // one random icon and the template's sample words (startpick.ts).
-import { applyRowGesture, setChecked as setCheckedIds, toggleChecked, type RowSelection, type SelectIntent } from "../../lib/reviewselect";
+import { applyRowGesture, type RowSelection, type SelectIntent } from "../../lib/reviewselect";
 import { drawnCells } from "../../lib/svgBuilder/artboardcells";
 import { artboardConfig, newArtboard, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { addSides, replaceSides } from "../../lib/svgBuilder/removal";
@@ -18,6 +18,7 @@ import { blockLeave } from "./leaveguard";
 import { editTemplate, showTemplate } from "./templates";
 import { saveSheetConfig } from "../configstore";
 import { visibleArtboards } from "../artboardview";
+import { applyRowChecks, rowChecks, writeRowSelection } from "../rowchecks";
 import { commitConfig, prefs } from "./config";
 import { startIcons, styleSetIcons } from "./startpick";
 import { artboardFromStage, openArtboardOf } from "../artboarddraft";
@@ -25,17 +26,15 @@ import { DEFAULT_ARTBOARD_FILTER, type ArtboardFilter } from "../../lib/svgBuild
 import { saveArtboardFilter } from "../artboardfilterstore";
 
 type ArtboardActions = Pick<BuilderActions,
-  "templateGesture" | "toggleTemplateCheck" | "setTemplateChecks" | "artboardGesture" | "toggleArtboardCheck"
-  | "setArtboardChecks" | "setArtboardFilter" | "clearArtboardFilter" | "renameArtboard" | "closeArtboard" | "resetArtboardLook" | "resetArtboardLooks" | "openArtboard" | "saveArtboard" | "resetArtboard" | "showArtboard">;
+  "templateGesture" | "templateChecks" | "artboardGesture" | "artboardChecks" | "applyRowChecks" | "setArtboardFilter" | "clearArtboardFilter" | "renameArtboard" | "closeArtboard" | "resetArtboardLook" | "resetArtboardLooks" | "openArtboard" | "saveArtboard" | "resetArtboard" | "showArtboard">;
 
 export function artboardActions(get: () => BuilderActionContext): ArtboardActions {
   return {
     templateGesture: (id, intent) => templateGesture(get(), id, intent),
-    toggleTemplateCheck: (id) => { const c = get(); setTemplateSel(c, { ...c.model.templateSel, checked: toggleChecked(c.model.templateSel.checked, id) }); },
-    setTemplateChecks: (ids, on) => { const c = get(); setTemplateSel(c, { ...c.model.templateSel, checked: setCheckedIds(c.model.templateSel.checked, ids, on) }); },
+    templateChecks: rowChecks(get, "templates"),
     artboardGesture: (id, intent) => artboardGesture(get(), id, intent),
-    toggleArtboardCheck: (id) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: toggleChecked(c.model.artboardSel.checked, id) } }); },
-    setArtboardChecks: (ids, on) => { const c = get(); c.dispatch({ artboardSel: { ...c.model.artboardSel, checked: setCheckedIds(c.model.artboardSel.checked, ids, on) } }); },
+    artboardChecks: rowChecks(get, "artboards"),
+    applyRowChecks: (side) => applyRowChecks(get(), side),
     setArtboardFilter: (patch) => keepArtboardFilter(get(), { ...get().model.artboardFilter, ...patch }),
     clearArtboardFilter: () => keepArtboardFilter(get(), { ...DEFAULT_ARTBOARD_FILTER, sort: get().model.artboardFilter.sort }), // the order hides nothing: it stays
     renameArtboard: (id, name) => renameArtboard(get(), id, name),
@@ -60,10 +59,6 @@ export function storeArtboards(ctx: BuilderActionContext, artboards: readonly Fi
   saveArtboards(artboards);
 }
 
-function setTemplateSel(ctx: BuilderActionContext, templateSel: RowSelection): void {
-  ctx.dispatch({ templateSel });
-}
-
 /**
  * A plain click / arrow key on a template SELECTS AND OPENS it for editing (2026-11-14; no ✎ step):
  * its design goes on the stage, and the first change is already an edit of it.
@@ -74,7 +69,7 @@ function templateGesture(ctx: BuilderActionContext, id: string, intent: SelectIn
   const next = applyRowGesture(ctx.model.templateSel, { id, intent, visibleIds });
   const opens = intent === "replace" && next.active !== null && next.active !== ctx.model.editingTemplateId;
   if (opens && blockLeave(ctx, { kind: "template", id: next.active! })) return;
-  setTemplateSel(ctx, next);
+  writeRowSelection(ctx, "templates", next, "Select templates");
   if (opens) editTemplate(ctx, next.active!, false);
 }
 
@@ -116,7 +111,7 @@ function artboardGesture(ctx: BuilderActionContext, id: string, intent: SelectIn
   const artboard = ctx.model.artboards.find((a) => a.id === next.active);
   const opens = artboard !== undefined && next.active !== ctx.model.editingArtboardId;
   if (opens && blockLeave(ctx, { kind: "artboard", id: artboard.id })) return; // a changed template asks first
-  ctx.dispatch({ artboardSel: next });
+  writeRowSelection(ctx, "artboards", next, "Select artboards");
   if (opens) openArtboard(ctx, artboard);
 }
 

@@ -65,6 +65,8 @@ export async function libraryStatus(base?: string): Promise<LibraryStatus> {
 }
 
 export const putIcons = (icons: readonly LibraryIcon[], base?: string) => ask<{ saved: number }>("/library/icons/put", { icons }, base);
+/** Another drawing of an icon the database has; the rest of it stays. `saved` 0 = it has no such icon. */
+export const redrawIcon = (icon: { id: string; svg: string; fingerprint: string }, base?: string) => ask<{ saved: number }>("/library/icons/redraw", icon, base);
 /** `ids`: only these (an older helper sends all of them). */
 export const listIcons = (base?: string, ids?: readonly string[]) => ask<{ icons: LibraryIconSummary[] }>("/library/icons/list", ids === undefined ? {} : { ids }, base);
 /** One icon the database has: its version, "size:time" of the SVG file it was saved from, when it was saved, its drawing's mark (drawingmark.ts; an older helper says none). */

@@ -4,7 +4,7 @@
 import type { CheckState } from "../lib/reviewselect";
 import ZoomSliderBase from "../ui/ZoomSliderBase";
 import type { BatchReviewStatus } from "../lib/statefile";
-import InvertButton from "../ui/InvertButton";
+import SelectionControls from "../ui/SelectionControls";
 import GetDataButton from "../ui/GetDataButton";
 import type { DataRow } from "../lib/getdata";
 
@@ -37,12 +37,10 @@ export interface BatchBulkBarProps {
   previewing?: boolean;
 }
 
-function Left(p: BatchBulkBarProps) {
+function Notes(p: BatchBulkBarProps) {
   const rc = p.reviewCounts;
   return (
     <>
-      <span className="svg-selected-copy" data-testid="batch-selected-count">{p.checkedCount} selected</span>
-      <span className="svg-scope-copy" data-testid="batch-scope">across {p.visibleCount} visible images</span>
       {p.hiddenCount > 0 && <span className="svg-scope-copy warn" data-testid="batch-hidden">{p.hiddenCount} checked but hidden by filters</span>}
       {rc && <ReviewCounts rc={rc} />}
     </>
@@ -120,14 +118,8 @@ function Right(p: BatchBulkBarProps) {
 export default function BatchBulkBar(p: BatchBulkBarProps) {
   return (
     <div className="svg-bulk" data-testid="batch-bulk">
-      <div className="svg-bulk-left">
-        <input type="checkbox" data-testid="batch-check-all" aria-label="Select all visible images" checked={p.header === "all"} onChange={(e) => p.onToggleAll(e.target.checked)} ref={(el) => { if (el) el.indeterminate = p.header === "some"; }} />
-        <Left {...p} />
-        <span className="svg-divider" aria-hidden="true" />
-        <button type="button" className="svg-btn" data-testid="batch-select-visible" onClick={p.onSelectVisible}>Select visible</button>
-        <InvertButton prefix="batch" onClick={p.onInvert} />
-        <button type="button" className="svg-btn" data-testid="batch-deselect" onClick={p.onDeselectAll}>Deselect all</button>
-      </div>
+      <SelectionControls prefix="batch" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} visible images`} checkAllLabel="Select all visible images" selectLabel="Select visible"
+        onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} onDeselectAll={p.onDeselectAll} notes={<Notes {...p} />} />
       <div className="svg-bulk-right"><Right {...p} /></div>
     </div>
   );

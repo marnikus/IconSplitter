@@ -118,7 +118,7 @@ State is persisted today in the library database ([state database](../sor/state-
 
 ## RULE 25 — One list-selection gesture contract
 
-Batch, Selection V2, Generate SVG and SVG to upload use **Batch's** list gestures. The active row (keyboard/detail target) and checked rows (bulk target) are independent; an active highlight never implies a check. Batch initially checks eligible rows after a scan; the other three lists start unchecked. A valid restored selection may survive a tab switch, filter or sort. Nested actions do not trigger row selection.
+Every list tab and the SVG builder's two lists use **Batch's** list gestures and one `SelectionControls`. The active row (keyboard/detail target) and checked rows (bulk target) are independent; an active highlight never implies a check. Batch initially checks eligible rows after a scan; the other three lists start unchecked. A valid restored selection may survive a tab switch, filter or sort. Nested actions do not trigger row selection.
 
 | Gesture | Active row / anchor | Checked rows |
 |---|---|---|

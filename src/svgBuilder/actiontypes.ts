@@ -12,6 +12,7 @@ import type { PresetActions } from "../ui/presetops";
 import type { BuilderDiscovery } from "./discovery";
 import type { AssetRepository } from "./repository";
 import type { BuilderModel } from "./model";
+import type { RowChecks } from "./rowchecks";
 import type { BuilderScanRefs } from "./scan";
 import type { SheetMetadataFields } from "../lib/svgBuilder/types";
 import type { DirHandleLike } from "../lib/fs";
@@ -178,14 +179,14 @@ export interface BuilderActions {
   downloadPresetJson: (text: string) => void;
   /** Templates as checkable blueprints, and their final artboards (2026-11-13), RULE 25 gestures. */
   templateGesture: (id: string, intent: import("../lib/reviewselect").SelectIntent) => void;
-  toggleTemplateCheck: (id: string) => void;
-  setTemplateChecks: (ids: readonly string[], on: boolean) => void;
+  templateChecks: RowChecks;
   addArtboard: (templateId: string) => void;
   /** The count beside ＋ Artboard (2026-11-30): how many artboards one click makes, 1–50. */
   setAddCount: (n: number) => void;
   artboardGesture: (id: string, intent: import("../lib/reviewselect").SelectIntent) => void;
-  toggleArtboardCheck: (id: string) => void;
-  setArtboardChecks: (ids: readonly string[], on: boolean) => void;
+  artboardChecks: RowChecks;
+  /** Undo / redo of a changed check in one of the two lists (rowchecks.ts). */
+  applyRowChecks: (side: unknown) => boolean;
   /** The Final artboards filters (2026-12-08): a patch of the picked values / the search text; clear = everything shown again. Remembered. */
   setArtboardFilter: (patch: Partial<import("../lib/svgBuilder/artboardfilter").ArtboardFilter>) => void;
   clearArtboardFilter: () => void;
@@ -206,7 +207,7 @@ export interface BuilderActions {
   syncSheetJson: () => void;
   /** Registers hand-added template / artboard folders (2026-11-16) and reads back files changed outside the app (2026-11-22). */
   registerSheets: (quiet?: boolean) => void;
-  /** 🗄 Import approved to database (2026-12-18, actions/libraryimport.ts): the scanned folder's approved icons, the templates and the artboards. */
+  /** 🗄 Import templates and artboards to database (2026-12-18, actions/libraryimport.ts): those it does not have, never an icon. */
   importToLibrary: () => void;
   /** Database mode (2026-12-18, actions/librarysource.ts): load the library from the database; let it go again; send list changes to it. */
   loadFromLibrary: () => void;

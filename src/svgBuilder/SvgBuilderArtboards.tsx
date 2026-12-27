@@ -6,7 +6,7 @@
 // Pictures (2026-12-15): PREVIEW slider = the shared 48–800 px zoom; hovering a
 // small one floats the whole artboard beside it (ui/HoverPreview).
 import { Fragment, memo, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { checkState, checkedInView, nextVisibleId, selectIntent } from "../lib/reviewselect";
+import { checkedInView, nextVisibleId, selectIntent } from "../lib/reviewselect";
 import { drawnCells, iconsShown } from "../lib/svgBuilder/artboardcells";
 import { artboardConfig, artboardPreviewSvg, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { overrideCount } from "../lib/svgBuilder/lookoverrides";
@@ -14,6 +14,7 @@ import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
 import { artboardGroups, invalidArtboardCount, listedArtboardCount, visibleArtboards } from "./artboardview";
 import SvgBuilderArtboardFilters from "./SvgBuilderArtboardFilters";
+import SheetListSelection from "./SheetListSelection";
 import { useListSaveProblem } from "./listsaved";
 import UploadNameField from "../ui/UploadNameField";
 import HoverPreview, { HOVER_LARGE, useHoverPreview } from "../ui/HoverPreview";
@@ -57,14 +58,9 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
 }
 
 function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {
-  const state = checkState(ids, b.artboardSel.checked);
   const scope = checkedInView(ids, b.artboardSel.checked);
   return <div className="bld-templates-head">
-    {ids.length > 0 && <input type="checkbox" data-testid="builder-artboards-check-all" aria-label="Select all shown artboards"
-      checked={state === "all"} ref={(el) => { if (el) el.indeterminate = state === "some"; }}
-      onChange={(e) => b.actions.setArtboardChecks(ids, e.target.checked)} />}
-    <h3>Final artboards <span className="bld-count">{ids.length}</span></h3>
-    <span className="bld-templates-editing" data-testid="builder-artboards-checked">{scope.length} checked</span>
+    <SheetListSelection list="artboards" title="Final artboards" ids={ids} checked={b.artboardSel.checked} checks={b.actions.artboardChecks} />
     <ZoomSliderBase id="builder-artboard-zoom" testid="builder-artboard-zoom" label="PREVIEW" value={b.prefs.artboardZoom} onChange={b.actions.setArtboardZoom} />
     <div className="bld-templates-actions">
       <button type="button" className="svg-btn tiny" data-testid="builder-artboards-metadata" disabled={scope.length === 0}
@@ -107,7 +103,7 @@ function onListKeys(e: KeyboardEvent<HTMLDivElement>, b: BuilderApi, ids: string
     const next = nextVisibleId(ids, b.artboardSel.active, k === "arrowdown" ? 1 : -1);
     if (next) b.actions.artboardGesture(next, "replace");
   } else if (k === "e" || k === "q") {
-    b.actions.setArtboardChecks(b.artboardSel.active ? [b.artboardSel.active] : ids, k === "e");
+    b.actions.artboardChecks.set(b.artboardSel.active ? [b.artboardSel.active] : ids, k === "e");
   } else return;
   e.preventDefault();
 }
@@ -155,7 +151,7 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
   return <div className={`bld-artboard-row${active ? " is-active" : ""}${open ? " is-open" : ""}`} data-testid={`builder-artboard-${artboard.id}`}
     aria-selected={active} onClick={onClick} onDoubleClick={(e) => { if (isRowGestureClick(e)) b.actions.openArtboard(artboard.id); }}>
     <input type="checkbox" data-testid={`builder-artboard-check-${artboard.id}`} aria-label={`Select ${artboard.name}`}
-      checked={checked} onChange={() => b.actions.toggleArtboardCheck(artboard.id)} />
+      checked={checked} onChange={() => b.actions.artboardChecks.toggle(artboard.id)} />
     <LazyPreview size={b.prefs.artboardZoom} width={Math.round(b.prefs.artboardZoom * template.config.artboard.width / template.config.artboard.height)}>
       <ArtboardPreview b={b} template={template} artboard={artboard} />
     </LazyPreview>

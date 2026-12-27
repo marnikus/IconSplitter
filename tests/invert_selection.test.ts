@@ -26,17 +26,20 @@ describe("invertChecked", () => {
 describe("wired into every list tab", () => {
   const src = (p: string) => readFileSync(p, "utf8");
   it.each([
-    ["src/batch/BatchBulkBar.tsx", "batch"],
-    ["src/selectionv2/BulkBar.tsx", "v2"],
-    ["src/svg/SvgBulkBar.tsx", "svg"],
-    ["src/upload/UploadBulkBar.tsx", "upload"],
-    ["src/stockupload/StockUploadBulkBar.tsx", "stock"],
-  ])("%s has the Invert button", (file, prefix) => {
-    expect(src(file)).toContain("<InvertButton");
-    expect(src(file)).toContain(`prefix="${prefix}"`);
+    ["src/batch/BatchBulkBar.tsx", 'prefix="batch"'],
+    ["src/selectionv2/BulkBar.tsx", 'prefix="v2"'],
+    ["src/svg/SvgBulkBar.tsx", 'prefix="svg"'],
+    ["src/upload/UploadBulkBar.tsx", 'prefix="upload"'],
+    ["src/stockupload/StockUploadBulkBar.tsx", 'prefix="stock"'],
+    ["src/svgBuilder/SheetListSelection.tsx", "prefix={`builder-${list}`}"],
+  ])("%s has the shared selection controls, never a copy of them (2026-12-27)", (file, prefix) => {
+    expect(src(file)).toContain("<SelectionControls");
+    expect(src(file)).toContain(prefix);
+    expect(src(file)).not.toContain("<InvertButton");
   });
+  it("the shared controls have the Invert button", () => { expect(src("src/ui/SelectionControls.tsx")).toContain("<InvertButton"); });
   it.each([
     "src/batch/useBatchSelection.ts", "src/selectionv2/useSelectionV2.ts", "src/svg/actions.ts",
-    "src/upload/uiactions.ts", "src/stockupload/selectionactions.ts",
-  ])("%s inverts through invertChecked", (file) => { expect(src(file)).toContain("invertChecked("); });
+    "src/upload/uiactions.ts", "src/stockupload/selectionactions.ts", "src/svgBuilder/rowchecks.ts",
+  ])("%s inverts through invertChecked", (file) => { expect(src(file)).toMatch(/invertChecked[(),]/); });
 });

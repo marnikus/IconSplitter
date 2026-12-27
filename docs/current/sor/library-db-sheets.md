@@ -22,7 +22,7 @@ never reaches the other. `svgBuilder/sheetworld.ts` says which side the lists on
   open artboard is opened again from the other list. Nothing is sent before the database's lists are on the screen; half an answer changes nothing.
 - `iconSplitter.svgBuilder.stageFrom.v1` says which side the stage came from: after a restart on the other side it is drawn anew.
 - **Undo** steps of the sheets carry their side (`world: "database"`); a step of the other side is not undone here, the toast says where.
-- **🗄 Import approved to database** adds templates and artboards the database does not have; those it has stay as they are there.
+- **🗄 Import templates and artboards to database** adds those the database does not have; those it has stay as they are there. [No icon is saved](library-icon-edit.md).
 - A database without any template is given the app's lists.
 
 ## Tables (`cells.mjs`, `counts.mjs`, `aliases.mjs`)
@@ -63,6 +63,6 @@ Below schema 9 `countFirst` fills in the numbers (about a second for 611 artboar
 ## The user's own sheets
 
 611 artboards and 58 templates were linked on 2026-12-26 by a script outside the app (a full backup first, compared field by field afterwards): their icons had ids of
-folders opened one level higher. Finished files made from an older drawing say *↻ Changed · save to DB*.
+folders opened one level higher. Finished files made from an older drawing [are made again by themselves](library-sheets-follow.md).
 
 Tests: `bridge_library_linked_sheets`, `bridge_library_icon_counts`, `svg_builder_two_worlds`, `svg_builder_database_mode`, `svg_builder_library_import`, `svg_builder_save_to_db`.

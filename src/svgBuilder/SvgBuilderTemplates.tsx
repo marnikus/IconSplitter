@@ -4,12 +4,13 @@
 // sheet, an editable generated name, ✎ Edit (opens it on the sheet; the next
 // Save template writes back to it) and ✕ remove. Styles: app theme (`bld-*`).
 import { memo, useEffect, useMemo, useState, type KeyboardEvent, type MouseEvent } from "react";
-import { checkState, nextVisibleId, selectIntent } from "../lib/reviewselect";
+import { nextVisibleId, selectIntent } from "../lib/reviewselect";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
 import { templateFacts, templatePreviewSvg, type SheetTemplate } from "../lib/svgBuilder/templates";
 import ZoomSliderBase from "../ui/ZoomSliderBase";
 import { pictureReady, useTextSubset } from "./textsubset";
 import { removalScope } from "./artboardview";
+import SheetListSelection from "./SheetListSelection";
 import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
 
@@ -17,8 +18,7 @@ export default function SvgBuilderTemplates({ b }: { b: BuilderApi }) {
   const editing = b.templates.find((t) => t.id === b.editingTemplateId) ?? null;
   return <section className="bld-templates" data-testid="builder-templates" aria-label="Saved templates">
     <div className="bld-templates-head">
-      <TemplateCheckAll b={b} />
-      <h3>Saved templates <span className="bld-count">{b.templates.length}</span></h3>
+      <SheetListSelection list="templates" title="Saved templates" ids={b.templates.map((t) => t.id)} checked={b.templateSel.checked} checks={b.actions.templateChecks} />
       {editing !== null && <span className="bld-templates-editing" data-testid="builder-template-editing">
         Editing <b>{editing.name}</b></span>}
       {b.templates.length > 0 && <ZoomSliderBase id="builder-template-zoom" testid="builder-template-zoom" label="PREVIEW"
@@ -53,16 +53,6 @@ function RemoveChecked({ b }: { b: BuilderApi }) {
     onClick={b.actions.removeChecked}>✕ Remove ({scope.ids.length})</button>;
 }
 
-/** The header checkbox (RULE 25): tri-state over the templates; checked ones show their artboards together. */
-function TemplateCheckAll({ b }: { b: BuilderApi }) {
-  const ids = b.templates.map((t) => t.id);
-  if (ids.length === 0) return null;
-  const state = checkState(ids, b.templateSel.checked);
-  return <input type="checkbox" data-testid="builder-templates-check-all" aria-label="Select all templates"
-    checked={state === "all"} ref={(el) => { if (el) el.indeterminate = state === "some"; }}
-    onChange={(e) => b.actions.setTemplateChecks(ids, e.target.checked)} />;
-}
-
 /** Up/Down (and Left/Right) move the active template; E/Q check/uncheck it (all/none without one). */
 function onTemplateKeys(e: KeyboardEvent<HTMLDivElement>, b: BuilderApi): void {
   if (isNativeListKeyTarget(e.target)) return;
@@ -72,7 +62,7 @@ function onTemplateKeys(e: KeyboardEvent<HTMLDivElement>, b: BuilderApi): void {
     const next = nextVisibleId(ids, b.templateSel.active, k === "arrowdown" || k === "arrowright" ? 1 : -1);
     if (next) b.actions.templateGesture(next, "replace");
   } else if (k === "e" || k === "q") {
-    b.actions.setTemplateChecks(b.templateSel.active ? [b.templateSel.active] : ids, k === "e");
+    b.actions.templateChecks.set(b.templateSel.active ? [b.templateSel.active] : ids, k === "e");
   } else return;
   e.preventDefault();
 }
@@ -106,7 +96,7 @@ function TemplateBlock({ b, template }: { b: BuilderApi; template: SheetTemplate
 function TemplateTop({ b, template, checked, count }: { b: BuilderApi; template: SheetTemplate; checked: boolean; count: number }) {
   return <div className="bld-template-top">
     <input type="checkbox" data-testid={`builder-template-check-${template.id}`} aria-label={`Select ${template.name}`}
-      checked={checked} onChange={() => b.actions.toggleTemplateCheck(template.id)} />
+      checked={checked} onChange={() => b.actions.templateChecks.toggle(template.id)} />
     <span className="bld-template-count" data-testid={`builder-template-artboards-${template.id}`}>{count} artboard{count === 1 ? "" : "s"}</span>
     <button type="button" className="svg-btn tiny primary" data-testid={`builder-template-add-artboard-${template.id}`}
       onClick={() => b.actions.addArtboard(template.id)} title={b.prefs.addCount > 1 ? `Add ${b.prefs.addCount} full artboards of this design (the count beside the stage's ＋ Artboard)` : "Add a final artboard with this design, then pick its icons"}>{addArtboardLabel(b.prefs.addCount, "Artboard")}</button>

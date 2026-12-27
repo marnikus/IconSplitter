@@ -27,7 +27,7 @@ export function resetLookups(): void { looked = new Set(); busy = false; }
 interface Folder { handleKey: string; root: DirHandleLike }
 
 /** The tabs' folders, each once. `all`: none of them is locked. */
-async function openFolders(): Promise<{ folders: Folder[]; all: boolean }> {
+export async function openFolders(): Promise<{ folders: Folder[]; all: boolean }> {
   const folders: Folder[] = [];
   let all = true;
   for (const handleKey of Object.values(ROOT_KEYS)) {

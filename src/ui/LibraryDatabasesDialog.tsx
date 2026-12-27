@@ -83,10 +83,10 @@ function FillHelp() {
   return <details className="library-db-help" data-testid="library-db-help" open>
     <summary>How to fill a database</summary>
     <ol>
-      <li>Switch to <b>📁 Folders</b> at the top.</li>
-      <li><b>SVG builder</b>: Open folder, wait for the scan, then <b>🗄 Import approved to database</b> — icons, templates and artboards.</li>
-      <li><b>Upload</b>: Open folder, wait for the scan, then <b>🗄 Import packages to database</b> — exported packages.</li>
-      <li>Switch to <b>🗄 Database</b>. New approvals and exports are then saved to it by themselves.</li>
+      <li>On <b>📁 Folders</b>, <b>SVG builder</b>: <b>🗄 Import templates and artboards to database</b>. It saves no icons.</li>
+      <li>On <b>📁 Folders</b>, <b>Upload</b>: Open folder, wait for the scan, then <b>🗄 Import packages to database</b> — exported packages.</li>
+      <li>Switch to <b>🗄 Database</b> at the top.</li>
+      <li><b>Generate SVG</b>: Open folder, select the approved icons and press <b>✓ Approve</b> — each approved icon is saved, new ones by themselves from then on.</li>
     </ol>
     <p>Settings, presets, templates and histories are saved in the database in use by themselves, on 📁 Folders too; the switch only says where the icons come from. Keep a database out of Google Drive, OneDrive or other synced folders — the sync can lock or damage it; put back-ups there instead.</p>
   </details>;

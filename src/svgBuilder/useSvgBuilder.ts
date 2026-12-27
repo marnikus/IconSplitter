@@ -10,7 +10,6 @@ import { useBuilderBoot } from "./useBuilderBoot";
 import { useBuilderPersistence } from "./useBuilderPersistence";
 import { useBuilderComputed, type BuilderComputed } from "./useBuilderComputed";
 import { useBuilderActions } from "./useBuilderActions";
-import { followWritten } from "../library/autosave";
 import { bindBuilderSvgEdit } from "./iconedit";
 import { useArtboardUndo } from "./useArtboardUndo";
 import { useSheetFileMirror } from "./useSheetFileMirror";
@@ -40,7 +39,7 @@ export function useSvgBuilder(active = true): BuilderApi {
   const actions = useBuilderActions({ model, computed, boot, slice, hist, patch });
   // the grid's size, not the drawn cells: combining / breaking a big icon never grows or truncates the sheet (2026-11-23)
   useAutoPlacement(actions, computed.assets, model.config.grid.columns * model.config.grid.rows);
-  useIconEditBinding(model, computed, patch);
+  useIconEditBinding(model, computed, { patch, say: boot.say });
   useArtboardUndo(model, actions);
   useSheetJsonSync(model, slice.checked, actions);
   useSheetFileMirror(model, actions); // before auto-register: a folder's first full file check is queued first
@@ -103,17 +102,19 @@ function useLeaveSteps(dialog: BuilderModel["dialog"], actions: BuilderActions):
 export type { BuilderIconAsset, BuilderListView, SelectionRecipe, SheetConfig, SheetDocument, SheetLayout };
 
 /** The artboard icon editor writes into this folder; a written icon redraws at once (2026-11-15). */
-function useIconEditBinding(model: BuilderModel, computed: { assets: readonly BuilderIconAsset[]; repository: { invalidate(): void } | null }, patch: (value: Partial<BuilderModel>) => void): void {
-  const live = useRef({ model, computed });
-  live.current = { model, computed };
+function useIconEditBinding(model: BuilderModel, computed: { assets: readonly BuilderIconAsset[]; repository: { invalidate(): void } | null },
+  { patch, say }: { patch: (value: Partial<BuilderModel>) => void; say: (line: string, bad?: boolean) => void }): void {
+  const live = useRef({ model, computed, say });
+  live.current = { model, computed, say };
+  const iconAt = (svgPath: string) => live.current.computed.assets.find((a) => a.svgPath === svgPath);
   useEffect(() => bindBuilderSvgEdit({
     root: () => live.current.model.root,
+    say: (line, bad) => live.current.say(line, bad),
+    icon: (svgPath) => { const a = iconAt(svgPath); return a === undefined ? null : { id: a.id, label: a.label, svgPath }; },
     written: (svgPath, markup) => {
-      const asset = live.current.computed.assets.find((a) => a.svgPath === svgPath), { root, svgTexts } = live.current.model;
+      const asset = iconAt(svgPath);
       live.current.computed.repository?.invalidate();
-      if (asset === undefined) return;
-      patch({ svgTexts: { ...svgTexts, [asset.id]: markup } });
-      if (root !== null) followWritten(root, asset); // on 🗄 Database the icon is saved again (2026-12-26)
+      if (asset !== undefined) patch({ svgTexts: { ...live.current.model.svgTexts, [asset.id]: markup } });
     },
   }), [patch]);
 }

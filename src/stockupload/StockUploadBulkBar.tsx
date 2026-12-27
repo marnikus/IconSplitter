@@ -7,8 +7,7 @@ import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomLabel } from "../lib/zoom
 import UploadRowBadgeApply from "../upload/UploadRowBadgeApply";
 import type { StockUploadApi } from "./useStockUpload";
 import { parseUploadLimit } from "../lib/stockupload/uploadlimit";
-import InvertButton from "../ui/InvertButton";
-import RandomSelectControl from "../ui/RandomSelectControl";
+import SelectionControls from "../ui/SelectionControls";
 import GetDataButton from "../ui/GetDataButton";
 import SheetToggle from "../ui/sheet/SheetToggle";
 import { STOCK_SHEET } from "./sheet/stocksheetstore";
@@ -27,24 +26,9 @@ export default function StockUploadBulkBar({ g }: { g: StockUploadApi }) {
 }
 
 function SelectionCluster({ g }: { g: StockUploadApi }) {
-  return (
-    <div className="svg-bulk-left">
-      <input type="checkbox" data-testid="stock-check-all" aria-label="Select all visible exported items"
-        checked={g.header === "all"} onChange={(e) => (e.target.checked ? g.selectVisible() : g.uncheckVisible())}
-        ref={(el) => { if (el) el.indeterminate = g.header === "some"; }} />
-      <span className="svg-selected-copy" data-testid="stock-selected-count">{g.checked.length} selected</span>
-      <span className="svg-scope-copy" data-testid="stock-scope">across {g.visible.length} exported</span>
-      <span className="svg-divider" aria-hidden="true" />
-      <button type="button" className="svg-btn" data-testid="stock-select-visible" onClick={g.selectVisible}>
-        Select all visible
-      </button>
-      <InvertButton prefix="stock" onClick={g.invertVisible} />
-      <RandomSelectControl prefix="stock" checkedCount={g.checked.length} totalCount={g.visible.length} onSelect={g.selectRandom} />
-      <button type="button" className="svg-btn" data-testid="stock-deselect" onClick={g.deselectAll}>
-        Deselect all
-      </button>
-    </div>
-  );
+  return <SelectionControls prefix="stock" header={g.header} checkedCount={g.checked.length} scope={`${g.visible.length} exported`} checkAllLabel="Select all visible exported items"
+    onToggleAll={(on) => (on ? g.selectVisible() : g.uncheckVisible())} onSelectVisible={g.selectVisible} onInvert={g.invertVisible}
+    random={{ total: g.visible.length, onSelect: g.selectRandom }} onDeselectAll={g.deselectAll} />;
 }
 
 function ActionCluster({ g }: { g: StockUploadApi }) {

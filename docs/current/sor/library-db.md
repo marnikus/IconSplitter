@@ -41,7 +41,7 @@ older schema is brought up to date when it is opened; its rows are kept.
 
 `GET /library/status` → `{ available, path, schema, counts }` or `{ available:
 false, reason }` (no SQLite in this Node, file cannot be opened).
-`POST /library/icons/{put,list,saved,svg,docs,indexes}`, `/library/templates/{put,list}`,
+`POST /library/icons/{put,redraw,list,saved,svg,docs,indexes}`, `/library/templates/{put,list}`,
 `/library/artboards/{put,list}` — `list` never carries SVG code; `put` of sheets
 takes `remove: [ids]`. Bad input is a 400 with the reason; 64 MB per request,
 so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
@@ -57,10 +57,9 @@ so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
   `-note`). Database turns on only while the helper answers with a database;
   otherwise the switch stays on Folders and says why. A remembered Database
   choice is checked again at start.
-- `src/svgBuilder/actions/libraryimport.ts` — **🗄 Import approved to
-  database** (`builder-import-library`): every approved icon of the scanned
-  folder (SVG, words, pair / export / index documents, usage), then the templates
-  and artboards it does not have. Counted bar (RULE 28); one result message.
+- `src/svgBuilder/actions/libraryimport.ts` — **🗄 Import templates and artboards
+  to database** (`builder-import-library`): those it does not have, [never an
+  icon](library-icon-edit.md) (2026-12-27). Icons come from ✓ Approve.
 
 ## History — every write can be undone (2026-12-18)
 
@@ -97,7 +96,7 @@ A refusal is logged with its reason; each row says [if it is in the database](li
 
 | # | What | Status |
 |---|---|---|
-| 1 | Database, API, client, switch, import from a scanned folder | **done 2026-12-18** |
+| 1 | Database, API, client, switch, import of the sheets | **done 2026-12-18** |
 | 2 | SVG builder in Database mode: icon list, SVG code, usage, index, templates and artboards read from the database (no folder); every template / artboard change sent to it | **done 2026-12-18** |
 | 3 | An approved SVG is written to the database by itself, its Undo removes it; exported packages (record, SVG, EPS — [packages](library-db-packages.md)) | **done 2026-12-18** (upload history: not yet) |
 | 4 | Upload tab in Database mode: lists the database's packages; the JPG is rendered from the stored SVG and never written ([packages](library-db-packages.md)) | **done 2026-12-18** |

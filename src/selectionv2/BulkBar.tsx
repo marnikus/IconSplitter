@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 import type { CheckState } from "../lib/reviewselect";
 import type { Decision } from "../lib/reviewfilter";
 import ZoomSlider from "./ZoomSlider";
-import InvertButton from "../ui/InvertButton";
+import SelectionControls from "../ui/SelectionControls";
 import GetDataButton from "../ui/GetDataButton";
 import type { DataRow } from "../lib/getdata";
 
@@ -88,25 +88,18 @@ function runAction(p: BulkBarProps, action: BulkAction): void {
 }
 
 function BulkLeft({ p }: { p: BulkBarProps }) {
-  return (
-    <div className="v2-bulk-left">
-      <input type="checkbox" data-testid="v2-check-all" aria-label="Select all visible image pairs"
-        checked={p.header === "all"} onChange={(e) => p.onToggleAll(e.target.checked)}
-        ref={(el) => { if (el) el.indeterminate = p.header === "some"; }} />
-      <span className="v2-selected-copy" data-testid="v2-selected-count">{p.checkedCount} selected</span>
-      <span className="v2-scope-copy" data-testid="v2-scope">across {p.visibleCount} visible pairs</span>
+  const notes = (
+    <>
       {p.blockedCount > 0 && (
         <span className="v2-scope-copy warn" data-testid="v2-blocked">{p.blockedCount} checked pair{p.blockedCount === 1 ? "" : "s"} incomplete — never approved</span>
       )}
       {p.hiddenCount > 0 && (
         <span className="v2-scope-copy warn" data-testid="v2-hidden">{p.hiddenCount} checked but hidden by filters</span>
       )}
-      <span className="v2-divider" aria-hidden="true" />
-      <button type="button" className="v2-btn" data-testid="v2-select-visible" onClick={p.onSelectVisible}>Select visible</button>
-      <InvertButton prefix="v2" look="v2" onClick={p.onInvert} />
-      <button type="button" className="v2-btn" data-testid="v2-deselect" onClick={p.onDeselectAll}>Deselect all</button>
-    </div>
+    </>
   );
+  return <SelectionControls prefix="v2" look="v2" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} visible pairs`} checkAllLabel="Select all visible image pairs" selectLabel="Select visible"
+    onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} onDeselectAll={p.onDeselectAll} notes={notes} />;
 }
 
 interface BulkBtnProps {

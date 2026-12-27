@@ -24,8 +24,8 @@ User: *"it should say clear in row … if it in DB now or it not. Or it was upda
 ## An approved icon follows its changes
 
 User (2026-12-26): *"if change icon was aproved than changed it should be update in DB automatically and make some indicator to the user."* On 🗄 Database an
-approved icon that is changed — another version chosen, edited, a tail cut, Undo or Redo of these, also from the builder's artboard editor or while another tab is
-shown — is saved again after a short pause (1.2 s; several changes are one save). `src/library/autosave.ts`.
+approved icon that is changed — another version chosen, edited, a tail cut, Undo or Redo of these, also while another tab is
+shown — is saved again after a short pause (1.2 s; several changes are one save). `src/library/autosave.ts`. An icon edited on a sheet: [its own way](library-icon-edit.md).
 
 - Only a change **seen here** is followed: the database had this very SVG, then the row showed another one. An icon that differs from the start (a copy of the
   folder with older files, a back-up opened as the database, a change reverted in the history window) is never written over by itself: the button stays.

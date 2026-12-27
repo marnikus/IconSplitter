@@ -27,6 +27,7 @@ import { applyFactoryEntry } from "../stockupload/factoryactions";
 import { applyBuilderConfig } from "../svgBuilder/undoBinding";
 import { applyBuilderSvgEdit } from "../svgBuilder/iconedit";
 import { applyBuilderArtboards } from "../svgBuilder/artboardsundo";
+import { applyBuilderRows } from "../svgBuilder/rowchecks";
 import { getAppState, patchBatch, patchBuilder, patchStockUpload, patchSvg, patchUpload, patchV2Selection, patchView, setAppState } from "./appstore";
 import { selectionTargetsKnown, type CheckableList } from "./listtargets";
 
@@ -34,7 +35,7 @@ import { selectionTargetsKnown, type CheckableList } from "./listtargets";
 export const ENTRY_TYPES = [
   "decisions", "checked", "batchChecked", "svgChecked", "uploadChecked", "stockUploadChecked",
   "view", "prefs", "sheets", "svgReview", "uploadSettings", "uploadRowBadges", "svgEdit",
-  "builderChecked", "builderConfig", "builderSvgEdit", "builderArtboards", "svgVersionRemove",
+  "builderChecked", "builderConfig", "builderSvgEdit", "builderArtboards", "builderRows", "svgVersionRemove",
   "svgPasteOverwrite", "stockFactories", "libraryFiles",
 ] as const;
 
@@ -50,6 +51,7 @@ function applyBuilderEntry(entry: HistoryEntry, value: unknown): boolean | Promi
   if (entry.type === "builderConfig") return applyBuilderConfig(value);
   if (entry.type === "builderSvgEdit") return applyBuilderSvgEdit(value);
   if (entry.type === "builderArtboards") return applyBuilderArtboards(value);
+  if (entry.type === "builderRows") return applyBuilderRows(value); // checks of its two lists (2026-12-27)
   if (entry.type === "svgVersionRemove") return applyVersionRemove(value); // Generate SVG 🗑 (2026-11-16)
   if (entry.type === "svgPasteOverwrite") return applyPasteOverwrite(value); // Paste over a preview (2026-11-17)
   if (entry.type === "stockFactories") return applyFactoryEntry(value); // Upload 🏭 Factory: save, remove (2026-12-22)

@@ -2,6 +2,7 @@
 
 import type { CheckState } from "../lib/reviewselect";
 import type { ReactNode } from "react";
+import SelectionControls from "./SelectionControls";
 
 export interface BulkBarShellProps {
   testid: string;
@@ -11,59 +12,22 @@ export interface BulkBarShellProps {
   hiddenCount?: number;
   onToggleAll: (on: boolean) => void;
   onSelectVisible: () => void;
+  onInvert: () => void;
   onDeselectAll: () => void;
   leftExtra?: ReactNode;
   right: ReactNode;
 }
 
-function Check({ p }: { p: BulkBarShellProps }) {
-  return (
-    <input
-      type="checkbox"
-      data-testid={`${p.testid.replace("-bulk", "")}-check-all`}
-      aria-label="Select all visible"
-      checked={p.header === "all"}
-      onChange={(e) => p.onToggleAll(e.target.checked)}
-      ref={(el) => {
-        if (el) el.indeterminate = p.header === "some";
-      }}
-    />
-  );
-}
-
-function Counts({ p }: { p: BulkBarShellProps }) {
-  return (
-    <>
-      <span className="svg-selected-copy" data-testid={`${p.testid.replace("-bulk", "")}-selected-count`}>
-        {p.checkedCount} selected
-      </span>
-      <span className="svg-scope-copy" data-testid={`${p.testid.replace("-bulk", "")}-scope`}>
-        across {p.visibleCount} visible
-      </span>
-      {p.hiddenCount !== undefined && p.hiddenCount > 0 && (
-        <span className="svg-scope-copy warn" data-testid={`${p.testid.replace("-bulk", "")}-hidden`}>
-          {p.hiddenCount} checked but hidden by filters
-        </span>
-      )}
-      {p.leftExtra}
-    </>
-  );
-}
-
 export default function BulkBarShell(p: BulkBarShellProps) {
+  const prefix = p.testid.replace("-bulk", "");
+  const notes = <>
+    {p.hiddenCount !== undefined && p.hiddenCount > 0 && <span className="svg-scope-copy warn" data-testid={`${prefix}-hidden`}>{p.hiddenCount} checked but hidden by filters</span>}
+    {p.leftExtra}
+  </>;
   return (
     <div className="svg-bulk" data-testid={p.testid}>
-      <div className="svg-bulk-left">
-        <Check p={p} />
-        <Counts p={p} />
-        <span className="svg-divider" aria-hidden="true" />
-        <button type="button" className="svg-btn" data-testid={`${p.testid.replace("-bulk", "")}-select-visible`} onClick={p.onSelectVisible}>
-          Select visible
-        </button>
-        <button type="button" className="svg-btn" data-testid={`${p.testid.replace("-bulk", "")}-deselect`} onClick={p.onDeselectAll}>
-          Deselect all
-        </button>
-      </div>
+      <SelectionControls prefix={prefix} header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} visible`} checkAllLabel="Select all visible" selectLabel="Select visible"
+        onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} onDeselectAll={p.onDeselectAll} notes={notes} />
       <div className="svg-bulk-right">{p.right}</div>
     </div>
   );

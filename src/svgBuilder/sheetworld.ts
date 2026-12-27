@@ -22,7 +22,7 @@ export function setStageWorld(next: LibraryMode): void { if (stageWorld() !== ne
 /** Tests: as after a fresh start. */
 export function resetSheetWorld(): void { world = "folder"; }
 
-const STAGE_STEPS = new Set(["builderArtboards", "builderChecked", "builderConfig"]);
+const STAGE_STEPS = new Set(["builderArtboards", "builderChecked", "builderConfig", "builderRows", "builderSvgEdit"]);
 /** Undo steps of the sheets hold one side's icons: the side is noted on them (`{}` = Folders, as every older step). */
 export const stepWorld = (type: string): { world?: "database" } => (STAGE_STEPS.has(type) && onDatabase() ? { world: "database" } : {});
 /** Why a step cannot be undone or redone now; null = it can. */

@@ -45,8 +45,8 @@ mode without a refresh:
    its library (`discoveryWith`) and forgets only their drawings (`LibraryRepository.renewed`).
 3. The open stage, the artboards' pictures and the next export draw with it; the toast says on how many artboards. The artboards themselves are not written.
 
-The **finished files** (SVG, EPS) of an artboard are not made again by themselves: its row says *↻ Changed · save to DB* ([Save to DB](library-save-to-db.md)),
-and the Upload tab that they are [older than the drawing](stock-upload-old-files.md).
+The **finished files** (SVG, EPS) of an artboard [are made again by themselves](library-sheets-follow.md) (2026-12-27).
+An icon [edited on a sheet](library-icon-edit.md) goes the same way.
 On 📁 Folders the builder sees a new version after ↻ Rescan. A page follows the changes made in it; one made in another window shows after a reload.
 
 ## A removed icon on an artboard

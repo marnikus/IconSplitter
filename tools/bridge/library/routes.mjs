@@ -9,6 +9,7 @@
 //   POST /library/databases/{use,create,forget} { path } → the same list   (databases.mjs)
 //   POST /library/databases/backup {}                    → { ok, file }
 //   POST /library/icons/put       { icons: [...] }            → { ok, saved }
+//   POST /library/icons/redraw    { id, svg, fingerprint }    → { ok, saved: 0|1 }   (an icon edited on a sheet)
 //   POST /library/icons/list      { ids? }                    → { ok, icons: [summary…] }   (no SVG code)
 //   POST /library/icons/saved     { ids? }                    → { ok, icons: { id: [version, "size:time", saved at, sha256 of the drawing (16 signs)] } }
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
@@ -71,6 +72,7 @@ const POSTS = {
   "/library/files/status": (lib) => ({ roots: lib.files.status() }),
   "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
+  "/library/icons/redraw": (lib, b) => ({ saved: lib.redrawIcon(b) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),

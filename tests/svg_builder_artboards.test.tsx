@@ -681,11 +681,11 @@ describe("final artboards — the list under the templates", () => {
 
     const [a1, a2, a3] = savedArtboards();
     await clickWith(`builder-artboard-${a1.id}`, {}); // plain click: active, not checked
-    expect(text("builder-artboards-checked")).toBe("0 checked");
+    expect(text("builder-artboards-selected-count")).toBe("0 selected");
     await clickWith(`builder-artboard-${a3.id}`, { shiftKey: true }); // range in visible order
-    expect(text("builder-artboards-checked")).toBe("3 checked");
+    expect(text("builder-artboards-selected-count")).toBe("3 selected");
     await clickWith(`builder-artboard-${a2.id}`, { ctrlKey: true }); // toggle one
-    expect(text("builder-artboards-checked")).toBe("2 checked");
+    expect(text("builder-artboards-selected-count")).toBe("2 selected");
     await click("builder-artboards-remove");
     expect(savedArtboards().map((a) => a.id)).toEqual([a2.id]);
 

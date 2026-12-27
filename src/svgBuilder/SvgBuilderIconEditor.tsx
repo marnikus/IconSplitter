@@ -10,6 +10,7 @@ import { useImageUrl } from "../svg/useimageurl";
 import { useOptionalHistory } from "../state/HistoryProvider";
 import { placedOnly } from "../lib/svgBuilder/slots";
 import { autosaveIconEdit, recordIconEdit, saveIconEdit } from "./iconedit";
+import { onDatabase } from "./sheetworld";
 import { useAutosaveSession } from "../svg/pathedit/useEditAutosave";
 import type { BuilderApi } from "./useSvgBuilder";
 
@@ -24,12 +25,14 @@ export default function SvgBuilderIconEditor({ b }: { b: BuilderApi }) {
 
 type IconFile = Pick<Parameters<typeof recordIconEdit>[0], "id" | "svgPath" | "label" | "push">;
 
-/** "Save changes after edit" on this icon's file: written at once, one undo step when the icon is left. */
+/** "Save changes after edit" on this icon's file: written at once, one undo step when the icon is left. `offered`: not on
+ * 🗄 Database, where Finish saves, once (2026-12-27): every save is a line of its history. */
 function useIconAutosave(svg: string | undefined, file: IconFile | null) {
-  return useAutosaveSession(svg, {
+  const session = useAutosaveSession(svg, {
     write: (markup) => (file === null ? Promise.resolve(false) : autosaveIconEdit(file.svgPath, markup)),
     record: (before, after) => { if (file !== null) recordIconEdit({ ...file, before, after }); },
   });
+  return { ...session, offered: onDatabase() ? undefined : session.autosave };
 }
 
 function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
@@ -56,7 +59,7 @@ function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
     {asset === null || auto.source === null
       ? <div className="svg-edit-waiting"><p>{asset === null ? "This icon is no longer in the library." : "Reading the SVG…"}</p>
         <button type="button" className="svg-edit-cancel" data-testid="builder-icon-editor-close" onClick={close}>Close</button></div>
-      : <SvgPathEditor source={auto.source} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.autosave}
+      : <SvgPathEditor source={auto.source} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.offered}
           onFinish={(m) => { void save(m).then((ok) => { if (ok) close(); }); }} onCancel={close}
           nav={{ canPrev: at > 0, canNext: at >= 0 && at < ids.length - 1, position: `${at + 1} / ${ids.length} · ${label}`, onGo }}
           aside={<AiSourcePanel url={aiUrl} name={asset.label} testid="builder-icon-edit-ai" />} />}

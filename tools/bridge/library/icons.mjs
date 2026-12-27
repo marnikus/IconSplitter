@@ -178,6 +178,14 @@ export function createIcons({ db, memory, settings, journal, step, aliases }) {
       const items = list.map(checkIcon).filter((i) => !aliases.has(i.id)).map((i) => ({ given: i, now: columnsOf(i, now, settings), usage: usageGiven(i.usage, now) }));
       return step(() => { for (const item of items) putOne(item); return items.length; });
     },
+    /** Another drawing of an icon it has (an edit on a sheet, 2026-12-27): its words, documents and usage stay. Answers 0 when it is not there. */
+    redrawIcon({ id, svg, fingerprint }) {
+      const old = get.get(checkIcon({ id, svg }).id);
+      if (old === undefined) return 0;
+      const asset = undoc(old.asset_json), stamp = text(fingerprint, old.fingerprint);
+      const now = { ...Object.fromEntries(COLUMNS.map((c) => [c, old[c]])), svg, fingerprint: stamp, updated_at: new Date().toISOString(), asset_json: asset === null ? null : doc({ ...asset, fingerprint: stamp }) };
+      return step(() => { putOne({ now, usage: null, given: {} }); return 1; });
+    },
     /** Icons leave with their usage (an approval taken back); answers how many were there. */
     removeIcons: (ids) => step(() => (idsOf(ids) ?? []).reduce((n, id) => n + removeOne(id), 0)),
     iconDocs(id) {

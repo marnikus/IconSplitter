@@ -15,7 +15,7 @@ on Database: `src/ui/LibraryDatabasesDialog.tsx`.
 |---|---|
 | In use now: full path, what it holds, size; 📂 Show in Explorer, 💾 Back up now | `library-db-current`, `-show`, `-backup` |
 | The folders whose [JSON files](state-files.md) are kept, "Put N files back" | `library-files`, `library-files-row-<k>`, `library-files-restore-<k>`, `library-files-note` |
-| How to fill a database (the two imports) | `library-db-help` |
+| How to fill a database (sheets, packages, icons by ✓ Approve) | `library-db-help` |
 | Link a database: a pasted full path (quotes allowed; a folder means its `library.sqlite`) | `library-db-link-path`, `library-db-link` |
 | New database: a name (default folder) or a full path | `library-db-new-name`, `library-db-create` |
 | Other databases: Use, Show, ✕ Off the list | `library-db-row-<k>`, `-use-`, `-show-`, `-forget-<k>` |

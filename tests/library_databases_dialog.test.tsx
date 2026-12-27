@@ -96,7 +96,8 @@ describe("⚙ Databases", () => {
     expect(libraryMode()).toBe("folder");
     expect(text("library-db-current")).toContain(A);
     expect(text("library-db-current")).toMatch(/empty/i);
-    expect(text("library-db-help")).toMatch(/Import approved to database/);
+    expect(text("library-db-help")).toMatch(/Import templates and artboards to database/);
+    expect(text("library-db-help")).toMatch(/It saves no icons/);
     expect(text("library-db-help")).toMatch(/Import packages to database/);
     await click("library-db-show");
     expect(calls.find((c) => c.path === "/open-folder")!.body).toEqual({ path: HOME, select: A });

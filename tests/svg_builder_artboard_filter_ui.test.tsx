@@ -99,12 +99,12 @@ describe("SVG builder: the Final artboards filters", () => {
     await pickOnly(host, "builder-artboard-filter-icons", "gaps");
     expect(rows()).toEqual(["art-3"]);
     await click("builder-artboards-check-all");
-    expect(text("builder-artboards-checked")).toBe("1 checked");
+    expect(text("builder-artboards-selected-count")).toBe("1 selected");
     expect(text("builder-artboards-remove")).toMatch(/\(1\)/);
     // the check hidden rows keep is not the bulk scope: clearing shows all three, one of them checked
     await click("builder-artboard-clear-filters");
     expect(rows()).toEqual(["art-1", "art-2", "art-3"]);
-    expect(text("builder-artboards-checked")).toBe("1 checked");
+    expect(text("builder-artboards-selected-count")).toBe("1 selected");
   });
 
   it("Search finds by title, id or metadata; no match says so and offers the way back", async () => {

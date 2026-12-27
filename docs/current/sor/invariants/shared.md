@@ -64,12 +64,12 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
   captured and the folder-name fallback otherwise.
 
 <a id="i-73"></a>
-* **I-73 (one list selection, RULE 12/25):** Batch, Selection V2, Generate SVG
-  and SVG to upload distinguish active from checked rows and use the same
+* **I-73 (one list selection, RULE 12/25):** Batch, Selection V2, Generate SVG,
+  SVG to upload, Upload and the builder's templates and artboards distinguish active from checked rows and use the same
   [Batch-authoritative gestures](../../rules/BEHAVIOR.md#rule-25). A plain row
   click never checks or clears rows; modifiers/checkbox/header act on their
   defined scope; hidden checks survive filters. Batch initially checks eligible
-  rows; the other three start unchecked. A changed gesture is one global undo
+  rows; the others start unchecked. A changed gesture is one global undo
   entry, including Upload.
   Post-decision auto-next uses the [closest pending row below in displayed
   order](../review-navigation.md), never raw scan order or wrapping.

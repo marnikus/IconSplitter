@@ -126,7 +126,7 @@ function libraryOf(parts, ready) {
   const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
-    putIcons: icons.putIcons, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
+    putIcons: icons.putIcons, redrawIcon: icons.redrawIcon, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
     packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks,
     listIcons: (ids = null) => read(ready.icons(ids), "icons"), iconIndexes: (ids = null) => read(ready.indexes(ids), "indexes"), iconSvgs: (ids) => read(ready.svgs(idsOf(ids)), "svgs"),
     savedIcons: (ids = null) => read(ready.savedIcons(idsOf(ids)), "icons"), savedPackages: (ids = null) => read(ready.savedPackages(idsOf(ids)), "packages"),

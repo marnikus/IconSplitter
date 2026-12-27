@@ -16,8 +16,7 @@ import PreviewStroke from "../svg/PreviewStroke";
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomLabel } from "../lib/zoom";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import UploadRowBadgeApply from "./UploadRowBadgeApply";
-import InvertButton from "../ui/InvertButton";
-import RandomSelectControl from "../ui/RandomSelectControl";
+import SelectionControls from "../ui/SelectionControls";
 import PreviewBgPicker from "../ui/PreviewBgPicker";
 
 import GetDataButton from "../ui/GetDataButton";
@@ -91,20 +90,8 @@ export default function UploadBulkBar(p: UploadBulkBarProps) {
 
 /** The selection half: header checkbox, counts, scope, select/deselect. */
 function BulkLeft({ p }: { p: UploadBulkBarProps }) {
-  return (
-    <div className="svg-bulk-left">
-      <input type="checkbox" data-testid="upload-check-all" aria-label="Select all visible icons"
-        checked={p.header === "all"} onChange={(e) => p.onToggleAll(e.target.checked)}
-        ref={(el) => { if (el) el.indeterminate = p.header === "some"; }} />
-      <span className="svg-selected-copy" data-testid="upload-selected-count">{p.checkedCount} selected</span>
-      <span className="svg-scope-copy" data-testid="upload-scope">across {p.visibleCount} approved SVGs</span>
-      <span className="svg-divider" aria-hidden="true" />
-      <button type="button" className="svg-btn" data-testid="upload-select-visible" onClick={p.onSelectVisible}>Select all visible</button>
-      <InvertButton prefix="upload" onClick={p.onInvert} />
-      <RandomSelectControl prefix="upload" checkedCount={p.checkedCount} totalCount={p.totalCount} onSelect={p.onSelectRandom} />
-      <button type="button" className="svg-btn" data-testid="upload-deselect" onClick={p.onDeselectAll}>Deselect all</button>
-    </div>
-  );
+  return <SelectionControls prefix="upload" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} approved SVGs`} checkAllLabel="Select all visible icons"
+    onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} random={{ total: p.totalCount, onSelect: p.onSelectRandom }} onDeselectAll={p.onDeselectAll} />;
 }
 
 /** The action half: preview settings, progress, cancel and five bulk actions. */

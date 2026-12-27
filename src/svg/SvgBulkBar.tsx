@@ -18,7 +18,7 @@ import Elapsed from "./Elapsed";
 import PreviewStroke from "./PreviewStroke";
 import { SVG_STROKE_SHEET } from "./strokesheet";
 import WebModeToggle from "./WebModeToggle";
-import InvertButton from "../ui/InvertButton";
+import SelectionControls from "../ui/SelectionControls";
 import EditSettingsButton from "./EditSettingsButton";
 import TailCutBar from "./tailcut/TailCutBar";
 import type { RunProgress } from "./types";
@@ -97,19 +97,8 @@ function SvgBulkBarView(p: SvgBulkBarProps) {
 export default memo(SvgBulkBarView);
 
 function BulkLeft({ p }: { p: SvgBulkBarProps }) {
-  return (
-      <div className="svg-bulk-left">
-        <input type="checkbox" data-testid="svg-check-all" aria-label="Select all visible sources"
-          checked={p.header === "all"} onChange={(e) => p.onToggleAll(e.target.checked)}
-          ref={(el) => { if (el) el.indeterminate = p.header === "some"; }} />
-        <span className="svg-selected-copy" data-testid="svg-selected-count">{p.checkedCount} selected</span>
-        <span className="svg-scope-copy" data-testid="svg-scope">across {p.visibleCount} approved sources</span>
-        <span className="svg-divider" aria-hidden="true" />
-        <button type="button" className="svg-btn" data-testid="svg-select-visible" onClick={p.onSelectVisible}>Select all visible</button>
-        <InvertButton prefix="svg" onClick={p.onInvert} />
-        <button type="button" className="svg-btn" data-testid="svg-deselect" onClick={p.onDeselectAll}>Deselect all</button>
-      </div>
-  );
+  return <SelectionControls prefix="svg" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} approved sources`} checkAllLabel="Select all visible sources"
+    onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} onDeselectAll={p.onDeselectAll} />;
 }
 
 function BulkRight({ p }: { p: SvgBulkBarProps }) {

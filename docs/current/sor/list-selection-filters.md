@@ -2,19 +2,27 @@
 
 [Shared shell](shared.md) · [list search](list-search.md) · [RULE 25](../rules/BEHAVIOR.md#rule-25)
 
+## One set of selection controls (2026-12-27)
+
+User, on the SVG builder: *"it should have exact same features as other tabs … use code reusing."*
+`ui/SelectionControls.tsx` is the selection half of **every** list's bar: header checkbox, "N selected across N …", Select all visible, ⇄ Invert, 🎲 Select random
+and Deselect all. A new list uses it too. The builder's **Saved templates** and **Final artboards** have it too
+(`svgBuilder/SheetListSelection.tsx`; rules and undo step `builderRows` in `svgBuilder/rowchecks.ts`): "N selected" counts the shown checks, a check of a hidden
+artboard is kept, and Undo of a check opens no other sheet on the stage. Test: `svg_builder_selection_controls`.
+
 ## Invert selection
 
 Every list tab's bulk bar has **⇄ Invert** beside "Select (all) visible":
 each **visible** row flips (checked ↔ unchecked); checks hidden by filters
 stay, the header checkbox's scope rule. One undoable step, recorded through
 the tab's own selection entry (`batchChecked`, `checked`, `svgChecked`,
-`uploadChecked`, `stockUploadChecked`, `builderChecked`).
+`uploadChecked`, `stockUploadChecked`, `builderChecked`, `builderRows`).
 
 | Part | Where |
 |---|---|
 | The rule: `invertChecked(checked, visibleIds)` (newly checked keep visible order) | `lib/reviewselect.ts` |
-| One button, one handle pattern `<prefix>-invert-selection` (`batch`, `v2`, `svg`, `upload`, `stock`) | `ui/InvertButton.tsx` |
-| Tab actions `invertVisible` | `batch/useBatchSelection.ts`, `selectionv2/useSelectionV2.ts`, `svg/actions.ts`, `upload/uiactions.ts`, `stockupload/selectionactions.ts` |
+| One button, one handle pattern `<prefix>-invert-selection` (`batch`, `v2`, `svg`, `upload`, `stock`, `builder-templates`, `builder-artboards`) | `ui/InvertButton.tsx` |
+| Tab actions `invertVisible` | `batch/useBatchSelection.ts`, `selectionv2/useSelectionV2.ts`, `svg/actions.ts`, `upload/uiactions.ts`, `stockupload/selectionactions.ts`, `svgBuilder/rowchecks.ts` |
 
 Batch inverts only its selectable rows (`selectableIds`), as Select visible does.
 
@@ -35,13 +43,13 @@ mistyped search loses nothing, and Undo stays exact) and counts again when its
 row is shown; *Deselect all* still clears every check. Also true when a row
 leaves the list by itself (it got the badge the filter excludes). Tests:
 `selection_follows_filter.test.ts`, `stockupload_ui`, `upload_ui`,
-`random_select_ui`. The other list tabs still act on hidden checks (RULE 25).
+`random_select_ui`. Other tabs act on hidden checks too.
 
 <a id="select-random"></a>
 
-## Select random (the two upload tabs, 2026-11-08)
+## Select random (the two upload tabs, 2026-11-08; the builder's lists, 2026-12-27)
 
-SVG to upload and Upload add **🎲 Select random** beside Invert: an integer
+They have **🎲 Select random** beside Invert: an integer
 count field (min 2, default 2) and a button that REPLACES the checks with N
 distinct random items. With no checks the pool is every row **shown**; with
 checks the pool is only the shown checked items (2026-12-08: never a row a

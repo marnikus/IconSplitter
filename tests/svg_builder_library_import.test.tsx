@@ -1,10 +1,9 @@
 // @vitest-environment happy-dom
-// svg_builder_library_import.test.tsx — "🗄 Import approved to database" in the
-// SVG builder (2026-12-18, docs/current/sor/library-db.md; user: "import all
-// approved icons and sheets and templates"). Every approved icon of the scanned
-// folder goes to the helper's database with its SVG code and its whole pair
-// document, then the templates and the artboards — the folder stays as it is.
-// A helper without a database is said, and nothing is sent.
+// svg_builder_library_import.test.tsx — "🗄 Import templates and artboards to
+// database" in the SVG builder (2026-12-18, docs/current/sor/library-db.md). With
+// a folder open and scanned, only the sheets go to the helper's database: "in SVG
+// builder we do not save icons" (user, 2026-12-27, library-icon-edit.md). A helper
+// without a database is said, and nothing is sent.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -86,32 +85,31 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-describe("Import approved to database", () => {
-  it("sends every approved icon whole, then the templates and the artboards, and says what was saved", async () => {
+describe("Import templates and artboards to database", () => {
+  it("sends the templates, then the artboards — of the scanned folder's icons none — and says what was saved", async () => {
     helper(true);
     await openBuilder();
     await click("builder-template-save");
     const [tpl] = JSON.parse(localStorage.getItem(BUILDER_TEMPLATES_KEY) ?? "[]") as Array<{ id: string }>;
     await click(`builder-template-add-artboard-${tpl.id}`);
     calls = [];
+    expect(text("builder-import-library")).toBe("🗄 Import templates and artboards to database");
     await click("builder-import-library");
-    await waitUntil(() => calls.some((c) => c.path === "/library/artboards/put"), "everything was sent");
-    const icons = calls.filter((c) => c.path === "/library/icons/put").flatMap((c) => c.body.icons as Array<Record<string, unknown>>);
-    expect(icons.map((i) => i.name).sort()).toEqual(STEMS.map((s) => `${s}_AI`));
-    expect(icons.every((i) => i.svg === SVG && i.sourceRoot === "my_icons" && typeof i.sourcePath === "string")).toBe(true);
-    expect(icons.every((i) => (i.pair as { pair?: { id?: string } } | null)?.pair?.id === i.id)).toBe(true); // the whole pair document travels with it
-    expect(icons.every((i) => i.style === "base")).toBe(true);
+    await waitUntil(() => /Database: 1 template, 1 artboard saved/.test(text("builder-toast")), "the result is said");
+    expect(calls.filter((c) => c.path === "/library/icons/put")).toEqual([]);
+    const puts = calls.filter((c) => c.path.endsWith("/put")).map((c) => c.path);
+    expect(puts).toEqual(["/library/templates/put", "/library/artboards/put"]);
     const templates = calls.find((c) => c.path === "/library/templates/put")!.body.items as Array<{ id: string; json: { id: string } }>;
     expect(templates.map((t) => [t.id, t.json.id])).toEqual([[tpl.id, tpl.id]]);
     const artboards = calls.find((c) => c.path === "/library/artboards/put")!.body.items as Array<{ templateId: string }>;
-    expect(artboards).toHaveLength(1);
-    expect(artboards[0].templateId).toBe(tpl.id);
-    await waitUntil(() => /3 icons, 1 template, 1 artboard/.test(text("builder-toast")), "the result is said");
+    expect(artboards.map((x) => x.templateId)).toEqual([tpl.id]);
   });
 
   it("says why and sends nothing when the helper has no database", async () => {
     helper(false);
     await openBuilder();
+    await click("builder-template-save");
+    calls = [];
     await click("builder-import-library");
     await waitUntil(() => /Database not available/.test(text("builder-toast")), "the reason is said");
     expect(text("builder-toast")).toMatch(/no built-in SQLite/);

@@ -98,11 +98,11 @@ function isDue(row: FollowedRow): boolean {
   return row.approved && row.path !== "" && seen.has(row.id) && settled.get(row.id) !== fileOf(row.path) && dbNoteOf(row.id)?.state === "changed";
 }
 
-/** Nothing to save (any more): a change taken back leaves the queue. What another folder or an artboard put there stays. */
+/** Nothing to save (any more): a change taken back leaves the queue. What another folder put there stays. */
 function letGo(root: DirHandleLike, id: string): null | undefined {
   const waiting = queue.get(id);
   if (waiting === undefined) return states.get(id)?.state === "saving" && !settled.has(id) ? null : undefined;
-  if (waiting.handleKey === "builder" || waiting.root !== root) return undefined;
+  if (waiting.root !== root) return undefined;
   queue.delete(id);
   return null;
 }
@@ -123,13 +123,5 @@ export function followRows(root: DirHandleLike, rows: readonly FollowedRow[], tu
   const changes = new Map<string, AutoSave | null>();
   for (const row of rows) { const state = follow(root, row); if (state !== undefined) changes.set(row.id, state); }
   set(changes);
-  wake();
-}
-
-/** An icon whose file was just written from the builder's artboard: it is approved, or the save leaves it out. */
-export function followWritten(root: DirHandleLike, icon: { id: string; metaPath: string; svgPath: string }): void {
-  if (libraryMode() !== "database") return;
-  queue.set(icon.id, { root, metaPath: icon.metaPath, handleKey: "builder", file: fileOf(icon.svgPath) });
-  set(new Map([[icon.id, { state: "saving" }]]));
   wake();
 }

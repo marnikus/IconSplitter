@@ -107,18 +107,18 @@ export async function loadFromLibrary(get: Get): Promise<void> {
     const discovery = discoveryFromLibrary(icons.value.icons, indexes.ok ? indexes.value.indexes : {});
     adopt(get, lists, discovery, base);
     const n = discovery.assets.length;
-    get().say(n === 0 ? "The database has no icons yet — open a folder on 📁 Folders and use 🗄 Import approved to database" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
+    get().say(n === 0 ? "The database has no icons yet — open their folder in Generate SVG and press ✓ Approve on the approved ones" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
   } finally {
     get().setBusy(null);
   }
 }
 
-/** "“Apple” is a new drawing now — on 3 artboards" — nothing when no artboard has it. */
+/** "“Apple” is saved in the database — 3 artboards show the new drawing" — nothing when no artboard has it. */
 function sayRedrawn(ctx: BuilderActionContext, redrawn: readonly BuilderIconAsset[]): void {
   const ids = new Set(redrawn.map((a) => a.id)), on = ctx.model.artboards.filter((a) => a.placedIds.some((id) => ids.has(id))).length;
   if (on === 0) return;
-  const what = redrawn.length === 1 ? `“${redrawn[0].label}” is a new drawing now` : `${redrawn.length} icons are new drawings now`;
-  ctx.say(`${what} — ${on} artboard${on === 1 ? "" : "s"} drawn with ${redrawn.length === 1 ? "it" : "them"}. Finished files follow by themselves`);
+  const what = redrawn.length === 1 ? `“${redrawn[0].label}” is` : `${redrawn.length} icons are`;
+  ctx.say(`${what} saved in the database — ${on} artboard${on === 1 ? " shows" : "s show"} the new drawing${redrawn.length === 1 ? "" : "s"}. Finished files follow by themselves`);
 }
 
 /**

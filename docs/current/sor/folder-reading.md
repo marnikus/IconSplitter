@@ -50,11 +50,10 @@ Opening the second folder with the mouse moving, same busy PC: longest
 standstill 2,206 ms before, ~200 ms after; the rows are there after 8 s, not 9.
 Single late frames of 25 to 45 ms remain while it opens.
 
-## Approvals and the import into the database
+## Approvals into the database
 
-`library/approvalsync.ts` and 🗄 Import approved to database
-(`svgBuilder/actions/libraryimport.ts`) read the same way. For approvals only the
-asked folders are listed (`openFolder(root, dirs)`; of their pictures just the
+`library/approvalsync.ts` reads the same way (the builder's import reads no icon
+since 2026-12-27: [who saves icons](library-icon-edit.md)). Only the asked folders are listed (`openFolder(root, dirs)`; of their pictures just the
 names), 200 at a time, and one group is saved while the next is read. A folder
 inside another asked one is read with it: an icon's styles lie in folders of its
 own. A text asked for twice in such a look is read once. Many decisions are
@@ -100,9 +99,6 @@ a file is the slow step on Windows. C++ was not needed.
 | … longest freeze | 1.1 s | 0.3 s |
 | SVG to upload: rows there after | — | 4.4 s; a rescan 1.5 s |
 | Approved icons into the database | 57 a second | 730 a second (1,743 icons in 2.4 s; reading alone 1,800 a second) |
-
-🗄 Import approved to database, the whole library in the real browser: 1,743 icons,
-58 templates and 611 artboards in 6 s, never blocked longer than 0.07 s.
 
 The last line is the app's own code outside the browser, each browser call taken
 as 0.3 ms. What is left there is the documents: ~35 KB per icon are read and
