@@ -7,6 +7,7 @@
 // (another folder, not imported yet) is not deleted. Pure.
 import { isRecord } from "../isrecord";
 import type { FinalArtboard } from "./artboards";
+import { isEmptySlot } from "./slots";
 
 export interface LostIcon { label: string; at: string }
 /** Icon id → its name and when it was taken out. */
@@ -41,6 +42,14 @@ export const withFound = (artboards: readonly FinalArtboard[], has: (id: string)
 export function deletedOn(a: Holder): LostIcon[] {
   return a.lost === undefined ? [] : [...new Set(a.placedIds)].flatMap((id) => a.lost?.[id] ?? []);
 }
+
+/**
+ * 🗄 Database (2026-12-28, user: "wait until the user edits and fills all cells then"): the cells of a sheet that lost an
+ * icon which still want one, whether the deleted icon's name stands there or it was taken off. A sheet that never lost an
+ * icon waits for nothing: its cells were left empty on purpose.
+ */
+export const openCells = (a: Holder, cells: number): number =>
+  (a.lost === undefined ? 0 : cells - a.placedIds.slice(0, cells).filter((id) => !isEmptySlot(id) && a.lost?.[id] === undefined).length);
 
 /** The deleted icons its files show: the ones still on it, and the ones that went after the files were made. */
 export function deletedSince(a: Holder, madeAt: string): LostIcon[] {

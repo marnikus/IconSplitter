@@ -1,5 +1,6 @@
 // actions/export.ts — the "Export sheet" menu: verified, atomic SVG / PNG 2× /
 // clipboard delivery. Save / Load preset moved to actions/presetjson.ts (2026-11-13).
+import { drawnCells } from "../../lib/svgBuilder/artboardcells";
 import { sheetCopy } from "../../lib/svgBuilder/compose";
 import { serializeSheetPreset } from "../../lib/svgBuilder/preset";
 import type { SheetPreset } from "../../lib/svgBuilder/types";
@@ -28,7 +29,7 @@ function titleOf(ctx: BuilderActionContext): string {
 async function deliver(ctx: BuilderActionContext, kind: Kind): Promise<void> {
   const doc = ctx.document;
   if (doc === null) return ctx.say("No composed sheet to export yet", true);
-  const why = whyIncomplete({ placedIds: [...ctx.placedIds], lost: lostOnStage(ctx.model) }, ctx.assets);
+  const why = whyIncomplete({ placedIds: [...ctx.placedIds], lost: lostOnStage(ctx.model) }, ctx.assets, drawnCells(ctx.model.config.grid));
   if (why !== null) return ctx.say(`Not exported — ${why}`, true);
   const verified = verifySheetDocument(doc, ctx.assets);
   if (!verified.ok) return ctx.say(`Export could not be completed — ${verified.errors.join("; ")}`, true);

@@ -166,8 +166,8 @@ describe("an artboard's row and the database", () => {
     icons = ["apple", "cake"]; removed = { bread: "Bread" };
     await start("2");
     // art-1 said so in its own list; art-2 is told by the database: the icon was deleted while the builder was not open
-    expect(text("builder-artboard-deleted-art-1")).toBe("✗ Deleted icon: “Bread”");
-    await waitUntil(() => text("builder-artboard-deleted-art-2") === "✗ Deleted icon: “Bread”", "the database's word reaches the artboard");
+    expect(text("builder-artboard-deleted-art-1")).toMatch(/^✗ \d+ empty cells: “Bread” was deleted$/);
+    await waitUntil(() => /“Bread” was deleted/.test(text("builder-artboard-deleted-art-2")), "the database's word reaches the artboard");
     await waitUntil(() => sentBoards.some((a) => a.id === "art-2" && a.lost?.bread?.label === "Bread"), "…and is kept with it", 6000);
     expect(sentBoards.map((a) => a.id)).toEqual(["art-2"]);
     expect(q("builder-artboard-deleted-art-3")).toBeNull(); // not deleted, only not here

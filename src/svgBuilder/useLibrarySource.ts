@@ -6,8 +6,9 @@
 // the artboards that have it are drawn with it. A hidden builder asks once, when it is come back to (2026-12-25; user:
 // "after changing or deleting icons it start rereading reloading icons from the DB again?").
 import { useEffect, useRef } from "react";
+import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
-import { onLibraryChanged } from "../library/approvalsync";
+import { onLibraryChanged, type LibraryNews } from "../library/approvalsync";
 import { beforeDatabaseSwitch } from "../library/switchdb";
 import { useLibraryMode } from "../state/librarymode";
 import type { BuilderActions } from "./actiontypes";
@@ -26,7 +27,7 @@ export function useLibrarySource(model: BuilderModel, actions: BuilderActions, a
     else actions.leaveLibrary();
   }, [mode, ready, actions]);
   const live = model.libraryRepo !== null;
-  useDatabaseNews(live, { assets: model.discovery?.assets ?? [], active }, actions);
+  useDatabaseNews(live, { assets: model.discovery?.assets ?? [], artboards: model.artboards, active }, actions);
   // before the app moves to another database, what is not sent yet goes to this one (library/switchdb.ts)
   useEffect(() => (live ? actions.joinFollower() : undefined), [live, actions]); // finished files follow their icons (2026-12-27, sheetfollower.ts)
   useEffect(() => (live ? beforeDatabaseSwitch(() => actions.pushLibraryLists()) : undefined), [live, actions]);
@@ -37,7 +38,15 @@ export function useLibrarySource(model: BuilderModel, actions: BuilderActions, a
   }, [live, actions, model.templates, model.artboards]);
 }
 
-interface Now { assets: readonly BuilderIconAsset[]; active: boolean }
+interface Now { assets: readonly BuilderIconAsset[]; artboards: readonly FinalArtboard[]; active: boolean }
+
+/** Icons that left, and the sheets that went with them, or came back. */
+function followLeaving({ assets, artboards }: Now, news: Exclude<LibraryNews, "all">, actions: BuilderActions): void {
+  const here = new Set([...assets.map((a) => a.id), ...artboards.flatMap((a) => a.placedIds)]), left = news.removed.filter((id) => here.has(id));
+  const gone = news.sheets?.gone.map((s) => s.id) ?? [], back = news.sheets?.back ?? [];
+  if (left.length + gone.length > 0) actions.dropAssets(left, gone);
+  if (back.length > 0) actions.bringSheets(back);
+}
 
 /** An approval followed into the database (library/approvalsync.ts) shows here at once, or when the tab is come back to. */
 function useDatabaseNews(live: boolean, now: Now, actions: BuilderActions): void {
@@ -47,8 +56,7 @@ function useDatabaseNews(live: boolean, now: Now, actions: BuilderActions): void
     if (!live) return undefined;
     return onLibraryChanged((news) => {
       if (news === "all") { waiting.current.clear(); return actions.loadFromLibrary(); } // another database takes the app's templates at once
-      const known = new Set(latest.current.assets.map((a) => a.id)), left = news.removed.filter((id) => known.has(id));
-      if (left.length > 0) actions.dropAssets(left); // most left already, with the decision itself (declineasset.ts)
+      followLeaving(latest.current, news, actions);
       if (news.saved.length === 0) return;
       if (latest.current.active) actions.loadLibraryIcons(news.saved);
       else for (const id of news.saved) waiting.current.add(id);

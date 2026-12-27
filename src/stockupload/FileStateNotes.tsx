@@ -17,7 +17,21 @@ export function DamagedFilesNote({ item }: { item: ExportedItem }) {
   );
 }
 
+/** On Database: a declined icon has left this sheet. Its files are made again by themselves as soon as every cell has an icon (2026-12-28, library/filefollower.ts). */
+function DeclinedOnSheetNote({ id, on }: { id: string; on: { icons: readonly string[]; waits: boolean } }) {
+  const follow = useFileFollow(), why = follow.failed.get(id)?.reason, itself = !on.waits && follow.on && !follow.stopped && why === undefined, names = deletedWords(on.icons);
+  return (
+    <div className={itself ? "stock-old-files" : "svg-error stock-incomplete"} data-testid={`stock-declined-icon-${id}`}
+      title="The icon was declined, or its approval was taken back. Open the sheet in the SVG builder and put another icon in its place, or approve the icon again; the sheet’s files are then made again by themselves">
+      {on.waits ? `✗ Empty cell: ${names} left it — fill it in the SVG builder. It will not be uploaded before that`
+        : itself ? `↻ Its files still show ${names} — they are made again by themselves, and not uploaded before that`
+        : `✗ Its files still show ${names}, not approved any more — ${why ?? "🗄 Save it to DB again in the SVG builder"}. It will not be uploaded`}
+    </div>
+  );
+}
+
 export function DeletedIconNote({ item }: { item: ExportedItem }) {
+  if (item.declinedOnSheet !== undefined) return <DeclinedOnSheetNote id={item.id} on={item.declinedOnSheet} />;
   if (item.iconDeclined === true) {
     return (
       <div className="svg-error stock-incomplete" data-testid={`stock-declined-icon-${item.id}`}

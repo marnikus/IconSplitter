@@ -13,6 +13,7 @@ import StockUploadPanel from "../stockupload/StockUploadPanel";
 import UploadPanel from "../upload/UploadPanel";
 import SvgBuilderPanel from "../svgBuilder/SvgBuilderPanel";
 import { useFilesFollow } from "../library/filefollower";
+import SheetNotice from "../library/SheetNotice";
 import { setAppState, type AppState } from "../state/appstore";
 import { HistoryProvider } from "../state/HistoryProvider";
 import { useAppSlice } from "../state/useAppState";
@@ -66,6 +67,7 @@ function Shell() {
       <LogDock />
       {/* The rebuilt page says so for a few seconds, then the line goes away. */}
       <RebuildToast notice={rebuild.notice} onDismiss={rebuild.dismiss} onAction={rebuild.reloadNow} />
+      <SheetNotice />
       {/* Fixed float — kept after the layout rows so main and the dock stay adjacent (I-27). */}
       <ScrollTopButton target={mainRef} />
     </div>

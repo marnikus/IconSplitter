@@ -204,24 +204,26 @@ export interface RebuildToastProps {
   notice: RebuildNotice | null;
   onDismiss: () => void;
   onAction: () => void;
+  /** Starts the test ids: another line of the same look (library/SheetNotice.tsx). */
+  ids?: string;
 }
 
 /** One short line at the top of the page — status, not an error. */
-export default function RebuildToast({ notice, onDismiss, onAction }: RebuildToastProps) {
+export default function RebuildToast({ notice, onDismiss, onAction, ids = "rebuild-toast" }: RebuildToastProps) {
   if (notice === null) return null;
   return (
     <div
       className="rebuild-toast fixed left-1/2 top-2 z-50 flex max-w-[92vw] -translate-x-1/2 items-center gap-3 rounded-lg border border-indigo-400/40 bg-indigo-600/95 px-3 py-1.5 text-xs text-white shadow-lg"
-      role="status" aria-live="polite" data-testid="rebuild-toast"
+      role="status" aria-live="polite" data-testid={ids}
     >
-      <span className="font-semibold" data-testid="rebuild-toast-title">{notice.title}</span>
-      <span className="text-indigo-100" data-testid="rebuild-toast-detail">{notice.detail}</span>
+      <span className="font-semibold" data-testid={`${ids}-title`}>{notice.title}</span>
+      <span className="text-indigo-100" data-testid={`${ids}-detail`}>{notice.detail}</span>
       {notice.action !== null && (
         <button type="button" className="rounded bg-white/20 px-2 py-0.5 font-medium hover:bg-white/30"
-          data-testid="rebuild-toast-action" onClick={onAction}>{notice.action}</button>
+          data-testid={`${ids}-action`} onClick={onAction}>{notice.action}</button>
       )}
       <button type="button" className="rounded px-1 text-indigo-100 hover:text-white"
-        aria-label="Dismiss" data-testid="rebuild-toast-dismiss" onClick={onDismiss}>✕</button>
+        aria-label="Dismiss" data-testid={`${ids}-dismiss`} onClick={onDismiss}>✕</button>
     </div>
   );
 }

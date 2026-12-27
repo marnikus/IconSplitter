@@ -56,9 +56,10 @@ describe("a scan of another library", () => {
 
 // 2026-12-26: on 🗄 Database one 🗑 took from EVERY artboard all icons the database did not have — the user's 611
 // artboards were made from a folder that was never imported, so one decline would have emptied every one of them.
+const NONE = { checked: [], active: null, anchor: null };
 describe("one declined icon", () => {
   it("is noted on its own artboards only (2026-12-26): icons the library does not have right now are not deleted", () => {
-    const model: Record<string, unknown> = { config: DEFAULT_CONFIG, lockedIds: [], excludedIds: [],
+    const model: Record<string, unknown> = { config: DEFAULT_CONFIG, lockedIds: [], excludedIds: [], templates: [], templateSel: NONE, artboardSel: NONE, editingTemplateId: null, editingArtboardId: null,
       artboards: [board("a1", ["ghost1", "ghost2"]), board("a2", ["apple", "ghost3"], { lockedIds: ["ghost3", "apple"] })] };
     const discovery = { assets: [asset("apple"), asset("pear")], rows: [] };
     const ctx = { get model() { return model; }, discovery, assets: discovery.assets, placedIds: ["pear"], scanRefs: { scanKey: { current: "k" } },

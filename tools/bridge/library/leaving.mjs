@@ -1,0 +1,62 @@
+// tools/bridge/library/leaving.mjs — what leaves the database with an icon, and comes back with it (2026-12-28,
+// docs/current/sor/library-icon-leaves.md; user: "if I remove an icon or decline it, the single artboard that includes only
+// this icon should be removed from the DB as well. If a sheet contains only removed and declined icons it should be removed
+// also"). A DECLINED icon takes along its own finished files, and every sheet that has nothing but declined icons in its
+// cells, with that sheet's files. Any other sheet stays and waits until the empty cell is filled. "Needs review" is no
+// refusal: the icon leaves, nothing goes with it. All of it is one step, and in the journal; what went along is marked there
+// (`cause`), so an icon that is approved again brings back exactly that, and nothing the user removed by hand.
+import { idsOf } from "./memory.mjs";
+
+/** `removed_icons.declined`: 1 = the user said no; `changes.cause`: 'icon' = it left with one. */
+export const LEAVING_COLUMNS = [["removed_icons", "declined", "INTEGER NOT NULL DEFAULT 0"], ["changes", "cause", "TEXT"]];
+/** The journal's rows are large: these few are found without reading them. */
+export const LEAVING_INDEX = "CREATE INDEX IF NOT EXISTS changes_with_icon ON changes (kind, id) WHERE cause = 'icon';";
+
+const WITH_ICON = "icon";
+/** The sheets with this icon in a cell; `empty`: none of their cells has an icon that is not declined. */
+const SHEETS_OF = `SELECT a.id, a.name, NOT EXISTS (SELECT 1 FROM artboard_cells o WHERE o.artboard_id = a.id AND o.cell >= 0
+    AND o.icon_id NOT IN (SELECT icon_id FROM removed_icons WHERE declined = 1)) AS empty
+  FROM artboards a WHERE a.id IN (SELECT artboard_id FROM artboard_cells WHERE icon_id = ? AND cell >= 0) ORDER BY a.rowid`;
+
+export function createLeaving({ db, journal, step, icons, packages, sheets }) {
+  const decline = db.prepare("UPDATE removed_icons SET declined = 1 WHERE icon_id = ?"), sheetsOf = db.prepare(SHEETS_OF);
+  const wentAlong = db.prepare("SELECT DISTINCT id FROM changes WHERE kind = 'artboard' AND cause = 'icon'");
+  const hasTemplate = db.prepare("SELECT 1 FROM templates WHERE id = ?"), hasIcon = db.prepare("SELECT 1 FROM icons WHERE id = ?");
+
+  /** The sheets these icons were on: the empty ones and the others, each once. */
+  const touched = (ids) => {
+    const all = new Map(ids.flatMap((id) => sheetsOf.all(id)).map((s) => [s.id, s]));
+    const some = (empty) => [...all.values()].filter((s) => s.empty === empty).map(({ id, name }) => ({ id, name }));
+    return { artboards: some(1), waiting: some(0) };
+  };
+  const leave = (ids, declined) => {
+    const removed = ids.reduce((n, id) => n + icons.removeOne(id), 0);
+    for (const id of declined) decline.run(id);
+    const { artboards, waiting } = touched(ids);
+    for (const { id } of artboards) sheets.artboards.removeOne(id, WITH_ICON);
+    return { removed, packages: [...declined, ...artboards.map((a) => a.id)].filter((id) => packages.removeOne(id, WITH_ICON)), artboards, waiting };
+  };
+  /** Sheets that left with one of these icons, as they were — if an icon of theirs is there again, and their template still is. */
+  const sheetsWith = (ids) => {
+    const wanted = new Set(ids), went = wentAlong.all().map((r) => r.id);
+    return went.length === 0 ? [] : journal.removed("artboard", went, WITH_ICON)
+      .filter((a) => (a.json.placedIds ?? []).some((id) => wanted.has(id) && hasIcon.get(id) !== undefined) && hasTemplate.get(a.templateId) !== undefined);
+  };
+  return {
+    /** Icons leave (an approval taken back); `declined`: those of them the user refused. Answers how many were there and what went along. */
+    takeOut({ ids, declined = [] }) {
+      const no = new Set(idsOf(declined) ?? []), all = [...new Set(idsOf(ids) ?? [])];
+      return step(() => leave(all, all.filter((id) => no.has(id))));
+    },
+    /** Icons and packages whose last change was their removal come back as they were, and the sheets that left with these icons; journaled like any write. */
+    restoreRemoved({ icons: iconIds = [], packages: packageIds = [] }) {
+      const own = idsOf(iconIds) ?? [], files = idsOf(packageIds) ?? [], backIcons = journal.removed("icon", own);
+      if (backIcons.length > 0) icons.putIcons(backIcons);
+      const backSheets = sheetsWith([...own, ...files]), went = backSheets.map((a) => a.id);
+      if (went.length > 0) sheets.artboards.put({ items: backSheets });
+      const backFiles = [...journal.removed("package", files), ...journal.removed("package", went, WITH_ICON)];
+      if (backFiles.length > 0) packages.putPackages({ items: backFiles });
+      return { icons: backIcons.map((i) => i.id), packages: backFiles.map((p) => p.id), artboards: went };
+    },
+  };
+}

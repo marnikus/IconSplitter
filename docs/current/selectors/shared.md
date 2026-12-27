@@ -49,6 +49,8 @@ source doc's "Missing Selectors" section.
 
 Semantic fallback: button role + visible text.
 
+Above the panels, for 15 s: `sheet-notice` (`-title`, `-detail`, `-dismiss`), [what left with a declined icon](../sor/library-icon-leaves.md).
+
 ## O. Global history bar, reset actions (verified 2026-10-01)
 
 App-level, rendered by `ui/Workbench` above every panel (`ui/HistoryBar.tsx`):

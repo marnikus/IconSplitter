@@ -98,7 +98,7 @@ describe("decisions followed into the database", () => {
     expect(put[0]).toMatchObject({ id: lib.id("apple"), svg: SVG, sourceRoot: "lib", sourcePath: "day/apple/apple_AI.svg" });
     expect((put[0].pair as { pair: { id: string } }).pair.id).toBe(lib.id("apple"));
     expect((put[0].asset as { id: string }).id).toBe(lib.id("apple"));
-    expect(calls.find((c) => c.path === "/library/icons/remove")!.body).toEqual({ ids: [lib.id("bread")] });
+    expect(calls.find((c) => c.path === "/library/icons/remove")!.body).toEqual({ ids: [lib.id("bread")], declined: [lib.id("bread")] });
     expect(told.mock.calls).toEqual([[{ saved: [lib.id("apple")], removed: [lib.id("bread")] }]]); // once, and only these (2026-12-25)
   });
 

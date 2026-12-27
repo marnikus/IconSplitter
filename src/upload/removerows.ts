@@ -15,7 +15,7 @@ export interface UploadRemoveCtx extends DeclineCtx {
   rows: UploadRow[];
 }
 
-const SPEC = { handleKey: UPLOAD_HANDLE_KEY, from: "SVG to upload", activity: "upload", alsoGone: "", withFiles: true };
+const SPEC = { handleKey: UPLOAD_HANDLE_KEY, from: "SVG to upload", activity: "upload", alsoGone: "" };
 
 /** Declines the rows' items in Generate SVG, which takes them out of this list. */
 export async function removeUploadRows(c: UploadRemoveCtx, ids: readonly string[]): Promise<boolean> {

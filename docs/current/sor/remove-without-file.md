@@ -38,14 +38,15 @@ and those that stayed are one line in the log (`remove-left-out`).
 
 `library/approvalsync.ts` follows every decision:
 
-- Remove in SVG to upload or Upload takes out the icon **and its finished files**
-  (`withFiles`). Any other decline, "needs review" and "pending" take out the
-  icon only: [the app asks about the files](library-file-links.md). The "In DB"
-  notes follow (`packagesRemoved`).
+- Every decline, Remove too, takes out the icon **with its finished files and
+  the sheets that have no other icon** ([what goes with an icon](library-icon-leaves.md),
+  2026-12-28). "Needs review" and "pending" take out the icon only:
+  [the app asks about the files](library-file-links.md). The "In DB" notes
+  follow (`packagesRemoved`).
 - `approved` again brings back finished files that were removed last. An icon
   with `noFile` also comes back from the database's own history; every other
   icon is read from its folder.
-- `POST /library/restore { icons?, packages? }` (`db.mjs` `restoreRemoved`,
+- `POST /library/restore { icons?, packages? }` (`leaving.mjs` `restoreRemoved`,
   `journal.mjs` `removed`) puts back only ids whose **last** change was their
   removal, journaled like any write. The history keeps 2,000 changes: an older
   removal does not come back.

@@ -17,7 +17,7 @@ from an artboard is drawn with the current drawings.
 | `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first) | `links.mjs` |
 | `artboard_cells` | which icon is in which cell of which artboard, its hero icon too; view `artboard_icons` = which icon is on which artboard ([sheets](library-db-sheets.md)) | `cells.mjs` |
 | `icon_aliases` | other ids of an icon (the folder was opened one level higher) | `aliases.mjs` |
-| `removed_icons` | icons that were taken out (declined, not approved any more): id, label, time. An icon that comes back leaves it | `links.mjs` |
+| `removed_icons` | icons that were taken out ([declined](library-icon-leaves.md), not approved any more): id, label, time, declined or not. An icon that comes back leaves it | `links.mjs` |
 | `package_icons` | which icon, and which drawing of it, each finished file was made from; view `package_links` ([finished files linked](library-file-links.md)) | `filelinks.mjs` |
 | `icon_usage` | (`icon_id`, `artboard_id`, `at`) — which **exported** artboard counts an icon as used | `icons.mjs`, written by `sheets.mjs` |
 | `templates`, `artboards` | the whole document as `json`, beside `name`, `folder`, `template_id`, `exported_at`, `upload_name` | `sheets.mjs` |

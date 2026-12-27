@@ -92,7 +92,7 @@ describe("Remove in SVG to upload", () => {
     expect(await removeUploadRows({ rows: [row("cat")], say: s.say, hist: s.hist }, [idOf("cat")])).toBe(true);
     expect(heard.map((r) => [r.id, r.review])).toEqual([[idOf("cat"), "declined"]]);
     await Promise.all(syncs);
-    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")] }]);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]); // `declined`: with its finished files
   });
 
   it("a file that is gone: the list and the database follow, nothing is made in the folder, and Undo brings both back", async () => {
@@ -107,7 +107,7 @@ describe("Remove in SVG to upload", () => {
     expect(s.last().msg).toMatch(/Removed 2 items — declined in Generate SVG; for 1 no file was found in the folder, so only the list and the database changed/);
     await Promise.all(syncs);
     expect(asked("/library/icons/remove").flatMap((b) => b.ids as string[]).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
-    expect(asked("/library/packages/put").flatMap((b) => b.remove as string[]).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
+    expect(asked("/library/icons/remove").flatMap((b) => b.declined as string[]).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     heard = [];
     expect(await applyEntry(s.pushed[0], JSON.parse(JSON.stringify(s.pushed[0].before)))).toBe(true);
     await Promise.all(syncs);
@@ -162,7 +162,7 @@ describe("Remove in Upload while it lists the database", () => {
     expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(true);
     expect(await reviewOf(root, "cat")).toBe("declined");
     await Promise.all(syncs);
-    expect(asked("/library/packages/put")).toEqual([{ items: [], remove: [idOf("cat")] }]);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]);
   });
 
   it("the list's own folder does not have it, another tab's does: declined there, and Undo approves it there", async () => {
@@ -181,7 +181,7 @@ describe("Remove in Upload while it lists the database", () => {
     const sheet = item("cat", { id: "sheet-1", recordPath: "_artboard_sheets/set/export/export.json", exportDir: "_artboard_sheets/set/export" } as Partial<ExportedItem>);
     expect(await removeStockItems(tab(s, [sheet]), ["sheet-1"])).toBe(true);
     await Promise.all(syncs);
-    expect(asked("/library/packages/put")).toEqual([{ items: [], remove: ["sheet-1"] }]);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: ["sheet-1"], declined: ["sheet-1"] }]);
     expect(await reviewOf(root, "cat")).toBe("approved");
   });
 
@@ -189,7 +189,7 @@ describe("Remove in Upload while it lists the database", () => {
     const s = sink();
     expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(true);
     await Promise.all(syncs);
-    expect(asked("/library/packages/put")).toEqual([{ items: [], remove: [idOf("cat")] }]);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]);
     expect(s.last().msg).toMatch(/Removed 1 item.*no file/);
   });
 
@@ -198,7 +198,7 @@ describe("Remove in Upload while it lists the database", () => {
     stored({ __svg__: root });
     expect(await removeStockItems(tab(s, [item("cat", { id: "pair_old" })]), ["pair_old"])).toBe(true);
     await Promise.all(syncs);
-    expect(asked("/library/packages/put").flatMap((b) => b.remove as string[]).sort()).toEqual([idOf("cat"), "pair_old"].sort());
+    expect(asked("/library/icons/remove").flatMap((b) => b.declined as string[]).sort()).toEqual([idOf("cat"), "pair_old"].sort());
     expect(s.last().msg).toMatch(/Removed 1 item /);
   });
 

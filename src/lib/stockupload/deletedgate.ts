@@ -1,5 +1,5 @@
 // deletedgate.ts — a sheet that shows a deleted icon goes to no stock (2026-12-26, lib/svgBuilder/losticons.ts; user: "not
-// allowed to … upload on stock until it fixed"), nor do the files of a single icon that was declined (oldfiles.ts). The list's sheets are marked by what their artboards remember and by the
+// allowed to … upload on stock until it fixed"), nor do files the database knows of a declined icon, a single one or a sheet with it (oldfiles.ts). The list's sheets are marked by what their artboards remember and by the
 // time their files were made; ⇪ Upload, the factory and Auto upload leave a marked one out, like a row without metadata
 // (metadatagate.ts), and say so. Pure.
 import { deletedSince } from "../svgBuilder/losticons";
@@ -12,7 +12,7 @@ export type LostSheets = ReadonlyMap<string, Pick<FinalArtboard, "placedIds" | "
 export interface SkippedDeleted { itemId: string; stem: string; icons: readonly string[] }
 
 export const DELETED_ICON_ERROR =
-  "The selected rows show a deleted icon, or one that was declined: nothing is sent. A sheet: put another icon in its place in the SVG builder, then 🗄 Save it to DB again. A single icon: approve it again, or remove its files.";
+  "The selected rows show a deleted icon, or one that was declined: nothing is sent. A sheet: put another icon in its place in the SVG builder, then its files are made again (on 📁 Folders: export it again). A single icon: approve it again, or remove its files.";
 
 export const showsDeletedIcon = (item: ExportedItem): boolean => item.deletedIcons !== undefined || item.iconDeclined === true;
 
@@ -33,7 +33,7 @@ export function splitByDeleted(items: readonly ExportedItem[], checkedIds: reado
   const icons = new Map(items.filter(showsDeletedIcon).map((i) => [i.id, i]));
   return {
     uploadable: checkedIds.filter((id) => !icons.has(id)),
-    skipped: checkedIds.flatMap((id) => { const i = icons.get(id); return i === undefined ? [] : [{ itemId: id, stem: i.stem, icons: i.deletedIcons ?? [] }]; }),
+    skipped: checkedIds.flatMap((id) => { const i = icons.get(id); return i === undefined ? [] : [{ itemId: id, stem: i.stem, icons: i.deletedIcons ?? i.declinedOnSheet?.icons ?? [] }]; }),
   };
 }
 

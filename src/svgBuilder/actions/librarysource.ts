@@ -7,6 +7,7 @@
 //     when a picture needs it. No folder is read.
 //   loadLibraryIcons — an icon was approved or changed (2026-12-26): only it is
 //     asked for, and every artboard that has it is drawn with it.
+//   bringSheets     — sheets that had left with an icon are in the database again (2026-12-28).
 //   leaveLibrary    — back on Folders: the database's library is let go, the
 //     folder's own templates and artboards are shown again (2026-12-26,
 //     sheetworlds.ts), and the opened folder (if any) is scanned as always.
@@ -29,14 +30,17 @@ import type { BuilderDiscovery } from "../discovery";
 import { createLibraryRepository, discoveryFromLibrary, discoveryWith, listDiff } from "../librarysource";
 import { savedLists } from "../model";
 import { onDatabase } from "../sheetworld";
+import { sheetsChanged } from "../../library/filefollow";
+import { storeArtboards } from "./artboards";
 import { listsWithStage, showLists } from "./sheetworlds";
 
 type Get = () => BuilderActionContext;
 
-export function librarySourceActions(get: Get): Pick<BuilderActions, "loadFromLibrary" | "loadLibraryIcons" | "leaveLibrary" | "pushLibraryLists"> {
+export function librarySourceActions(get: Get): Pick<BuilderActions, "loadFromLibrary" | "loadLibraryIcons" | "bringSheets" | "leaveLibrary" | "pushLibraryLists"> {
   return {
     loadFromLibrary: () => { void loadFromLibrary(get); },
     loadLibraryIcons: (ids) => { void loadLibraryIcons(get, ids); },
+    bringSheets: (ids) => { void bringSheets(get, ids); },
     leaveLibrary: () => leaveLibrary(get),
     pushLibraryLists: () => pushLibraryLists(get),
   };
@@ -48,6 +52,11 @@ const sent = { templates: new Map<string, SheetTemplate>(), artboards: new Map<s
 function markSent(templates: readonly SheetTemplate[], artboards: readonly FinalArtboard[]): void {
   sent.templates = new Map(templates.map((t) => [t.id, t]));
   sent.artboards = new Map(artboards.map((a) => [a.id, a]));
+}
+
+/** These left the database, not by this list: nothing is asked of it about them, and one that is still wanted here is sent as new. */
+export function forgetSentSheets(ids: readonly string[]): void {
+  for (const id of ids) sent.artboards.delete(id);
 }
 
 /** Tests: forget what was sent. */
@@ -139,6 +148,16 @@ async function loadLibraryIcons(get: Get, ids: readonly string[]): Promise<void>
   sayRedrawn(get(), redrawn);
 }
 
+/** They join the list as the database has them (library/iconleaves.ts): an icon they had is approved again. */
+async function bringSheets(get: Get, ids: readonly string[]): Promise<void> {
+  const got = await listsFrom(loadBridgeConfig().url), ctx = get(), { artboards, discovery } = ctx.model, had = new Set(artboards.map((a) => a.id));
+  if (leftDatabase() || typeof got === "string" || discovery === null) return;
+  const back = got.artboards.filter((a) => ids.includes(a.id) && !had.has(a.id));
+  if (back.length === 0) return;
+  for (const a of back) sent.artboards.set(a.id, a);
+  storeArtboards(ctx, [...artboards, ...withLostNotes({ ...got, artboards: back }, discovery)]);
+}
+
 /**
  * Back on Folders: what the stage shows is saved in the database first, then its library goes and the folder's own lists
  * are shown; the opened folder is scanned as always.
@@ -178,5 +197,6 @@ async function sendNow(get: Get, lists: SheetLists): Promise<boolean> {
     return false;
   }
   markSent(lists.templates, lists.artboards);
+  sheetsChanged(a.changed.filter((x) => x.lost !== undefined).map((x) => x.id)); // one that waited for an icon may be complete now
   return true;
 }

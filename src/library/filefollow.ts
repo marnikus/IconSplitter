@@ -3,7 +3,7 @@
 // the DB and all icons are linked, why does it not do so automatically?"). The work is done by filefollower.ts; nothing here
 // is kept: after a restart the database says again which files are older than a drawing.
 import { useSyncExternalStore } from "react";
-import { canUpdate, problemMark, type FileProblem } from "../lib/library/filelinks";
+import { canUpdate, isOldSheet, problemMark, type FileProblem } from "../lib/library/filelinks";
 
 export interface FileFollow {
   /** 🗄 Database: finished files are made again by themselves. */
@@ -38,11 +38,17 @@ export function goOnFollowing(): void {
   setFollow({ stopped: false });
   for (const fn of [...goers]) fn();
 }
+/** These sheets were changed: files that could not be made of them may be possible now. */
+export function sheetsChanged(ids: readonly string[]): void {
+  if (ids.length === 0) return;
+  forgetFailed(ids);
+  for (const fn of [...goers]) fn();
+}
 export function onGoOn(fn: () => void): () => void {
   goers.add(fn);
   return () => { goers.delete(fn); };
 }
 
-/** Files of a changed icon, or of a sheet with one, that were not tried yet: nobody has to be asked about them. */
+/** Files of a changed icon, or of a sheet with one, or of a sheet that has another icon in place of a declined one, that were not tried yet: nobody has to be asked about them. */
 export const isFollowed = (p: FileProblem, follow: FileFollow): boolean =>
-  follow.on && (canUpdate(p) || p.kind === "sheetOlder") && follow.failed.get(p.id)?.mark !== problemMark(p);
+  follow.on && (canUpdate(p) || isOldSheet(p)) && follow.failed.get(p.id)?.mark !== problemMark(p);

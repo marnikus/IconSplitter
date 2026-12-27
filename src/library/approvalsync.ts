@@ -6,11 +6,12 @@
 //   * approved  → finds the item's icon by a scan of ITS OWN folder only
 //                 (lib/narrowroot; the same rules as a full scan) and saves it
 //                 whole: SVG code, words, pair / export / index documents;
-//   * otherwise → removes the item from the database. Its finished files stay,
-//                 no stock gets them, and the app asks what to do with them
-//                 (2026-12-26, library/filelinks.ts); Remove in a list of finished
-//                 work (`withFiles`) takes them out too (remove-without-file.md).
-// An approval brings back finished files that were removed last; one whose file
+//   * declined  → removes the item from the database with its finished files and
+//                 the sheets that have no other icon; the sheets that have others
+//                 wait for a new one (2026-12-28, library/iconleaves.ts);
+//   * otherwise → ("needs review", the approval taken back) removes the item only:
+//                 no stock gets its files, the app asks about them (filelinks.ts).
+// An approval brings back what was removed last with the item; one whose file
 // is not in a folder (`noFile`, the Undo of its Remove) comes back whole that way.
 // So taking an approval back — also by Undo — takes the icon out again, and the
 // database's own journal can still bring any of it back.
@@ -19,7 +20,7 @@
 import { useEffect } from "react";
 import { beginFileLoad } from "../lib/fileload";
 import { readTextAt, type DirHandleLike } from "../lib/fs";
-import { putIcons, putPackages, removeIcons, restoreRemoved, type LibraryIcon } from "../lib/library/client";
+import { putIcons, removeIcons, restoreRemoved, type LibraryIcon } from "../lib/library/client";
 import { importBatches, libraryIconOf } from "../lib/library/importplan";
 import { mapLimited } from "../lib/limiter";
 import { narrowRoot } from "../lib/narrowroot";
@@ -30,14 +31,15 @@ import { libraryMode } from "../state/librarymode";
 import { createReviewPlaces, onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
 import { loadBridgeConfig } from "../upload/configstore";
+import { newsWithSheets, sheetNewsOf, type SheetNews } from "./iconleaves";
 import { packagesRemoved, packagesSaved } from "./packagenotes";
 
 export interface SyncResult { saved: number; removed: number; notReady: number; failed: string | null }
 export interface SyncPlace { root: DirHandleLike; metaPath: string }
 export interface SyncIo { placeOf: (rec: SvgReviewRec) => Promise<SyncPlace | null> }
 
-/** What is new in the database: these icons (2026-12-25: a listener asks for no more than it needs), or "all" — another database, an import, a revert. */
-export type LibraryNews = "all" | { saved: readonly string[]; removed: readonly string[] };
+/** What is new in the database: these icons (2026-12-25: a listener asks for no more than it needs), or "all" — another database, an import, a revert. `sheets`: what that did to the sheets, when it did something. */
+export type LibraryNews = "all" | { saved: readonly string[]; removed: readonly string[]; sheets?: SheetNews };
 const listeners = new Set<(news: LibraryNews) => void>();
 /** Called after the database's content changed here. */
 export function onLibraryChanged(fn: (news: LibraryNews) => void): () => void {
@@ -155,24 +157,23 @@ async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving):
   if (saved.length > 0) announceLibraryChanged({ saved, removed: out.untold.splice(0) });
 }
 
-/** Takes the items that are no longer approved out of the database; those removed from a list of finished work with their files. */
-async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Pick<SyncResult, "removed" | "failed">> {
-  if (recs.length === 0) return { removed: 0, failed: null };
-  const cut = await removeIcons(recs.map((r) => r.id), base);
-  if (!cut.ok) return { removed: 0, failed: cut.reason };
-  const declined = recs.filter((r) => r.review === "declined" && r.withFiles === true).map((r) => r.id);
-  const files = declined.length === 0 ? null : await putPackages([], declined, base);
-  if (files !== null && files.ok) packagesRemoved(declined);
-  return { removed: recs.length, failed: files === null || files.ok ? null : files.reason };
+interface Gone extends Pick<SyncResult, "removed" | "failed"> { sheets: SheetNews | null }
+/** Takes the items that are no longer approved out of the database, the declined ones with all that shows only them. */
+async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Gone> {
+  if (recs.length === 0) return { removed: 0, failed: null, sheets: null };
+  const cut = await removeIcons(recs.map((r) => r.id), recs.filter((r) => r.review === "declined").map((r) => r.id), base);
+  if (!cut.ok) return { removed: 0, failed: cut.reason, sheets: null };
+  packagesRemoved(cut.value.packages ?? []);
+  return { removed: recs.length, failed: null, sheets: sheetNewsOf(cut.value) };
 }
 
 /** What was removed and is approved again. An older helper cannot: then a click on the row's note saves it. */
-async function bringBack(recs: readonly SvgReviewRec[], base: string): Promise<string[]> {
-  if (recs.length === 0) return [];
+async function bringBack(recs: readonly SvgReviewRec[], base: string): Promise<{ icons: string[]; sheets: string[] }> {
+  if (recs.length === 0) return { icons: [], sheets: [] };
   const got = await restoreRemoved(recs.filter((r) => r.noFile === true).map((r) => r.id), recs.map((r) => r.id), base);
-  if (!got.ok) return [];
+  if (!got.ok) return { icons: [], sheets: [] };
   packagesSaved(got.value.packages ?? []);
-  return got.value.icons ?? [];
+  return { icons: got.value.icons ?? [], sheets: got.value.artboards ?? [] };
 }
 
 /** Follows the decisions into the database (Database mode only). Answers what happened; never throws. */
@@ -182,9 +183,10 @@ export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: Sy
   const gone = recs.filter((r) => r.review !== "approved"), approved = recs.filter((r) => r.review === "approved");
   const cut = await removeGone(gone, base);
   const { untold, ...put } = await saveApproved(approved.filter((r) => r.noFile !== true), io, base, cut.removed > 0 ? gone.map((r) => r.id) : []);
-  const back = put.failed === null ? await bringBack(approved, base) : [];
-  if (untold.length + back.length > 0) announceLibraryChanged({ saved: back, removed: untold });
-  return { ...put, saved: put.saved + back.length, removed: cut.removed, failed: put.failed ?? cut.failed };
+  const back = put.failed === null ? await bringBack(approved, base) : { icons: [], sheets: [] };
+  const news: Exclude<LibraryNews, "all"> = { saved: back.icons, removed: untold, ...newsWithSheets(cut.sheets, back.sheets) };
+  if (news.sheets !== undefined || untold.length + back.icons.length > 0) announceLibraryChanged(news);
+  return { ...put, saved: put.saved + back.icons.length, removed: cut.removed, failed: put.failed ?? cut.failed };
 }
 
 /** One approved icon saved now (the note on its row, svg/DbNoteLine.tsx); null when it is, else why not. */

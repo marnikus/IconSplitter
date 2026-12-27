@@ -2,7 +2,7 @@
 // and how the icon looks now, why, and its own buttons (2026-12-26, FileLinksBar.tsx). A long list is shown bit by bit.
 import { useEffect, useState } from "react";
 import { iconSvgs, packageFiles } from "../lib/library/client";
-import { canUpdate, reasonWords, type FileProblem } from "../lib/library/filelinks";
+import { canUpdate, isOldSheet, reasonWords, type FileProblem } from "../lib/library/filelinks";
 import { mapLimited } from "../lib/limiter";
 import { seenAt } from "../lib/previewstroke";
 import { svgDataUrl } from "../lib/svgvalidate";
@@ -47,7 +47,7 @@ function Line({ p, was, now, say }: { p: FileProblem; was: string | undefined; n
       <Picture svg={was} alt="The finished file" />
       <span aria-hidden="true">{canUpdate(p) ? "→" : ""}</span>
       {canUpdate(p) ? <Picture svg={now} alt="The icon now" /> : <span className="file-link-picture none" />}
-      <span className="file-link-words"><strong>{p.link.name}</strong> <span>{reasonWords(p, wasLookedFor(p.id))}{(p.kind === "sheetOlder" || canUpdate(p)) && why !== undefined ? ` (its files could not be made: ${why})` : ""}</span></span>
+      <span className="file-link-words"><strong>{p.link.name}</strong> <span>{reasonWords(p, wasLookedFor(p.id))}{(isOldSheet(p) || canUpdate(p)) && why !== undefined ? ` (its files could not be made: ${why})` : ""}</span></span>
       {canUpdate(p) && <button type="button" className="svg-btn tiny" data-testid={`file-link-update-${p.id}`} disabled={busy} onClick={() => { void updateFiles([p.id], say); }}>↻ Update</button>}
       <button type="button" className="svg-btn tiny danger" data-testid={`file-link-remove-${p.id}`} disabled={busy}
         title="Takes these finished files out of the database (Undo brings them back). The icon and the files in your folders stay" onClick={() => { void removeFiles([p.id], { say, hist }); }}>🗑 Remove</button>

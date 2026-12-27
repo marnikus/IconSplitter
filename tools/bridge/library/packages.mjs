@@ -91,15 +91,18 @@ export function createPackages({ db, memory, settings, journal, step }) {
     journal.add("package", now.id, { before: old === undefined ? null : wholeOf(old), name: now.stem });
     texts.changed(now.id, line(record, sized(now)));
   };
-  const removeOne = (id) => {
+  /** false = it was not there. `cause`: what it leaves with (leaving.mjs). */
+  const removeOne = (id, cause = null) => {
     const old = get.get(id);
-    if (old === undefined) return;
+    if (old === undefined) return false;
     drop.run(id);
-    journal.add("package", id, { before: wholeOf(old), name: null });
+    journal.add("package", id, { before: wholeOf(old), name: null, cause });
     texts.changed(id, null);
+    return true;
   };
   return {
     texts,
+    removeOne,
     catchUp() {
       for (const { id } of db.prepare("SELECT p.id FROM packages p LEFT JOIN package_rows r ON r.id = p.id WHERE r.at IS NOT p.updated_at").all()) {
         const r = get.get(id);

@@ -44,11 +44,11 @@ describe("what was removed last comes back by its id", () => {
     l.removeIcons(["cat", "dog"]);
     l.putPackages({ remove: ["cat", "dog"] });
     l.putIcons([icon("dog", "New dog")]);
-    expect(l.restoreRemoved({ icons: ["cat", "dog", "cow", "nope"], packages: ["cat"] })).toEqual({ icons: ["cat"], packages: ["cat"] });
+    expect(l.restoreRemoved({ icons: ["cat", "dog", "cow", "nope"], packages: ["cat"] })).toEqual({ icons: ["cat"], packages: ["cat"], artboards: [] });
     expect(l.listIcons().map((i: { label: string }) => i.label).sort()).toEqual(["Cat", "Cow", "New dog"]);
     expect(l.packageFiles("cat")).toEqual({ svg: SVG, epsBase64: EPS });
     expect(l.packageFiles("dog")).toBeNull();
-    expect(l.restoreRemoved({ icons: ["cat"], packages: ["cat"] })).toEqual({ icons: [], packages: [] });
+    expect(l.restoreRemoved({ icons: ["cat"], packages: ["cat"] })).toEqual({ icons: [], packages: [], artboards: [] });
   });
 });
 

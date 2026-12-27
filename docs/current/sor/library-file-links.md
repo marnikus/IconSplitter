@@ -35,7 +35,7 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 |---|---|
 | `{upload,stock}-links` | how many of each kind |
 | `-links-update` ↻ Update n to the newest | older ones and those with lines missing, [made by themselves](library-sheets-follow.md) since 2026-12-28: asked only when that failed |
-| `-links-remove` 🗑 Remove n from the database | those of declined icons |
+| `-links-remove` 🗑 Remove n from the database | those of icons not approved any more |
 | `-links-show` | the list: the files' picture → the icon's now, the reason, `file-link-update-<id>`, `file-link-remove-<id>`; `file-links-more` |
 | `-links-later` Not now | one quiet line (`-links-quiet`, `-links-again`) until something new is found; remembered (`iconSplitter.library.fileLinksNotNow.v1`) |
 | `-links-progress`, `-links-stop` | Update at work |
@@ -53,10 +53,10 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 
 ## A declined icon
 
-✕ on a version, "needs review" in Generate SVG or 🗑 in the builder takes the icon out of the database and **keeps its finished
-files**: the bar asks. Upload marks the row "✗ Its icon was declined — it will not be uploaded"
-(`stock-declined-icon-<id>`); ⇪ Upload, the factory and ⏱ Auto upload leave it out (`lib/stockupload/deletedgate.ts`).
-Remove **in** SVG to upload or Upload is the user's answer already: files and icon leave at once.
+A decline takes the icon's finished files out with it, and the sheets that have no other icon (2026-12-28, [what goes with an icon](library-icon-leaves.md)).
+"Needs review", or the approval taken back, takes out the icon and **keeps its files**: the bar asks. Upload marks the row
+"✗ Its icon was declined — it will not be uploaded" (`stock-declined-icon-<id>`); ⇪ Upload, the factory and ⏱ Auto upload leave
+it out (`lib/stockupload/deletedgate.ts`), and so a sheet with an empty cell or whose files still show a declined icon.
 
 ## Old work
 

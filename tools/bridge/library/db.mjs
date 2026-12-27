@@ -12,7 +12,7 @@
 // it gets a reason, never a crash. Nothing here logs a document's content.
 //
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
-// sheets.mjs, cells.mjs, counts.mjs, aliases.mjs, links.mjs and filelinks.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
+// sheets.mjs, cells.mjs, counts.mjs, aliases.mjs, links.mjs, filelinks.mjs and leaving.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -23,6 +23,7 @@ import { openFiles } from "./files.mjs";
 import { createFileLinks, FILE_LINK_TABLES, linkFilesFirst } from "./filelinks.mjs";
 import { createIcons, ICON_TABLES } from "./icons.mjs";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
+import { createLeaving, LEAVING_COLUMNS, LEAVING_INDEX } from "./leaving.mjs";
 import { createLinks, linkFirst, LINK_TABLES } from "./links.mjs";
 import { createMemory, idsOf } from "./memory.mjs";
 import { createPackages, PACKAGE_TABLES } from "./packages.mjs";
@@ -33,7 +34,7 @@ import { createState, STATE_TABLES } from "./state.mjs";
 export const LIBRARY_SCHEMA = 9;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
-const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS, ...COUNT_COLUMNS];
+const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS, ...COUNT_COLUMNS, ...LEAVING_COLUMNS];
 
 const META = "CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);";
 /**
@@ -71,14 +72,6 @@ function revertChange({ journal, state, icons, packages, sheets }, seq) {
   return { ok: true, kind: e.kind, id: e.id };
 }
 
-/** Icons and packages whose last change was their removal come back as they were, journaled like any write; answers their ids. */
-function restoreRemoved({ journal, icons, packages }, { icons: iconIds = [], packages: packageIds = [] }) {
-  const was = { icons: journal.removed("icon", idsOf(iconIds) ?? []), packages: journal.removed("package", idsOf(packageIds) ?? []) };
-  if (was.icons.length > 0) icons.putIcons(was.icons);
-  if (was.packages.length > 0) packages.putPackages({ items: was.packages });
-  return { icons: was.icons.map((i) => i.id), packages: was.packages.map((p) => p.id) };
-}
-
 function status(db, file, state) {
   const count = (table) => db.prepare(`SELECT count(*) AS n FROM ${table}`).get().n;
   return { path: file, schema: LIBRARY_SCHEMA, counts: { icons: count("icons"), templates: count("templates"), artboards: count("artboards"), usage: count("icon_usage"), packages: count("packages"), settings: state.count() } };
@@ -94,7 +87,7 @@ function prepare(db) {
   for (const [table, column, type] of ADDED_COLUMNS) { // table_xinfo: generated columns too
     if (!db.prepare(`PRAGMA table_xinfo(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
-  db.exec(SHEET_VIEWS + COUNT_TRIGGERS);
+  db.exec(SHEET_VIEWS + COUNT_TRIGGERS + LEAVING_INDEX);
   const memory = createMemory(db), settings = createSettings(db), journal = createJournal(db);
   const log = foldLater(db, journal), step = inOneStep(db, { wrote: log.wrote, forget: () => { memory.forget(); settings.forget(); } });
   const ctx = { db, memory, settings, journal, step, aliases: createAliases({ db, memory, step }) };
@@ -109,7 +102,7 @@ function prepare(db) {
   });
   catchUp();
   memory.onOthers(catchUp);
-  return { ...ctx, icons, packages, sheets, state, log, links: createLinks(db), fileLinks: createFileLinks(ctx) };
+  return { ...ctx, icons, packages, sheets, state, log, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
 }
 
 /** The lists as ready bytes, whole answers of the helper: `ids` null = all. */
@@ -123,16 +116,16 @@ const readyLists = ({ icons, packages, sheets, links }) => ({
 const watched = (memory, functions) => Object.fromEntries(Object.entries(functions).map(([name, fn]) => [name, (...args) => { memory.fresh(); return fn(...args); }]));
 
 function libraryOf(parts, ready) {
-  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases } = parts;
+  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
     putIcons: icons.putIcons, redrawIcon: icons.redrawIcon, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
-    packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks,
+    packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks, ...leaving,
     listIcons: (ids = null) => read(ready.icons(ids), "icons"), iconIndexes: (ids = null) => read(ready.indexes(ids), "indexes"), iconSvgs: (ids) => read(ready.svgs(idsOf(ids)), "svgs"),
     savedIcons: (ids = null) => read(ready.savedIcons(idsOf(ids)), "icons"), savedPackages: (ids = null) => read(ready.savedPackages(idsOf(ids)), "packages"),
     listPackages: () => read(ready.packages(), "packages").map((p) => ({ ...p, record: settings.whole(p.record) })),
     listTemplates: () => read(ready.templates(), "templates"), listArtboards: () => read(ready.artboards(), "artboards"),
-    listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(parts, seq), restoreRemoved: (ids) => restoreRemoved(parts, ids), putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
+    listChanges: (o) => journal.list(o), revertChange: (seq) => revertChange(parts, seq), putDocuments: (items) => state.putDocuments(items), getDocuments: (keys) => state.getDocuments(keys),
   };
 }
 

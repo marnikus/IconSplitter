@@ -111,11 +111,11 @@ describe("the app says by itself which finished files are not of the current ico
     expect(records[idOf("cat")].settings.effective).toEqual(JSON.parse(JSON.stringify(effective)));
   }, 20_000);
 
-  it("a plain decline keeps the files and asks; Remove takes them out, one Undo brings them back", async () => {
+  it("“needs review” keeps the files and asks; Remove takes them out, one Undo brings them back", async () => {
     await seed([icon("cat"), icon("dog")], [files("cat"), files("dog")]);
     await show();
     await waitUntil(() => q("stock-links-quiet") !== null, "nothing yet");
-    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "declined" }]); });
+    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "needs-review" }]); });
     await waitUntil(() => /1 of an icon you declined/.test(text("stock-links")), "it asks");
     expect(Object.keys(await packages()).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     await click("stock-links-remove");
@@ -130,10 +130,14 @@ describe("the app says by itself which finished files are not of the current ico
     expect(await applyEntry(entry, { removed: "x" })).toBe(false);
   });
 
-  it("Remove in a list (the rows' own button) still takes the files out at once", async () => {
-    await seed([icon("cat")], [files("cat")]);
-    await syncReviewsToLibrary([{ id: idOf("cat"), review: "declined", withFiles: true }]);
-    expect(await packages()).toEqual({});
+  it("a decline takes the icon's own files out at once, wherever it was made; approved again they are back (2026-12-28)", async () => {
+    await seed([icon("cat"), icon("dog")], [files("cat"), files("dog")]);
+    await show();
+    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "declined" }]); });
+    expect(Object.keys(await packages())).toEqual([idOf("dog")]);
+    await waitUntil(() => /All 1 finished file/.test(text("stock-links-quiet")), "nothing is asked");
+    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "approved", noFile: true }]); });
+    expect(Object.keys(await packages()).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
   });
 
   it("“Not now” leaves one line until something new comes, also after a restart; Show opens it again", async () => {

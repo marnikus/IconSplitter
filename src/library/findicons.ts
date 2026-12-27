@@ -81,7 +81,7 @@ export async function findIcons(unlinked: readonly string[], say: (msg: string) 
     const recs = await decisionsOf(ids, got.value.links, folders), approved = recs.filter((r) => r.review === "approved"), gone = recs.filter((r) => r.review !== "approved");
     for (const id of all ? ids : recs.map((r) => r.id)) looked.add(id);
     const saved = approved.length === 0 ? 0 : (await saveApprovedIcons(approved, { placeOf: createReviewPlaces() })).saved.size;
-    await syncReviewsToLibrary(gone);
+    await syncReviewsToLibrary(gone.map((r) => ({ ...r, review: "pending" as const }))); // only noted: nobody clicked now, so their files stay and the bar asks
     const line = report(ids.length, saved, gone.length);
     if (line !== null) say(line);
   } finally {

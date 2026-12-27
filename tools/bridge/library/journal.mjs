@@ -31,12 +31,12 @@ const opOf = (before, after) => (before === null ? "added" : after === null ? "r
 
 /** A writer that knows what it changed says so (`add`); `track` finds it out from the item's snapshots before and after. */
 export function createJournal(db) {
-  const add = db.prepare("INSERT INTO changes (at, kind, id, before_json, after_json) VALUES (?, ?, ?, ?, ?)");
+  const add = db.prepare("INSERT INTO changes (at, kind, id, before_json, after_json, cause) VALUES (?, ?, ?, ?, ?, ?)");
   const prune = db.prepare("DELETE FROM changes WHERE seq <= (SELECT max(seq) FROM changes) - ?");
   return {
-    /** One changed item. `before`: it was so, in `put` shape as JSON text (null = new); `name`: what it is called now (null = removed). */
-    add(kind, id, { before, name }) {
-      add.run(new Date().toISOString(), kind, id, before, name === null ? null : JSON.stringify({ name }));
+    /** One changed item. `before`: it was so, in `put` shape as JSON text (null = new); `name`: what it is called now (null = removed); `cause`: what it left with (leaving.mjs). */
+    add(kind, id, { before, name, cause = null }) {
+      add.run(new Date().toISOString(), kind, id, before, name === null ? null : JSON.stringify({ name }), cause);
     },
     /** Takes the entries that are no longer kept out of the file. Large ones: done in a quiet moment, not within a save (db.mjs). */
     trim: () => { prune.run(JOURNAL_KEEP); },
@@ -49,7 +49,7 @@ export function createJournal(db) {
         const was = before.get(id), now = snapshot(id);
         const a = was === null ? null : JSON.stringify(was), b = now === null ? null : JSON.stringify(now);
         if (a === b) continue;
-        add.run(at, kind, id, a, b);
+        add.run(at, kind, id, a, b, null);
       }
       return out;
     },
@@ -63,7 +63,7 @@ export function createJournal(db) {
         if (a === b) continue;
         const last = db.prepare("SELECT seq, at FROM changes WHERE kind = ? AND id = ? ORDER BY seq DESC LIMIT 1").get(kind, id);
         if (last !== undefined && Date.now() - Date.parse(last.at) < MERGE_MS) db.prepare("UPDATE changes SET after_json = ? WHERE seq = ?").run(b, last.seq);
-        else add.run(new Date().toISOString(), kind, id, a, b);
+        else add.run(new Date().toISOString(), kind, id, a, b, null);
         db.prepare("DELETE FROM changes WHERE kind = ? AND id = ? AND seq NOT IN (SELECT seq FROM changes WHERE kind = ? AND id = ? ORDER BY seq DESC LIMIT ?)").run(kind, id, kind, id, MERGED_KEEP);
       }
     },
@@ -75,9 +75,9 @@ export function createJournal(db) {
         WHERE seq > (SELECT max(seq) FROM changes) - ? ORDER BY seq DESC LIMIT ?`).all(JOURNAL_KEEP, n)
         .map((r) => ({ seq: r.seq, at: r.at, kind: r.kind, id: r.id, name: typeof r.name === "string" ? r.name : "", op: opOf(r.no_before === 1 ? null : 1, r.no_after === 1 ? null : 1) }));
     },
-    /** Of these ids the items whose last change was their removal, as they were before it (2026-12-26). */
-    removed(kind, ids) {
-      const wanted = new Set(ids), get = db.prepare("SELECT before_json FROM changes WHERE seq = ? AND after_json IS NULL AND before_json IS NOT NULL");
+    /** Of these ids the items whose last change was their removal, as they were before it (2026-12-26); `cause`: only if they left so. */
+    removed(kind, ids, cause = null) {
+      const wanted = new Set(ids), get = db.prepare(`SELECT before_json FROM changes WHERE seq = ? AND after_json IS NULL AND before_json IS NOT NULL${cause === null ? "" : ` AND cause = '${cause}'`}`);
       const last = db.prepare("SELECT id, max(seq) AS seq FROM changes WHERE kind = ? GROUP BY id").all(kind).filter((r) => wanted.has(r.id));
       return last.flatMap((r) => { const was = get.get(r.seq); return was === undefined ? [] : [JSON.parse(was.before_json)]; });
     },

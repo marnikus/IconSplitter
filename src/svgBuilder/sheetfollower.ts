@@ -4,8 +4,10 @@
 // behind. The SVG builder need not have been opened; when it is, it says what it is busy with and what was changed in it.
 import { drawnIcons, uncounted, type FinalArtboard } from "../lib/svgBuilder/artboards";
 import { cellsIn } from "../lib/svgBuilder/artboardcells";
+import { withLost } from "../lib/svgBuilder/losticons";
 import { DEFAULT_SEED, DEFAULT_SELECTION_RECIPE } from "../lib/svgBuilder/selection";
 import { iconSvgs, listIcons, putArtboards } from "../lib/library/client";
+import { isOldSheet } from "../lib/library/filelinks";
 import { libraryArtboardOf } from "../lib/library/importplan";
 import { textFontsReady } from "../lib/upload/textoutline";
 import type { FilesMaker } from "../library/filefollower";
@@ -34,8 +36,9 @@ const fontsLater = async (): Promise<boolean> => sheetDbSettings().expandText &&
 async function fromDatabase(ids: readonly string[], signal: AbortSignal): Promise<SheetMake> {
   const base = loadBridgeConfig().url;
   if (builder !== null) await pushLibraryLists(builder); // what was changed there a moment ago is in it first
-  const lists = await listsFrom(base);
-  if (typeof lists === "string") throw new Error(lists);
+  const got = await listsFrom(base);
+  if (typeof got === "string") throw new Error(got);
+  const lists = { ...got, artboards: withLost(got.artboards, new Map(Object.entries(got.removed)), new Date().toISOString()) }; // a banner's icon that was declined gives way to the first one
   const icons = [...new Set(lists.artboards.filter((a) => ids.includes(a.id)).flatMap(drawnIcons))];
   const [rows, svgs, had] = await Promise.all([listIcons(base, icons), iconSvgs(icons, base), recordsOf(ids, base)]);
   if (!rows.ok) throw new Error(rows.reason);
@@ -59,7 +62,7 @@ async function countUse(source: SheetSource, ids: ReadonlySet<string>): Promise<
 
 /** The finished files of a sheet follow the icons on it by themselves. */
 export const sheetFiles: FilesMaker = {
-  takes: (p) => p.kind === "sheetOlder",
+  takes: isOldSheet,
   later: async () => (builder?.().model.busy ?? null) !== null || fontsLater(),
   open: async (ids, signal) => {
     const make = await fromDatabase(ids, signal);

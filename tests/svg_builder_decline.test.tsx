@@ -141,7 +141,7 @@ describe("🗑 remove an icon from approved", () => {
     await waitUntil(() => arts().every((a) => a.lost?.[gone] !== undefined), "every saved artboard remembers the icon it lost");
     expect(arts()[0].placedIds[0]).toBe(gone); // its cell stays; nothing shifts
     const name = arts()[0].lost![gone].label;
-    expect(text(`builder-artboard-deleted-${first.id}`)).toBe(`✗ Deleted icon: “${name}”`);
+    expect(text(`builder-artboard-deleted-${first.id}`)).toBe(`✗ 1 empty cell: “${name}” was deleted`);
 
     const row = q(`builder-artboard-${first.id}`)!;
     await act(async () => { row.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); });

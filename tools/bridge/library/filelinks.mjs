@@ -48,7 +48,9 @@ export function linkFilesFirst(db, schemaBefore) {
 /** What a sheet is, by its icons: the first of these that one of them is. An icon the database never had says nothing certain of a sheet. */
 const WORST = ["declined", "older", "unlinked", "unknown"];
 
-function ofSheet(rows) {
+/** `missing`: the names of taken-out icons that are still in its cells: whatever its files show, it waits for others there (leaving.mjs, 2026-12-28). */
+function ofSheet(rows, missing) {
+  if (missing !== undefined) return { state: "declined", icons: [...new Set([...missing, ...rows.filter((r) => r.state === "declined").map((r) => r.gone_name)])].sort(), waits: true };
   const state = WORST.find((s) => rows.some((r) => r.state === s)) ?? (rows.length === 0 ? "unknown" : "current"); // no rows: an older record, it names no icons
   if (state === "unlinked" || state === "unknown" || state === "current") return { state: state === "current" ? state : "unknown" };
   return { state, icons: rows.filter((r) => r.state === state).map((r) => r.icon_name ?? r.gone_name ?? r.icon_id).sort() };
@@ -60,11 +62,17 @@ export function createFileLinks({ db, memory, settings }) {
   const links = db.prepare("SELECT * FROM package_links"), named = db.prepare("SELECT id, kind, stem FROM packages");
   const pairs = db.prepare(`SELECT id, ${read("record_json", "pair")} AS pair FROM packages WHERE kind = 'icon'`);
   const record = db.prepare("SELECT record_json FROM packages WHERE id = ?");
-  const all = () => {
+  const waiting = db.prepare(`SELECT DISTINCT c.artboard_id, g.icon_id, g.label FROM removed_icons g CROSS JOIN artboard_cells c ON c.icon_id = g.icon_id WHERE c.cell >= 0`);
+  const missing = () => {
     const by = new Map();
+    for (const r of waiting.all()) by.set(r.artboard_id, [...(by.get(r.artboard_id) ?? []), r.label]);
+    return by;
+  };
+  const all = () => {
+    const by = new Map(), lacks = missing();
     for (const row of links.all()) { const own = by.get(row.package_id); if (own === undefined) by.set(row.package_id, [row]); else own.push(row); }
     return Object.fromEntries(named.all().map((p) => {
-      const rows = by.get(p.id) ?? [], own = p.kind === "sheet" ? ofSheet(rows.filter((r) => r.icon_id !== p.id)) : ofIcon(rows[0]);
+      const rows = by.get(p.id) ?? [], own = p.kind === "sheet" ? ofSheet(rows.filter((r) => r.icon_id !== p.id), lacks.get(p.id)) : ofIcon(rows[0]);
       return [p.id, { kind: p.kind, name: p.stem, ...own, at: rows[0]?.made_at ?? "" }];
     }));
   };

@@ -20,6 +20,8 @@ export interface FileLink {
   versions?: [number | null, number];
   /** A sheet: which icons on it. */
   icons?: string[];
+  /** A sheet with a declined icon that has no other one in its place yet: it waits for the user (2026-12-28). */
+  waits?: true;
   pair?: PairPlace;
 }
 export interface FileLinksAnswer { links: Record<string, FileLink>; current: number }
@@ -29,19 +31,19 @@ export const askFileLinks = (base?: string, pairs = false) => ask<FileLinksAnswe
 /** The whole export records of these packages. */
 export const packageRecords = (ids: readonly string[], base?: string) => ask<{ records: Record<string, unknown> }>("/library/packages/records", { ids }, base);
 
-export type ProblemKind = "older" | "damaged" | "declined" | "unlinked" | "sheetOlder" | "sheetDeclined" | "unknown";
+export type ProblemKind = "older" | "damaged" | "declined" | "unlinked" | "sheetOlder" | "sheetDeclined" | "sheetWaits" | "unknown";
 export interface FileProblem { id: string; kind: ProblemKind; link: FileLink }
 
 const SHEET_PROBLEMS: Record<FileLink["state"], ProblemKind | null> = { current: null, older: "sheetOlder", declined: "sheetDeclined", unlinked: "unknown", unknown: "unknown" };
 
 export function problemOf(link: FileLink): ProblemKind | null {
-  if (link.kind === "sheet") return SHEET_PROBLEMS[link.state];
+  if (link.kind === "sheet") return link.waits === true ? "sheetWaits" : SHEET_PROBLEMS[link.state];
   if (link.state === "declined" || link.state === "unlinked" || link.state === "unknown") return link.state;
   if (madeDamaged(`sha256:${link.made ?? ""}`, link.at)) return "damaged";
   return link.state === "older" ? "older" : null;
 }
 
-const ORDER: readonly ProblemKind[] = ["older", "damaged", "declined", "unlinked", "sheetOlder", "sheetDeclined", "unknown"];
+const ORDER: readonly ProblemKind[] = ["older", "damaged", "declined", "unlinked", "sheetWaits", "sheetOlder", "sheetDeclined", "unknown"];
 /** In the order they are shown. */
 export function problemsIn(links: ReadonlyMap<string, FileLink>): FileProblem[] {
   const all = [...links].flatMap(([id, link]): FileProblem[] => { const kind = problemOf(link); return kind === null ? [] : [{ id, kind, link }]; });
@@ -50,6 +52,8 @@ export function problemsIn(links: ReadonlyMap<string, FileLink>): FileProblem[] 
 
 /** Made again here, from the database alone; a sheet is made in the SVG builder. */
 export const canUpdate = (p: FileProblem): boolean => p.kind === "older" || p.kind === "damaged";
+/** Made again from the sheet as it is now: an icon on it was changed, or another one is in the place of a declined one. */
+export const isOldSheet = (p: FileProblem): boolean => p.kind === "sheetOlder" || p.kind === "sheetDeclined";
 /** What asks for something to be done. An older sheet whose drawings nobody knows is only named in the list. */
 export const asksFor = (p: FileProblem): boolean => p.kind !== "unknown";
 /** One problem as it is now: when the icon changes once more, it is another one. */
@@ -61,7 +65,8 @@ const GROUPS: Record<ProblemKind, [one: string, many: string]> = {
   declined: ["of an icon you declined or took back", "of icons you declined or took back"],
   unlinked: ["whose icon the database does not have", "whose icons the database does not have"],
   sheetOlder: ["sheet with a changed icon", "sheets with a changed icon"],
-  sheetDeclined: ["sheet with a declined icon", "sheets with a declined icon"],
+  sheetDeclined: ["sheet whose files show a declined icon", "sheets whose files show a declined icon"],
+  sheetWaits: ["sheet with an empty cell: its icon was declined", "sheets with empty cells: their icons were declined"],
   unknown: ["that cannot be checked", "that cannot be checked"],
 };
 /** "2 made from an older drawing", one for each kind there is. */
@@ -86,7 +91,8 @@ export function reasonWords({ kind, link }: FileProblem, looked: boolean): strin
     case "declined": return "its icon was declined, or its approval taken back — no stock gets these files";
     case "unlinked": return `its icon is not in the database${looked ? ", and not found in the open folders" : ""}`;
     case "sheetOlder": return `changed since: ${named(link.icons)} — ${IN_BUILDER}`;
-    case "sheetDeclined": return `shows a declined icon: ${named(link.icons)} — put another one in its place in the SVG builder`;
+    case "sheetDeclined": return `its files still show a declined icon: ${named(link.icons)} — ${IN_BUILDER}`;
+    case "sheetWaits": return `${named(link.icons)} left it: put another icon in the empty cell in the SVG builder — its files are then made again by themselves`;
     case "unknown": return `cannot be checked: made before the app noted the drawings — ${IN_BUILDER}`;
   }
 }

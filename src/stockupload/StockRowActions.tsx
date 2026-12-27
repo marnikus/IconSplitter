@@ -56,6 +56,8 @@ export function StockRowNotes({ item, a }: { item: ExportedItem; a: StockRowPres
 
 /** Why no stock gets it, in a few words; null when it can go. The notes above say it at length. */
 export function stoppedWhy(item: ExportedItem): string | null {
+  if (item.declinedOnSheet?.waits === true) return "A cell of it is empty — it will not be uploaded";
+  if (item.declinedOnSheet !== undefined) return "Its files still show a declined icon — it will not be uploaded";
   if (item.iconDeclined === true) return "Its icon was declined — it will not be uploaded";
   if (item.deletedIcons !== undefined) return "Shows a deleted icon — it will not be uploaded";
   if (losesParts(item.record)) return "Parts of the drawing are missing — it will not be uploaded";

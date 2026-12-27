@@ -26,7 +26,7 @@ export interface StockRemoveCtx extends DeclineCtx {
 }
 
 const SPEC = {
-  handleKey: STOCK_UPLOAD_HANDLE_KEY, from: "Upload", activity: "stock", alsoGone: ", so it also left SVG to upload", withFiles: true,
+  handleKey: STOCK_UPLOAD_HANDLE_KEY, from: "Upload", activity: "stock", alsoGone: ", so it also left SVG to upload",
 };
 
 /** Why these items cannot be removed now, or null. */
@@ -60,11 +60,11 @@ interface FollowParts {
   setItems: (items: ExportedItem[]) => void;
 }
 
-/** An icon that was only declined keeps its finished files in the database: their row stays and says so (2026-12-26, library/filelinks.ts). */
-const leaves = (r: Pick<SvgReviewRec, "review" | "withFiles">): boolean => r.review !== "approved" && (libraryMode() !== "database" || r.withFiles === true);
+/** An icon that is only not approved now ("needs review") keeps its finished files in the database: their row stays and says so (library/filelinks.ts). */
+const leaves = (r: Pick<SvgReviewRec, "review">): boolean => r.review === "declined" || (r.review !== "approved" && libraryMode() !== "database");
 
 /** Items whose source was declined leave the list and the selection; a re-approved one needs a rescan. */
-export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgReviewRec, "id" | "review" | "withFiles">[]): { rescan: boolean } {
+export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgReviewRec, "id" | "review">[]): { rescan: boolean } {
   dropStockItems(c, new Set(recs.filter(leaves).map((r) => r.id)));
   const listed = (id: string) => c.items.some((it) => it.id === id || it.source?.id === id);
   return { rescan: recs.some((r) => r.review === "approved" && !listed(r.id)) };

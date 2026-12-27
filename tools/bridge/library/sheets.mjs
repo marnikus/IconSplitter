@@ -51,13 +51,17 @@ function createList({ db, memory, journal, step }, shape, { linked = (item) => i
     after(item, row, old);
     journal.add(shape.kind, row.id, { before: old === undefined ? null : shape.text(old), name: row.name });
   };
-  const removeOne = (id) => {
+  const changed = () => memory.drop(`${shape.kind} list`, "file links"); // the links know which sheets wait for an icon
+  const removeOne = (id, cause = null) => {
     const old = get.get(id);
     if (old === undefined) return;
     drop.run(id);
-    journal.add(shape.kind, id, { before: shape.text(old), name: null });
+    journal.add(shape.kind, id, { before: shape.text(old), name: null, cause });
+    changed();
   };
   return {
+    /** One of them, within the step of a caller that takes out more (leaving.mjs). */
+    removeOne,
     /** `more`: further members of the answer, as text. */
     list: (more = () => "") => memory.get(`${shape.kind} list`, () => answer(shape.table, "list", all.all().map(shape.text), more())),
     put({ items = [], remove = [] }) {
@@ -65,7 +69,7 @@ function createList({ db, memory, journal, step }, shape, { linked = (item) => i
       return step(() => {
         for (const one of list) putOne(one);
         for (const id of idsOf(remove) ?? []) removeOne(id);
-        memory.drop(`${shape.kind} list`);
+        changed();
         return list.length;
       });
     },

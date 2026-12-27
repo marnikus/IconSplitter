@@ -159,7 +159,7 @@ function ArtboardRow({ b, template, artboard, onToggleRename }: {
       <ArtboardName artboard={artboard} onRename={b.actions.renameArtboard} />
       <ArtboardFacts b={b} artboard={artboard} cells={cells} />
     </div>
-    <DeletedIconNote artboard={artboard} />
+    <DeletedIconNote artboard={artboard} cells={cells} />
     <MetaState artboard={artboard} />
     <ArtboardDbNote b={b} artboard={artboard} />
     <RowActions b={b} artboard={artboard} own={own} onToggleRename={onToggleRename} />

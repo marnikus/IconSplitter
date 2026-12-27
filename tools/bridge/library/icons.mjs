@@ -168,6 +168,8 @@ export function createIcons({ db, memory, settings, journal, step, aliases }) {
 
   return {
     texts,
+    /** One icon, within the step of a caller that takes out more than icons (leaving.mjs). */
+    removeOne,
     catchUp() {
       for (const { id } of db.prepare("SELECT i.id FROM icons i LEFT JOIN icon_rows r ON r.id = i.id WHERE r.at IS NOT i.updated_at").all()) line(get.get(id));
       db.exec("DELETE FROM icon_rows WHERE id NOT IN (SELECT id FROM icons)");

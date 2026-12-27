@@ -203,7 +203,7 @@ async function runExportLoop(get: () => BuilderActionContext, targets: readonly 
 
 /** An artboard with a deleted icon, or with icons the library does not have, is not exported (2026-12-26, losticons.ts); the rest is. */
 function completeOnes(ctx: BuilderActionContext, asked: readonly FinalArtboard[]): { targets: FinalArtboard[]; refused: string[] } {
-  const why = new Map(asked.map((a) => [a, whyIncomplete(a, ctx.assets)]));
+  const cells = cellsIn(ctx.model.templates), why = new Map(asked.map((a) => [a, whyIncomplete(a, ctx.assets, cells(a))]));
   return { targets: asked.filter((a) => why.get(a) === null), refused: asked.flatMap((a) => { const w = why.get(a); return w == null ? [] : [`${a.name}: ${w}`]; }) };
 }
 

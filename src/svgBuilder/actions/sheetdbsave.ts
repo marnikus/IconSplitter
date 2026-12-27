@@ -3,7 +3,7 @@
 // database: no folder has to be open and nothing is written into one. Artboards the database already has as they are now are
 // left alone. Since 2026-12-26 (sheetworld.ts) only on 🗄 Database, where it IS the export: the date is noted, and the use of
 // its icons is counted. An artboard on 📁 Folders is another one with the same id, and is never saved over the database's.
-import { cellsIn } from "../../lib/svgBuilder/artboardcells";
+import { cellsIn, cellsOn } from "../../lib/svgBuilder/artboardcells";
 import { artboardIcons, uncounted, type FinalArtboard } from "../../lib/svgBuilder/artboards";
 import { drawingsOf } from "../../lib/library/drawingmark";
 import { artboardFolder, sheetStem } from "../../lib/svgBuilder/sheetfolders";
@@ -53,7 +53,7 @@ function sheetOf(ctx: SheetSource, id: string) {
   const template = ctx.model.templates.find((t) => t.id === artboard.templateId);
   if (template === undefined) throw new Error("its template is gone");
   if (artboardIcons(artboard).length === 0) throw new Error("it has no icons yet");
-  const why = whyIncomplete(artboard, ctx.assets);
+  const why = whyIncomplete(artboard, ctx.assets, cellsOn(template, artboard));
   if (why !== null) throw new Error(why);
   return { ctx, artboard, template };
 }

@@ -15,6 +15,9 @@ export const drawnCells = (grid: Pick<SheetConfig["grid"], "columns" | "rows" | 
 export const iconsShown = (a: Pick<FinalArtboard, "placedIds">, cells: number, known: ReadonlySet<string> | null): number =>
   a.placedIds.slice(0, cells).filter((id) => !isEmptySlot(id) && (known === null || known.has(id))).length;
 
+/** "2 cells are empty". */
+export const cellsWords = (n: number): string => `${n} cell${n === 1 ? " is" : "s are"} empty`;
+
 const counted = new WeakMap<FinalArtboard, { template: SheetTemplate; cells: number }>();
 
 /** The cells an artboard draws: its template's grid with its own changes; worked out once per artboard, the lists ask at every redraw. */

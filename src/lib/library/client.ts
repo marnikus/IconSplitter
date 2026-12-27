@@ -80,9 +80,13 @@ export async function savedIcons(ids: readonly string[] | null, base?: string): 
   if (!isRecord(got.value.icons)) return { ok: false, reason: OLD };
   return { ok: true, value: new Map(Object.entries(got.value.icons).flatMap(([id, v]) => (isSaved(v) ? [[id, { version: v[0], fingerprint: v[1], at: v[2], ...(typeof v[3] === "string" ? { drawing: v[3] } : {}) }] as const] : []))) };
 }
-export const removeIcons = (ids: readonly string[], base?: string) => ask<{ removed: number }>("/library/icons/remove", { ids }, base);
-/** Undo of a removal (2026-12-26): what was removed last under these ids comes back as it was. Answers the ids that did. */
-export const restoreRemoved = (icons: readonly string[], packages: readonly string[], base?: string) => ask<{ icons: string[]; packages: string[] }>("/library/restore", { icons, packages }, base);
+export interface NamedSheet { id: string; name: string }
+/** What left: the icons, and with the declined ones their finished files and the sheets that have no other icon; `waiting` sheets have an empty cell now. An older helper takes out the icons alone and names nothing. */
+export interface LeftWithIcons { removed: number; packages?: string[]; artboards?: NamedSheet[]; waiting?: NamedSheet[] }
+/** `declined`: those of the icons the user refused; the others are only not approved now. */
+export const removeIcons = (ids: readonly string[], declined: readonly string[], base?: string) => ask<LeftWithIcons>("/library/icons/remove", { ids, declined }, base);
+/** Undo of a removal (2026-12-26): what was removed last under these ids comes back as it was, and the sheets that left with these icons. Answers the ids that did. */
+export const restoreRemoved = (icons: readonly string[], packages: readonly string[], base?: string) => ask<{ icons: string[]; packages: string[]; artboards?: string[] }>("/library/restore", { icons, packages }, base);
 export const iconIndexes = (base?: string, ids?: readonly string[]) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", ids === undefined ? {} : { ids }, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
 /** One line of the database's journal: which item, what happened, when. */

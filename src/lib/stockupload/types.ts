@@ -86,8 +86,10 @@ export interface ExportedItem {
   deletedIcons?: readonly string[];
   /** Its files are older than the approved drawing in the database (oldfiles.ts, 2026-12-26). A warning only. */
   olderThanDrawing?: true;
-  /** A single icon that was declined, or whose approval was taken back, after its files were made (2026-12-26, oldfiles.ts). It goes to no stock. */
+  /** Its icon was declined, or the approval taken back, after its files were made; a sheet: one of its icons (2026-12-26, oldfiles.ts). It goes to no stock. */
   iconDeclined?: true;
+  /** With `iconDeclined`, a sheet: the declined icons on it (2026-12-28). `waits`: another one has to be put in the empty cell first. */
+  declinedOnSheet?: { icons: readonly string[]; waits: boolean };
 }
 
 export type StockUploadOutcome = "uploaded" | "partial" | "failed" | "interrupted";

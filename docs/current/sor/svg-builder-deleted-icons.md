@@ -11,10 +11,11 @@ stock until it fixed."*
   icon the library merely does not have (another folder, not imported yet) is **not** deleted.
 - **The artboard remembers it** (`lib/svgBuilder/losticons.ts`): `lost: { <icon id>: { label, at } }`. The icon's cell keeps its id, so nothing
   shifts; nothing is drawn there. Its lock goes, and a banner icon falls back to the first icon.
+- On 🗄 Database a sheet with no other icon [leaves with it](library-icon-leaves.md), and every cell of a sheet that lost one must be filled (2026-12-28).
 - **Not valid** while a lost icon is still in a cell. Then no file of it is made — ⇪ Export package, the Export menu (SVG, PNG, copy),
   🗄 Save to DB (`actions/losticons.ts` `whyIncomplete`). The other checked artboards are exported; the toast names the refused ones and why.
 - **The same check** refuses an artboard with icons the open library does not have: they were left out of the finished sheet in silence before.
-- **Fixed** by another icon in the cell (✕ on the red cell: a new icon; Shift+click: the cell stays empty; a click in the library fills it first;
+- **Fixed** by another icon in the cell (✕ on the red cell: a new icon; Shift+click: the cell stays empty, which is enough on 📁 Folders only; a click in the library fills it first;
   Reshuffle) and ✓ Save artboard — or by approving the icon again: Undo, or in Generate SVG. It is then back in its cell on every artboard.
 - **Files made before** still show the deleted icon. The note therefore stays after the fix, and the Upload tab holds the sheet back until
   its files are newer than the note: `lib/stockupload/deletedgate.ts` compares it with the record's `timestamps.committedAt`.
@@ -23,7 +24,7 @@ stock until it fixed."*
 
 | When | Who |
 |---|---|
-| the builder was opened in this session | `actions/decline.ts` `dropAssets`, told by every decision (`declineasset.ts`) and by the database's news (`useLibrarySource.ts`) |
+| the builder was opened in this session | `actions/decline.ts` `dropAssets`, told by every decision (`declineasset.ts`), on Database by its news alone (`useLibrarySource.ts`) |
 | it was not opened yet | `keptartboards.ts` (mounted in `LibraryModeSwitch.tsx`) writes the kept list |
 | Database mode, at the load | `adoptLists`: the answer of `artboards/list` names the removed icons that are still on an artboard; the notes are sent back to the database |
 | the icon is there again | `findOnArtboards`, after every load, scan and saved icon |

@@ -41,13 +41,14 @@ const sha = (text: string) => createHash("sha256").update(text).digest("hex"), m
 describe("which files are older than the drawing", () => {
   const link = (state: FileLink["state"], over: Partial<FileLink> = {}): FileLink => ({ kind: "icon", name: "n", state, at: "t", ...over });
 
-  it("each row is marked by the link the database has: older is a warning, a declined single icon stops, a sheet is stopped by its artboard", () => {
-    const items = [packageOf("same"), packageOf("changed"), packageOf("gone"), packageOf("never"), packageOf("s-old", { sheet: true }), packageOf("s-gone", { sheet: true })];
-    const links = new Map([["changed", link("older")], ["gone", link("declined")], ["never", link("unlinked")], ["s-old", link("older", { kind: "sheet" })], ["s-gone", link("declined", { kind: "sheet" })]]);
+  it("each row is marked by the link the database has: older is a warning, a declined icon stops, a single one and a sheet with it", () => {
+    const items = [packageOf("same"), packageOf("changed"), packageOf("gone"), packageOf("never"), packageOf("s-old", { sheet: true }), packageOf("s-gone", { sheet: true }), packageOf("s-fixed", { sheet: true })];
+    const links = new Map([["changed", link("older")], ["gone", link("declined")], ["never", link("unlinked")], ["s-old", link("older", { kind: "sheet" })], ["s-gone", link("declined", { kind: "sheet", icons: ["Apple"], waits: true })], ["s-fixed", link("declined", { kind: "sheet", icons: ["Pear"] })]]);
     const marks = (list: ReturnType<typeof withFileLinks>) => list.flatMap((i) => [...(i.olderThanDrawing === true ? [`old ${i.id}`] : []), ...(i.iconDeclined === true ? [`declined ${i.id}`] : [])]);
     const marked = withFileLinks(items, links);
-    expect(marks(marked)).toEqual(["old changed", "declined gone", "old s-old"]);
-    expect(splitByDeleted(marked, items.map((i) => i.id)).skipped.map((s) => s.itemId)).toEqual(["gone"]);
+    expect(marks(marked)).toEqual(["old changed", "declined gone", "old s-old", "declined s-gone", "declined s-fixed"]);
+    expect(splitByDeleted(marked, items.map((i) => i.id)).skipped.map((s) => [s.itemId, s.icons])).toEqual([["gone", []], ["s-gone", ["Apple"]], ["s-fixed", ["Pear"]]]);
+    expect(marked.slice(-2).map((i) => i.declinedOnSheet?.waits)).toEqual([true, false]);
     expect(withFileLinks(items, null)).toBe(items); // on Folders, or before the database answered: nothing is said
     expect(marks(withFileLinks(marked, new Map()))).toEqual([]); // a mark does not stay
     expect(withFileLinks(marked, links)[1]).toBe(marked[1]); // nor is a row drawn again for nothing
@@ -121,8 +122,8 @@ describe("the Upload tab on Database", () => {
     await waitUntil(() => q("stock-old-files-star") === null && q("stock-links") === null, "nothing is said on Folders");
   });
 
-  it("an icon that is declined keeps its row, marked, and no stock gets it; Remove above the list takes it out", async () => {
-    await act(async () => { announceSvgReviews([{ id: "moon", review: "declined" }]); await syncReviewsToLibrary([{ id: "moon", review: "declined" }]); });
+  it("an icon whose approval is taken back keeps its row, marked, and no stock gets it; Remove above the list takes it out", async () => {
+    await act(async () => { announceSvgReviews([{ id: "moon", review: "needs-review" }]); await syncReviewsToLibrary([{ id: "moon", review: "needs-review" }]); });
     await waitUntil(() => q("stock-declined-icon-moon") !== null, "the row stays and says so");
     await click("stock-check-moon"); await click("stock-upload-start");
     await waitUntil(() => /nothing is sent/.test(q("stock-toast")?.textContent ?? ""), "it alone cannot be sent");

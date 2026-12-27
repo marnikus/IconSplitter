@@ -36,14 +36,15 @@ export function reactToBuilderReviews(b: BuilderApi, recs: readonly Pick<SvgRevi
 }
 
 /**
- * The mounted builder follows every item decision written to files, wherever it came from. In Database mode an approval
- * is not in the database yet: the builder is told when it is (useLibrarySource.ts).
+ * The mounted builder follows every item decision written to files, wherever it came from. Working from the database it
+ * is told by that: what left it and which sheets went with it (2026-12-28), and when an approval is in it (useLibrarySource.ts).
  */
 export function useBuilderReviewFollower(b: BuilderApi): void {
   const latest = useRef(b);
   latest.current = b;
   useEffect(() => builderOpened(), []);
   useEffect(() => onSvgReviewsWritten((recs) => {
+    if (libraryMode() === "database" && latest.current.libraryRepo !== null) return;
     const { rescan } = reactToBuilderReviews(latest.current, recs);
     if (rescan && latest.current.root !== null && libraryMode() !== "database") latest.current.actions.rescan();
   }), []);

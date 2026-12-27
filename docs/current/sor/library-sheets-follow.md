@@ -10,13 +10,13 @@ changed: those of a **sheet** it is on, and those of the **icon alone**, made in
 
 ## Contract
 
-- **Which files:** those that show an older drawing (`older`, `damaged`, `sheetOlder` in [the links](library-file-links.md)). What never was finished is not
+- **Which files:** those that show an older drawing (`older`, `damaged`, `sheetOlder`, `sheetDeclined` in [the links](library-file-links.md)). What never was finished is not
   touched. Nothing is asked of an AI and nothing is written into a folder.
 - **Only the drawings change.** The files' name, title, keywords, accepted text and, for a single icon, every setting it was made with stay as the stock got
   them (`svgBuilder/keptfiles.ts`, `upload/filesupdate.ts`), so do id, badges and upload history. The files made before stay in 🕘 History.
 - **The user's own edits** (a sheet's look, words, places; an icon's settings; another name) still go into the files with 🗄 Save to DB: the row says
   "↻ Changed · save to DB".
-- **A declined or deleted icon:** its files, and those of a sheet with it, are not made again. The [bar](library-file-links.md#the-bar-in-svg-to-upload-and-upload) asks.
+- **A declined or deleted icon:** its files [leave with it](library-icon-leaves.md); a sheet waits until every cell has an icon, then its files are made again (`isOldSheet`).
 - **Files that cannot be made** are tried once; the row and the bar say why, with ↻ Update for a single icon. Another change of the icon is a new try.
 - **What the user did meanwhile wins:** right before new files are sent the database is asked once more; files removed, saved by hand or changed again since are
   left as they are.

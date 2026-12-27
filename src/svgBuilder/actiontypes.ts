@@ -65,8 +65,8 @@ export interface BuilderActions {
   setScoreOpacity: (percent: number) => void;
   /** 🗑 Decline the icon in Generate SVG (no longer approved; one undoable step). */
   declineAsset: (id: string) => void;
-  /** The builder follows a decline written to files: the icons leave the library, sheet and locks. */
-  dropAssets: (ids: readonly string[]) => void;
+  /** The builder follows a decline: the icons leave the library, sheet and locks. `sheets`: left the database with them (2026-12-28). */
+  dropAssets: (ids: readonly string[], sheets?: readonly string[]) => void;
   /** Show / hide the "used N times" index on the artboard's icons (display-only). */
   toggleUsage: (show: boolean) => void;
   /** ◀ ▶ / ← →: the previous / next template; ↑ ↓: the previous / next artboard of the template on the stage (2026-11-23). */
@@ -213,6 +213,8 @@ export interface BuilderActions {
   loadFromLibrary: () => void;
   /** These icons as the database has them now (2026-12-26); the rest of the library stays as it is. */
   loadLibraryIcons: (ids: readonly string[]) => void;
+  /** Sheets that had left with an icon are in the database again (2026-12-28). */
+  bringSheets: (ids: readonly string[]) => void;
   leaveLibrary: () => void;
   pushLibraryLists: () => Promise<boolean>;
   /** The app's newer state into its JSON files (2026-11-22): every file ("all") or the given artboards'; never over an outside edit. */

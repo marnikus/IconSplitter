@@ -74,7 +74,7 @@ const POSTS = {
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/redraw": (lib, b) => ({ saved: lib.redrawIcon(b) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
-  "/library/icons/remove": (lib, b) => ({ removed: lib.removeIcons(list(b.ids)) }),
+  "/library/icons/remove": (lib, b) => lib.takeOut({ ids: list(b.ids), declined: list(b.declined) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
   "/library/restore": (lib, b) => lib.restoreRemoved({ icons: list(b.icons), packages: list(b.packages) }),
