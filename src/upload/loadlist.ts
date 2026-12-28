@@ -49,6 +49,7 @@ async function loadChosen(l: Loader, current: () => boolean, audible: boolean): 
   l.setters.setBusy("Reading the database…");
   const { root, reason } = await rootToRead(l.refs.root.current as DirHandleLike | null);
   if (!current()) return; // turned again, or asked for once more
+  if (root !== l.refs.root.current) l.refs.scanKey.current = null; // rows still being made for the one before are dropped: this one shows its own, also when nothing changed
   l.refs.root.current = root;
   l.setters.setBusy(null);
   if (root !== null && (await rootAccess(root)) === "open") return scanUpload(l.refs, root, l.setters, audible);

@@ -100,6 +100,24 @@ describe("SVG to upload on 🗄 Database", () => {
     expect(q("upload-open-folder")).not.toBeNull();
   });
 
+  // 2026-12-28, seen on the user's 4,606 icons: "4606 icons from the database", and not one row
+  it("news that come while the rows are still being made do not leave the list empty", async () => {
+    let answer: () => void = () => undefined, held = false;
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      if (!held && url.endsWith("/library/icons/svg")) { held = true; await new Promise<void>((ok) => { answer = ok; }); }
+      return db.fetch(url, init);
+    }));
+    const askedLists = () => db.asked.filter((path) => path === "/library/icons/list").length;
+    await open();
+    await waitUntil(() => held, "the rows wait for a drawing", 8000);
+    const before = askedLists();
+    await act(async () => { announceLibraryChanged("all"); });
+    await waitUntil(() => askedLists() > before, "the list is asked for once more");
+    await settle(80);
+    await act(async () => { answer(); });
+    await lists([FOG, CAT]);
+  }, 20_000);
+
   it("needs no folder at all", async () => {
     handles.clear();
     await open();
