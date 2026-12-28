@@ -16,6 +16,7 @@ import { useSheetFileMirror } from "./useSheetFileMirror";
 import type { BuilderActions } from "./actiontypes";
 import { AUTO_SAVE_PAUSE_MS } from "./actions/autosave";
 import { useLibrarySource } from "./useLibrarySource";
+import { useVisitedSheet } from "./useVisitedSheet";
 
 export interface BuilderApi extends BuilderModel, BuilderComputed {
   checked: readonly string[];
@@ -47,6 +48,7 @@ export function useSvgBuilder(active = true): BuilderApi {
   useLibrarySource(model, actions, active);
   useAutoSave(model, slice.checked, actions);
   useLeaveSteps(model.dialog, actions);
+  useVisitedSheet(model, actions, active);
   return {
     ...model, ...computed,
     checked: slice.checked, activeId: slice.activeId, anchorId: slice.anchorId, actions,

@@ -16,7 +16,7 @@ import { readBytesAt, readTextAt, writeFileOverwrite, probePath } from "../src/l
 import { discoverExportedItems } from "../src/lib/stockupload/discovery";
 import { newExportRecord } from "../src/lib/upload/export";
 import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
-import { createPackageRoot, type PackageIo, type PackageRow } from "../src/library/packageroot";
+import { createPackageRoot, PACKAGES_KEPT, type PackageIo, type PackageMemory, type PackageRow } from "../src/library/packageroot";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M3 3h18v18H3z"/></svg>';
 const EPS_TEXT = "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n";
@@ -131,5 +131,38 @@ describe("the database's packages as a folder", () => {
     const sheet = { ...row("art-1", "_artboard_sheets/plain/artboard_01", "sheet_one"), kind: "sheet" as const, sheet: { icons: [{ id: "apple" }] } };
     const root = createPackageRoot([sheet], io());
     expect(JSON.parse((await readTextAt(root, "_artboard_sheets/plain/artboard_01/sheet.json"))!)).toEqual({ icons: [{ id: "apple" }] });
+  });
+});
+
+// 2026-12-28: after one sheet was saved the Upload tab fetched and drew the pictures of all rows it had shown again; the changed one came last
+describe("the folder made again after a change", () => {
+  const jpgOf = (root: ReturnType<typeof createPackageRoot>, dir: string, stem: string) => readBytesAt(root, `${dir}/export/${stem}.jpg`);
+  it("only what changed in the database is read and drawn again", async () => {
+    const d = io(), memory: PackageMemory = new Map(), rows = [row("item-a", "day/apple", "apple_stock"), row("item-b", "day/bread", "bread_stock")];
+    const first = createPackageRoot(rows, d, memory);
+    await jpgOf(first, "day/apple", "apple_stock"); await jpgOf(first, "day/bread", "bread_stock");
+    expect([vi.mocked(d.files).mock.calls.length, vi.mocked(d.renderJpeg).mock.calls.length]).toEqual([2, 2]);
+    const again = createPackageRoot([rows[0], { ...rows[1], updatedAt: "2026-12-28T10:00:00.000Z" }], d, memory);
+    expect(await jpgOf(again, "day/apple", "apple_stock")).toEqual(JPG); await jpgOf(again, "day/bread", "bread_stock");
+    expect(vi.mocked(d.files).mock.calls.map(([id]) => id)).toEqual(["item-a", "item-b", "item-b"]);
+    expect(vi.mocked(d.renderJpeg)).toHaveBeenCalledTimes(3);
+  });
+  it("what was written here in between is not covered by an older reading", async () => {
+    const d = io(), memory: PackageMemory = new Map(), one = row("item-a", "day/apple", "apple_stock"), root = createPackageRoot([one], d, memory);
+    await jpgOf(root, "day/apple", "apple_stock");
+    await writeFileOverwrite((await probePath(root, "day/apple/export"))!, "apple_stock.svg", new Blob(["<svg>new</svg>"]));
+    await jpgOf(root, "day/apple", "apple_stock");
+    expect(vi.mocked(d.renderJpeg)).toHaveBeenCalledTimes(2);
+    vi.mocked(d.files).mockResolvedValue({ svg: "<svg>new</svg>", epsBase64: null });
+    const again = createPackageRoot([{ ...one, updatedAt: "2026-12-28T10:00:00.000Z", svgBytes: 14 }], d, memory);
+    expect(await readTextAt(again, "day/apple/export/apple_stock.svg")).toBe("<svg>new</svg>");
+  });
+  it("a reading that failed is tried again, and only the last ones are kept", async () => {
+    const d = io(), memory: PackageMemory = new Map(), rows = Array.from({ length: PACKAGES_KEPT + 5 }, (_, i) => row(`item-${i}`, `day/i${i}`, `i${i}_stock`));
+    vi.mocked(d.files).mockResolvedValueOnce(null);
+    const root = createPackageRoot(rows, d, memory);
+    await jpgOf(root, "day/i0", "i0_stock"); expect(memory.size).toBe(0);
+    for (let i = 1; i < rows.length; i++) await jpgOf(root, `day/i${i}`, `i${i}_stock`);
+    expect([memory.size, memory.has("item-1"), memory.has(`item-${rows.length - 1}`)]).toEqual([PACKAGES_KEPT, false, true]);
   });
 });

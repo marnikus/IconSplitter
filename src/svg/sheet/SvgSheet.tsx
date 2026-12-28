@@ -9,6 +9,7 @@ import { panelRowActions } from "../panelbits";
 import { getSvgEditorId, openSvgEditor } from "../pathedit/editmodalstore";
 import { editableRow } from "../pathedit/editnav";
 import type { SvgGenApi } from "../useSvgGen";
+import { useSmallPreview } from "../useVisitedIcon";
 import SheetCell, { useSheetStroke } from "./SheetCell";
 import { hiddenWords } from "./sheetrows";
 import SheetTools from "./SheetTools";
@@ -22,7 +23,7 @@ export interface SvgSheetProps {
 }
 
 export default function SvgSheet(p: SvgSheetProps) {
-  return SVG_SHEET.useOpen() && p.g.rootName !== "" ? <SheetPopup {...p} /> : null;
+  return useSmallPreview() && p.g.rootName !== "" ? <SheetPopup {...p} /> : null;
 }
 
 const MARKS = { label: "Status", title: "Show each icon's review status as a small dot" };

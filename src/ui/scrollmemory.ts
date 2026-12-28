@@ -43,21 +43,25 @@ function restore(el: HTMLElement, y: number, done: () => void): () => void {
   return stop;
 }
 
-/** Remembers `main`'s scroll position per `tab` and restores it. */
-export function useScrollMemory(main: RefObject<HTMLElement | null>, tab: string): void {
+/** Remembers `main`'s scroll position per `tab` and restores it. null: the page starts at the top, and nothing is remembered. */
+export function useScrollMemory(main: RefObject<HTMLElement | null>, tab: string | null): void {
   const restoring = useRef(false);
   useEffect(() => {
     const el = main.current;
     if (el === null) return undefined;
-    let timer = 0;
+    if (tab === null) { el.scrollTop = 0; return undefined; }
+    let timer = 0, unsaved: number | null = null;
+    const save = () => { if (unsaved !== null) saveOne(tab, unsaved); unsaved = null; };
     const onScroll = () => {
       if (restoring.current) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => saveOne(tab, el.scrollTop), SAVE_MS);
+      unsaved = el.scrollTop;
+      timer = window.setTimeout(save, SAVE_MS);
     };
     el.addEventListener("scroll", onScroll, { passive: true });
     restoring.current = true;
     const stop = restore(el, readAll()[tab] ?? 0, () => { restoring.current = false; });
-    return () => { stop(); window.clearTimeout(timer); el.removeEventListener("scroll", onScroll); };
+    return () => { stop(); window.clearTimeout(timer); save(); // a tab left right after scrolling
+      el.removeEventListener("scroll", onScroll); };
   }, [main, tab]);
 }

@@ -120,19 +120,59 @@ const outputOf = (record: unknown, key: string): { path?: unknown; bytes?: unkno
   return isRecord(outs) ? outs : null;
 };
 
-/** One package's live state: what the database holds, plus what this session wrote over it. */
-interface Live { row: PackageRow; record: unknown; files: Promise<{ svg: string; epsBase64: string | null }> | null; jpg: MemFile | null }
+interface Files { svg: string; epsBase64: string | null }
+/** What was read of a package and the picture drawn of it; `mark`: the package as the database had it then. */
+interface Reading { mark: string; files: Promise<Files> | null; drawn: Promise<Blob> | null }
+/**
+ * The last readings, by package id, for the next folder (2026-12-28): the list is made again after every save, and used to
+ * fetch and draw the pictures of all rows it had shown once more. Only a package that changed in the database is read again.
+ */
+export type PackageMemory = Map<string, Reading>;
+/** A picture can be large; the rows a user has looked at last are enough. */
+export const PACKAGES_KEPT = 200;
 
-function filesOf(live: Live, io: PackageIo): Promise<{ svg: string; epsBase64: string | null }> {
-  live.files ??= io.files(live.row.id).then((f) => f ?? { svg: "", epsBase64: null });
-  return live.files;
+/** One package's live state: what the database holds, plus what this session wrote over it. */
+interface Live { row: PackageRow; record: unknown; read: Reading; memory: PackageMemory | null; jpg: MemFile | null }
+
+const markOf = (r: PackageRow): string => `${r.updatedAt} ${r.svgBytes} ${r.epsBytes} ${r.stem}`;
+
+function readingOf(row: PackageRow, memory: PackageMemory | null): Reading {
+  const mark = markOf(row), had = memory?.get(row.id);
+  return had?.mark === mark ? had : { mark, files: null, drawn: null };
+}
+
+function remember({ row: { id }, read, memory }: Live): void {
+  if (memory === null || read.mark === "") return;
+  memory.delete(id);
+  memory.set(id, read);
+  if (memory.size > PACKAGES_KEPT) memory.delete(memory.keys().next().value!);
+}
+
+function filesOf(live: Live, io: PackageIo): Promise<Files> {
+  const { read } = live;
+  read.files ??= io.files(live.row.id).then((f) => {
+    if (f === null) read.files = null; else remember(live); // a refusal is asked about again
+    return f ?? { svg: "", epsBase64: null };
+  });
+  return read.files;
+}
+
+/** The JPG a stock gets: drawn once, again after the SVG or the record changed. */
+function pictureOf(live: Live, io: PackageIo): Promise<Blob> {
+  const { read } = live;
+  read.drawn ??= filesOf(live, io).then(async ({ svg }) => {
+    const jpg = await io.renderJpeg(svg, live.record);
+    if (jpg === null) read.drawn = null;
+    return new Blob([(jpg ?? new Uint8Array()) as BlobPart], { type: "image/jpeg" });
+  });
+  return read.drawn;
 }
 
 /** After a write: the database gets the whole package, and the JPG is drawn again when next read. */
 async function store(live: Live, io: PackageIo, patch: Partial<{ record: unknown; svg: string; epsBase64: string | null }>): Promise<void> {
   const now = { ...(await filesOf(live, io)), ...(patch.svg === undefined ? {} : { svg: patch.svg }), ...(patch.epsBase64 === undefined ? {} : { epsBase64: patch.epsBase64 }) };
   if (patch.record !== undefined) live.record = patch.record;
-  live.files = Promise.resolve(now);
+  live.read = { mark: "", files: Promise.resolve(now), drawn: null }; // newer than the list this folder was made of
   live.jpg?.forget();
   const { id, kind, exportDir, stem, sheet } = live.row;
   await io.save({ id, kind, exportDir, stem, record: live.record, svg: now.svg, epsBase64: now.epsBase64, sheet });
@@ -145,8 +185,8 @@ function placeOf(root: MemDir, row: PackageRow): string {
   return root.at(row.exportDir).children.has("export.json") ? `${parentOf(row.exportDir)}/${row.id}/export` : row.exportDir;
 }
 
-function addPackage(root: MemDir, row: PackageRow, io: PackageIo): void {
-  const live: Live = { row, record: row.record, files: null, jpg: null };
+function addPackage(root: MemDir, row: PackageRow, io: PackageIo, memory: PackageMemory | null): void {
+  const live: Live = { row, record: row.record, read: readingOf(row, memory), memory, jpg: null };
   const place = placeOf(root, row), dir = root.at(place);
   const mtime = Date.parse(row.updatedAt) || 0;
   const text = () => JSON.stringify(live.record);
@@ -163,11 +203,7 @@ function addPackage(root: MemDir, row: PackageRow, io: PackageIo): void {
   const jpg = outputOf(row.record, "jpg");
   if (jpg !== null) {
     const jpgName = baseOf(jpg.path, `${row.stem}.jpg`);
-    let drawn: Promise<Blob> | null = null;
-    const draw = async (): Promise<Blob> => new Blob([(await io.renderJpeg((await filesOf(live, io)).svg, live.record) ?? new Uint8Array()) as BlobPart], { type: "image/jpeg" });
-    live.jpg = new MemFile(jpgName, { size: typeof jpg.bytes === "number" && jpg.bytes > 0 ? jpg.bytes : 1, mtime }, () => (drawn ??= draw()));
-    const forget = live.jpg.forget.bind(live.jpg);
-    live.jpg.forget = () => { drawn = null; forget(); };
+    live.jpg = new MemFile(jpgName, { size: typeof jpg.bytes === "number" && jpg.bytes > 0 ? jpg.bytes : 1, mtime }, () => pictureOf(live, io));
     dir.children.set(jpgName, live.jpg);
   }
   if (row.sheet !== null && row.sheet !== undefined && place.includes("/")) {
@@ -177,10 +213,10 @@ function addPackage(root: MemDir, row: PackageRow, io: PackageIo): void {
 
 export const PACKAGE_ROOT_NAME = "Library database";
 
-/** The packages as one folder the Upload tab can scan, read and write. */
-export function createPackageRoot(rows: readonly PackageRow[], io: PackageIo): DirHandleLike {
+/** The packages as one folder the Upload tab can scan, read and write. `memory`: what an earlier one has read is not read again. */
+export function createPackageRoot(rows: readonly PackageRow[], io: PackageIo, memory: PackageMemory | null = null): DirHandleLike {
   const root = new MemDir(PACKAGE_ROOT_NAME);
-  for (const row of rows) addPackage(root, row, io);
+  for (const row of rows) addPackage(root, row, io, memory);
   return root;
 }
 

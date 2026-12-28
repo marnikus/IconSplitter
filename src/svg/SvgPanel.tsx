@@ -31,6 +31,7 @@ import SvgSheet from "./sheet/SvgSheet";
 import type { Discovery, SourceProblem } from "./sources";
 import { exclusionSummary } from "./sourcelist";
 import { useDbNotes } from "./useDbNotes";
+import { useVisitedIcon } from "./useVisitedIcon";
 import { useBusyActivity } from "../ui/useBusyActivity";
 import SvgEditModal from "./pathedit/SvgEditModal";
 
@@ -58,6 +59,7 @@ export default function SvgPanel({ active = true }: { active?: boolean }) {
   const rowIndex = useMemo(() => indexSvgRows(g.rows), [g.rows]);
   const rootRef = g.refs.root as { current: DirHandleLike | null };
   usePanelEffects(active, g);
+  useVisitedIcon(g.rows, g.busy !== null ? "reading" : g.discovery !== null ? "read" : "none");
   useDbNotes(g.rows, rootRef, active && g.rootName !== "");
   if (!g.supported) return <Unsupported onPick={g.chooseRoot} />;
   return (

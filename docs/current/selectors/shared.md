@@ -49,7 +49,7 @@ source doc's "Missing Selectors" section.
 
 Semantic fallback: button role + visible text.
 
-Above the panels, for 15 s: `sheet-notice` (`-title`, `-detail`, `-dismiss`), [what left with a declined icon](../sor/library-icon-leaves.md).
+Above the panels while an item is edited [from a list](../sor/edit-from-lists.md): `edit-return` (← back), `edit-return-text`, `edit-return-stay`. For 15 s: `sheet-notice` (`-title`, `-detail`, `-dismiss`), [what left with a declined icon](../sor/library-icon-leaves.md).
 
 ## O. Global history bar, reset actions (verified 2026-10-01)
 

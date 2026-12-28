@@ -1,6 +1,8 @@
 // UploadRowActions.tsx — the state and the buttons of one row of SVG to upload: in the row's own cells, and beside an icon
 // of the grid (upload/sheet, 2026-12-26). `ids` starts their test ids: "upload" in the list, "upload-sheet" in the grid.
 import type { MouseEvent, ReactNode } from "react";
+import { stemOf } from "../lib/upload/export";
+import EditButton from "../ui/EditButton";
 import type { UploadJobStatus, UploadRow } from "./types";
 import type { UploadRowPresentation } from "./UploadRow";
 
@@ -14,13 +16,14 @@ export interface UploadRowButtonsProps {
   first?: ReactNode;
 }
 
-/** Metadata / File name / Settings / Location / Export / Remove — the row's own actions. */
+/** Edit / Metadata / File name / Settings / Location / Export / Remove — the row's own actions. */
 export function UploadRowButtons({ row, a, onToggleRename, ids = "upload", first }: UploadRowButtonsProps) {
   const id = row.source.id;
   const click = (fn: () => void) => (e: MouseEvent) => { e.stopPropagation(); fn(); };
   return (
     <div className="svg-file-actions">
       {first}
+      <EditButton testid={`${ids}-edit-${id}`} to="generateSvg" ids={[id]} name={stemOf(row.source.svgName)} />
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-meta-${id}`}
         onClick={click(() => a.requestMetadata([id]))}>Metadata</button>
       {onToggleRename && (

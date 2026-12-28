@@ -40,6 +40,9 @@ metadata writes run unchanged. A file's size and time answer from the list:
 asking for a file (a scan does, for every file) fetches nothing — content comes
 only when it is read. Working files (`.tmp`) live in memory.
 
+The folder is made again after every save. What was read and drawn of the last 200 packages stays (`PackageMemory`, 2026-12-28): only a
+package that changed in the database is fetched and drawn again.
+
 Because a JPG is never written to disk, **there is nothing to delete after an
 upload**: the bytes are gone with the session.
 

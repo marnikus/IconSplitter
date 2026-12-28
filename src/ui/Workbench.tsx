@@ -15,6 +15,7 @@ import SvgBuilderPanel from "../svgBuilder/SvgBuilderPanel";
 import { useFilesFollow } from "../library/filefollower";
 import SheetNotice from "../library/SheetNotice";
 import { setAppState, type AppState } from "../state/appstore";
+import { useEditVisit } from "../state/editvisit";
 import { HistoryProvider } from "../state/HistoryProvider";
 import { useAppSlice } from "../state/useAppState";
 import { usePrefsAutosave } from "../state/usePrefsAutosave";
@@ -24,6 +25,7 @@ import RebuildToast, { useRebuildWatch } from "./rebuildwatch";
 import { armCompletionSound } from "./completionSound";
 import ScrollTopButton from "./ScrollTopButton";
 import ActivityBars from "./ActivityBars";
+import EditReturn from "./EditReturn";
 import LibraryModeSwitch from "./LibraryModeSwitch";
 import StorageStatus from "./StorageStatus";
 import LazyPreviewsToggle from "./LazyPreviewsToggle";
@@ -39,6 +41,8 @@ const TABS: { id: AppState["tab"]; label: string; testid: string }[] = [
   { id: "svgBuilder", label: "SVG builder", testid: "tab-svg-builder" },
   { id: "stockUpload", label: "Upload", testid: "tab-stock-upload" },
 ];
+
+const labelOf = (tab: AppState["tab"]): string => TABS.find((t) => t.id === tab)?.label ?? "";
 
 export default function Workbench() {
   return (
@@ -56,11 +60,13 @@ function Shell() {
   usePrefsAutosave();
   useFilesFollow(); // on every tab: finished files follow their icons (2026-12-27)
   // each tab keeps its scroll position across a reload and a tab switch (2026-11-06)
-  useScrollMemory(mainRef, tab);
+  // … but an item opened with ✎ Edit starts at the top, and leaves that tab's place alone (2026-12-28)
+  useScrollMemory(mainRef, useEditVisit() === null ? tab : null);
   return (
     <div className="app-shell bg-slate-950 text-slate-100" data-testid="app-shell" onPointerDownCapture={armCompletionSound} onKeyDownCapture={armCompletionSound}>
       <TopBars />
       <Nav tab={tab} />
+      <EditReturn labelOf={labelOf} />
       <main ref={mainRef} className="app-main" data-testid="app-main">
         <Panels tab={tab} />
       </main>

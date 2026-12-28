@@ -39,7 +39,7 @@ function refusal(c: StockRemoveCtx, items: readonly ExportedItem[]): string | nu
 }
 
 /** The item's source: its pair file where the scan found it, else where the record says it was. A sheet has none. */
-function targetOf(it: ExportedItem): DeclineTarget {
+export function targetOf(it: ExportedItem): DeclineTarget {
   if (it.source) return { id: it.source.id, metaPath: it.source.metaPath };
   const dir = pairDirOf(it.exportDir), { base, suffix } = it.record.pair;
   if (dir === null || base === "" || isSheetItem(it)) return { id: it.id, metaPath: "" };
