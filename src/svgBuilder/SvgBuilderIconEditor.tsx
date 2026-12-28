@@ -35,6 +35,9 @@ function useIconAutosave(svg: string | undefined, file: IconFile | null) {
   return { ...session, offered: onDatabase() ? undefined : session.autosave };
 }
 
+/** The picture the icon was drawn from; the database (2026-12-28) keeps none. */
+const aiSource = (b: BuilderApi, url: string | null, name: string) => (b.libraryRepo !== null ? undefined : <AiSourcePanel url={url} name={name} testid="builder-icon-edit-ai" />);
+
 function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
   const hist = useOptionalHistory();
   const rootRef = useMemo(() => ({ current: b.root }), [b.root]);
@@ -62,6 +65,6 @@ function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
       : <SvgPathEditor source={auto.source} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.offered}
           onFinish={(m) => { void save(m).then((ok) => { if (ok) close(); }); }} onCancel={close}
           nav={{ canPrev: at > 0, canNext: at >= 0 && at < ids.length - 1, position: `${at + 1} / ${ids.length} · ${label}`, onGo }}
-          aside={<AiSourcePanel url={aiUrl} name={asset.label} testid="builder-icon-edit-ai" />} />}
+          aside={aiSource(b, aiUrl, asset.label)} />}
   </div>;
 }

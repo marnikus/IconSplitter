@@ -40,6 +40,10 @@ export interface SvgSource {
   suffix: string;
   sourcePath: string | null;
   sourceFingerprint: string | null;
+  /** The library database's own icon (🗄 Database, library/svgroot.ts, 2026-12-28): there is no folder, no AI picture and no pair file behind it. */
+  database?: true;
+  /** The folder it was taken from, as a label; only with `database`. */
+  folder?: string;
 }
 
 /** One reason, tied to the pair it belongs to. */

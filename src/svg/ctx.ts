@@ -19,7 +19,8 @@ import { loadParamMap, paramsFor, saveParamMap, withParams } from "./paramstore"
 import { resetNote, resolveModelParams } from "./modelparams";
 import { saveConfig, saveConnections, savePrompt } from "./promptstore";
 import { saveSvgPrefs } from "./prefsstore";
-import { bootSources, scanSources, type ScanSetters } from "./scan";
+import { scanSources, type ScanSetters } from "./scan";
+import { useSvgWorld } from "./world";
 import { toListRow, visibleRows, withQueued } from "./rowmodel";
 import type { SvgAction, SvgModel } from "./statemodel";
 import type { SvgCtx, SvgSetters } from "./actions";
@@ -42,7 +43,8 @@ export function useSvgCtx(model: SvgModel, dispatch: Dispatch<SvgAction>): SvgCt
   const setCatalog = useCallback((catalog: CatalogModel[] | null) => dispatch({ type: "catalog", catalog }), [dispatch]);
   const folderOf = useFolderMembership(refs.root as { current: DirHandleLike | null }, model.rootToken, model.rows);
   const derived = useDerived(model, svg.checked, folderOf);
-  useSvgBoot(refs, { ...bridge, setCatalog, baseUrl: model.config.baseUrl });
+  useSvgWorld(refs, bridge);
+  useModelList(refs, { setCatalog, baseUrl: model.config.baseUrl });
   useModelSync(model, dispatch, say);
   useSvgPersist(model);
   // D7: the tab's context value keeps its identity until a real input changes, so
@@ -114,14 +116,11 @@ function useScanBridge(refs: SvgRefs, dispatch: Dispatch<SvgAction>, say: SvgCtx
 }
 
 /**
- * Once per mount: restore the remembered folder, the stored key and the cached
- * model list. A stale cache is refreshed in the background — the tab never waits
- * for the network, and a failed refresh leaves the family rules in charge.
+ * Once per mount: the cached model list (the folder or the database: world.ts). A stale cache is refreshed in the
+ * background — the tab never waits for the network, and a failed refresh leaves the family rules in charge.
  */
-function useSvgBoot(refs: SvgRefs, bridge: BootBridge): void {
-  const { loadAll, refreshKey, setRootName, setCatalog, baseUrl, say } = bridge;
+function useModelList(refs: SvgRefs, { setCatalog, baseUrl }: { setCatalog: (catalog: CatalogModel[] | null) => void; baseUrl: string }): void {
   useEffect(() => {
-    void bootSources(refs, { setRootName, loadAll, refreshKey, say });
     const cached = loadCatalog();
     if (cached !== null) setCatalog(cached.models);
     if (cached === null || isStale(cached)) {
@@ -129,16 +128,7 @@ function useSvgBoot(refs: SvgRefs, bridge: BootBridge): void {
         .then((models) => setCatalog(models))
         .catch(() => undefined);
     }
-  }, [refs, loadAll, refreshKey, setRootName, setCatalog, baseUrl]);
-}
-
-interface BootBridge {
-  loadAll: () => void;
-  refreshKey: () => void;
-  setRootName: (name: string) => void;
-  say: (msg: string, err?: boolean) => void;
-  setCatalog: (catalog: CatalogModel[] | null) => void;
-  baseUrl: string;
+  }, [refs, setCatalog, baseUrl]);
 }
 
 /**

@@ -20,6 +20,9 @@ import type { SvgAction, SvgModel } from "./statemodel";
 import type { Dispatch } from "react";
 import type { SvgActions } from "./actions";
 import type { SvgVersion } from "../lib/svgmodel";
+import { showIconVersion } from "../lib/library/iconhistory";
+import { announceLibraryChanged } from "../library/news";
+import { loadBridgeConfig } from "../upload/configstore";
 import type { SvgRefs, SvgRow } from "./types";
 
 /** Only what these actions need: the dialog writer and the rows to read. */
@@ -85,6 +88,7 @@ async function savePreferredVersion(ctx: CodeCtx, id: string, version: number): 
   if (prev === null) return refuse(ctx, "This pair has no readable record file");
   const chosen = usableVersion(prev, version);
   if (chosen === null) return refuse(ctx, "That version has no SVG to show");
+  if (row.source.database === true) return showInDatabase(ctx, prev, version);
   const root = ctx.refs.root.current as DirHandleLike | null;
   if (root === null) return refuse(ctx, "No folder is open — the choice cannot be saved");
   if (!await readSvgText(root, chosen.svgPath)) return refuse(ctx, "The selected SVG is missing or unreadable — nothing changed");
@@ -98,6 +102,18 @@ async function savePreferredVersion(ctx: CodeCtx, id: string, version: number): 
   ctx.setRowsFn((rows) => rows.map((r) => (r.source.id === id ? withMeta(r, next) : r)));
   log({ feature: "svg", action: "prefer-version", ids: { source: id }, detail: `chose v${version}` });
   ctx.say(chooseLine(next.review === "approved", version, next.versions.length));
+  return null;
+}
+
+/** On 🗄 Database (2026-12-28): the icon gets that drawing, everywhere; the row follows the database's news. */
+async function showInDatabase(ctx: CodeCtx, meta: PairMeta, version: number): Promise<string | null> {
+  if (meta.review !== "approved") return refuse(ctx, "This icon was taken out of the database — ✓ brings it back first");
+  const out = await showIconVersion(meta.id, version, loadBridgeConfig().url);
+  if (!out.ok) return refuse(ctx, `The choice could not be saved — ${out.reason}`);
+  if (out.value.saved === 0) return refuse(ctx, "The database does not have that drawing any more — nothing changed");
+  log({ feature: "svg", action: "prefer-version", ids: { source: meta.id }, detail: `chose v${version} in the database` });
+  announceLibraryChanged({ saved: [meta.id], removed: [] });
+  ctx.say(`v${version} is this icon's drawing now — its sheets and finished files follow. All ${meta.versions.length} versions are still there`);
   return null;
 }
 

@@ -21,7 +21,7 @@ to the same list in the other tab."*
 - **The change reaches the finished files by itself** (🗄 Database): a changed sheet is saved as with 🗄 Save to DB when the user goes back; nothing is made when
   nothing was changed. An icon's files [follow its approved drawing](library-sheets-follow.md). On 📁 Folders the files are exported again by hand, as before.
 - "Automatic save" of the SVG builder is respected: when it is off the line says to press ✓ Save artboard; an unsaved edit stays on the stage.
-- What cannot be opened is said in the line: the icon is not in the folder that is open in Generate SVG; no folder is open there or the browser wants a click;
+- What cannot be opened is said in the line: the icon is not in the folder that is open in Generate SVG (🗄 Database: not in the database, which [needs no folder](database-without-folders.md)); no folder is open there or the browser wants a click;
   the sheet is not in the SVG builder any more and only its finished files are left.
 
 ## How
@@ -35,4 +35,4 @@ it in the two tabs. An icon may have two ids (the folder was opened one level hi
 
 ## Tests
 
-`edit_icon_from_lists` (a folder), `edit_sheet_from_upload` (the real database code).
+`edit_icon_from_lists` (a folder), `database_no_folders` (an icon of the database), `edit_sheet_from_upload` (the real database code).

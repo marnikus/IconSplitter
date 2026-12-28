@@ -14,16 +14,17 @@ User: *"it should say clear in row … if it in DB now or it not. Or it was upda
 | **Not in DB** (grey) | the database does not have this icon |
 | **↻ Changed** (yellow) | it has the icon, but another SVG: edited, regenerated, another version chosen, or no SVG shown any more |
 
-- An **approved** row on 🗄 Database: "Not in DB · save" / "↻ Changed · save to DB" is a button that saves this icon now — no
+- Since 2026-12-28 the note is on 📁 Folders; on 🗄 Database [every row is the database's](svg-from-database.md) (`svg-db-<id>` there says "✓ In DB" or "Taken out of DB").
+- An **approved** row: "Not in DB · save" / "↻ Changed · save to DB" is a button that saves this icon now — no
   review step, no Undo entry (the database's own [history](library-db-packages.md#history-window) has it). A failure is said in the note.
-- Any other row: only text; ✓ Approve saves it. On 📁 Folders nothing is saved to the database, the tooltip says so.
+- Any other row: only text; ✓ Approve saves it.
 - The tooltip names the version the database has and when it was saved.
 - No note while the database does not answer (helper down, or an older one without the route).
 - It is about the drawing. Titles, keywords and usage changed later are not compared.
 
 ## An approved icon follows its changes
 
-User (2026-12-26): *"if change icon was aproved than changed it should be update in DB automatically and make some indicator to the user."* On 🗄 Database an
+User (2026-12-26): *"if change icon was aproved than changed it should be update in DB automatically and make some indicator to the user."* On 📁 Folders an
 approved icon that is changed — another version chosen, edited, a tail cut, Undo or Redo of these, also while another tab is
 shown — is saved again after a short pause (1.2 s; several changes are one save). `src/library/autosave.ts`. An icon edited on a sheet: [its own way](library-icon-edit.md).
 

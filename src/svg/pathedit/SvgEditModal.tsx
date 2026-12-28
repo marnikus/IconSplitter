@@ -80,14 +80,15 @@ function ModalBody(p: SvgEditModalProps & { id: string }) {
     })();
   };
   const position = `${idx + 1} / ${rows.length} · ${label}`;
+  const database = row?.source.database === true; // it has no AI source, and Finish saves, once: every save is a line of its history
   return (
     <div className="svg-edit-modal" role="dialog" aria-modal="true" aria-label={`Edit ${label}`} data-testid="svg-edit-modal">
       {auto.source === null || row === null
         ? <ModalWaiting missing={row === null} />
-        : <SvgPathEditor source={auto.source} testid={`svg-edit-${id}`} label={label} onAutoSave={auto.autosave}
+        : <SvgPathEditor source={auto.source} testid={`svg-edit-${id}`} label={label} onAutoSave={database ? undefined : auto.autosave}
             onFinish={(m) => { void save(m).then((ok) => { if (ok) closeSvgEditor(); }); }} onCancel={closeSvgEditor}
             nav={{ canPrev: prev !== null, canNext: next !== null, position, onGo }}
-            aside={<AiSourcePanel url={aiUrl} name={row.source.name} testid="svg-edit-ai" />} />}
+            aside={database ? undefined : <AiSourcePanel url={aiUrl} name={row.source.name} testid="svg-edit-ai" />} />}
     </div>
   );
 }

@@ -60,7 +60,6 @@ const ofIcon = (r) => ({ state: r.state, made: r.made_from, ...(r.state === "old
 
 export function createFileLinks({ db, memory, settings }) {
   const links = db.prepare("SELECT * FROM package_links"), named = db.prepare("SELECT id, kind, stem FROM packages");
-  const pairs = db.prepare(`SELECT id, ${read("record_json", "pair")} AS pair FROM packages WHERE kind = 'icon'`);
   const record = db.prepare("SELECT record_json FROM packages WHERE id = ?");
   const waiting = db.prepare(`SELECT DISTINCT c.artboard_id, g.icon_id, g.label FROM removed_icons g CROSS JOIN artboard_cells c ON c.icon_id = g.icon_id WHERE c.cell >= 0`);
   const missing = () => {
@@ -76,17 +75,13 @@ export function createFileLinks({ db, memory, settings }) {
       return [p.id, { kind: p.kind, name: p.stem, ...own, at: rows[0]?.made_at ?? "" }];
     }));
   };
-  const withPairs = (known) => {
-    const places = new Map(pairs.all().map((r) => [r.id, JSON.parse(r.pair ?? "{}")]));
-    return Object.fromEntries(Object.entries(known).map(([id, k]) => { const p = places.get(id); return [id, p === undefined ? k : { ...k, pair: { dir: p.dir ?? "", base: p.base ?? "", suffix: p.suffix ?? "" } }]; }));
-  };
-  const fileLinks = ({ pairs: places = false } = {}) => (places === true ? withPairs(memory.get("file links", all)) : memory.get("file links", all));
+  const fileLinks = () => memory.get("file links", all);
   return {
-    /** Package id → what its files are of. `pairs`: with the place of a single icon's own file (a check in the folder needs it). */
+    /** Package id → what its files are of. */
     fileLinks,
     /** The same without the ones that are as they should be, and how many those are. `also`: drawings whose current files are wanted all the same. */
-    openLinks({ pairs: places = false, also = [] } = {}) {
-      const known = Object.entries(fileLinks({ pairs: places })), wanted = new Set(also);
+    openLinks({ also = [] } = {}) {
+      const known = Object.entries(fileLinks()), wanted = new Set(also);
       return { links: Object.fromEntries(known.filter(([, k]) => k.state !== "current" || wanted.has(k.made))), current: known.filter(([, k]) => k.state === "current").length };
     },
     /** id → the whole export record of these packages. */

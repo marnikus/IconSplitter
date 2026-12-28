@@ -2,11 +2,12 @@
 // library_approval_sync.test.ts — an approval reaches the library database by
 // itself (2026-12-18, stage 3 of docs/current/sor/library-db.md; user: "SVG
 // saved as approved, then it goes in the DB"). Every item decision the app
-// writes is announced (svg/reviewundo); in Database mode the follower here
+// writes is announced (svg/reviewundo); on 📁 Folders the follower here
 // saves an approved item's icon — found by the SAME rules as a folder scan, but
 // reading only that item's own folder — and removes an item whose approval was
 // taken back. Undo and Redo announce the same way, so they are followed too.
-// On Folders nothing is sent.
+// On 🗄 Database the decision is in the database already: no folder is read
+// (2026-12-28, database-without-folders.md).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadHandles } from "../src/batch/store";
 import { narrowRoot } from "../src/lib/narrowroot";
@@ -60,7 +61,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const body = init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown>;
     calls.push({ path: new URL(url).pathname, body });
-    return new Response(JSON.stringify({ ok: true, saved: 1, removed: 1 }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true, available: true, saved: 1, removed: 1 }), { status: 200 });
   }));
 });
 afterEach(() => { vi.unstubAllGlobals(); });
@@ -86,7 +87,7 @@ describe("decisions followed into the database", () => {
   };
 
   it("an approved item is saved whole; one whose approval was taken back is removed; listeners are told", async () => {
-    setLibraryMode("database");
+    setLibraryMode("folder");
     const lib = library(["apple", "bread"]);
     const told = vi.fn();
     const off = onLibraryChanged(told);
@@ -103,7 +104,7 @@ describe("decisions followed into the database", () => {
   });
 
   it("an approved item with no usable SVG is counted, not sent", async () => {
-    setLibraryMode("database");
+    setLibraryMode("folder");
     const lib = library(["apple"]);
     const dir = (lib.root.children.get("day") as FakeDir).children.get("apple") as FakeDir;
     const declined = serializePairMeta(withReview(pairFile("day/apple", "apple_AI.png", { versions: [svgVersion("day/apple/apple_AI.svg", { version: 1 })] }), "declined"));
@@ -114,7 +115,7 @@ describe("decisions followed into the database", () => {
   });
 
   it("a style in a folder inside its icon's own is read with the icon, not once more", async () => {
-    setLibraryMode("database");
+    setLibraryMode("folder");
     const lib = library(["apple"]), apple = (lib.root.children.get("day") as FakeDir).children.get("apple") as FakeDir;
     const wiggle = new FakeDir("_wiggle"), entries = wiggle.entries.bind(wiggle);
     wiggle.entries = async function* () { lib.listed.push("_wiggle"); yield* entries(); } as typeof wiggle.entries;
@@ -133,7 +134,7 @@ describe("decisions followed into the database", () => {
   });
 
   it("many at once: each folder is read once, icons are sent in groups, and the rows hear of every group", async () => {
-    setLibraryMode("database");
+    setLibraryMode("folder");
     const lib = library(Array.from({ length: 60 }, (_, i) => `icon${i}`)), day = lib.root.children.get("day") as FakeDir;
     // icon0's folder holds a second pair
     const both = day.children.get("icon0") as FakeDir;
@@ -154,7 +155,7 @@ describe("decisions followed into the database", () => {
   });
 
   it("the browser's store hands out a new object for the same folder each time: it is one folder all the same", async () => {
-    setLibraryMode("database"); // 1,407 icons went in 1,407 requests, 112 s instead of 3 (2026-12-26)
+    setLibraryMode("folder"); // 1,407 icons went in 1,407 requests, 112 s instead of 3 (2026-12-26)
     const lib = library(Array.from({ length: 60 }, (_, i) => `icon${i}`));
     vi.mocked(loadHandles).mockImplementation(async () => ({ source: Object.create(lib.root) as FakeDir }));
     const recs = Array.from({ length: 60 }, (_, i) => ({ id: lib.id(`icon${i}`), review: "approved" as const, at: { handleKey: "__svg__", metaPath: lib.metaPath(`icon${i}`) } }));
@@ -164,15 +165,25 @@ describe("decisions followed into the database", () => {
     vi.mocked(loadHandles).mockReset();
   });
 
-  it("on Folders nothing is sent", async () => {
+  it("on 🗄 Database no folder is read and nothing is sent: the decision is there already", async () => {
+    setLibraryMode("database");
     const lib = library(["apple"]);
     const out = await syncReviewsToLibrary([{ id: lib.id("apple"), review: "approved" }], { placeOf: placeIn(lib) });
     expect(out).toEqual({ saved: 0, removed: 0, notReady: 0, failed: null });
-    expect(calls).toEqual([]);
+    expect([calls, lib.listed]).toEqual([[], []]);
+  });
+
+  it("a helper without a database: the reason, before any folder is read", async () => {
+    setLibraryMode("folder");
+    const lib = library(["apple"]);
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ ok: true, available: false, reason: "no library yet" }), { status: 200 })));
+    const out = await syncReviewsToLibrary([{ id: lib.id("apple"), review: "approved" }], { placeOf: placeIn(lib) });
+    expect(out).toMatchObject({ saved: 0, failed: "no library yet" });
+    expect(lib.listed).toEqual([]);
   });
 
   it("a helper that refuses is a reason, never a throw", async () => {
-    setLibraryMode("database");
+    setLibraryMode("folder");
     const lib = library(["apple"]);
     vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
     const out = await syncReviewsToLibrary([{ id: lib.id("apple"), review: "approved" }], { placeOf: placeIn(lib) });

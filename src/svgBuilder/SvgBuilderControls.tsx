@@ -2,20 +2,24 @@
 // tabs): Open folder, Rescan, scope copy, approved count, audit line and path.
 // The indexing controls live in the header row (SvgBuilderHeader).
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
+import DatabaseRow from "../ui/DatabaseRow";
+import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
 import RescanButton from "../ui/RescanButton";
+import { useLibraryMode } from "../state/librarymode";
 import MultiSelect from "../ui/MultiSelect";
 import type { BuilderApi } from "./useSvgBuilder";
 
 export default function SvgBuilderControls({ b }: { b: BuilderApi }) {
-  return <section className="bld-folder" data-testid="builder-folder-widget" aria-label="Approved SVG folder">
+  const database = useLibraryMode() === "database"; // no folder is chosen or shown there (2026-12-28)
+  return <section className="bld-folder" data-testid="builder-folder-widget" aria-label={database ? "Library database" : "Approved SVG folder"}>
     <div className="bld-folder-row">
-      <OpenFolderButton testid="builder-open-folder" onClick={b.actions.openFolder} root={b.root} />
-      <RescanButton root={b.root} busy={null} signal={b.auditLine} onClick={b.actions.rescan} testid="builder-rescan" />
-      <span className="v2-chip" data-testid="builder-scope-copy">Approved SVGs only · all folders · read-only</span>
+      {!database && <OpenFolderButton testid="builder-open-folder" onClick={b.actions.openFolder} root={b.root} />}
+      <RescanButton root={b.root} busy={null} signal={b.auditLine} onClick={b.actions.rescan} testid="builder-rescan" label={database ? READ_AGAIN : undefined} />
+      <span className="v2-chip" data-testid="builder-scope-copy">{database ? FROM_DATABASE : "Approved SVGs only · all folders · read-only"}</span>
       <span className="v2-chip approved" data-testid="builder-approved-count"><strong>{b.assets.length}</strong> approved</span>
       <span className="bld-audit" data-testid="builder-audit">{b.auditLine}</span>
     </div>
-    <FolderPathRow root={b.root} testid="builder-folder-path" />
+    {database ? b.discovery !== null && <DatabaseRow items={b.assets.length} turn={b.libraryRepo} testid="builder-database-row" /> : <FolderPathRow root={b.root} testid="builder-folder-path" />}
     <IconMapRow b={b} />
   </section>;
 }

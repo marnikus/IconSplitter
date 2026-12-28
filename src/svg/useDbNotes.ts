@@ -1,5 +1,5 @@
-// useDbNotes.ts — keeps the rows' database note true (2026-12-24, src/library/dbnotes.ts): asked when the tab opens or
-// is come back to, when the switch or the database's icons change; answered again with every row, scan and written SVG.
+// useDbNotes.ts — keeps the rows' database note true on 📁 Folders (2026-12-24, src/library/dbnotes.ts): asked when the
+// tab opens or is come back to, when the switch or the database's icons change; answered again with every row, scan and written SVG.
 // An approved row whose note turns to "changed" is saved by itself (2026-12-26, src/library/autosave.ts) — also when the
 // tab is hidden and another one wrote the file (an Undo).
 import { useEffect, useRef, type RefObject } from "react";

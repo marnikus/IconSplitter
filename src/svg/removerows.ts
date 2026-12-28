@@ -21,6 +21,14 @@ import { FILE_STEP_MS, onDecisionsWritten, writeDecisions, type WrittenDecision 
 import { orNull } from "../lib/bounded";
 import { ensurePermission } from "../batch/picker";
 import { getAppState, patchSvg } from "../state/appstore";
+import { SVG_HANDLE_KEY } from "../state/handlekeys";
+import { libraryMode } from "../state/librarymode";
+import { showsDatabase } from "./databaselist";
+import { declineItems } from "./declineitems";
+import { hasJobs } from "./jobstate";
+import { onSvgReviewsWritten } from "./reviewundo";
+import { scanSources } from "./scan";
+import type { SvgCtx } from "./actions";
 import type { HistoryActions } from "../state/HistoryProvider";
 import type { SvgRefs, SvgRow } from "./types";
 
@@ -131,11 +139,19 @@ export async function removeFromList(c: RemoveCtx, ids: readonly string[]): Prom
   const rows = c.rows.filter((r) => ids.includes(r.source.id));
   const why = refusal(rows);
   if (why !== null) { c.say(why, true); return false; }
+  if (libraryMode() === "database") return removeFromDatabase(c, rows);
   const root = c.refs.root.current as DirHandleLike | null;
   if (root === null) { c.say("Generate SVG has no folder — pick one first; nothing was removed", true); return false; }
   if (!(await ensurePermission(root))) { c.say("Folder access was not given — click Remove again and allow it; nothing was removed", true); return false; }
   return withActivity("svg", `Removing ${plural(rows.length)} — marking declined…`, () => declineRows(c, rows, root));
 }
+
+/** On 🗄 Database (2026-12-28) exactly these icons are taken out of it: each style is an icon of its own there. No folder is asked for. */
+async function removeFromDatabase(c: RemoveCtx, rows: readonly SvgRow[]): Promise<boolean> {
+  if (!showsDatabase(c.refs)) { c.say("The list is still changing to 🗄 Database — wait for it; nothing was removed", true); return false; }
+  return declineItems(c, rows.map((r) => ({ id: r.source.id, metaPath: "" })), FROM_DATABASE);
+}
+const FROM_DATABASE = { handleKey: SVG_HANDLE_KEY, from: "Generate SVG", activity: "svg", alsoGone: "", offList: true };
 
 async function declineRows(c: RemoveCtx, rows: readonly SvgRow[], root: DirHandleLike): Promise<boolean> {
   const family = await familyOf(c, rows, root);
@@ -196,18 +212,26 @@ function dropFromSelection(gone: ReadonlySet<string>): void {
 }
 
 interface FollowCtx {
+  refs: SvgRefs;
   rows: SvgRow[];
   setRowsFn: (fn: (rows: SvgRow[]) => SvgRow[]) => void;
   /** Rescans when idle; a running process defers it to the next return to the tab. */
   rescanIfIdle: () => void;
 }
 
-/** The mounted panel follows every decision written to files, wherever it came from. */
+/** The mounted panel follows every decision written to files, wherever it came from; on 🗄 Database every removal from this list. */
 export function useDecisionFollower(c: FollowCtx): void {
   const latest = useRef(c);
   latest.current = c;
   useEffect(() => onDecisionsWritten((written) => {
+    if (showsDatabase(latest.current.refs)) return; // no folder's decision changes the database's list
     if (reactToDecisions(latest.current, written).rescan) latest.current.rescanIfIdle();
+  }), []);
+  useEffect(() => onSvgReviewsWritten((recs) => {
+    const gone = new Set(recs.filter((r) => r.offList === true && r.review === "declined").map((r) => r.id));
+    if (gone.size === 0 || !showsDatabase(latest.current.refs)) return;
+    latest.current.setRowsFn((rows) => rows.filter((r) => !gone.has(r.source.id)));
+    dropFromSelection(gone);
   }), []);
 }
 
@@ -237,4 +261,14 @@ export function useRemoveAction(c: RemoveCtx): (ids: string[]) => void {
   latest.current = c;
   const run = useMemo(() => makeRemoveRunner(() => latest.current), []);
   return useCallback((ids: string[]) => { void run(ids); }, [run]);
+}
+
+/** Remove + the list following every written pair decision (a click, an undo, a redo). */
+export function useRemoveRows(ctx: SvgCtx): { removeRows: (ids: string[]) => void } {
+  const rescanIfIdle = () => {
+    if (!hasJobs(ctx.refs)) void scanSources(ctx.refs, ctx);
+    else ctx.say("An image was approved again — it is listed after the running process finishes (Rescan)");
+  };
+  useDecisionFollower({ refs: ctx.refs, rows: ctx.rows, setRowsFn: ctx.setRowsFn, rescanIfIdle });
+  return { removeRows: useRemoveAction(ctx) };
 }

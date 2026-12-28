@@ -1,5 +1,6 @@
 // svg_db_note.test.tsx — the small note in Generate SVG's rows: in the library database, not in it, or changed since it
-// was saved (2026-12-24, docs/current/sor/library-db-note.md). The database here is an in-memory stand-in.
+// was saved (2026-12-24, docs/current/sor/library-db-note.md). The note is about files, so the tab works on 📁 Folders
+// (2026-12-28; 🗄 Database: svg_database_work). The database here is an in-memory stand-in.
 import { FOG, COURT, SAVED_SVG, click, installSvgPanelHooks, makeRoot, mount, q, stored, text, unmountPanel } from "./helpers/svgpanel";
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -25,9 +26,10 @@ installSvgPanelHooks();
 interface Kept { version: number; fingerprint: string; svg: string }
 let db: Map<string, Kept>, refuse: string | null, missing: boolean, puts: number;
 beforeEach(() => {
-  db = new Map(); refuse = null; missing = false; puts = 0; autoSaveTiming.quietMs = 40; resetAutoSave(); resetDbNotes(); resetStylePrefs(); setLibraryMode("database");
+  db = new Map(); refuse = null; missing = false; puts = 0; autoSaveTiming.quietMs = 40; resetAutoSave(); resetDbNotes(); resetStylePrefs(); setLibraryMode("folder");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const at = new URL(url, "http://localhost").pathname, body = JSON.parse(String(init?.body ?? "{}")) as { icons?: (Kept & { id: string })[]; ids?: string[] };
+    if (at === "/library/status") return new Response(JSON.stringify({ ok: true, available: !missing, path: "library.sqlite", counts: { icons: db.size, templates: 0, artboards: 0, usage: 0 } }), { status: 200 });
     const say = (value: object, status = 200) => new Response(JSON.stringify({ ok: status === 200, ...value }), { status });
     if (at === "/library/icons/saved") return missing ? say({}, 404) : say({ icons: Object.fromEntries([...db].map(([id, i]) => [id, [i.version, i.fingerprint, "2026-12-24T19:42:03.780Z"]])) });
     if (at === "/library/icons/svg") return say({ svgs: Object.fromEntries(body.ids!.map((id) => [id, db.get(id)?.svg])) });
@@ -44,6 +46,18 @@ function Follower() { useLibraryApprovalSync(); return null; }
 async function withFollower(): Promise<void> {
   const root = createRoot(document.body.appendChild(document.createElement("div")));
   await act(async () => root.render(<Follower />));
+}
+/** The folder with fog approved while no database answered. */
+async function approvedBefore(): Promise<FakeDir> {
+  const root = await makeRoot();
+  missing = true;
+  await withFollower(); await mount(root);
+  await click(q(`[data-testid="svg-approve-${FOG}"]`)!);
+  await waitUntil(() => /approved/i.test(text(`[data-testid="svg-review-${FOG}"]`)), "approved");
+  expect([note(), puts]).toEqual([null, 0]);
+  await unmountPanel();
+  missing = false; resetDbNotes(); resetAutoSave();
+  return root;
 }
 const arch = (root: FakeDir) => root.children.get("architecture") as FakeDir;
 /** The editor's writer; the disk gives a written file a new time, which the fake one does not do itself. */
@@ -94,11 +108,9 @@ describe("the note on a row", () => {
     expect(puts).toBe(1);
   });
   it("a folder with other, older files (a copy) never writes over the database by itself: the button stays", async () => {
-    const root = await makeRoot();
-    setLibraryMode("folder"); await withFollower(); await mount(root);
-    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("Not in DB");
+    const root = await approvedBefore();
     db.set(FOG, { version: 1, fingerprint: "9:9", svg: "<svg>newer in the database</svg>" });
-    await act(async () => setLibraryMode("database"));
+    await mount(root);
     await says("↻ Changed · save to DB");
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
     expect(puts).toBe(0);
@@ -141,12 +153,7 @@ describe("the note on a row", () => {
     expect(db.get(FOG)!.svg).toContain("M3 3h18");
   });
   it("an approved icon that was never saved offers it; a refusal is said on the row", async () => {
-    const root = await makeRoot();
-    setLibraryMode("folder"); await withFollower(); await mount(root);
-    await click(q(`[data-testid="svg-approve-${FOG}"]`)!); await says("Not in DB");
-    expect(note()!.tagName).toBe("SPAN"); // on Folders nothing is saved to the database
-    expect(note()!.title).toContain("Database");
-    await act(async () => setLibraryMode("database"));
+    await mount(await approvedBefore());
     await says("Not in DB · save");
     refuse = "the disk is full";
     await click(note()!);

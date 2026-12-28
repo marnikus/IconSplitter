@@ -40,7 +40,7 @@ import { useRowBadgeActions } from "./rowbadgeactions";
 import { useSizeGuideActions } from "./sizeguideactions";
 import { useSelectedSettingsActions } from "./settingsreset";
 import { useOverrideActions, useOverrideResetActions } from "./overrideactions";
-import { onlyDatabase, setOnlyDatabase } from "./onlydatabase";
+import { onlyDatabase } from "./onlydatabase";
 import { useUploadRemoveAction, useUploadReviewFollower } from "./removerows";
 import { getAppState } from "../state/appstore";
 import type { UploadAction, UploadModel } from "./statemodel";
@@ -206,7 +206,6 @@ function useSourceActions(ctx: UploadCtx): Slice<"chooseRoot" | "rescan"> {
         c.refs.root.current = h;
         c.dispatch({ type: "root", name: h.name });
         void rememberTabRoot("upload", h);
-        setOnlyDatabase(false); // a folder the user opens is worked from
       });
       if (!picked) return c.say("Folder picking needs Chrome or Edge — or was cancelled", true);
       c.loadAll(true);

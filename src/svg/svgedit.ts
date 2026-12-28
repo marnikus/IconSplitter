@@ -9,6 +9,9 @@
 // checkbox click must not re-render every row.
 
 import { useEffect } from "react";
+import { isPackageRoot } from "../library/packageroot";
+import { listedDatabaseRoot } from "../library/svgroot";
+import { libraryMode } from "../state/librarymode";
 import { storedRoot } from "../state/tabroot";
 import { probePath, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
 import { isRecord } from "../lib/isrecord";
@@ -29,7 +32,8 @@ let live: Binding | null = null;
 export function useSvgEditBinding(rootRef: { current: DirHandleLike | null }, hist: Pick<HistoryActions, "push">): void {
   const push = hist.push;
   useEffect(() => {
-    const b: Binding = { root: () => rootRef.current, push };
+    // while the list is still changing between 📁 Folders and 🗄 Database nothing is written: it would land on the wrong side
+    const b: Binding = { root: () => (isPackageRoot(rootRef.current) === (libraryMode() === "database") ? rootRef.current : null), push };
     live = b;
     return () => { if (live === b) live = null; };
   }, [rootRef, push]);
@@ -55,11 +59,11 @@ function sidesOf(value: unknown): SvgEditSide[] | null {
   return value.files.every(isSide) ? (value.files as SvgEditSide[]) : null;
 }
 
-/** Undo / redo: write that side's text back. False (cursor stays) when it cannot be written. */
+/** Undo / redo: write that side's text back — into the database on 🗄 Database (2026-12-28). False (cursor stays) when it cannot be written. */
 export async function applySvgEdit(value: unknown): Promise<boolean> {
   const sides = sidesOf(value);
   if (sides === null) return false;
-  const root = live?.root() ?? await storedRoot(SVG_HANDLE_KEY);
+  const root = libraryMode() === "database" ? await listedDatabaseRoot() : live?.root() ?? await storedRoot(SVG_HANDLE_KEY);
   if (root === null) return false;
   try {
     for (const side of sides) await writeSvgMarkup(root, side.svgPath, side.markup);

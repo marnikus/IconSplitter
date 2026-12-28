@@ -2,32 +2,25 @@
 // what can be done about them (2026-12-26, docs/current/sor/library-file-links.md; user: "automatically ask me remove them
 // now or update to a newest"). Older ones are made again by themselves since 2026-12-28 (filefollow.ts): it asks about the
 // rest. It comes by itself; "Not now" leaves one quiet line until something new is found.
-// Database mode only: on Folders the rows say it themselves (Stale).
-import { useEffect, useMemo, useState } from "react";
+// Database mode only: on Folders the rows say it themselves (Stale). An icon the database does not have is not looked for in
+// a folder (2026-12-28): approve it on 📁 Folders, and its files are linked.
+import { useMemo, useState } from "react";
 import { asksFor, canUpdate, groupWords, problemsIn, type FileProblem } from "../lib/library/filelinks";
 import { useHistoryActions } from "../state/HistoryProvider";
 import FileLinksList from "./FileLinksList";
 import { allPutOff, putOff, useFileLinks, useNotNow, type KnownFileLinks } from "./filelinks";
 import { removeFiles, stopFileWork, updateFiles, useFileWork, type Say } from "./filework";
-import { findIcons } from "./findicons";
 import { isFollowed, useFileFollow } from "./filefollow";
 import FilesFollowLine from "./FilesFollowLine";
 
 interface Props { on: boolean; /** Starts the test ids: "upload", "stock". */ ids: string; say: Say }
 const idsOf = (problems: readonly FileProblem[]): string[] => problems.map((p) => p.id);
 
-/** Old work whose icon the database does not have is looked for in the open folders, once. */
-function useLookups(on: boolean, problems: readonly FileProblem[], say: Say): void {
-  const unlinked = problems.filter((p) => p.kind === "unlinked").map((p) => p.id).join(" ");
-  useEffect(() => { if (on && unlinked !== "") void findIcons(unlinked.split(" "), say); }, [on, unlinked, say]);
-}
-
 export default function FileLinksBar({ on, ids, say }: Props) {
   const known = useFileLinks(on), [open, setOpen] = useState(false);
   const all = useMemo(() => (known === null ? [] : problemsIn(known.links)), [known]), follow = useFileFollow();
   const problems = useMemo(() => all.filter((p) => !isFollowed(p, follow)), [all, follow]); // what is made again by itself is no question
   useNotNow();
-  useLookups(on, problems, say);
   if (known === null) return null;
   const asking = problems.filter(asksFor);
   const line = <FilesFollowLine ids={ids} problems={all} />;

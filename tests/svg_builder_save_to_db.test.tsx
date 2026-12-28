@@ -21,7 +21,6 @@ import { BUILDER_ARTBOARDS_KEY } from "../src/svgBuilder/artboardstore";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { saveBuilderFormats } from "../src/svgBuilder/formatstore";
 import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
-import { BinDir } from "./helpers/binfakefs";
 import { packageDb, type PackageDb } from "./helpers/packagedb";
 import { settle, waitUntil } from "./helpers/quiet";
 import { ICON_ASSET } from "./helpers/sheetpackage";
@@ -200,18 +199,17 @@ describe("an artboard's row and the database", () => {
     expect(db.packages.size).toBe(0);
   });
 
-  it("⇪ Export package on 🗄 Database makes the files into the database — an opened folder gets nothing", async () => {
-    const folder = new BinDir("my_folder");
-    (window as unknown as { showDirectoryPicker: () => Promise<BinDir> }).showDirectoryPicker = async () => folder;
+  it("⇪ Export package on 🗄 Database makes the files into the database — no folder is opened", async () => {
+    const picker = vi.fn(async () => { throw new Error("no folder in this test"); });
+    (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = picker;
     await start();
-    await click("builder-open-folder");
     await click("builder-artboard-check-art-1");
     await click("builder-export-selected");
     await waitUntil(() => db.packages.has("art-1"), "the export reached the database", 8000).catch((e: Error) => { throw new Error(`${e.message} · ${text("builder-toast")} · ${text("builder-export-progress-title")} · ${db.asked.slice(-4).join(" ")}`); });
     await says("art-1", "✓ In DB");
     expect(db.packages.get("art-1")!.record.outputs.jpg).toMatchObject({ bytes: 0 });
     expect(db.packages.get("art-1")!.record.icons).toEqual(Object.fromEntries(IDS.map((id) => [id, MARK])));
-    expect([...folder.children.keys()]).toEqual([]);
+    expect(picker).not.toHaveBeenCalled();
   });
 });
 

@@ -3,6 +3,7 @@
 // direction, restored after a reload and validated on read (RULE 13).
 
 import type { StyleFilter } from "../lib/svglist";
+import { parseFromFolder } from "../lib/folderlabel";
 import { isRecord } from "../lib/isrecord";
 import { parseMulti, parseMultiWhere, type Multi } from "../lib/multifilter";
 import { ALL_SVG_FILTER, naturalDir, type GenFilter, type SvgDir, type SvgListFilter, type SvgSort } from "../lib/svglist";
@@ -38,6 +39,7 @@ export function parseSvgListView(raw: unknown): SvgListView {
       search: typeof f.search === "string" ? f.search : ALL_SVG_FILTER.search,
       style: parseStyleFilter(f.style),
       folders: parseFolders(f.folders),
+      fromFolder: parseFromFolder(f.fromFolder),
     },
     sort,
     sortDir: v.sortDir === "asc" || v.sortDir === "desc" ? v.sortDir : naturalDir(sort),

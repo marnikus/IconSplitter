@@ -50,6 +50,9 @@ source doc's "Missing Selectors" section.
 Semantic fallback: button role + visible text.
 
 Above the panels while an item is edited [from a list](../sor/edit-from-lists.md): `edit-return` (← back), `edit-return-text`, `edit-return-stay`. For 15 s: `sheet-notice` (`-title`, `-detail`, `-dismiss`), [what left with a declined icon](../sor/library-icon-leaves.md).
+**On 🗄 Database** ([contract](../sor/database-without-folders.md)) no tab has its Open folder button, folder path or Location. The database file is
+named in `svg-database-row`, `upload-database-row`, `builder-database-row`, `stock-database-row`; ↻ Rescan keeps its test id and says "↻ Read again"; `stock-list-from` says where the Upload list comes from.
+Batch folders and Selection V2 show `batch-folder-only` / `v2-folder-only` with `…-switch` ("📁 Switch to Folders").
 
 ## O. Global history bar, reset actions (verified 2026-10-01)
 

@@ -14,7 +14,6 @@ import type { StockUploadPrefs } from "./prefsstore";
 import { ALL_STOCK_FILTER, initialMetaDraft, type StockListFilter, type StockMetaDraft, type StockUploadSort } from "./rowlist";
 import { rememberTabRoot, rescanTabRoot } from "../state/tabroot";
 import { isPackageRoot } from "../library/packageroot";
-import { libraryMode, workFromFolder } from "../state/librarymode";
 import type { FactoryPlan } from "./factorydraw";
 import type { UploadFactory } from "./factorymodel";
 import { runFactory, type FactoryEnd } from "./factoryrun";
@@ -60,12 +59,10 @@ export interface StockPanelOps {
 
 async function performChooseRoot(c: OpsCtx): Promise<void> {
   const picked = await pickFolderFor((h) => {
-    const fromDatabase = libraryMode() === "database";
     c.r.root.current = h;
     c.r.scan.scanKey.current = null;
-    c.dispatch({ type: "patch", patch: { rootName: h.name, ...(fromDatabase ? { discovery: null } : {}) } }); // the database's list is not this folder's
+    c.dispatch({ type: "patch", patch: { rootName: h.name } });
     void rememberTabRoot("stock", h);
-    workFromFolder(h.name); // after the root is set: the mode change must find the picked folder, not restore an earlier one
   });
   if (!picked) { c.say("Folder picking needs Chrome or Edge — or was cancelled", true); return; }
   c.runScan(true);

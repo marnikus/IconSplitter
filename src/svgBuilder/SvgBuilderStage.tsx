@@ -102,10 +102,16 @@ function PresetThumb({ id }: { id: LayoutPresetId }) {
   return <svg className="bld-preset-thumb" viewBox="0 0 20 14" aria-hidden="true"><rect x=".5" y=".5" width="19" height="13" rx="1.5" fill="none" stroke="currentColor" />{body}</svg>;
 }
 
+function emptyWords(b: BuilderApi): string {
+  if (b.libraryRepo !== null) return b.assets.length === 0 ? "No icons in the database yet" : "Loading the icons…";
+  if (b.root === null) return "Open a folder to see approved icons";
+  return b.assets.length === 0 ? "No approved SVGs in this folder" : "Loading approved SVGs…";
+}
+
 function StageEmpty({ b }: { b: BuilderApi }) {
   return <div className="bld-stage-empty" data-testid="builder-stage-empty">
-    <h3>{b.root === null ? "Open a folder to see approved icons" : b.assets.length === 0 ? "No approved SVGs in this folder" : "Loading approved SVGs…"}</h3>
-    <p>Nothing is generated here. Only `.svg.json`-approved icons from every folder in the selected root can be placed.</p>
+    <h3>{emptyWords(b)}</h3>
+    <p>Nothing is generated here. {b.libraryRepo !== null ? "The icons of the library database can be placed." : "Only `.svg.json`-approved icons from every folder in the selected root can be placed."}</p>
   </div>;
 }
 

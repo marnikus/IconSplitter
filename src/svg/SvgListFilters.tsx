@@ -15,6 +15,8 @@ import MultiSelect from "../ui/MultiSelect";
 import { useStylePrefs } from "./styles";
 import type { DirHandleLike } from "../lib/fs";
 import { folderLabels } from "../lib/foldermembers";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
+import type { DatabaseChoices } from "./databasechoices";
 
 /**
  * Folder filter (2026-12-03, user): with two or more folders added as root, show only the items of the
@@ -28,20 +30,26 @@ function FolderFilterSelect({ root, filter, onFilter }: { root: DirHandleLike | 
     onChange={(v) => onFilter({ folders: v as SvgListFilter["folders"] })} />;
 }
 
+const AI_STATES: [string, string][] = [["ai", "AI source"], ["svg", "SVG generated"], ["both", "Both (AI + SVG)"]];
+
 /** Style filter (2026-11-16): filter by style (Base · Line Stroke or registered styles) and/or state (AI source, SVG generated, both). */
-function StyleFilterSelect({ filter, onFilter }: { filter: SvgListFilter; onFilter: (patch: Partial<SvgListFilter>) => void }) {
-  const { styles } = useStylePrefs();
+function StyleFilterSelect({ filter, own, onFilter }: { filter: SvgListFilter; own: readonly string[] | undefined; onFilter: (patch: Partial<SvgListFilter>) => void }) {
+  const prefs = useStylePrefs(), styles = own ?? prefs.styles; // on 🗄 Database those its icons have
   const options: [string, string][] = [
     ["all", "All styles"],
     ["base", "Base · Line Stroke"],
     ...styles.map((s): [string, string] => [`style:${s}`, s.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())]),
-    ["ai", "AI source"],
-    ["svg", "SVG generated"],
-    ["both", "Both (AI + SVG)"],
+    ...(own === undefined ? AI_STATES : []),
   ];
   return <MultiSelect label="Style" testid="svg-filter-style" value={filter.style}
     options={options}
     onChange={(v) => onFilter({ style: v as SvgListFilter["style"] })} />;
+}
+
+function GenerationFilter({ filter, onFilter }: { filter: SvgListFilter; onFilter: (patch: Partial<SvgListFilter>) => void }) {
+  return <MultiSelect label="Generation" testid="svg-filter-generation" value={filter.generation}
+    options={[["all", "All states"], ["not-generated", "Not generated"], ["generating", "Generating"], ["generated", "Generated"], ["failed", "Failed"]]}
+    onChange={(v) => onFilter({ generation: v as SvgListFilter["generation"] })} />;
 }
 
 /** Every order the list offers: files, time, cost, status and the two groups. */
@@ -73,22 +81,21 @@ function SortDirection({ dir, onDir }: { dir: SvgDir; onDir: (d: SvgDir) => void
   );
 }
 
-export default function SvgListFilters({ root = null, filter, sort, sortDir, shown, total, onFilter, onSort, onSortDir, onClear }: {
-  root?: DirHandleLike | null; filter: SvgListFilter; sort: SvgSort; sortDir: SvgDir; shown: number; total: number;
+export default function SvgListFilters({ root = null, database = null, filter, sort, sortDir, shown, total, onFilter, onSort, onSortDir, onClear }: {
+  root?: DirHandleLike | null; /** What there is to choose from on 🗄 Database; null = 📁 Folders. */ database?: DatabaseChoices | null; filter: SvgListFilter; sort: SvgSort; sortDir: SvgDir; shown: number; total: number;
   onFilter: (patch: Partial<SvgListFilter>) => void; onSort: (s: SvgSort) => void;
   onSortDir: (d: SvgDir) => void; onClear: () => void;
 }) {
   const dir = sortDirOf(sort, sortDir);
   return (
     <div className="svg-filters">
-      <MultiSelect label="Generation" testid="svg-filter-generation" value={filter.generation}
-        options={[["all", "All states"], ["not-generated", "Not generated"], ["generating", "Generating"], ["generated", "Generated"], ["failed", "Failed"]]}
-        onChange={(v) => onFilter({ generation: v as SvgListFilter["generation"] })} />
+      {database === null && <GenerationFilter filter={filter} onFilter={onFilter} />}
       <MultiSelect label="Review" testid="svg-filter-review" value={filter.review}
         options={REVIEW_OPTIONS}
         onChange={(v) => onFilter({ review: v as SvgListFilter["review"] })} />
-      <StyleFilterSelect filter={filter} onFilter={onFilter} />
-      <FolderFilterSelect root={root} filter={filter} onFilter={onFilter} />
+      <StyleFilterSelect filter={filter} own={database?.styles} onFilter={onFilter} />
+      {database === null ? <FolderFilterSelect root={root} filter={filter} onFilter={onFilter} />
+        : <FolderLabelFilter testid="svg-filter-folder" labels={database.folders} value={filter.fromFolder} onChange={(fromFolder) => onFilter({ fromFolder })} />}
       <Select label="Sort by" testid="svg-sort" value={sort}
         options={SORT_OPTIONS}
         onChange={(v) => onSort(v as SvgSort)} />

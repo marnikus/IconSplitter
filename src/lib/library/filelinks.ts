@@ -5,7 +5,6 @@ import { fnv1a32 } from "../pairing";
 import { DAMAGED_DRAWINGS, madeDamaged } from "../upload/damagedexports";
 import { ask } from "./client";
 
-export interface PairPlace { dir: string; base: string; suffix: string }
 export interface FileLink {
   kind: "icon" | "sheet";
   /** The files' own name. */
@@ -22,12 +21,10 @@ export interface FileLink {
   icons?: string[];
   /** A sheet with a declined icon that has no other one in its place yet: it waits for the user (2026-12-28). */
   waits?: true;
-  pair?: PairPlace;
 }
 export interface FileLinksAnswer { links: Record<string, FileLink>; current: number }
 
-/** `pairs`: with the place of each single icon's own file. */
-export const askFileLinks = (base?: string, pairs = false) => ask<FileLinksAnswer>("/library/packages/links", { also: [...DAMAGED_DRAWINGS], pairs }, base);
+export const askFileLinks = (base?: string) => ask<FileLinksAnswer>("/library/packages/links", { also: [...DAMAGED_DRAWINGS] }, base);
 /** The whole export records of these packages. */
 export const packageRecords = (ids: readonly string[], base?: string) => ask<{ records: Record<string, unknown> }>("/library/packages/records", { ids }, base);
 
@@ -84,12 +81,12 @@ function olderWords([made, now]: [number | null, number] = [null, 0]): string {
 }
 
 /** What is wrong with one, and what helps. `looked`: its icon was searched for in the open folders. */
-export function reasonWords({ kind, link }: FileProblem, looked: boolean): string {
+export function reasonWords({ kind, link }: FileProblem): string {
   switch (kind) {
     case "older": return olderWords(link.versions);
     case "damaged": return "an older version of the app lost lines of this drawing while exporting";
     case "declined": return "its icon was declined, or its approval taken back — no stock gets these files";
-    case "unlinked": return `its icon is not in the database${looked ? ", and not found in the open folders" : ""}`;
+    case "unlinked": return "its icon is not in the database";
     case "sheetOlder": return `changed since: ${named(link.icons)} — ${IN_BUILDER}`;
     case "sheetDeclined": return `its files still show a declined icon: ${named(link.icons)} — ${IN_BUILDER}`;
     case "sheetWaits": return `${named(link.icons)} left it: put another icon in the empty cell in the SVG builder — its files are then made again by themselves`;

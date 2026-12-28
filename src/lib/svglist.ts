@@ -42,9 +42,11 @@ export interface SvgListFilter {
   style?: Multi<StyleFilter>;
   /** Added folders ("folder:N", lib/foldermembers, 2026-12-03); applied in svg/rowmodel.visibleRows. */
   folders?: Multi<string>;
+  /** 🗄 Database: the folder labels of its icons (lib/folderlabel, 2026-12-28); applied in svg/rowmodel.visibleRows. */
+  fromFolder?: Multi<string>;
 }
 
-export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all", folders: "all" };
+export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all", folders: "all", fromFolder: "all" };
 
 /** The row fields a filter or sort may look at. */
 export interface SvgListRow {

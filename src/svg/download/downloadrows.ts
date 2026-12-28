@@ -15,7 +15,7 @@ export function svgDownloadItems(rows: readonly SvgRow[], checked: readonly stri
   return rows.filter((r) => on.has(r.source.id)).map((r) => ({
     id: r.source.id,
     svg: previewTargetOf(r)?.svgPath ?? null,
-    ai: mainImageOf(r.meta, r.source.relPath),
+    ai: r.source.database === true ? null : mainImageOf(r.meta, r.source.relPath),
   }));
 }
 

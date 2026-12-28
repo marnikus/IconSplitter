@@ -1,5 +1,6 @@
 // types.ts — the SVG builder's public domain contracts. Pure data only: no
 // React, filesystem or provider imports, so every rule can be tested alone.
+import type { Multi } from "../multifilter";
 
 export type BannerPosition = "left" | "right" | "top" | "bottom" | "none";
 /** Masthead (2026-11-23 "line"): a coloured block, a block + accent split, or no colour with one separator line. */
@@ -41,6 +42,8 @@ export interface BuilderIconAsset {
   name?: string;
   /** The pair's AI preview image, relative to the root (icon-map.json), when known. */
   aiPath?: string;
+  /** The folder it was taken from: a label of the database (lib/folderlabel), absent on Folders. */
+  folder?: string;
 }
 
 /** The searchable metadata block of an icon's export record. */
@@ -185,4 +188,4 @@ export interface BuilderUndoPatch {
   recipe: SelectionRecipe;
 }
 
-export interface BuilderListView { query: string; category: string; sort: "name" | "category" }
+export interface BuilderListView { query: string; category: string; sort: "name" | "category"; /** The database's folder labels (lib/folderlabel). */ fromFolder: Multi<string> }

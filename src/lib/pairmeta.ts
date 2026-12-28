@@ -207,11 +207,12 @@ function toJson(meta: PairMeta): Record<string, unknown> {
  */
 export function parsePairMeta(text: string): MetaParse {
   let raw: unknown;
-  try {
-    raw = JSON.parse(text);
-  } catch {
-    return { ok: false };
-  }
+  try { raw = JSON.parse(text); } catch { return { ok: false }; }
+  return parsePairDoc(raw);
+}
+
+/** The same for a document that is parsed already (the library database's, 2026-12-28). */
+export function parsePairDoc(raw: unknown): MetaParse {
   if (!isRecord(raw) || !Array.isArray(raw.versions)) return { ok: false };
   if (raw.v === LEGACY_VERSION) return pairMetaFromLegacy(raw);
   if (raw.v !== PAIR_META_VERSION || !isRecord(raw.pair)) return { ok: false };

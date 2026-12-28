@@ -53,14 +53,14 @@ interface Dims {
 
 function SvgThumbsView({ rootRef, rootToken, row, thumb, bg, aiActions, onPreferSvg }: SvgThumbsProps) {
   // The AI side shows the MAIN image — the same file the SVG generation reads (RC8).
-  const ai = useImageUrl(rootRef, mainImageOf(row.meta, row.source.relPath));
+  const ai = useImageUrl(rootRef, row.source.database === true ? "" : mainImageOf(row.meta, row.source.relPath)); // the database has no picture
   const baseAi = useImageUrl(rootRef, row.baseAiPath ?? "");
   const id = row.source.id;
   const [aiNat, setAiNat] = useState<Dims | null>(null);
   const aiBox = zoomBox(thumb, aiNat);
   const { aiBar, media } = useAiMedia({ rootRef, row, aiActions, box: aiBox, onDims: setAiNat });
   const svgSide = useSvgSide({ rootRef, rootToken, row, thumb, bg, onPreferSvg });
-  const sides: PreviewSide[] = [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
+  const sides: PreviewSide[] = row.source.database === true ? [svgSide] : [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
     aiSide({ row, id, box: aiBox, url: ai, onDims: setAiNat, bar: aiBar, media }),
     svgSide];
   return (

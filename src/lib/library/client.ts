@@ -23,6 +23,8 @@ export interface LibraryIcon {
   pair: unknown; exportRecord: unknown; index: unknown;
   usage: Array<{ artboardId: string; at: string }>;
   sourceRoot: string; sourcePath: string; approvedAt: string;
+  /** The folder it was taken from, as a label (2026-12-28; an older helper says none). It is never opened with it. */
+  folder?: string;
   /** The builder's own row for the icon (schema 2): Database mode shows it exactly as it was imported. */
   asset?: unknown;
 }

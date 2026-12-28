@@ -31,6 +31,8 @@ import SheetToggle from "../ui/sheet/SheetToggle";
 import { SVG_SHEET } from "./sheet/svgsheetstore";
 
 export interface SvgBulkBarProps {
+  /** 🗄 Database (2026-12-28): only what works without a folder — ✓, ✕, the tail cutter and Remove. */
+  database?: boolean;
   header: "none" | "some" | "all";
   checkedCount: number;
   /** Checked rows with a valid, existing SVG version. */
@@ -97,7 +99,7 @@ function SvgBulkBarView(p: SvgBulkBarProps) {
 export default memo(SvgBulkBarView);
 
 function BulkLeft({ p }: { p: SvgBulkBarProps }) {
-  return <SelectionControls prefix="svg" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} approved sources`} checkAllLabel="Select all visible sources"
+  return <SelectionControls prefix="svg" header={p.header} checkedCount={p.checkedCount} scope={`${p.visibleCount} ${p.database === true ? "icons" : "approved sources"}`} checkAllLabel="Select all visible sources"
     onToggleAll={p.onToggleAll} onSelectVisible={p.onSelectVisible} onInvert={p.onInvert} onDeselectAll={p.onDeselectAll} />;
 }
 
@@ -123,8 +125,9 @@ function BulkRight({ p }: { p: SvgBulkBarProps }) {
       <VariantViewSelect />
       <SheetToggle store={SVG_SHEET} testid="svg-sheet-toggle" title="All icons of this list on one sheet, at the small size you choose — the shown SVG of each, declined ones left out" />
       <span className="svg-divider" aria-hidden="true" />
-      <Estimate p={p} />
-      <BulkActions p={p} />
+      {p.database === true ? <DecideButtons p={p} /> : <><Estimate p={p} /><BulkActions p={p} /></>}
+      <TailCutBar checked={p.checkedIds} onRun={p.onCutTails} onApprove={p.onApproveCuts} />
+      <RemoveButton p={p} />
     </div>
   );
 }
@@ -142,17 +145,28 @@ function BulkActions({ p }: { p: SvgBulkBarProps }) {
       <ImageRegenButtons p={p} />
       <button type="button" className="svg-btn warning" data-testid="svg-needs-review-selected"
         disabled={p.decidableCount === 0} onClick={() => p.onDecide("needs-review")}>⚠ Needs review selected</button>
+      <DecideButtons p={p} />
+      <MarkButtons p={p} />
+    </>
+  );
+}
+
+function DecideButtons({ p }: { p: SvgBulkBarProps }) {
+  return (
+    <>
       <button type="button" className="svg-btn success" data-testid="svg-approve-selected"
         disabled={p.decidableCount === 0} onClick={() => p.onDecide("approved")}>✓ Approve selected</button>
       <button type="button" className="svg-btn danger" data-testid="svg-decline-selected"
         disabled={(p.declinableCount ?? p.decidableCount) === 0} onClick={() => p.onDecide("declined")}>✕ Decline selected</button>
-      <MarkButtons p={p} />
-      <TailCutBar checked={p.checkedIds} onRun={p.onCutTails} onApprove={p.onApproveCuts} />
-      <button type="button" className="svg-btn danger" data-testid="svg-remove-selected" disabled={p.checkedCount === 0}
-        title="Remove the selected images from this list: they become declined in Selection V2 (Undo brings them back)"
-        onClick={p.onRemove}>🗑 Remove selected</button>
     </>
   );
+}
+
+function RemoveButton({ p }: { p: SvgBulkBarProps }) {
+  return <button type="button" className="svg-btn danger" data-testid="svg-remove-selected" disabled={p.checkedCount === 0}
+    title={p.database === true ? "Remove the selected icons from this list and from the database (Undo brings them back)"
+      : "Remove the selected images from this list: they become declined in Selection V2 (Undo brings them back)"}
+    onClick={p.onRemove}>🗑 Remove selected</button>;
 }
 
 /** The marks for a selection: polished by an AI (look again), and the two "must be regenerated" ones. */

@@ -1,14 +1,14 @@
 // useBuilderBoot.ts — restore this tab's remembered root and shared key, and
 // provide the one scan-ticket ref plus the plain scan setters.
 import { useEffect, useRef } from "react";
-import { SCAN_IDLE, type ScanSeq } from "../lib/scanseq";
+import { beginScan, SCAN_IDLE, type ScanSeq } from "../lib/scanseq";
 import type { DirHandleLike } from "../lib/fs";
 import type { KeyRead } from "../lib/keyvault";
 import { readGeminiKey } from "../upload/keystore";
 import { keyInfoOf } from "./model";
 import type { BuilderModel } from "./model";
 import { scanBuilderRoot, type BuilderScanRefs } from "./scan";
-import { libraryMode } from "../state/librarymode";
+import { useLibraryMode, type LibraryMode } from "../state/librarymode";
 import { bootTabRoot } from "../state/tabroot";
 import { restoreNewerLists } from "./listbackup";
 import { loadArtboards } from "./artboardstore";
@@ -31,22 +31,35 @@ interface RestoreArgs {
   supported: boolean;
 }
 
-/** The remembered folder, rescanned at start; `booting` ends either way (2026-11-15: pictures wait for it). */
+/** On 🗄 Database (2026-12-28) no folder is open: what 📁 Folders showed is gone at once, a scan still under way shows nothing. */
+function closeFolder(refs: BuilderScanRefs, patch: RestoreArgs["patch"]): void {
+  refs.seq = beginScan(refs.seq).seq;
+  refs.scanKey.current = null;
+  patch({ root: null, discovery: null, libraryRepo: null, svgTexts: {}, iconMap: null, booting: false });
+}
+
+/**
+ * The remembered folder, rescanned at start; `booting` ends either way (2026-11-15: pictures wait for it). Only on
+ * 📁 Folders: when the top bar's switch comes back to it, the folder is opened and scanned again.
+ */
 function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): void {
+  const mode = useLibraryMode(), was = useRef<LibraryMode | null>(null);
   useEffect(() => {
     let alive = true;
+    const again = was.current !== null && was.current !== mode;
+    was.current = mode;
+    if (again && mode === "database") { closeFolder(scanRefs.current, patch); return undefined; }
     if (!supported) { void restoreLists(patch, () => alive).finally(() => patch({ booting: false })); return () => { alive = false; }; }
     void (async () => {
-      await restoreLists(patch, () => alive);
+      if (!again) await restoreLists(patch, () => alive);
       try {
         // the start every folder tab shares (state/tabroot): the folder shows at once — also when the
         // browser still wants a click before it can be read (it used to stay empty, 2026-11-28)
         await bootTabRoot("builder", {
           show: (root) => { if (alive) setters.setRoot(root); },
-          // Database mode (2026-12-18): the folder is shown (exports go there) but not scanned — the icons come from the database
-          scan: async (root) => { if (alive && libraryMode() !== "database") await scanBuilderRoot(scanRefs.current, root, { ...setters, setIconMap: (iconMap) => patch({ iconMap }) }); },
+          scan: async (root) => { if (alive) await scanBuilderRoot(scanRefs.current, root, { ...setters, setIconMap: (iconMap) => patch({ iconMap }) }); },
           say: (message, error) => { if (alive) setters.say(message, error); },
-        });
+        }, again);
       } catch {
         if (alive) setters.say("Saved folder could not be restored — open it again", true);
       } finally {
@@ -55,7 +68,7 @@ function useRestoredRoot({ scanRefs, setters, patch, supported }: RestoreArgs): 
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [supported]);
+  }, [supported, mode]);
 }
 
 /**

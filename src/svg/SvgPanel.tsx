@@ -7,9 +7,8 @@ import SvgRuns from "./SvgRuns";
 // and the review decision all live in tested modules; this file is the wiring
 // that makes them one screen.
 
-import { memo, useEffect, useMemo, useRef, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, type CSSProperties } from "react";
 import { modelLabel } from "../lib/svgconfig";
-import { costText } from "../lib/svgusage";
 import type { DirHandleLike } from "../lib/fs";
 import { OpenFolderButton } from "../ui/FolderBar";
 import { useSvgGen, type SvgGenApi } from "./useSvgGen";
@@ -28,6 +27,9 @@ import { useRunning } from "../ui/rebuildwatch";
 import { countInSet, indexSvgRows, type SvgCounts, type SvgRowIndex } from "./panelcounts";
 import SvgList from "./SvgList";
 import SvgSheet from "./sheet/SvgSheet";
+import SvgStatus from "./SvgStatus";
+import { databaseChoices } from "./databasechoices";
+import { showsDatabase } from "./databaselist";
 import type { Discovery, SourceProblem } from "./sources";
 import { exclusionSummary } from "./sourcelist";
 import { useDbNotes } from "./useDbNotes";
@@ -58,18 +60,19 @@ export default function SvgPanel({ active = true }: { active?: boolean }) {
   const g = useSvgGen();
   const rowIndex = useMemo(() => indexSvgRows(g.rows), [g.rows]);
   const rootRef = g.refs.root as { current: DirHandleLike | null };
+  const database = showsDatabase(g.refs); // drawn again with every list: its root's name changes with it
   usePanelEffects(active, g);
   useVisitedIcon(g.rows, g.busy !== null ? "reading" : g.discovery !== null ? "read" : "none");
-  useDbNotes(g.rows, rootRef, active && g.rootName !== "");
-  if (!g.supported) return <Unsupported onPick={g.chooseRoot} />;
+  useDbNotes(g.rows, rootRef, active && g.rootName !== "" && !database);
+  if (!g.supported && !database) return <Unsupported onPick={g.chooseRoot} />;
   return (
     <div className="svg" data-testid="svg-panel" style={thumbStyle(g.thumb)}>
       <SvgJobProgress g={g} rootRef={rootRef} />
       <Controls g={g} root={rootRef.current} counts={rowIndex.counts} />
-      <Banners g={g} corrupt={rowIndex.corrupt} />
+      {!database && <Banners g={g} corrupt={rowIndex.corrupt} />}
       <Body g={g} rootRef={rootRef} rowIndex={rowIndex} />
       <SvgSheet g={g} rootRef={rootRef} active={active} />
-      <SvgStatus rootName={g.rootName} totals={g.totals} done={rowIndex.counts.generated}
+      <SvgStatus database={database} rootName={g.rootName} totals={g.totals} done={rowIndex.counts.generated}
         total={g.rows.length} provider={g.provider} keySet={g.keySet} running={g.running} />
       <PanelDialogs g={g} rootRef={rootRef} />
       {g.imgReview && <SvgImgReview review={g.imgReview} onApply={g.applyImageReview} onDiscard={g.discardImageReview} />}
@@ -90,15 +93,17 @@ function useActivation(active: boolean, g: SvgGenApi): void {
     if (!back) return;
     const api = latest.current;
     api.dispatch({ type: "repin" });
+    if (showsDatabase(api.refs) && api.rows.length > 0) return; // it follows the database by itself (databaselist.ts)
     if (!api.running && api.rootName !== "") api.rescan();
   }, [active]);
 }
 
 /** The control block, wired straight from the api — one place to read it. */
 function Controls({ g, root, counts }: { g: SvgGenApi; root: DirHandleLike | null; counts: SvgCounts }) {
-  const { prompt, cbs } = usePanelControlProps(g);
+  const { prompt, cbs } = usePanelControlProps(g), database = showsDatabase(g.refs);
+  const choices = useMemo(() => (database ? databaseChoices(g.rows) : null), [database, g.rows]);
   return (
-    <SvgControls rootName={g.rootName} root={root} discovery={g.discovery} busy={g.busy} counts={counts}
+    <SvgControls rootName={g.rootName} root={root} database={choices} discovery={g.discovery} busy={g.busy} counts={counts}
       prompt={prompt} provider={g.provider} config={g.config} caps={g.caps} params={g.params}
       connections={g.connections} activeConn={g.activeConn}
       paramNote={g.paramNote} keySet={g.keySet} keyMask={g.keyMask} keySource={g.keySource} providerOpen={g.providerOpen}
@@ -122,7 +127,7 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
   return (
     <>
       <div className="svg-bulkbar-pin" data-testid="svg-bulkbar-pin">
-        <SvgBulkBar header={g.header} checkedCount={g.checked.length} regenerableCount={regenerable}
+        <SvgBulkBar database={showsDatabase(g.refs)} header={g.header} checkedCount={g.checked.length} regenerableCount={regenerable}
           requestCount={g.requests} visibleCount={g.visible.length} decidableCount={decidable} declinableCount={declinable}
           thumb={g.thumb} bg={g.bg} stroke={g.stroke} model={modelLabel(g.config.model)} totals={g.totals}
           progress={g.progress} running={g.running} imageActive={g.busy?.startsWith("Regenerating AI sources") ?? false}
@@ -259,26 +264,6 @@ function Banner({ note }: { note: Note }) {
     </p>
   );
 }
-
-/** One honest status line: totals, provider and the run's progress. */
-const SvgStatus = memo(function SvgStatus({ rootName, totals, done, total, provider, keySet, running }: {
-  rootName: string; totals: SvgGenApi["totals"]; done: number; total: number; provider: string; keySet: boolean; running: boolean;
-}) {
-  return (
-    <footer className="svg-statusbar" data-testid="svg-statusbar">
-      <div className="svg-status-group">
-        <span>{rootName === "" ? "No folder picked yet" : `Root ${rootName}`}</span>
-        <span data-testid="svg-status-totals">visible usage {totals.tokens ?? "—"} tokens · {costText({ reported: totals.cost, estimated: totals.estimated })}</span>
-        <span data-testid="svg-status-progress">{done} / {total} generated</span>
-      </div>
-      <div className="svg-status-group">
-        <span>{provider}</span>
-        <span>{keySet ? "key stored locally" : "no API key"}</span>
-        {running && <span className="running" data-testid="svg-status-running">generation in flight</span>}
-      </div>
-    </footer>
-  );
-});
 
 function PickRoot({ onPick }: { onPick: () => void }) {
   return (

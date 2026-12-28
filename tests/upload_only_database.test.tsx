@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
-// upload_only_database.test.tsx — ☑ Only from the database in SVG to upload (2026-12-26, docs/current/sor/upload-only-database.md;
+// upload_only_database.test.tsx — SVG to upload on 🗄 Database (2026-12-26, docs/current/sor/upload-only-database.md;
 // user: "if database selected than it not mix anymore folder and Database images and take and process only icons from
-// database only"). The folder holds fog and arch; the database holds fog and cat, whose file is in no folder.
+// database only"; since 2026-12-28 without a tick: the top bar's switch alone decides). The folder holds fog and arch; the database holds fog and cat, whose file is in no folder.
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -20,7 +20,7 @@ import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnam
 import { resetAllRenameProgress } from "../src/upload/renameprogress";
 import type { BinDir } from "./helpers/binfakefs";
 import type { FakeDir } from "./helpers/fakefs";
-import { packageDb, type PackageDb } from "./helpers/packagedb";
+import { iconsBehind, packageDb, type PackageDb } from "./helpers/packagedb";
 import { settle, waitUntil } from "./helpers/quiet";
 import { approvedUploadRoot, uploadPairId } from "./helpers/uploadroot";
 
@@ -35,13 +35,6 @@ vi.mock("../src/batch/store", async (importOriginal) => ({
 const idOf = (name: string) => uploadPairId("architecture", name);
 const FOG = idOf("fog"), ARCH = idOf("arch"), CAT = idOf("cat"), OWL = idOf("owl");
 const drawing = (name: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><title>${name}</title><path d="M2 2h20v20H2z"/></svg>`;
-const iconRow = (name: string) => {
-  const svgPath = `architecture/${name}_AI.svg`;
-  const asset = { id: idOf(name), base: name, suffix: "", label: name, category: "architecture", tags: [], svgPath, svgName: `${name}_AI.svg`, version: 1,
-    fingerprint: "150:3400", metaPath: `${svgPath}.json`, approved: true, aiPath: `architecture/${name}_AI.png` };
-  return { id: idOf(name), name: asset.svgName, label: name, style: "base", category: "architecture", title: "", description: "", tags: [], version: 1, fingerprint: asset.fingerprint,
-    sourceRoot: "split_root", sourcePath: svgPath, approvedAt: "", updatedAt: "2026-12-25T10:00:00.000Z", usage: [], usedIn: [], exported: false, svgBytes: 150, asset };
-};
 
 let icons: Map<string, string>, host: HTMLDivElement, ui: Root, root: BinDir, db: PackageDb;
 const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
@@ -71,14 +64,7 @@ async function reopen(): Promise<void> {
 beforeEach(() => {
   localStorage.clear(); handles.clear(); clearUploadNamesInMemory(); resetAllRenameProgress(); resetAppStore(); resetPackageNotes();
   icons = new Map([["fog", drawing("fog")], ["cat", drawing("cat")]]);
-  db = packageDb((path, body) => {
-    const ids = (body as { ids?: string[] }).ids, has = [...icons].filter(([name]) => ids === undefined || ids.includes(idOf(name)));
-    if (path === "/library/status") return { available: true, path: "library.sqlite", counts: { icons: icons.size, templates: 0, artboards: 0, usage: 0 } };
-    if (path === "/library/icons/list") return { icons: has.map(([name]) => iconRow(name)) };
-    if (path === "/library/icons/svg") return { svgs: Object.fromEntries(has.map(([name, svg]) => [idOf(name), svg])) };
-    if (path === "/library/icons/remove") { for (const [name] of has) icons.delete(name); return { removed: has.length }; }
-    return null;
-  });
+  db = packageDb(iconsBehind(() => [...icons].map(([name, svg]) => ({ dir: "architecture", name, svg })), (gone) => { for (const { name } of gone) icons.delete(name); }));
   vi.stubGlobal("fetch", vi.fn(db.fetch));
   root = approvedUploadRoot();
   handles.set(ROOT_KEYS.upload, { source: root });
@@ -97,41 +83,33 @@ afterEach(async () => {
   vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 
-describe("☑ Only from the database", () => {
-  it("is offered on 🗄 Database only; ticked, the list is the database's icons and no others; unticked, the folder's again", async () => {
+describe("SVG to upload on 🗄 Database", () => {
+  it("lists the database's icons and no others; on 📁 Folders the folder's", async () => {
     setLibraryMode("folder");
     await open();
     await lists([FOG, ARCH]);
-    expect(q("upload-only-db")).toBeNull();
     await act(async () => { setLibraryMode("database"); });
-    expect((q("upload-only-db") as HTMLInputElement).checked).toBe(false);
-    await click("upload-only-db");
     await lists([FOG, CAT]);
     expect(text("upload-audit")).toMatch(/2 icons from the database.*folder is not read/);
-    expect(q("upload-folder-path")).toBeNull();
+    for (const id of ["upload-only-db", "upload-folder-path", "upload-open-folder"]) expect([id, q(id)]).toEqual([id, null]);
+    expect(text("upload-database-row")).toContain("library.sqlite");
     await waitUntil(() => q(`upload-prev-${CAT}`)?.shadowRoot?.querySelector("path") != null, "its drawing is shown");
     expect(db.asked).toContain("/library/icons/svg");
-    await click("upload-only-db");
+    await act(async () => { setLibraryMode("folder"); });
     await lists([FOG, ARCH]);
-    await click("upload-only-db");
-    await lists([FOG, CAT]);
-    await act(async () => { setLibraryMode("folder"); }); // 📁 Folders is always the folder
-    await lists([FOG, ARCH]);
+    expect(q("upload-open-folder")).not.toBeNull();
   });
 
-  it("is remembered, and needs no folder at all", async () => {
-    await open();
-    await click("upload-only-db");
-    await lists([FOG, CAT]);
+  it("needs no folder at all", async () => {
     handles.clear();
+    await open();
+    await lists([FOG, CAT]);
     await reopen();
     await lists([FOG, CAT]);
-    expect((q("upload-only-db") as HTMLInputElement).checked).toBe(true);
   });
 
   it("an export makes the finished files in the database: the folder gets nothing, the row says so at once and after a restart", async () => {
     await open();
-    await click("upload-only-db");
     await lists([FOG, CAT]);
     await click(`upload-export-${CAT}`);
     await waitUntil(() => text(`upload-db-${CAT}`) === "✓ In DB", "it is in the database", 8000);
@@ -154,7 +132,6 @@ describe("☑ Only from the database", () => {
     const meta = { title: "Set of assorted cafe food icons", description: "Providing refreshing culinary enjoyment for customers with drinks machine cup mug boba donut sandwich", tags: [...MANDATORY_TAGS, "coffee", "cafe", "cup"], name: "coffee" };
     rememberMeta(`sha256:${await sha256HexText(drawing("cat"))}`, { state: "generated", meta });
     await open();
-    await click("upload-only-db");
     await lists([FOG, CAT]);
     await click(`upload-export-${CAT}`);
     await waitUntil(() => db.packages.has(CAT) && q("upload-busy") === null, "saved with the draft left out");
@@ -166,22 +143,21 @@ describe("☑ Only from the database", () => {
     expect(inFolder()).toEqual(FILES);
   });
 
-  it("Remove: one whose file is in the folder is declined there, one without a file leaves the database", async () => {
+  it("Remove takes an icon out of the database; a file of it in the folder is left as it is", async () => {
     await open();
-    await click("upload-only-db");
     await lists([FOG, CAT]);
     await click(`upload-remove-${CAT}`);
     await lists([FOG]);
     await waitUntil(() => !icons.has("cat"), "it left the database");
     await click(`upload-remove-${FOG}`);
     await lists([]);
+    expect(icons.size).toBe(0);
     const file = (root.children.get("architecture") as FakeDir).children.get("fog_AI.svg.json") as unknown as { getFile: () => Promise<File> };
-    expect(JSON.parse(await (await file.getFile()).text()).review).toBe("declined");
+    expect(JSON.parse(await (await file.getFile()).text()).review).toBe("approved");
   });
 
   it("follows the database: an icon saved to it appears, one read again shows its new drawing", async () => {
     await open();
-    await click("upload-only-db");
     await lists([FOG, CAT]);
     icons.set("owl", drawing("owl"));
     await act(async () => { announceLibraryChanged({ saved: [OWL], removed: [] }); });
@@ -189,24 +165,13 @@ describe("☑ Only from the database", () => {
   });
 
   it("a database that does not answer: the reason, an empty list, never the folder's icons", async () => {
-    await open();
-    await lists([FOG, ARCH]);
     db.down = true;
-    await click("upload-only-db");
+    await open();
     await lists([]);
-    expect(text("upload-toast")).toMatch(/helper is not running/);
+    await waitUntil(() => /helper is not running/.test(text("upload-toast")), "the reason is said");
     db.down = false;
     await click("upload-rescan");
     await lists([FOG, CAT]);
-  });
-
-  it("opening a folder goes back to working from the folder", async () => {
-    await open();
-    await click("upload-only-db");
-    await lists([FOG, CAT]);
-    await click("upload-open-folder");
-    await lists([FOG, ARCH]);
-    expect((q("upload-only-db") as HTMLInputElement).checked).toBe(false);
   });
 });
 

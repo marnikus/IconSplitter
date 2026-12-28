@@ -4,7 +4,7 @@
 // every cost surface uses. A number the provider did not report is shown as
 // "—", never invented; a calculated number always carries "Estimated".
 
-import type { CostBasis, CostInfo } from "./svgfile";
+import type { CostBasis, CostInfo } from "./svgmodel";
 import { costInfoFor } from "./svgpricing";
 import type { Usage } from "./svgrequest";
 

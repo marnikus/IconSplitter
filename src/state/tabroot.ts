@@ -22,6 +22,8 @@ import { loadHandles, saveHandles } from "../batch/store";
 import { orNull } from "../lib/bounded";
 import type { DirHandleLike } from "../lib/fs";
 import { ANSWER_MS, restoreKnownRoot, withinMs } from "../lib/knownroots";
+import { log } from "../log/logstore";
+import { libraryMode } from "./librarymode";
 
 export type RootTab = "selection" | "svg" | "upload" | "builder" | "stock";
 
@@ -40,6 +42,18 @@ const BORROWS: Record<RootTab, readonly RootTab[]> = {
 
 /** Tabs that keep a borrowed folder as their own: the builder's removals find their pair files through its key. */
 const ADOPTS: readonly RootTab[] = ["builder"];
+
+/**
+ * The one gate (2026-12-28, docs/current/sor/database-without-folders.md; user: "completely work without any folder"): on
+ * 🗄 Database no remembered folder is even looked up. Whoever asks for one all the same gets "no folder", and the log
+ * names it.
+ */
+function closedOnDatabase(key: string): boolean {
+  if (libraryMode() !== "database") return false;
+  log({ level: "warn", feature: "library", action: "folder-not-opened", detail: `On 🗄 Database the folder of "${tabOf(key) ?? key}" was asked for and not opened` });
+  return true;
+}
+const tabOf = (key: string): RootTab | undefined => TAB_ROOTS.find((t) => ROOT_KEYS[t] === key);
 
 /** How long the handle store is waited for. */
 const STORE_MS = 3000;
@@ -62,6 +76,7 @@ export interface BootHooks {
 
 /** The folder kept under `key`, or null — also when the store fails or does not answer. */
 export async function storedRoot(key: string): Promise<DirHandleLike | null> {
+  if (closedOnDatabase(key)) return null;
   return (await orNull(loadHandles(key), STORE_MS))?.source ?? null;
 }
 
@@ -77,10 +92,13 @@ export async function keepRoot(key: string, handle: DirHandleLike): Promise<bool
 
 /** The folder each tab shows now. A borrowed one is kept under another tab's key, and that tab may have moved on since. */
 const shown = new Map<RootTab, DirHandleLike>();
+/** Tests: as after a fresh start. */
+export const resetTabRoots = (): void => shown.clear();
 
 /** The folder the tab with this key works in (2026-12-26): the one it shows, else its own, else the one it would borrow. */
 export async function workingRoot(key: string): Promise<DirHandleLike | null> {
-  const tab = TAB_ROOTS.find((t) => ROOT_KEYS[t] === key);
+  if (closedOnDatabase(key)) return null;
+  const tab = tabOf(key);
   return tab === undefined ? storedRoot(key) : shown.get(tab) ?? findRoot(tab);
 }
 
@@ -112,9 +130,11 @@ export async function rootAccess(handle: DirHandleLike): Promise<TabRoot["access
 /**
  * A tab's start: its remembered folder is shown, its saved full path bound, and
  * — only when the browser allows reading — scanned. Null when there is none.
+ * `again`: the tab comes back to 📁 Folders, to the folder it worked in.
  */
-export async function bootTabRoot(tab: RootTab, on: BootHooks): Promise<TabRoot | null> {
-  const handle = await findRoot(tab);
+export async function bootTabRoot(tab: RootTab, on: BootHooks, again = false): Promise<TabRoot | null> {
+  if (libraryMode() === "database") return null; // the tab lists the database
+  const handle = (again ? shown.get(tab) : undefined) ?? await findRoot(tab);
   if (handle === null) { shown.delete(tab); return null; }
   shown.set(tab, handle);
   on.show(handle);

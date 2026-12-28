@@ -3,6 +3,7 @@
 import { cloneElement, useMemo } from "react";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
+import { useLibraryMode } from "../state/librarymode";
 import { useWantedFiles, type WantedFiles } from "./MissingFilesNote";
 import StockUploadRowView, { type StockRowPresentation } from "./StockUploadRow";
 import type { StockUploadApi } from "./useStockUpload";
@@ -74,7 +75,7 @@ function ListHeader({ visibleCount }: { visibleCount: number }) {
       <div className="svg-title">
         <h1>EXPORTED STOCK PACKAGES</h1>
         <span data-testid="stock-row-count">{visibleCount}</span>
-        <span>strictly `export/` + committed `export.json`</span>
+        <span data-testid="stock-list-from">{useLibraryMode() === "database" ? "from the library database" : "strictly `export/` + committed `export.json`"}</span>
       </div>
     </header>
   );

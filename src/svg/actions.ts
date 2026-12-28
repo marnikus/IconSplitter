@@ -1,7 +1,7 @@
 // actions.ts — Generate SVG tab actions
 import { useCallback, useRef, type Dispatch } from "react";
 import { log } from "../log/logstore";
-import type { ReviewStatus } from "../lib/svgfile";
+import type { ReviewStatus } from "../lib/svgmodel";
 import { message } from "./runner";
 import { validateBatchPlan } from "../lib/svgbatch";
 import { parseConfig, type SvgConfig } from "../lib/svgconfig";
@@ -32,7 +32,7 @@ import { loadWebChat } from "./webchatstore";
 import { guard, perRequestOf, planOf } from "./runplan";
 import { confirmRun, dropQueueForCancel, dropWaiting } from "./runcontrol";
 import { hasJobs } from "./jobstate";
-import { useDecisionFollower, useRemoveAction } from "./removerows";
+import { useRemoveRows } from "./removerows";
 import { skipCurrentSvgRequest, stopSvgRuns } from "./runjobs";
 import type { CancelNote } from "./runcontext";
 import { useCodeActions } from "./codeactions";
@@ -42,6 +42,7 @@ import type { SvgAction, SvgModel } from "./statemodel";
 import type { ConfirmedBatch, Dialog, Placement, RunProgress, SvgOperation, SvgRefs, SvgRow } from "./types";
 import { idsWithGeneratedSvg } from "./rowmodel";
 import type { Discovery } from "./sources";
+import { useFolderWork } from "./folderwork";
 import { MAIN_PLAN, clampRegenPerRequest, regenPlanFromPreset, type RegenPlan } from "../lib/svgregen";
 export interface SvgCtx {
   m: SvgModel; dispatch: Dispatch<SvgAction>; refs: SvgRefs; hist: HistoryActions;
@@ -92,20 +93,12 @@ export function useSvgActions(ctx: SvgCtx): SvgActions {
   useReviewApplier(ctx);
   const tailCut = useTailCutActions(ctx);
   useSvgEditBinding(ctx.refs.root as { current: DirHandleLike | null }, ctx.hist);
-  return {
+  const actions: SvgActions = {
     ...useSourceActions(ctx), ...useViewActions(ctx), ...useModelActions(ctx), ...useSelectActions(ctx), ...useConnectionActions(ctx), ...useImgRegenActions(ctx),
     ...useKeyActions(ctx), ...useRunActions(ctx), ...useQueueActions(ctx), ...useCodeActions(ctx),
     ...useRegisterActions(ctx), ...useRegisterImageActions(ctx), ...useSvgPromptActions(ctx), ...useRemoveRows(ctx), ...tailCut, ...useStyleActions(ctx),
   };
-}
-/** Remove + the list following every written pair decision (a click, an undo, a redo). */
-function useRemoveRows(ctx: SvgCtx): Slice<"removeRows"> {
-  const rescanIfIdle = () => {
-    if (!hasJobs(ctx.refs)) void scanSources(ctx.refs, ctx);
-    else ctx.say("An image was approved again — it is listed after the running process finishes (Rescan)");
-  };
-  useDecisionFollower({ rows: ctx.rows, setRowsFn: ctx.setRowsFn, rescanIfIdle });
-  return { removeRows: useRemoveAction(ctx) };
+  return { ...actions, ...useFolderWork(ctx, actions) };
 }
 function useSourceActions(ctx: SvgCtx): Slice<"chooseRoot" | "rescan"> {
   const latest = useRef(ctx); latest.current = ctx;

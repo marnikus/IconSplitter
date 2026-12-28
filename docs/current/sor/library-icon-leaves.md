@@ -6,7 +6,7 @@ User: *"if I remove an icon or decline it, the single artboard that includes onl
 only removed and declined icons it should be removed also. If I remove / decline an icon it is removed from the sheet as well: this incomplete sheet is no
 longer valid and waits until the user edits it and fills all cells."*
 
-On 🗄 Database only. 📁 Folders works as before.
+On 🗄 Database, and for a decline made on 📁 Folders too: the database [follows it](database-without-folders.md). The sheets kept in a folder are as before.
 
 ## Contract
 
@@ -38,7 +38,7 @@ now, which were removed, and that Undo brings everything back. It goes at once w
 
 ## How
 
-1. `library/approvalsync.ts` sends the decision: `POST /library/icons/remove { ids, declined }` → `{ removed, packages, artboards, waiting }`.
+1. `library/decide.ts` sends the decision (`approvalsync.ts` those made on 📁 Folders): `POST /library/icons/remove { ids, declined }` → `{ removed, packages, artboards, waiting }`.
 2. It announces `LibraryNews.sheets { gone, waiting, back }` (`library/iconleaves.ts`). An older helper names no sheets: then only the icon leaves.
 3. The builder follows **the database's word**, not the decision (`useLibrarySource.ts` → `dropAssets`, `bringSheets`), so it cannot send a sheet that just left
    once more.
@@ -47,7 +47,6 @@ now, which were removed, and that Undo brings everything back. It goes at once w
 ## Known limits
 
 - The journal keeps 2,000 changes: what left longer ago does not come back with an Undo.
-- An icon found declined in a folder while the app looks for [old work](library-file-links.md#old-work) is only noted: its files stay and the bar asks.
 
 ## Tests
 

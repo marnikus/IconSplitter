@@ -1,6 +1,7 @@
 // packagedb.ts — the library database's packages in memory, behind the helper's own addresses (tools/bridge/library):
 // what the "In DB" notes and 🗄 Save to DB are tested against. The real one is tested in bridge_library_saved_packages.
 import type { PackageSave } from "../../src/library/packageroot";
+import { uploadPairId } from "./uploadroot";
 
 export type StoredPackage = PackageSave & { at: string; record: Record<string, any> };
 export interface PackageDb {
@@ -21,6 +22,24 @@ function briefOf(p: StoredPackage) {
     source: { svgPath: orNull(source.svgPath), version: orNull(source.version), fingerprint: orNull(source.fingerprint) },
     settings: orNull(settings.fingerprint), metadata: metadata === null ? null : { state: metadata.state, fingerprint: metadata.fingerprint }, sheetState: orNull(p.record.sheetState) };
 }
+
+/** An icon the database holds beside them; `dir` = the folder it was made in. */
+export interface IconBehind { dir: string; name: string; svg: string }
+const iconRow = ({ dir, name, svg }: IconBehind) => {
+  const id = uploadPairId(dir, name), svgPath = `${dir}/${name}_AI.svg`, svgName = `${name}_AI.svg`, fingerprint = "150:3400";
+  const asset = { id, base: name, suffix: "", label: name, category: dir, tags: [], svgPath, svgName, version: 1, fingerprint, metaPath: `${svgPath}.json`, approved: true, aiPath: `${dir}/${name}_AI.png` };
+  return { id, name: svgName, label: name, style: "base", category: dir, title: "", description: "", tags: [], version: 1, fingerprint, sourceRoot: "split_root", sourcePath: svgPath,
+    approvedAt: "", updatedAt: "2026-12-25T10:00:00.000Z", usage: [], usedIn: [], exported: false, svgBytes: svg.length, asset };
+};
+/** Answers for the icons' own addresses (packageDb's `more`); `icons` is asked each time, `remove` takes some out. */
+export const iconsBehind = (icons: () => readonly IconBehind[], remove: (gone: readonly IconBehind[]) => void = () => undefined) => (path: string, body: unknown): object | null => {
+  const ids = (body as { ids?: string[] }).ids, all = icons(), has = all.filter((i) => ids === undefined || ids.includes(uploadPairId(i.dir, i.name)));
+  if (path === "/library/status") return { available: true, path: "library.sqlite", counts: { icons: all.length, templates: 0, artboards: 0, usage: 0 } };
+  if (path === "/library/icons/list") return { icons: has.map(iconRow) };
+  if (path === "/library/icons/svg") return { svgs: Object.fromEntries(has.map((i) => [uploadPairId(i.dir, i.name), i.svg])) };
+  if (path === "/library/icons/remove") { remove(has); return { removed: has.length }; }
+  return null;
+};
 
 /** `more` answers the addresses this one does not know. */
 export function packageDb(more: (path: string, body: unknown) => object | null = () => null): PackageDb {

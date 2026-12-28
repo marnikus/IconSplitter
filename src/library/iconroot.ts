@@ -50,7 +50,7 @@ function rowOf(asset: BuilderIconAsset): UploadRowSource {
   return {
     id: asset.id, base: asset.base, suffix: asset.suffix, dirPath: dirOf(asset.metaPath === "" ? asset.svgPath : asset.metaPath),
     version: asset.version, svgPath: asset.svgPath, svgName: asset.svgName, fingerprint: asset.fingerprint,
-    aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true,
+    aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true, folder: asset.folder,
   };
 }
 
@@ -67,7 +67,8 @@ const found = new WeakMap<DirHandleLike, UploadDiscovery>();
 /** The rows of a tree made here; null = a real folder, which has to be scanned. */
 export const iconsIn = (root: DirHandleLike): UploadDiscovery | null => found.get(root) ?? null;
 
-const sizeOf = (fingerprint: string): { size: number; mtime: number } => {
+/** What a listed icon's "size:time" says about its file. */
+export const sizeOf = (fingerprint: string): { size: number; mtime: number } => {
   const [size, mtime] = fingerprint.split(":").map(Number);
   return { size: size > 0 ? size : 1, mtime: mtime > 0 ? mtime : 0 };
 };
@@ -83,7 +84,7 @@ export async function openIconsRoot(ids: readonly string[]): Promise<{ ok: true;
 
 function addDrawings(root: DirHandleLike, rows: readonly UploadRowSource[], base: string): void {
   const drawing = drawingReader(async (ids) => { const got = await iconSvgs(ids, base); return got.ok ? got.value.svgs : {}; });
-  for (const row of rows) addSourceFile(root, row.svgPath, sizeOf(row.fingerprint), () => drawing(row.id));
+  for (const row of rows) addSourceFile(root, row.svgPath, sizeOf(row.fingerprint), { read: () => drawing(row.id) });
 }
 
 export async function openIconRoot(): Promise<{ ok: true; root: DirHandleLike } | { ok: false; reason: string }> {

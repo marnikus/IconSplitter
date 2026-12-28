@@ -7,6 +7,7 @@ import { hasJobs } from "./jobstate";
 // snapshot commits nothing, only the newest scan may commit, and the cache
 // write can no longer half-commit a scan (design D6/D7).
 
+import { libraryMode } from "../state/librarymode";
 import { retryCapture } from "../ui/rootcapture";
 import { log } from "../log/logstore";
 import { jobDone } from "../perf/pagework";
@@ -25,6 +26,7 @@ import { rowsForAllStyles, styledRows, styleMetaPathAt, stylePrefs } from "./sty
 import { adoptDiskStyles } from "./diskstyles";
 
 import { saveSourceIndex, type IndexEntry } from "../state/sourceindex";
+import { listFromDatabase } from "./databaselist";
 import { pruneChecked, toRow } from "./rowmodel";
 import type { PairMeta } from "../lib/pairmeta";
 import { loadMetaAt } from "../selection/pairstore";
@@ -52,6 +54,7 @@ export interface BootArgs {
 /** Scans the root, loads every pair file and commits one complete snapshot. */
 export async function scanSources(refs: SvgRefs, s: ScanSetters, audible = false): Promise<void> {
   if (hasJobs(refs)) return s.say("Finish or stop active processes before rescanning", true);
+  if (libraryMode() === "database") return listFromDatabase(refs, s, audible); // no folder is read there (2026-12-28)
   const root = refs.root.current as DirHandleLike | null;
   if (!root) return;
   const finish = audible ? startCompletionSound() : () => undefined;
@@ -206,19 +209,20 @@ function scanWarnings(found: Discovery): string[] {
   ];
 }
 
-/** Restores the remembered root — the start every folder tab shares (state/tabroot). */
-export async function bootSources(refs: SvgRefs, s: BootArgs): Promise<void> {
+/** Restores the remembered root — the start every folder tab shares (state/tabroot). `again`: back from 🗄 Database. */
+export async function bootSources(refs: SvgRefs, s: BootArgs, again = false): Promise<void> {
   const got = await bootTabRoot("svg", {
     // the folder shows at once, even if its path lookup fails or the browser still wants a click (2026-11-26)
     show: (h) => { refs.root.current = h; s.setRootName(h.name); },
     scan: () => { s.refreshKey(); s.loadAll(); },
     say: s.say,
-  });
+  }, again);
   if (got?.access === "locked") s.refreshKey(); // the stored key loads either way — after the path lookup, as before
 }
 
 /** Rescan is a click: the one moment the browser may be asked to re-open a restored folder (2026-11-26). */
 export async function rescanByClick(refs: SvgRefs, s: ScanSetters): Promise<void> {
+  if (libraryMode() === "database") return scanSources(refs, s, true);
   await rescanTabRoot(refs.root.current as DirHandleLike | null, s.say, () => scanSources(refs, s, true));
 }
 

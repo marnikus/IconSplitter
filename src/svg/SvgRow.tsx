@@ -14,15 +14,17 @@ import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
 import { useRowShown } from "../ui/rowwindow";
 import { selectIntent, type SelectIntent } from "../lib/reviewselect";
 import { isRowGestureClick } from "../ui/rowgesture";
-import type { ReviewStatus } from "../lib/svgfile";
+import type { ReviewStatus } from "../lib/svgmodel";
 import { NO_COST } from "../lib/svgmodel";
 import type { PreviewBackground } from "../lib/svgbackground";
 import { costLabel, costNote, fmtTokens } from "../lib/svgusage";
 import type { DirHandleLike } from "../lib/fs";
+import { NO_FOLDER } from "../lib/folderlabel";
 import { shownVersion, targetPathOf } from "./rowmodel";
 import { DecisionActions, FileActions } from "./SvgRowActions";
 import { statusLabel, styleLabel } from "./rowlabels";
 import SvgThumbs from "./SvgThumbs";
+import DatabaseRowNote from "./DatabaseRowNote";
 import DbNoteLine from "./DbNoteLine";
 import { PROBLEM_LABEL, type SvgSource } from "./sources";
 import type { Placement, SvgOperation, SvgRow } from "./types";
@@ -91,7 +93,7 @@ const RowPreview = memo(function RowPreview({ row, thumb, bg, imgBusy, a }: {
   const aiActions = useMemo(() => ({ running: imgBusy, onMain: a.setImageVersion }), [imgBusy, a.setImageVersion]);
   const onPreferSvg = useCallback((sourceId: string, version: number) => { void a.preferVersion(sourceId, version); }, [a]);
   return (
-    <LazyPreview size={thumb} width={row.baseAiPath ? thumb * 3 + 36 : thumb * 2 + 24}>
+    <LazyPreview size={thumb} width={row.source.database === true ? thumb : row.baseAiPath ? thumb * 3 + 36 : thumb * 2 + 24}>
       <SvgThumbs rootRef={a.rootRef} rootToken={a.rootToken} row={row} thumb={thumb} bg={bg}
         aiActions={aiActions} onPreferSvg={onPreferSvg} />
     </LazyPreview>
@@ -117,10 +119,18 @@ function FileCell({ row }: { row: SvgRow }) {
       <div className="svg-file-name" title={row.source.name}>{row.source.name}</div>
       <div className="svg-file-sub" data-testid={`svg-target-${row.source.id}`} title={target}>{target}</div>
       <ProblemLine row={row} />
-      <div className={`svg-persist${row.corrupt ? " error" : ""}`} data-testid={`svg-persist-${row.source.id}`}
-        title={pairFilePathOf(row.source)}>
-        {row.corrupt ? "Pair file unreadable — SVGs on disk are kept" : row.meta ? "Pair file saved" : "Not generated yet"}
-      </div>
+      <PersistLine row={row} />
+    </div>
+  );
+}
+
+/** Where the row's record is kept: its pair file, or on 🗄 Database the database — with the folder the icon was taken from. */
+function PersistLine({ row }: { row: SvgRow }) {
+  const { source } = row, testid = `svg-persist-${source.id}`;
+  if (source.database === true) return <div className="svg-persist" data-testid={testid} title="The folder it was taken from — a label, nothing is read there">{source.folder ?? NO_FOLDER}</div>;
+  return (
+    <div className={`svg-persist${row.corrupt ? " error" : ""}`} data-testid={testid} title={pairFilePathOf(source)}>
+      {row.corrupt ? "Pair file unreadable — SVGs on disk are kept" : row.meta ? "Pair file saved" : "Not generated yet"}
     </div>
   );
 }
@@ -163,7 +173,7 @@ function ReviewCell({ row }: { row: SvgRow }) {
   return (
     <div className="svg-cell" data-testid={`svg-review-${row.source.id}`}>
       <span className={`svg-badge ${row.review}`}>{statusLabel(row.review)}</span>
-      <DbNoteLine row={row} />
+      {row.source.database === true ? <DatabaseRowNote row={row} /> : <DbNoteLine row={row} />}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 // actiontypes.ts — the narrow context all builder actions see. Presentation
 // never reads the store directly; it calls these stable interfaces.
 import type { HistoryActions } from "../state/HistoryProvider";
+import type { Multi } from "../lib/multifilter";
 import type { RowSelection } from "../lib/reviewselect";
 import type { GeminiConfig } from "../lib/upload/gemini";
 import type { BuilderIconAsset, BuilderProfile, SelectionRecipe, SheetConfig, SheetLayout, SheetPreset } from "../lib/svgBuilder/types";
@@ -87,6 +88,8 @@ export interface BuilderActions {
   clearSelection: () => void;
   setSearch: (query: string) => void;
   setCategory: (category: string) => void;
+  /** The library's Folder filter on 🗄 Database (ui/FolderLabelFilter). */
+  setFromFolder: (fromFolder: Multi<string>) => void;
   autoPlace: () => void;
   fitSelection: () => void;
   setZoom: (zoom: number) => void;

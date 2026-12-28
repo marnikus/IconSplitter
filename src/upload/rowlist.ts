@@ -10,6 +10,7 @@ import type {
   UploadListFilter, UploadListRow, UploadRow, UploadSort,
 } from "./types";
 import { matchesSearch } from "../lib/textsearch";
+import { keepsFolder } from "../lib/folderlabel";
 import { anyOf } from "../lib/multifilter";
 import { rowMatchesBadges } from "../lib/upload/rowbadge";
 import { ALL_STYLES, styleOfId, styleOptions } from "../lib/svgBuilder/iconstyles";
@@ -23,11 +24,13 @@ export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {
     metadata: row.meta.state,
     approvedValid: row.source.approvedValid,
     badges: assigned[row.source.id] ?? [],
+    folder: row.source.folder,
   };
 }
 
 export function applyUploadFilters(rows: readonly UploadListRow[], f: UploadListFilter): UploadListRow[] {
-  return rows.filter((r) => inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style));
+  const inFolder = keepsFolder(f.fromFolder, rows.map((r) => r.folder));
+  return rows.filter((r) => inFolder(r.folder) && inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style));
 }
 
 /** The row's style is in its id (`<row id>~<style>`); no `~` = the base line stroke. */

@@ -120,10 +120,11 @@ function useBoot(b: { refs: UploadRefs; dispatch: Dispatch<UploadAction>; loadAl
       const read = await readGeminiKey();
       refs.key.current = read.key;
       dispatch({ type: "key", key: read.key, source: read.source });
-      // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
+      // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable. On 🗄 Database it
+      // opens nothing: the database's list is there already (onlydatabase.ts)
       await bootTabRoot("upload", {
         show: (h) => { if (!onlyDatabase()) { refs.root.current = h; dispatch({ type: "root", name: h.name }); } },
-        scan: () => { if (!onlyDatabase()) loadAll(); }, // else the database's list is there already (onlydatabase.ts)
+        scan: () => { if (!onlyDatabase()) loadAll(); },
         say: (msg, err) => { if (!onlyDatabase()) say(msg, err); },
       });
     })();

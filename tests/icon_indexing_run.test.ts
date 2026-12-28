@@ -5,7 +5,8 @@
 // reading the index back during a scan.
 import { describe, expect, it } from "vitest";
 import { runIndexing } from "../src/svgBuilder/indexer/runIndexing";
-import { readIconIndex } from "../src/svgBuilder/indexer/indexstore";
+import { readIconIndex, writeIconIndex } from "../src/svgBuilder/indexer/indexstore";
+import type { IconIndexRecord } from "../src/lib/iconIndex/record";
 import type { IndexRuntime, RenderedIcon } from "../src/svgBuilder/indexer/runtime";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
@@ -44,7 +45,7 @@ function fakeRuntime(opts: { failOn?: string } = {}) {
 }
 
 const job = (root: FakeDir, assets: BuilderIconAsset[], index = new Map(), signal = new AbortController().signal) => ({
-  root, assets, index, signal, onProgress: () => undefined,
+  save: (record: IconIndexRecord) => writeIconIndex(root, record), assets, index, signal, onProgress: () => undefined,
   readSvg: async (id: string) => (assets.some((a) => a.id === id) ? SVG : null),
 });
 

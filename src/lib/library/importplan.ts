@@ -24,6 +24,8 @@ export interface IconParts {
   svg: string;
   /** The opened folder's name. */
   root: string;
+  /** The one folder the icon is in: its full path when the app knows it, else its name. */
+  folder: string;
   pair: unknown;
   exportRecord: unknown;
   index: unknown;
@@ -37,7 +39,7 @@ export function libraryIconOf(asset: BuilderIconAsset, parts: IconParts): Librar
     title: asset.title ?? "", description: asset.description ?? "", tags: [...(asset.keywords ?? [])],
     pair: parts.pair, exportRecord: parts.exportRecord, index: parts.index,
     usage: (parts.usage?.history ?? []).map((h) => ({ artboardId: h.artboard, at: h.at })),
-    sourceRoot: parts.root, sourcePath: asset.svgPath, approvedAt: new Date().toISOString(), asset,
+    sourceRoot: parts.root, folder: parts.folder, sourcePath: asset.svgPath, approvedAt: new Date().toISOString(), asset,
   };
 }
 

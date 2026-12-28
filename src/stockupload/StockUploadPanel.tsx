@@ -11,6 +11,7 @@ import StockUploadControls from "./StockUploadControls";
 import StockUploadDialogs from "./StockUploadDialogs";
 import StockUploadList from "./StockUploadList";
 import StockSheet from "./sheet/StockSheet";
+import { useLibraryMode } from "../state/librarymode";
 import { useRunning } from "../ui/rebuildwatch";
 import { useAutoUpload } from "./useAutoUpload";
 import { useStockUpload, type StockUploadApi } from "./useStockUpload";
@@ -41,7 +42,7 @@ function thumbCss(px: number): CSSProperties {
 }
 
 export default function StockUploadPanel({ active = true }: { active?: boolean }) {
-  const g = useStockUpload(active);
+  const g = useStockUpload(active), database = useLibraryMode() === "database"; // it needs no folder access
   const autoMine = useAutoUpload(g);
   useBusyActivity("stock", g.model.busy);
   const keysEnabled = active && g.model.dialog === null;
@@ -53,7 +54,7 @@ export default function StockUploadPanel({ active = true }: { active?: boolean }
 
   // The upload is the run a reload must never interrupt: bytes are in flight.
   useRunning("stock-upload", g.model.uploading);
-  if (!g.supported) {
+  if (!g.supported && !database) {
     return (
       <div className="svg-empty-root" data-testid="stock-upload-unsupported">
         <p>Direct folder reading requires a Chromium-based browser (Chrome or Edge).</p>
@@ -65,6 +66,7 @@ export default function StockUploadPanel({ active = true }: { active?: boolean }
 }
 
 function MountedPanel({ g, autoMine, active }: { g: StockUploadApi; autoMine: boolean; active: boolean }) {
+  const database = useLibraryMode() === "database";
   return (
     <div className="svg up" data-testid="stock-upload-panel" style={thumbCss(g.model.prefs.thumb)}>
       <StockUploadControls g={g} />
@@ -72,12 +74,7 @@ function MountedPanel({ g, autoMine, active }: { g: StockUploadApi; autoMine: bo
       <FileLinksBar on={active} ids="stock" say={g.say} />
       <StockAutoStrip g={g} mine={autoMine} />
       {g.model.rootName === "" ? (
-        <div className="svg-empty-root" data-testid="stock-pick-root">
-          <p>Choose a workspace root folder to list exported stock packages (`export/` + `export.json`).</p>
-          <OpenFolderButton testid="stock-pick-root-btn" onClick={g.chooseRoot} />
-          <p>Uploaded files already wait at Shutterstock or 123RF? Submitting them needs no folder.</p>
-          <p><ShutterSubmitButton g={g} /> <Rf123SubmitButton g={g} /></p>
-        </div>
+        <NothingListed g={g} database={database} />
       ) : (
         <>
           <StockUploadBulkBar g={g} />
@@ -91,6 +88,20 @@ function MountedPanel({ g, autoMine, active }: { g: StockUploadApi; autoMine: bo
           {g.model.toast.text}
         </div>
       )}
+    </div>
+  );
+}
+
+/** No list yet: where one comes from, and what works without it. */
+function NothingListed({ g, database }: { g: StockUploadApi; database: boolean }) {
+  return (
+    <div className="svg-empty-root" data-testid="stock-pick-root">
+      {database ? <p>On 🗄 Database this list has the finished files kept there. Nothing yet? ↻ Read again asks it once more.</p> : <>
+        <p>Choose a workspace root folder to list exported stock packages (`export/` + `export.json`).</p>
+        <OpenFolderButton testid="stock-pick-root-btn" onClick={g.chooseRoot} />
+      </>}
+      <p>Uploaded files already wait at Shutterstock or 123RF? Submitting them needs no folder.</p>
+      <p><ShutterSubmitButton g={g} /> <Rf123SubmitButton g={g} /></p>
     </div>
   );
 }

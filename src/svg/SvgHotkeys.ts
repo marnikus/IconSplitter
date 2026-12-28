@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
 import { isTextField } from "../selection/hotkeys";
 import { nextVisibleId } from "../lib/reviewselect";
 import { isNativeListKeyTarget } from "../ui/rowgesture";
-import type { ReviewStatus } from "../lib/svgfile";
+import type { ReviewStatus } from "../lib/svgmodel";
 import { shownVersion } from "./rowmodel";
 import { openSvgEditor } from "./pathedit/editmodalstore";
 import { editableRow } from "./pathedit/editnav";

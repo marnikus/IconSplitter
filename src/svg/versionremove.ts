@@ -16,6 +16,7 @@ import { getAppState } from "../state/appstore";
 import type { HistoryActions } from "../state/HistoryProvider";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import { rebuiltRow } from "./styles";
+import { refusedOnDatabase } from "./world";
 import { bumpSvgFile } from "./usesvgtext";
 import type { SvgRefs, SvgRow } from "./types";
 
@@ -99,9 +100,10 @@ function sidesOf(row: SvgRow & { meta: PairMeta }, next: { meta: PairMeta; file:
 /** 🗑: removes that version from the row and its folder, as one undo step. */
 export async function removeVersion(id: string, kind: VersionKind, version: number): Promise<void> {
   const b = live;
-  const root = b?.root() ?? null;
-  const row = b?.rows().find((r) => r.source.id === id);
-  if (b === null || root === null || row?.meta == null) return b?.say("This version cannot be removed now — no folder or record", true);
+  if (b === null || refusedOnDatabase({ root: { current: b.root() } }, b.say)) return;
+  const root = b.root();
+  const row = b.rows().find((r) => r.source.id === id);
+  if (root === null || row?.meta == null) return b.say("This version cannot be removed now — no folder or record", true);
   const next = withoutVersion(row.meta, kind, version);
   if (next === null) return b.say("That version is already gone", true);
   const { before, after } = sidesOf(row as SvgRow & { meta: PairMeta }, next);

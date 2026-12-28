@@ -11,6 +11,7 @@ import type { PreviewBackground } from "../lib/svgbackground";
 import type { IconMetadata } from "../lib/upload/meta";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
+import { libraryMode } from "../state/librarymode";
 import { useRowShown } from "../ui/rowwindow";
 import { isRowGestureClick } from "../ui/rowgesture";
 import UploadNameField from "../ui/UploadNameField";
@@ -132,7 +133,7 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
       </div>
       <StockRowNotes item={item} a={a} />
       <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
-      <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>
+      {libraryMode() !== "database" && <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>}
       <UploadRowBadges pairId={item.id} state={a.rowBadges}
         onToggle={a.toggleRowBadge} onRemoveSelected={a.removeRowBadgeSelected} />
       <DeclinedBadge itemId={item.id} />

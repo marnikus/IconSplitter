@@ -8,7 +8,7 @@ import { nextVisibleId, selectIntent } from "../lib/reviewselect";
 import { isNativeListKeyTarget, isRowGestureClick } from "../ui/rowgesture";
 import { templateFacts, templatePreviewSvg, type SheetTemplate } from "../lib/svgBuilder/templates";
 import ZoomSliderBase from "../ui/ZoomSliderBase";
-import { pictureReady, useTextSubset } from "./textsubset";
+import { pictureReady, picturesOf, useTextSubset } from "./textsubset";
 import { removalScope } from "./artboardview";
 import SheetListSelection from "./SheetListSelection";
 import type { BuilderApi } from "./useSvgBuilder";
@@ -121,7 +121,7 @@ function TemplateName({ name, id, onRename }: { name: string; id: string; onRena
 const TemplatePreview = memo(function TemplatePreview({ b, template }: { b: BuilderApi; template: SheetTemplate }) {
   const ids = b.templateSampleIds;
   const texts = useTextSubset(ids, b.svgTexts);
-  const ready = pictureReady({ root: b.root ?? b.libraryRepo, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting }, ids, texts);
+  const ready = pictureReady(picturesOf(b), ids, texts);
   const look = template.config;
   const src = useMemo(() => (!ready ? null : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(templatePreviewSvg({
     template: { ...template, config: look }, assets: b.assets, placedIds: ids, svgTexts: texts,

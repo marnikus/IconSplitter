@@ -9,7 +9,7 @@ Selector priority: **semantic** (role / label / text) > **structural** (parent /
 Source: `SvgControls.tsx`, `SvgBulkBar.tsx`, `SvgList.tsx`, `SvgRow.tsx`,
 `SvgThumbs.tsx`, `SvgBatchStrip.tsx`, `SvgDialogs.tsx`, `SvgPanel.tsx`.
 
-Source bar (always rendered — `svg-open-folder` is the one way in whether or not
+Source bar (📁 Folders; [🗄 Database](shared.md#k-workbench-tabs--mode-switch) — `svg-open-folder` is the one way in whether or not
 a root is loaded; `svg-root-empty` / `svg-unsupported` are the two empty states
 and stay distinct):
 

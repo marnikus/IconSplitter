@@ -62,7 +62,11 @@ export function openFiles(sqlite, library) {
     return { root: r.root, files: r.files, missing: lost(r.root).length, gone: removed, checkedAt: r.checked_at, note: r.note };
   };
 
+  const has = db.prepare("SELECT 1 FROM files WHERE root = ? AND path = ?");
+
   return {
+    /** Whether this file is, or was, in the list of a root. */
+    has: (root, rel) => has.get(root, rel) !== undefined,
     roots: () => db.prepare("SELECT root FROM roots ORDER BY used_at DESC").all().map((r) => r.root),
     useRoot(root) { db.prepare("INSERT INTO roots (root, used_at) VALUES (?, ?) ON CONFLICT (root) DO UPDATE SET used_at = excluded.used_at").run(root, now()); },
     checked(root, note) { db.prepare("UPDATE roots SET note = ?, checked_at = coalesce(?, checked_at) WHERE root = ?").run(note, note === null ? now() : null, root); },

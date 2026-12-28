@@ -11,8 +11,8 @@ export type DownloadKind = "svg" | "ai";
 /** The two types, in the order a row's files are saved. */
 export const DOWNLOAD_KINDS: readonly DownloadKind[] = ["svg", "ai"];
 
-/** One checked row: its shown SVG (null before the first one) and its chosen AI image, root-relative. */
-export interface DownloadItem { id: string; svg: string | null; ai: string }
+/** One checked row: its shown SVG (null before the first one) and its chosen AI image (null: the database keeps none), root-relative. */
+export interface DownloadItem { id: string; svg: string | null; ai: string | null }
 
 export interface DownloadFile { id: string; kind: DownloadKind; from: string; name: string }
 

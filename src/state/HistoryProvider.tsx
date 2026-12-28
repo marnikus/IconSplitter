@@ -231,5 +231,5 @@ let seq = 0;
 /** Unique per action, stable once created, never a row index (I-10). */
 function stamp(entry: NewEntry): HistoryEntry {
   seq += 1;
-  return { ...entry, ...stepWorld(entry.type), id: `h${Date.now().toString(36)}-${seq}`, at: new Date().toISOString(), v: HISTORY_VERSION };
+  return { ...entry, ...stepWorld(entry), id: `h${Date.now().toString(36)}-${seq}`, at: new Date().toISOString(), v: HISTORY_VERSION };
 }

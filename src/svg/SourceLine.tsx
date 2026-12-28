@@ -7,6 +7,8 @@
 import { auditText } from "./sourcelist";
 import type { DirHandleLike } from "../lib/fs";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
+import DatabaseRow from "../ui/DatabaseRow";
+import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
 import RescanButton from "../ui/RescanButton";
 import type { Discovery } from "./sources";
 
@@ -20,6 +22,8 @@ export interface SvgCounts {
 export interface SourceLineProps {
   rootName: string;
   root: DirHandleLike | null;
+  /** 🗄 Database: no folder is chosen or shown. */
+  database: boolean;
   discovery: Discovery | null;
   busy: string | null;
   counts: SvgCounts;
@@ -27,18 +31,24 @@ export interface SourceLineProps {
   onRescan: () => void;
 }
 
-export default function SourceLine({ rootName, root, discovery, busy, counts, onChooseRoot, onRescan }: SourceLineProps) {
+/** The folder's path — or, on 🗄 Database, the database's. */
+function Where({ root, database, discovery }: Pick<SourceLineProps, "root" | "database" | "discovery">) {
+  if (!database) return <FolderPathRow root={root} testid="svg-folder-path" />;
+  return discovery === null ? null : <DatabaseRow turn={discovery} items={discovery.sources.length} testid="svg-database-row" />;
+}
+
+export default function SourceLine({ rootName, root, database, discovery, busy, counts, onChooseRoot, onRescan }: SourceLineProps) {
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="svg-open-folder" onClick={onChooseRoot} root={root} />
-          {rootName !== "" && <RescanButton root={root} busy={busy} signal={discovery} onClick={onRescan} testid="svg-rescan" label="↻ Rescan approved" />}
+          {!database && <OpenFolderButton testid="svg-open-folder" onClick={onChooseRoot} root={root} />}
+          {rootName !== "" && <RescanButton root={root} busy={busy} signal={discovery} onClick={onRescan} testid="svg-rescan" label={database ? READ_AGAIN : "↻ Rescan approved"} />}
           <span className="svg-recursive" data-testid="svg-scope-copy">
-            Approved Selection images only · recursive · {discovery?.sources.length ?? 0} sources
+            {database ? FROM_DATABASE : `Approved Selection images only · recursive · ${discovery?.sources.length ?? 0} sources`}
           </span>
           {/* The whole picture, so a short list is never a mystery (invariant I-33). */}
-          {discovery !== null && <span className="svg-audit" data-testid="svg-audit">{auditText(discovery.audit)}</span>}
+          {discovery !== null && !database && <span className="svg-audit" data-testid="svg-audit">{auditText(discovery.audit)}</span>}
         </div>
         <div className="svg-summary">
           <Chip value={counts.eligible} label="eligible" testid="svg-count-eligible" />
@@ -47,7 +57,7 @@ export default function SourceLine({ rootName, root, discovery, busy, counts, on
           <Chip value={counts.failed} label="failed" cls="failed" testid="svg-count-failed" />
         </div>
       </div>
-      <FolderPathRow root={root} testid="svg-folder-path" />
+      <Where root={root} database={database} discovery={discovery} />
     </>
   );
 }

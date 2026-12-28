@@ -9,9 +9,17 @@ const MISSING: Record<EditVisit["to"], string> = {
   svgBuilder: "is not in the SVG builder any more — only its finished files are left",
 };
 
-function wordsOf({ to, name, state }: EditVisit, database: boolean): string {
-  if (state === "missing") return `“${name}” ${MISSING[to]}`;
-  if (state === "closed") return `Open the folder of “${name}” here first: 📂 Open folder, or 🔓 Restore access`;
+/** An icon on 🗄 Database: there is no folder to open (2026-12-28). */
+const inDatabase = { missing: "is not in the database — an icon comes into it with ✓ Approve on 📁 Folders", closed: "cannot be shown: the database does not answer. It is asked again by itself" };
+
+function notShown({ to, name }: EditVisit, state: "missing" | "closed", database: boolean): string {
+  if (database && to === "generateSvg") return `“${name}” ${inDatabase[state]}`;
+  return state === "missing" ? `“${name}” ${MISSING[to]}` : `Open the folder of “${name}” here first: 📂 Open folder, or 🔓 Restore access`;
+}
+
+function wordsOf(visit: EditVisit, database: boolean): string {
+  const { to, name, state } = visit;
+  if (state === "missing" || state === "closed") return notShown(visit, state, database);
   if (state === "opening") return `Opening “${name}”…`;
   if (state === "by-hand") return `✎ “${name}” — Automatic save is off: ✓ Save artboard before you go back`;
   if (to === "generateSvg") return `✎ “${name}” — only this icon is shown`;

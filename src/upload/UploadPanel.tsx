@@ -11,6 +11,7 @@ import { PROVIDER_NAME } from "../lib/upload/gemini";
 import type { DirHandleLike } from "../lib/fs";
 import FileLinksBar from "../library/FileLinksBar";
 import { OpenFolderButton } from "../ui/FolderBar";
+import { onlyDatabase } from "./onlydatabase";
 import { useUpload, type UploadApi } from "./useUpload";
 import { uploadBulkSummary } from "./bulksummary";
 import UploadProgressHeaders from "./UploadProgressHeaders";
@@ -39,18 +40,18 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
   useUploadHotkeys({ visible: g.visible, activeId: g.activeId, setActive: g.setActive }, active && g.dialog === null);
   // A reload must not land inside a metadata/export/download run.
   useRunning("upload", g.runningMeta + g.runningExport > 0 || g.processes.download?.status === "running");
-  if (!g.supported) return <Unsupported onPick={g.chooseRoot} />;
+  const folderLabels = useMemo(() => g.rows.map((r) => r.source.folder), [g.rows]);
+  if (!g.supported && !onlyDatabase()) return <Unsupported onPick={g.chooseRoot} />;
   return (
     <div className="svg up" data-testid="upload-panel" style={thumbStyle(g.thumb)}>
       <UploadControls rootName={g.rootName} root={rootRef.current} discovery={g.discovery} busy={g.busy} counts={g.counts}
         gemini={g.gemini} modelCheck={g.modelCheck} keySet={g.keySet} keyMask={g.keyMask} keySource={g.keySource} providerOpen={g.providerOpen}
         filter={g.filter} sort={g.sort} shown={g.visible.length} total={g.rows.length}
-        promptPanel={promptPanel(g)}
-        onChooseRoot={g.chooseRoot} onRescan={g.rescan}
+        promptPanel={promptPanel(g)} onChooseRoot={g.chooseRoot} onRescan={g.rescan}
         onGemini={g.setGemini} onCheckModel={g.checkModel} onProviderOpen={g.setProviderOpen}
       onSaveKey={g.saveKey} onForgetKey={g.forgetKey}
         onFilter={g.setFilter} onSort={g.setSort} onClearFilters={g.clearFilters}
-        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} />
+        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} folderLabels={folderLabels} />
       <Banners g={g} active={active} />
       <Body g={g} rootRef={rootRef} active={active} />
       <UploadProgressHeaders g={g} />
@@ -73,7 +74,7 @@ function promptPanel(g: UploadApi): UploadPromptPanelProps {
 
 /** Everything that only exists once a root is picked. */
 function Body({ g, rootRef, active }: { g: UploadApi; rootRef: { current: DirHandleLike | null }; active: boolean }) {
-  if (g.rootName === "") return <PickRoot onPick={g.chooseRoot} />;
+  if (g.rootName === "") return onlyDatabase() ? null : <PickRoot onPick={g.chooseRoot} />;
   const actions: UploadRowActions = {
     activeId: g.activeId, checked: g.checked, thumb: g.thumb, bg: g.bg,
     rootToken: g.rootToken, rootRef,

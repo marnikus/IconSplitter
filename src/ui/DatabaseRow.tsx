@@ -3,22 +3,22 @@
 // where to find it"). In Database mode there is no folder, so the folder row's
 // "full path not found yet — start the local helper" was wrong there: this row
 // names the database's own file instead, and when the database holds nothing
-// yet it says how to go on — with a folder, or by filling it.
+// yet it says how to go on — with a folder, or by filling it. Every tab that
+// works from the database has it (2026-12-28).
 import { useEffect, useState } from "react";
-import type { DirHandleLike } from "../lib/fs";
 import { libraryStatus, type LibraryStatus } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 
-const EMPTY_HELP = "Nothing is imported yet. To work from a folder press Open folder (the app switches to 📁 Folders); to fill the database, press 🗄 Import packages to database there.";
+const EMPTY_HELP = "To work from a folder choose 📁 Folders in the top bar. What you approve there is saved here by itself; Upload copies older finished files with 🗄 Import packages to database.";
 
-/** `root`: the tab's list of the database — a fresh one per scan, so the row asks again with every scan. */
-export default function DatabaseRow({ root, items, testid }: { root: DirHandleLike | null; items: number; testid: string }) {
+/** `turn`: another one for each reading of the database, so the row asks again with it. */
+export default function DatabaseRow({ turn, items, testid }: { turn: unknown; items: number; testid: string }) {
   const [status, setStatus] = useState<LibraryStatus | null>(null);
   useEffect(() => {
     let alive = true;
     void libraryStatus(loadBridgeConfig().url).then((s) => { if (alive) setStatus(s); });
     return () => { alive = false; };
-  }, [root]);
+  }, [turn]);
   const help = status === null ? "" : !status.available ? `not available — ${status.reason ?? "unknown reason"}` : items === 0 ? `is empty. ${EMPTY_HELP}` : "";
   const path = status?.path ?? "Library database";
   return (

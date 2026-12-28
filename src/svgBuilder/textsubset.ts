@@ -5,6 +5,7 @@
 // `ids`, and the SAME object for as long as those texts are the same strings,
 // so the stage and each template / artboard picture recompose only for their own icons.
 import { useMemo, useRef } from "react";
+import { libraryMode } from "../state/librarymode";
 
 export function textSubset(ids: readonly string[], texts: Readonly<Record<string, string>>, prev: Readonly<Record<string, string>> | null): Readonly<Record<string, string>> {
   const next: Record<string, string> = {};
@@ -36,3 +37,8 @@ export function pictureReady(p: { root: unknown; scanned: boolean; known: Readon
   if (!p.scanned) return false;
   return ids.every((id) => !p.known.has(id) || texts[id] !== undefined);
 }
+
+/** What `pictureReady` asks of the builder. On 🗄 Database the pictures wait for the database's icons (2026-12-28: no folder is open there). */
+export const picturesOf = (b: { root: unknown; libraryRepo: unknown; discovery: unknown; knownIds: ReadonlySet<string>; booting: boolean }) => ({
+  root: b.root ?? b.libraryRepo, scanned: b.discovery !== null, known: b.knownIds, booting: b.booting || (b.libraryRepo === null && libraryMode() === "database"),
+});

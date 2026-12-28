@@ -12,16 +12,15 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
-import { libraryMode, setLibraryMode } from "../src/state/librarymode";
+import { setLibraryMode } from "../src/state/librarymode";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newArtboard } from "../src/lib/svgBuilder/artboards";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { announceLibraryChanged, type LibraryNews } from "../src/library/approvalsync";
-import { announceSvgReviews } from "../src/svg/reviewundo";
+import { announceSvgReviews, applySvgReviewPatch } from "../src/svg/reviewundo";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { BUILDER_ARTBOARDS_KEY } from "../src/svgBuilder/artboardstore";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
-import { FakeDir } from "./helpers/fakefs";
 import { settle, waitUntil } from "./helpers/quiet";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -140,25 +139,17 @@ describe("the SVG builder on Database", () => {
   });
 
   // 2026-12-22, user: "it not let me use folders"
-  it("Open folder with an EMPTY database works from the folder; with icons in it, the folder is only for exports", async () => {
-    const picks = () => { (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => new FakeDir("my_folder"); };
+  // 2026-12-28, user: "in DB mode it does not use any folder any more. It uses folders only in folders mode"
+  it("no folder can be opened: the row names the database, an empty one says how to go on", async () => {
+    dbIds = [];
     setLibraryMode("database");
     await start();
-    await waitUntil(() => text("builder-library-count") === "3", "the database's icons are listed");
-    picks();
-    await click("builder-open-folder");
-    await settle(300);
-    expect(libraryMode()).toBe("database");
-    expect(text("builder-library-count")).toBe("3");
-    act(() => ui.unmount());
-    host.remove();
-    dbIds = [];
-    await start();
     await waitUntil(() => /no icons yet/.test(text("builder-toast")), "the empty database is said");
-    picks();
-    await click("builder-open-folder");
-    await waitUntil(() => libraryMode() === "folder", "the app works from the folder");
-    expect(text("library-mode-note")).toMatch(/Folders/);
+    expect(q("builder-open-folder")).toBeNull();
+    await waitUntil(() => /x\.sqlite.*is empty.*📁 Folders/.test(text("builder-database-row")), "how to go on");
+    await click("library-mode-folder");
+    expect(q("builder-open-folder")).not.toBeNull();
+    expect(q("builder-database-row")).toBeNull();
   });
 
   // 2026-12-25, user: "after changing or deleting icons it start rereading reloading icons from the DB again? why"
@@ -169,7 +160,7 @@ describe("the SVG builder on Database", () => {
     setLibraryMode("database");
     await start();
     await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
-    await click("tab-generate-svg");
+    await click("tab-batch"); // Generate SVG and the upload tabs have lists of their own
     const svgsRead = () => calls.filter((c) => c.path === "/library/icons/svg").length, before = svgsRead();
     expect(listed()).toBe(1);
     dbIds = [...IDS, "date"];
@@ -181,7 +172,7 @@ describe("the SVG builder on Database", () => {
     expect(lastAsked()).toEqual(["date"]);
     await settle(200);
     expect(calls.filter((c) => c.path === "/library/icons/svg").slice(before).flatMap((c) => c.body.ids as string[]).filter((id) => IDS.includes(id))).toEqual([]); // what it has is not read again
-    await click("tab-generate-svg"); await click("tab-svg-builder"); await settle(150);
+    await click("tab-batch"); await click("tab-svg-builder"); await settle(150);
     expect(listed()).toBe(2);
   });
 
@@ -228,9 +219,6 @@ describe("the SVG builder on Database", () => {
     setLibraryMode("database");
     await start();
     await waitUntil(() => text("builder-library-count") === "3", "the icons are listed");
-    (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => new FakeDir("my_folder");
-    await click("builder-open-folder"); // for exports only: the icons still come from the database
-    await settle(200);
     await act(async () => { announceSvgReviews([{ id: "date", review: "approved" }]); });
     await settle(150);
     expect(listed()).toBe(1);
@@ -240,7 +228,7 @@ describe("the SVG builder on Database", () => {
     setLibraryMode("database");
     await start();
     await waitUntil(() => q("builder-artboard") !== null, "a sheet is composed");
-    await act(async () => { announceSvgReviews([{ id: "bread", review: "declined" }]); });
+    await act(async () => { await applySvgReviewPatch({ recs: [{ id: "bread", review: "declined" }] }); });
     await waitUntil(() => text("builder-library-count") === "2", "it is gone");
     await click("builder-template-save");
     await waitUntil(() => calls.some((c) => c.path === "/library/templates/put"), "a template saved after it still goes to the database", 6000);

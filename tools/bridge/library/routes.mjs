@@ -13,6 +13,10 @@
 //   POST /library/icons/list      { ids? }                    → { ok, icons: [summary…] }   (no SVG code)
 //   POST /library/icons/saved     { ids? }                    → { ok, icons: { id: [version, "size:time", saved at, sha256 of the drawing (16 signs)] } }
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
+//   POST /library/icons/pairs     { ids? }                    → { ok, pairs: { id: { pair: document without the AI pictures' history, earlier: [version…] } } }   (history.mjs)
+//   POST /library/icons/drawings  { ids }                     → { ok, drawings: { id: { version: svg } } }   (what the icon looked like before)
+//   POST /library/icons/version   { id, version }             → { ok, saved: 0|1 }   (that earlier drawing is the current one again)
+//   POST /library/icons/index     { id, index }               → { ok, saved: 0|1 }   (its similarity index, made in the SVG builder)
 //   POST /library/icons/docs      { id }                      → { ok, docs }
 //   POST /library/icons/indexes   { ids? }                    → { ok, indexes: { id: index document } }
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
@@ -73,6 +77,8 @@ const POSTS = {
   "/library/files/restore": (lib, b) => ({ restored: lib.folders.restore(String(b.root)), roots: lib.files.status() }),
   "/library/icons/put": (lib, b) => ({ saved: lib.putIcons(list(b.icons)) }),
   "/library/icons/redraw": (lib, b) => ({ saved: lib.redrawIcon(b) }),
+  "/library/icons/version": (lib, b) => ({ saved: lib.showIconVersion(b) }),
+  "/library/icons/index": (lib, b) => ({ saved: lib.putIconIndex(b) }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/remove": (lib, b) => lib.takeOut({ ids: list(b.ids), declined: list(b.declined) }),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
@@ -84,7 +90,7 @@ const POSTS = {
   "/library/packages/list": (lib) => ({ packages: lib.listPackages() }),
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
   "/library/packages/texts": (lib, b) => ({ texts: lib.packageTexts(list(b.ids)) }),
-  "/library/packages/links": (lib, b) => lib.openLinks({ pairs: b.pairs === true, also: list(b.also) }),
+  "/library/packages/links": (lib, b) => lib.openLinks({ also: list(b.also) }),
   "/library/packages/records": (lib, b) => ({ records: lib.packageRecords(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
@@ -96,6 +102,8 @@ const READY = {
   "/library/icons/indexes": (lib, b) => lib.ready.indexes(idsOf(b.ids)),
   "/library/icons/saved": (lib, b) => lib.ready.savedIcons(idsOf(b.ids)),
   "/library/icons/svg": (lib, b) => lib.ready.svgs(idsOf(b.ids)),
+  "/library/icons/pairs": (lib, b) => lib.ready.iconPairs(idsOf(b.ids)),
+  "/library/icons/drawings": (lib, b) => lib.ready.iconDrawings(idsOf(b.ids)),
   // `shared`: the page puts the records' settings back itself (src/lib/library/client.ts); an older page gets them whole
   "/library/packages/list": (lib, b) => (b.shared === true ? lib.ready.packages() : null),
   "/library/packages/saved": (lib, b) => lib.ready.savedPackages(idsOf(b.ids)),

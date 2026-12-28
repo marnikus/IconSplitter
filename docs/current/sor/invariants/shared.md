@@ -36,7 +36,8 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
   published height (`--app-dock-h`).
 
 <a id="i-44"></a>
-* **I-44 (one folder control, RULE 10/12):** every tab that scans a folder
+* **I-44 (one folder control, RULE 10/12):** every tab that scans a folder (📁 Folders only,
+  [2026-12-28](../database-without-folders.md))
   offers exactly one way to open the picker — the green `Open folder` button
   (`ui/FolderBar.OpenFolderButton`, testids `sel-open-folder` / `v2-open-folder` /
   `svg-open-folder` / `builder-open-folder`), labelled with the action and never with the folder's name,

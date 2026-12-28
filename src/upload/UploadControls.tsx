@@ -26,13 +26,15 @@ import UploadRowBadgeFilter from "./UploadRowBadgeFilter";
 import UploadStyleFilter from "./UploadStyleFilter";
 import type { UploadDiscovery } from "./discovery";
 import type { UploadCounts } from "./rowmodel";
-import { isPackageRoot } from "../library/packageroot";
-import OnlyDatabaseCheck from "./OnlyDatabaseCheck";
+import { useLibraryMode } from "../state/librarymode";
 import { auditLine } from "./scan";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
+import DatabaseRow from "../ui/DatabaseRow";
+import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
 import RescanButton from "../ui/RescanButton";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
 
 export interface UploadControlsProps {
   rootName: string;
@@ -66,6 +68,8 @@ export interface UploadControlsProps {
   badgeCatalog: readonly RowBadge[];
   /** The STYLES dropdown's options (rowlist `uploadStyleOptions`). */
   styleOptions: ReadonlyArray<readonly [string, string]>;
+  /** The folder label of every icon of the database (ui/FolderLabelFilter); none on Folders. */
+  folderLabels: readonly (string | undefined)[];
   onOpenRowBadges: () => void;
 }
 
@@ -84,16 +88,15 @@ export default function UploadControls(p: UploadControlsProps) {
 
 /** The folder button, the rescan, the scope copy, the audit line, the chips. */
 function SourceLine({ p }: { p: UploadControlsProps }) {
-  const folder = isPackageRoot(p.root) ? null : p.root;
+  const database = useLibraryMode() === "database"; // no folder is chosen or shown there (2026-12-28)
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} root={folder} />
-          {p.rootName !== "" && <RescanButton root={p.root} busy={p.busy} signal={p.discovery} onClick={p.onRescan} testid="upload-rescan" />}
-          <OnlyDatabaseCheck busy={p.busy !== null} />
+          {!database && <OpenFolderButton testid="upload-open-folder" onClick={p.onChooseRoot} root={p.root} />}
+          {p.rootName !== "" && <RescanButton root={p.root} busy={p.busy} signal={p.discovery} onClick={p.onRescan} testid="upload-rescan" label={database ? READ_AGAIN : undefined} />}
           <span className="svg-recursive" data-testid="upload-scope-copy">
-            Approved SVGs only{folder === null ? "" : " · recursive"} · {p.discovery?.rows.length ?? 0} icons
+            {database ? FROM_DATABASE : "Approved SVGs only · recursive"} · {p.discovery?.rows.length ?? 0} icons
           </span>
           {p.discovery !== null && <span className="svg-audit" data-testid="upload-audit">{auditLine(p.discovery)}</span>}
         </div>
@@ -105,7 +108,7 @@ function SourceLine({ p }: { p: UploadControlsProps }) {
           <Chip value={p.counts.stale} label="stale" testid="upload-count-stale" />
         </div>
       </div>
-      <FolderPathRow root={folder} testid="upload-folder-path" />
+      {database ? p.discovery !== null && <DatabaseRow turn={p.discovery} items={p.discovery.rows.length} testid="upload-database-row" /> : <FolderPathRow root={p.root} testid="upload-folder-path" />}
     </>
   );
 }
@@ -239,6 +242,7 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
         options={[["name", "Filename"], ["status", "Package status"], ["metadata", "Metadata state"], ...STATE_SORT_OPTIONS]}
         onChange={(v) => p.onSort(v as UploadSort)} />
       <UploadStyleFilter value={p.filter.style} options={p.styleOptions} onFilter={p.onFilter} />
+      <FolderLabelFilter testid="upload-filter-folder" labels={p.folderLabels} value={p.filter.fromFolder} onChange={(fromFolder) => p.onFilter({ fromFolder })} />
       <UploadRowBadgeFilter filter={p.filter} catalog={p.badgeCatalog} onFilter={p.onFilter} onOpen={p.onOpenRowBadges} />
       <SearchField testid="upload-search" value={p.filter.search} placeholder="Filename, folder, version or status…"
         onChange={(search) => p.onFilter({ search })} />

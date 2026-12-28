@@ -18,7 +18,7 @@ import { announceLibraryChanged } from "../src/library/approvalsync";
 import { renderPackageJpeg } from "../src/library/packagejpeg";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
-import { libraryMode, setLibraryMode } from "../src/state/librarymode";
+import { setLibraryMode } from "../src/state/librarymode";
 import StockUploadPanel from "../src/stockupload/StockUploadPanel";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -160,6 +160,8 @@ describe("Upload tab — on Database", () => {
     await waitUntil(() => q("stock-row-item-0") !== null && q("stock-row-item-1") !== null, "the database's packages are listed");
     expect(text("stock-count-items")).toContain("2");
     expect(q("stock-import-library")).toBeNull();
+    expect(text("stock-list-from")).toBe("from the library database"); // 2026-12-28: no export folder and no JSON file is named there
+    expect(text("stock-row-item-0")).not.toMatch(/export folder|export\.json/);
     expect(calls.filter((c) => c.path === "/library/packages/put")).toEqual([]); // showing the list writes nothing
   });
 
@@ -192,60 +194,38 @@ describe("Upload tab — on Database", () => {
   });
 });
 
-// 2026-12-22, user: "it not let me use folders" — with the switch on Database (an empty one), a folder opened in the
-// tab was replaced by the database's list at once.
-describe("Upload tab — Open folder while on Database", () => {
-  const picks = (dir: FakeDir) => { (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => dir; };
+// 2026-12-28, user: "in DB mode it does not use any folder any more. It uses folders only in folders mode".
+describe("Upload tab — folders only on 📁 Folders", () => {
   const start = () => { act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); }); };
 
-  it("works from the picked folder: the app goes to Folders and lists its packages, not an earlier remembered folder's", async () => {
-    stored.set("__stock_upload__", { source: new FakeDir("old_folder") });
+  it("the database is named by its file, an empty one says how to go on, and no folder can be opened or added", async () => {
+    stored.set("__stock_upload__", { source: workspace() });
     setLibraryMode("database");
     start();
-    await waitUntil(() => q("stock-database-row") !== null, "the empty database is shown");
-    picks(workspace());
-    await click("stock-open-folder");
-    await waitUntil(() => q("stock-row-item-1") !== null, "the picked folder's packages are listed");
+    await waitUntil(() => text("stock-database-row").includes("library.sqlite"), "the database's file is named");
     await settle(300);
-    expect(libraryMode()).toBe("folder");
-    expect(text("stock-count-items")).toContain("2");
-    expect(text("stock-folder-path")).toContain("stock_ws");
-    expect(q("stock-import-library")).not.toBeNull(); // …and can be copied into the database from here
+    expect(text("stock-database-row")).toMatch(/empty.*📁 Folders/i);
+    for (const id of ["stock-folder-path", "stock-open-folder", "stock-open-folder-add", "stock-pick-root-btn", "stock-import-library", "stock-row-item-1"]) expect([id, q(id)]).toEqual([id, null]);
   });
 
-  it("a cancelled picker changes nothing", async () => {
-    setLibraryMode("database");
-    start();
-    await waitUntil(() => q("stock-database-row") !== null, "the empty database is shown");
-    await click("stock-open-folder");
-    await settle(300);
-    expect(libraryMode()).toBe("database");
-  });
-
-  it("a database that answers late never replaces the folder opened meanwhile", async () => {
+  it("the switch turned to 📁 Folders lists the remembered folder; a database that answers late does not replace it", async () => {
+    stored.set("__stock_upload__", { source: workspace() });
     setLibraryMode("database");
     let answer: () => void = () => undefined;
     const late = new Promise<void>((r) => { answer = r; });
     const quick = globalThis.fetch;
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => { if (String(url).endsWith("/packages/list")) await late; return quick(url, init); }));
     start();
-    picks(workspace());
-    await click("stock-pick-root-btn");
-    await waitUntil(() => q("stock-row-item-1") !== null, "the picked folder's packages are listed");
+    await settle(50);
+    await act(async () => { setLibraryMode("folder"); });
+    await waitUntil(() => q("stock-row-item-1") !== null, "the folder's packages are listed");
     await act(async () => { answer(); });
     await settle(300);
     expect(q("stock-row-item-1")).not.toBeNull();
     expect(text("stock-folder-path")).toContain("stock_ws");
-  });
-
-  it("the database is named by its file, an empty one says how to go on, and no folder is added to it", async () => {
-    setLibraryMode("database");
-    start();
-    await waitUntil(() => text("stock-database-row").includes("library.sqlite"), "the database's file is named");
-    expect(text("stock-database-row")).toMatch(/empty/i);
-    expect(text("stock-database-row")).toMatch(/Open folder/);
-    expect(q("stock-folder-path")).toBeNull();
-    expect(q("stock-open-folder-add")).toBeNull();
+    expect(q("stock-import-library")).not.toBeNull(); // …and can be copied into the database from here
+    await act(async () => { setLibraryMode("database"); });
+    expect(q("stock-row-item-1")).toBeNull(); // the folder's rows go at once
   });
 });
 

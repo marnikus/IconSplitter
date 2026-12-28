@@ -37,6 +37,7 @@ import { openPackageRoot } from "../library/packagestore";
 import { isPackageRoot } from "../library/packageroot";
 import { onLibraryChanged } from "../library/approvalsync";
 import { onPackagesArrived } from "../library/packagenotes";
+import { beginScan } from "../lib/scanseq";
 import { bootTabRoot } from "../state/tabroot";
 import { useLostSheets } from "../svgBuilder/lostsheets";
 import { useStockRemoveAction, useStockReviewFollower } from "./removerows";
@@ -106,6 +107,13 @@ async function showKeptScan(root: DirHandleLike, r: StockRefs, dispatch: (a: Sto
 
 interface BootIo { runScan: (audible?: boolean) => void; say: (m: string, err?: boolean) => void }
 
+function leaveSide(r: StockRefs, dispatch: (a: StockModelAction) => void): void {
+  r.scan.seq = beginScan(r.scan.seq).seq; // a scan still under way shows nothing
+  r.scan.scanKey.current = null;
+  r.root.current = null;
+  dispatch({ type: "patch", patch: { rootName: "", discovery: null, busy: null } });
+}
+
 /** The remembered folder at start — the start every folder tab shares (state/tabroot). */
 function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, io: BootIo): void {
   const { runScan, say } = io;
@@ -113,9 +121,9 @@ function useRestoredRoot(r: StockRefs, dispatch: (a: StockModelAction) => void, 
   useEffect(() => {
     let alive = true;
     // Database mode (2026-12-18, library/packagestore.ts): the packages come from the database — no folder is restored or read
+    // the switch turned (2026-12-28): what the other side showed goes at once, a row would read its picture there
+    if (r.root.current !== null && isPackageRoot(r.root.current) !== (mode === "database")) leaveSide(r, dispatch);
     if (mode === "database") return undefined;
-    if (isPackageRoot(r.root.current)) { r.root.current = null; dispatch({ type: "patch", patch: { rootName: "", discovery: null } }); }
-    if (r.root.current !== null) return undefined; // back on Folders because a folder was just opened: that one stays (2026-12-22)
     // the start every folder tab shares (state/tabroot): shown at once, scanned only when readable
     void bootTabRoot("stock", {
       show: (root) => {

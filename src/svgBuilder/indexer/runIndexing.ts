@@ -1,22 +1,21 @@
 // runIndexing.ts — "Icons indexing": every approved icon whose index is missing
 // or stale gets an image vector (in-memory 224 px render of its approved SVG →
 // CLIP) and, when it has metadata, a text vector (title. description. tags →
-// MiniLM); the record is written beside the SVG. Up-to-date icons are skipped,
+// MiniLM); the record is written beside the SVG, or into the database (`save`). Up-to-date icons are skipped,
 // an unchanged SVG reuses its image vector, one failing icon never stops the
 // run (RULE 5), and the run can be cancelled between icons.
-import type { DirHandleLike } from "../../lib/fs";
 import {
   IMAGE_MODEL, RENDER_BACKGROUND, RENDER_SIZE, TEXT_MODEL, iconText, indexStateOf, needsImageVector, textFingerprintOf,
   type IconIndexRecord,
 } from "../../lib/iconIndex/record";
 import type { BuilderIconAsset } from "../../lib/svgBuilder/types";
-import { writeIconIndex } from "./indexstore";
 import type { Embedder, IndexRuntime, ModelProgress, RenderedIcon } from "./runtime";
 
 export interface IndexProgress { phase: "models" | "icons"; done: number; total: number; failed: number; model: ModelProgress | null }
 
 export interface IndexJob {
-  root: DirHandleLike;
+  /** Keeps one record; what it could not keep it throws. */
+  save: (record: IconIndexRecord) => Promise<void>;
   assets: readonly BuilderIconAsset[];
   index: ReadonlyMap<string, IconIndexRecord>;
   readSvg: (id: string) => Promise<string | null>;
@@ -71,6 +70,6 @@ async function indexOne(args: OneArgs): Promise<IconIndexRecord> {
     render: { size: RENDER_SIZE, background: RENDER_BACKGROUND }, vectors: { image, text: text === "" ? null : vectors.text },
     createdAt: new Date().toISOString(),
   };
-  await writeIconIndex(job.root, record);
+  await job.save(record);
   return record;
 }

@@ -19,7 +19,7 @@ import { rowSettings } from "../lib/upload/decorations";
 import { isPackageRoot } from "../library/packageroot";
 import { runDbSave } from "./dbsave";
 import { browserConverterDeps, exportArgsOf } from "./exportargs";
-import { folderOf } from "./onlydatabase";
+import { onlyDatabase } from "./onlydatabase";
 import { runExport, type ExportRunResult } from "./runexport";
 import { setUploadName } from "./uploadnamestore";
 import { poolSize } from "../lib/upload/jpegworker";
@@ -71,7 +71,8 @@ export function useExportActions(ctx: UploadCtx): ExportSlice {
 function copyLocation(c: UploadCtx, id: string): void {
   const row = rowOf(c, id);
   if (row === null) return;
-  void folderOf(c.refs.root.current as DirHandleLike | null).then((folder) => locateFolder(folder, artifactPathOf(row), c.say));
+  if (onlyDatabase()) return c.say("On 🗄 Database the finished files are in the database, not in a folder");
+  void locateFolder(c.refs.root.current as DirHandleLike | null, artifactPathOf(row), c.say);
 }
 
 /** The file that decides which folder a copy names: committed first, plan second. */

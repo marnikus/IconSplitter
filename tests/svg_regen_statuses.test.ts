@@ -82,7 +82,7 @@ describe("wired into Generate SVG", () => {
       expect(src("src/svg/SvgBulkBar.tsx")).toContain(`svg-${s}-selected`);
     }
     expect(src("src/svg/SvgRow.tsx")).toContain("<DecisionActions row={row} imgBusy={imgBusy} a={a} />"); // shared with the small preview
-    expect(src("src/svg/SvgRowActions.tsx")).toMatch(/function DecisionActions\(\{[^}]*ids = "svg"/); // so the row's ids stay svg-…
+    expect(src("src/svg/SvgRowActions.tsx")).toMatch(/function FolderDecisions\(\{[^}]*ids = "svg"/); // so the row's ids stay svg-…
     expect(src("src/svg/SvgListFilters.tsx")).toContain("REVIEW_LABEL");
     expect(src("src/index.css")).toContain(".svg-badge.regen-overlaps");
   });

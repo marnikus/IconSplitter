@@ -20,6 +20,7 @@ import type { PairMeta } from "../lib/pairmeta";
 import { saveMetaAt } from "../selection/pairstore";
 import { bumpSideThumb } from "../selection/thumbs";
 import { getAppState } from "../state/appstore";
+import { refusedOnDatabase } from "./world";
 import type { HistoryActions } from "../state/HistoryProvider";
 import { isReadablePng } from "./imgfiles";
 import { previewTargetOf } from "./rowmodel";
@@ -220,6 +221,7 @@ async function planOf(id: string, side: PasteSide): Promise<Plan | null> {
 
 /** Paste the clipboard over the file this preview shows (the corner button). */
 export async function pasteInto(id: string, side: PasteSide): Promise<void> {
+  if (live !== null && refusedOnDatabase({ root: { current: live.root() } }, live.say)) return;
   const plan = await planOf(id, side);
   if (plan === null) return;
   if (plan.create) return create(plan);

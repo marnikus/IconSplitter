@@ -8,7 +8,7 @@
 
 import { clampImagesPerRequest } from "./svgconfig";
 import { costInfoFor } from "./svgpricing";
-import type { CostInfo } from "./svgfile";
+import type { CostInfo } from "./svgmodel";
 import type { Usage } from "./svgrequest";
 
 /** One source image inside one request. */

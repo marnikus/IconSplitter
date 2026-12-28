@@ -2,6 +2,7 @@
 // metadata, badge and (2026-11-30) style filters (one value or several), the search text and the
 // sort, restored after a reload and validated on read (RULE 13).
 
+import { parseFromFolder } from "../lib/folderlabel";
 import { isRecord } from "../lib/isrecord";
 import { parseAnyMulti, parseMulti } from "../lib/multifilter";
 import { parseStyleFilter } from "../lib/svgBuilder/iconstyles";
@@ -24,6 +25,7 @@ export function parseUploadListView(raw: unknown): UploadListView {
       badge: parseAnyMulti(f.badge, "all"),
       search: typeof f.search === "string" ? f.search : "",
       style: parseStyleFilter(f.style),
+      fromFolder: parseFromFolder(f.fromFolder),
     },
     sort: SORTS.includes(v.sort as UploadSort) ? (v.sort as UploadSort) : "name",
   };

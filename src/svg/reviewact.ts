@@ -14,10 +14,12 @@ import { withReview, type PairMeta } from "../lib/pairmeta";
 import { REVIEW_LABEL, type ReviewStatus } from "../lib/svgmodel";
 import { nextPendingBelow } from "../lib/reviewselect";
 import { getAppState, patchSvg } from "../state/appstore";
+import { libraryMode } from "../state/librarymode";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import { savePairFiles } from "../selection/pairsave";
+import { showsDatabase } from "./databaselist";
 import { shownVersion } from "./rowmodel";
-import { announceSvgReviews, bindSvgReviewApplier, lostBecause, writeReviewsToFiles, type ReviewResults, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
+import { announceSvgReviews, bindSvgReviewApplier, lostBecause, writeReviews, type ReviewResults, type SvgReviewPatch, type SvgReviewRec } from "./reviewundo";
 import { metaForSource } from "./sources";
 import { rebuiltRow } from "./styles";
 import type { DirHandleLike } from "../lib/fs";
@@ -65,11 +67,12 @@ export async function applyReviewPatch(s: ReviewCtx, patch: SvgReviewPatch, resu
 }
 
 async function writeReviewPatch(s: ReviewCtx, patch: SvgReviewPatch, results: ReviewResults): Promise<boolean> {
+  if (showsDatabase(s.refs)) return decideListed(s, patch.recs, results);
   const root = s.refs.root.current as DirHandleLike | null;
   let changed = false;
   // an item this list does not show (another tab's Remove) goes straight to its file
   const unlisted = patch.recs.filter((rec) => !s.rows.some((r) => r.source.id === rec.id));
-  if (unlisted.length > 0) changed = await writeReviewsToFiles(unlisted, results);
+  if (unlisted.length > 0) changed = await writeReviews(unlisted, results);
   const rows = new Map(s.rows.map((r) => [r.source.id, r]));
   // The status is the item's, so an undo needs no version: whatever version is
   // shown now, the row goes back to the status the entry recorded.
@@ -89,6 +92,18 @@ async function writeReviewPatch(s: ReviewCtx, patch: SvgReviewPatch, results: Re
   return true;
 }
 
+/** On 🗄 Database (2026-12-28): the database takes the decisions; the rows it took say so. */
+async function decideListed(s: ReviewCtx, recs: readonly SvgReviewRec[], results: ReviewResults): Promise<boolean> {
+  try {
+    return await writeReviews(recs, results);
+  } finally {
+    const now = new Map(recs.flatMap((r) => (results.get(r.id) === "written" ? [[r.id, r.review] as const] : [])));
+    const rows = s.rows.filter((r) => now.has(r.source.id));
+    for (const row of rows) s.refs.metas.set(row.source.id, withReview(metaOf(s, row), now.get(row.source.id)!));
+    patchRows(s, rows);
+  }
+}
+
 /** The decisions' pair files, saved together; answers the ones that could not be. Without a folder they stay in memory. */
 function saveReviews(root: DirHandleLike | null, next: readonly { row: SvgRow; meta: PairMeta }[]): Promise<ReadonlyMap<string, unknown>> {
   return root === null ? Promise.resolve(new Map()) : savePairFiles(root, next.map(({ row, meta }) => ({ path: row.source.metaPath, meta })));
@@ -96,6 +111,8 @@ function saveReviews(root: DirHandleLike | null, next: readonly { row: SvgRow; m
 
 /** Approve / decline the whole item for every named source. */
 export async function decideReview(s: ReviewCtx, ids: string[], decision: ReviewStatus): Promise<void> {
+  // the switch turned while work still runs (world.ts): the list on screen is the other side's
+  if (showsDatabase(s.refs) !== (libraryMode() === "database")) return s.say("The list changes when the running work is finished — then decide", true);
   const release = reserveSources(s, ids);
   if (release === null) return s.say(SOURCE_BUSY, true);
   try { await saveReviewDecision(s, ids, decision); } finally { release(); }
@@ -106,14 +123,19 @@ const SVG_JUDGED = new Set<ReviewStatus>(["approved", "needs-review", "regen-ove
 /** The item still has to be looked at: marking one row stays on it. */
 const STILL_OPEN = new Set<ReviewStatus>(["pending", "needs-review", "ai-polished"]);
 
+/** What the database can hold: an approved icon, or none. */
+const IN_DATABASE = new Set<ReviewStatus>(["approved", "declined"]);
+
 async function saveReviewDecision(s: ReviewCtx, ids: string[], decision: ReviewStatus): Promise<void> {
+  if (showsDatabase(s.refs) && !IN_DATABASE.has(decision)) return s.say(`“${REVIEW_LABEL[decision]}” works on 📁 Folders only — the database holds approved icons: ✓ or ✕`, true);
   const known = new Map(s.rows.map((r) => [r.source.id, r]));
-  const rows = ids.map((id) => known.get(id)).filter((r): r is SvgRow => canDecide(r, decision));
-  if (rows.length === 0) return s.say("No generated SVG to review yet", true);
-  const recs = rows.map((r) => recOf(r, decision));
+  const asked = ids.map((id) => known.get(id)).filter((r): r is SvgRow => canDecide(r, decision));
+  if (asked.length === 0) return s.say("No generated SVG to review yet", true);
   const activeBefore = getAppState().svg.activeId, began = performance.now();
   await withCompletionSound(async () => {
-    await withActivity("svg", `Saving review decision · ${rows.length} item${rows.length === 1 ? "" : "s"}…`, () => writeAll(s, rows, decision));
+    const rows = await withActivity("svg", `Saving review decision · ${asked.length} item${asked.length === 1 ? "" : "s"}…`, () => writeAll(s, asked, decision));
+    if (rows.length === 0) return; // the database took none, and that was said
+    const recs = rows.map((r) => recOf(r, decision));
     patchRows(s, rows);
     if (decision === "approved") jobDone("Approve icons", rows.length, performance.now() - began);
     pushEntry(s, rows, decision, recs);
@@ -165,13 +187,24 @@ function recOf(row: SvgRow, review: ReviewStatus): SvgReviewRec {
   return { id: row.source.id, review, at: { handleKey: SVG_HANDLE_KEY, metaPath: row.source.metaPath } };
 }
 
-/** One pair file per source, saved together (2026-12-26: one after another was ~205 ms each); a failed one never blocks the others. */
-async function writeAll(s: ReviewCtx, rows: SvgRow[], decision: ReviewStatus): Promise<void> {
+/** On 🗄 Database: the rows it took, the others stay as they were — also when it does not answer. */
+async function writeToDatabase(s: ReviewCtx, rows: SvgRow[], decision: ReviewStatus): Promise<SvgRow[]> {
+  const results: ReviewResults = new Map();
+  await writeReviews(rows.map((r) => ({ id: r.source.id, review: decision })), results).catch((error: Error) => s.say(error.message, true));
+  const done = rows.filter((r) => results.get(r.source.id) === "written");
+  for (const row of done) s.refs.metas.set(row.source.id, withReview(metaOf(s, row), decision));
+  return done;
+}
+
+/** One pair file per source, saved together (2026-12-26: one after another was ~205 ms each); a failed one never blocks the others. Answers the rows that have the decision now. */
+async function writeAll(s: ReviewCtx, rows: SvgRow[], decision: ReviewStatus): Promise<SvgRow[]> {
+  if (showsDatabase(s.refs)) return writeToDatabase(s, rows, decision);
   const next = rows.map((row) => ({ row, meta: withReview(metaOf(s, row), decision) }));
   for (const { row, meta } of next) s.refs.metas.set(row.source.id, meta);
   const failed = await saveReviews(s.refs.root.current as DirHandleLike | null, next);
   const lost = rows.filter((row) => failed.has(row.source.metaPath));
   if (lost.length > 0) s.say(`Could not save the review for ${lost.length === 1 ? lost[0].source.name : `${lost.length} items`}`, true);
+  return rows; // in memory they are decided
 }
 
 /** Kept for the hook's import graph: the sources a review record names. */

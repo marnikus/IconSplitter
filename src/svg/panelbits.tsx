@@ -3,7 +3,7 @@
 
 import { useMemo } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import type { ReviewStatus } from "../lib/svgfile";
+import type { ReviewStatus } from "../lib/svgmodel";
 import type { DataRow } from "../lib/getdata";
 import { useRowPresentation } from "../ui/rowpresentation";
 import type { SvgGenApi } from "./useSvgGen";
@@ -50,7 +50,7 @@ export function usePanelControlProps(g: SvgGenApi) {
     onSwitchConnection: g.switchConnection, onAddConnection: g.addConnection, onRemoveConnection: g.removeConnection,
     onConnectionMeta: g.setConnectionMeta, onImage: g.setImage, onFilter: g.setFilter,
     onSort: g.setSort, onSortDir: g.setSortDir,
-    onClearFilters: () => g.setFilter({ generation: "all", review: "all", search: "", folders: "all" }),
+    onClearFilters: () => g.setFilter({ generation: "all", review: "all", search: "", folders: "all", fromFolder: "all" }),
   });
   return { prompt, cbs };
 }

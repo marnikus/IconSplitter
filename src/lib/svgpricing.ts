@@ -18,7 +18,7 @@
 //     image-input rate: like caching, the estimate can only be too high.
 // Bump PRICING_VERSION whenever RATE_CARD or PROVIDER_MARKUP changes.
 
-import type { CostInfo } from "./svgfile";
+import type { CostInfo } from "./svgmodel";
 import type { Usage } from "./svgrequest";
 
 /** The pricing table version stored beside every cost. */

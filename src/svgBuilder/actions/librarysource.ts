@@ -8,9 +8,9 @@
 //   loadLibraryIcons — an icon was approved or changed (2026-12-26): only it is
 //     asked for, and every artboard that has it is drawn with it.
 //   bringSheets     — sheets that had left with an icon are in the database again (2026-12-28).
-//   leaveLibrary    — back on Folders: the database's library is let go, the
+//   leaveLibrary    — back on Folders: the database's library is let go and the
 //     folder's own templates and artboards are shown again (2026-12-26,
-//     sheetworlds.ts), and the opened folder (if any) is scanned as always.
+//     sheetworlds.ts); the folder is opened again by useBuilderBoot.ts.
 //   pushLibraryLists — every change of the templates / artboards is sent to the
 //     database (only what changed, since the last send).
 // A database that holds no templates yet never empties the lists the app has:
@@ -160,15 +160,13 @@ async function bringSheets(get: Get, ids: readonly string[]): Promise<void> {
 
 /**
  * Back on Folders: what the stage shows is saved in the database first, then its library goes and the folder's own lists
- * are shown; the opened folder is scanned as always.
+ * are shown; the remembered folder is opened and scanned by the tab's start (useBuilderBoot.ts).
  */
 export function leaveLibrary(get: Get): void {
   const ctx = get(), live = ctx.model.libraryRepo !== null;
   if (live && onDatabase()) void sendLists(get, listsWithStage(ctx));
   if (onDatabase()) showLists(ctx, "folder", savedLists(), live ? { libraryRepo: null, discovery: null, svgTexts: {} } : {});
-  if (!live) return;
-  ctx.scanRefs.scanKey.current = null;
-  ctx.say(ctx.model.root === null ? "Folders: open a folder to see its approved icons" : "Folders: press Rescan to read the opened folder again");
+  if (live) ctx.scanRefs.scanKey.current = null;
 }
 
 /** Sends the templates and artboards that changed since the last send; a refusal is said once (false) and tried again at the next change. */

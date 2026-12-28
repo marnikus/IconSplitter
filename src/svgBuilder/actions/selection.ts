@@ -3,7 +3,7 @@
 // state (as in the reference) and do not add undo entries of their own.
 import { recipeCaption, refillOne, reshuffleSheet, resizeSheet, shortfallMessage, type SheetPick } from "../../lib/svgBuilder/selection";
 import { ALL_EMPTY_SLOTS, emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../lib/svgBuilder/slots";
-import type { SelectionRecipe } from "../../lib/svgBuilder/types";
+import type { BuilderListView, SelectionRecipe } from "../../lib/svgBuilder/types";
 import { saveBuilderListView } from "../listview";
 import { rememberListTargets } from "../../state/listtargets";
 import { findOnArtboards, lostOnStage } from "./losticons";
@@ -12,7 +12,7 @@ import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf 
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type SelectionActions = Pick<BuilderActions,
-  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "autoPlace" | "fitSelection"
+  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "setFromFolder" | "autoPlace" | "fitSelection"
   | "excludeAsset" | "restoreExcluded">;
 
 export const FULL_MESSAGE = "Every cell is filled. Deselect an icon first, or add a row to the grid.";
@@ -25,6 +25,7 @@ export function selectionActions(get: () => BuilderActionContext): SelectionActi
     toggleLock: (id) => toggleLock(get(), id),
     clearSelection: () => { get().dispatch({ lockedIds: [] }); place(get(), [], "Clear the sheet"); },
     setCategory: (category) => setCategory(get(), category),
+    setFromFolder: (fromFolder) => setListView(get(), { fromFolder }),
     autoPlace: () => autoPlace(get()),
     fitSelection: () => fitSelection(get()),
     excludeAsset: (id, keepEmpty) => excludeAsset(get(), id, keepEmpty === true),
@@ -104,11 +105,15 @@ function toggleLock(ctx: BuilderActionContext, id: string): void {
   ctx.dispatch({ lockedIds: has ? ctx.model.lockedIds.filter((x) => x !== id) : [...ctx.model.lockedIds, id] });
 }
 
-/** Category chips filter the library; in Filtered mode they also re-pick. */
-function setCategory(ctx: BuilderActionContext, category: string): void {
-  const listView = { ...ctx.model.listView, category };
+function setListView(ctx: BuilderActionContext, patch: Partial<BuilderListView>): void {
+  const listView = { ...ctx.model.listView, ...patch };
   ctx.dispatch({ listView });
   saveBuilderListView(listView);
+}
+
+/** Category chips filter the library; in Filtered mode they also re-pick. */
+function setCategory(ctx: BuilderActionContext, category: string): void {
+  setListView(ctx, { category });
   if (ctx.model.recipe.mode === "filtered") setRecipe(ctx, { category });
   else ctx.dispatch({ recipe: { ...ctx.model.recipe, category } });
 }

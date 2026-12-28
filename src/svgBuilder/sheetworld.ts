@@ -3,7 +3,7 @@
 // folder to the folders switch only"). 📁 Folders and 🗄 Database each have their own lists: the same sheet has the same
 // id in both, but other icon ids. The lists of one side are never saved over the other's (artboardstore.ts,
 // templatestore.ts, actions/librarysource.ts), and on Database nothing is written into a folder (actions/sheetsroot.ts).
-import type { LibraryMode } from "../state/librarymode";
+import { libraryMode, type LibraryMode } from "../state/librarymode";
 import { readKey, writeKey } from "../state/safestorage";
 
 /** Which side what the stage shows came from: another one after a restart, and it is opened again from its own list. */
@@ -23,10 +23,19 @@ export function setStageWorld(next: LibraryMode): void { if (stageWorld() !== ne
 export function resetSheetWorld(): void { world = "folder"; }
 
 const STAGE_STEPS = new Set(["builderArtboards", "builderChecked", "builderConfig", "builderRows", "builderSvgEdit"]);
-/** Undo steps of the sheets hold one side's icons: the side is noted on them (`{}` = Folders, as every older step). */
-export const stepWorld = (type: string): { world?: "database" } => (STAGE_STEPS.has(type) && onDatabase() ? { world: "database" } : {});
+/** Steps that change an icon itself: its file on 📁 Folders, the database on 🗄 Database (2026-12-28, docs/current/sor/database-without-folders.md). */
+const ICON_STEPS = new Set(["decisions", "svgReview", "svgEdit", "svgVersionRemove", "svgPasteOverwrite"]);
+interface Step { type: string }
+/** The side a step belongs to is where the app was; null = it is no matter of sides (what is checked, …). */
+function sideNow({ type }: Step): LibraryMode | null {
+  if (STAGE_STEPS.has(type)) return world;
+  return ICON_STEPS.has(type) ? libraryMode() : null;
+}
+/** Undo steps of the sheets and of the icons hold one side's things: the side is noted on them (`{}` = Folders, as every older step). */
+export const stepWorld = (step: Step): { world?: "database" } => (sideNow(step) === "database" ? { world: "database" } : {});
 /** Why a step cannot be undone or redone now; null = it can. */
-export function stepElsewhere(step: { type: string; label: string; world?: "database" }): string | null {
-  if (!STAGE_STEPS.has(step.type) || (step.world ?? "folder") === world) return null;
+export function stepElsewhere(step: Step & { label: string; world?: "database" }): string | null {
+  const now = sideNow(step);
+  if (now === null || (step.world ?? "folder") === now) return null;
   return `“${step.label}” was done on ${step.world === "database" ? "🗄 Database" : "📁 Folders"} — switch there first`;
 }

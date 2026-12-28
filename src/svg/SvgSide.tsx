@@ -53,7 +53,7 @@ export function useSvgSide(a: SvgSideArgs): { slot: PreviewSlot; bar: ReactNode 
   );
   // zoomBoxRatio: the vector's own viewBox ratio at the zoom height, a square until the document parses
   const box = zoomBoxRatio(a.thumb, art !== null && art.ok ? art.ratio : 1);
-  const trash = <Corner id={id} side="svg" trash={svgCorner(target, id)} />;
+  const trash = row.source.database === true ? null : <Corner id={id} side="svg" trash={svgCorner(target, id)} />; // Paste and 🗑 change files of a folder
   const slot = grid
     ? tilesSlot(<SvgVersionTiles side={a} live={live} frame={frame} versions={versions} box={box} />, { live, box, frame, trash })
     : framedSlot({ live, box, frame, trash });

@@ -6,7 +6,8 @@ import StockPackagesImport from "./StockPackagesImport";
 import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
 import DatabaseRow from "../ui/DatabaseRow";
-import { isPackageRoot } from "../library/packageroot";
+import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
+import { useLibraryMode } from "../state/librarymode";
 import StockFtpPanel from "./StockFtpPanel";
 import { STOCK_FORMAT_OPTIONS, type StockListFilter, type StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
@@ -40,15 +41,15 @@ export default function StockUploadControls({ g }: { g: StockUploadApi }) {
 function SourceBar({ g }: { g: StockUploadApi }) {
   const disc = g.model.discovery;
   const total = g.items.length;
-  const root = g.rootRef.current, database = isPackageRoot(root);
+  const root = g.rootRef.current, database = useLibraryMode() === "database"; // no folder is chosen or shown there (2026-12-28)
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
-          <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} root={database ? null : root} />
-          {g.model.rootName !== "" && <RescanButton root={g.rootRef.current} busy={g.model.busy} signal={disc} onClick={g.rescan} testid="stock-rescan" />}
+          {!database && <OpenFolderButton testid="stock-open-folder" onClick={g.chooseRoot} root={root} />}
+          {(database || g.model.rootName !== "") && <RescanButton root={g.rootRef.current} busy={g.model.busy} signal={disc} onClick={g.rescan} testid="stock-rescan" label={database ? READ_AGAIN : undefined} />}
           <span className="svg-recursive" data-testid="stock-scope-copy">
-            Exported packages only (`export/` + `export.json`) · {total} items
+            {database ? FROM_DATABASE : "Exported packages only (`export/` + `export.json`)"} · {total} items
           </span>
           {disc !== null && <span className="svg-audit" data-testid="stock-audit">{stockAuditLine(disc)}</span>}
           <StockPackagesImport root={g.rootRef.current} items={g.items} />
@@ -58,7 +59,7 @@ function SourceBar({ g }: { g: StockUploadApi }) {
           <span className="svg-chip approved" data-testid="stock-count-visible"><strong>{g.visible.length}</strong>shown</span>
         </div>
       </div>
-      {database ? <DatabaseRow root={root} items={total} testid="stock-database-row" /> : <FolderPathRow root={root} testid="stock-folder-path" />}
+      {database ? disc !== null && <DatabaseRow turn={root} items={total} testid="stock-database-row" /> : <FolderPathRow root={root} testid="stock-folder-path" />}
     </>
   );
 }

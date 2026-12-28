@@ -8,7 +8,6 @@ import { useLibraryMode } from "../state/librarymode";
 import { readKey, writeKey } from "../state/safestorage";
 import { loadBridgeConfig } from "../upload/configstore";
 import { onLibraryChanged } from "./approvalsync";
-import { resetLookups } from "./findicons";
 import { onPackagesChanged } from "./packagenotes";
 
 export interface KnownFileLinks { links: ReadonlyMap<string, FileLink>; current: number }
@@ -26,7 +25,6 @@ const subscribe = (fn: () => void) => { listeners.add(fn); return () => { listen
 export function resetFileLinks(): void {
   if (timer !== null) clearTimeout(timer);
   known = null; text = ""; timer = null; asking += 1;
-  resetLookups();
 }
 
 /** An answer that says the same changes nothing: no list is drawn again. */

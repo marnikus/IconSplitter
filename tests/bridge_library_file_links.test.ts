@@ -86,14 +86,6 @@ describe("a finished file and its icon", () => {
     expect(states(l).never).toBe("current");
   });
 
-  it("names the pair file's place when it is asked for: a check in the folder needs it", async () => {
-    const l = await lib();
-    l.putPackages({ items: [files("cat"), sheet("s", { cat: mark(OLD) })] });
-    expect(l.fileLinks({ pairs: true }).cat.pair).toEqual({ dir: "icons/cat", base: "cat", suffix: "_01" });
-    expect(l.fileLinks({ pairs: true }).s.pair).toBeUndefined();
-    expect(l.fileLinks().cat.pair).toBeUndefined();
-  });
-
   it("the app is sent only what is not as it should be, and the drawings it asks for", async () => {
     const l = await lib();
     l.putIcons([icon("cat"), icon("dog", NEW)]);
@@ -122,7 +114,7 @@ describe("a finished file and its icon", () => {
     db.exec("DROP VIEW package_links; DROP TRIGGER package_linked; DROP TRIGGER package_relinked; DROP TRIGGER package_unlinked; DROP TABLE package_icons; UPDATE meta SET value = '6' WHERE key = 'schema'");
     db.close();
     const l = await lib(file);
-    expect(LIBRARY_SCHEMA).toBe(9);
+    expect(LIBRARY_SCHEMA).toBe(10);
     expect(states(l)).toEqual({ cat: "older", dog: "current", s: "older" });
   });
 });

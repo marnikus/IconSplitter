@@ -169,6 +169,7 @@ describe("wired into the tab", () => {
     expect(src("src/svg/SvgBulkBar.tsx")).toContain('data-testid="svg-remove-selected"');
   });
   it("the panel listens to written decisions", () => {
-    expect(src("src/svg/actions.ts")).toContain("useDecisionFollower(");
+    expect(src("src/svg/actions.ts")).toContain("...useRemoveRows(ctx)");
+    expect(src("src/svg/removerows.ts")).toMatch(/function useRemoveRows\([\s\S]*useDecisionFollower\(\{/);
   });
 });

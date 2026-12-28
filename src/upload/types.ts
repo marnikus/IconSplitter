@@ -97,9 +97,11 @@ export interface UploadListFilter {
   badge: Multi<BadgeFilter>;
   /** Which styles are listed (2026-11-30): "base" = Line stroke, or a registered style's name — one, several (combined) or all. */
   style: Multi<string>;
+  /** On 🗄 Database: the folders the icons were taken from (lib/folderlabel). */
+  fromFolder: Multi<string>;
 }
 
-export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all" };
+export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all", fromFolder: "all" };
 
 /** The row fields a filter or sort may look at. */
 export interface UploadListRow {
@@ -110,6 +112,8 @@ export interface UploadListRow {
   metadata: UploadMetaFilter;
   approvedValid: number;
   badges: string[];
+  /** The label of the folder it was taken from; absent on Folders. */
+  folder?: string;
 }
 
 // --- dialogs ------------------------------------------------------------------

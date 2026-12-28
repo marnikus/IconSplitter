@@ -9,6 +9,7 @@ import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
 import { resetPackageNotes } from "../src/library/packagenotes";
 import { setLibraryMode } from "../src/state/librarymode";
+import { ROOT_KEYS } from "../src/state/tabroot";
 import { saveUploadSettings, loadUploadSettings } from "../src/upload/settingsstore";
 import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
 import { resetAllRenameProgress } from "../src/upload/renameprogress";
@@ -18,7 +19,7 @@ import { sha256HexText } from "../src/lib/upload/hash";
 import type { UploadSettings } from "../src/lib/upload/settings";
 import type { BinDir } from "./helpers/binfakefs";
 import type { FakeDir } from "./helpers/fakefs";
-import { packageDb, type PackageDb } from "./helpers/packagedb";
+import { iconsBehind, packageDb, type PackageDb } from "./helpers/packagedb";
 import { settle, waitUntil } from "./helpers/quiet";
 import { approvedUploadRoot, SAVED_SVG, uploadPairId } from "./helpers/uploadroot";
 
@@ -33,7 +34,7 @@ vi.mock("../src/batch/store", async (importOriginal) => ({
 const FOG = uploadPairId("architecture", "fog"), ARCH = uploadPairId("architecture", "arch");
 const META = { title: "Set of assorted weather icons", description: "Providing clear weather symbols for forecast pages with fog cloud sun rain snow wind",
   tags: ["icon", "pictogram", "vector", "stroke", "line", "editable", "web", "fog", "cloud", "weather"], name: "fog" };
-let mode: "database" | "folder", host: HTMLDivElement, ui: Root, root: BinDir, db: PackageDb;
+let names: string[], host: HTMLDivElement, ui: Root, root: BinDir, db: PackageDb;
 const q = (id: string) => host.querySelector<HTMLElement>(`[data-testid="${id}"]`);
 const text = (id: string) => q(id)?.textContent ?? "";
 const note = (id = FOG) => q(`upload-db-${id}`);
@@ -50,10 +51,7 @@ const setDefaults = (patch: Partial<UploadSettings>) => { const cur = loadUpload
 async function open(): Promise<void> {
   await act(async () => { ui.render(<Workbench />); });
   await click("tab-upload");
-  await waitUntil(() => q("upload-open-folder-empty") !== null || q(`upload-row-${FOG}`) !== null, "the tab is there");
-  if (q("upload-open-folder-empty") !== null) await click("upload-open-folder-empty");
   await waitUntil(() => q(`upload-row-${FOG}`) !== null && q("upload-busy") === null, "the rows are listed");
-  await act(async () => { setLibraryMode(mode); }); // opening a folder turns the switch to 📁 Folders
 }
 async function reopen(): Promise<void> {
   await act(async () => { ui.unmount(); });
@@ -64,11 +62,13 @@ async function reopen(): Promise<void> {
 
 beforeEach(() => {
   localStorage.clear(); handles.clear(); clearUploadNamesInMemory(); resetAllRenameProgress(); resetAppStore(); resetPackageNotes();
-  mode = "database";
-  db = packageDb();
+  setLibraryMode("database");
+  names = ["fog", "arch"];
+  db = packageDb(iconsBehind(() => names.map((name) => ({ dir: "architecture", name, svg: SAVED_SVG }))));
   vi.stubGlobal("fetch", vi.fn(db.fetch));
   root = approvedUploadRoot();
-  (window as unknown as { showDirectoryPicker: () => Promise<BinDir> }).showDirectoryPicker = async () => root;
+  handles.set(ROOT_KEYS.upload, { source: root });
+  (window as unknown as { showDirectoryPicker: () => Promise<BinDir> }).showDirectoryPicker = async () => root; // Chrome or Edge
   setDefaults({});
   host = document.createElement("div");
   document.body.appendChild(host);
@@ -94,9 +94,9 @@ describe("the database note of a row in SVG to upload", () => {
     expect(saved.svg).toContain("<svg");
     expect(atob(saved.epsBase64!)).toMatch(/^%!PS-Adobe/);
     expect(JSON.stringify(saved)).not.toMatch(/data:image|jpegBase64|\/9j\//); // no picture is stored
-    // nothing was exported: no folder, no file, and the row's own status is untouched
+    // no folder and no file was made: on 🗄 Database these are the row's finished files
     expect([...pair().children.keys()].sort()).toEqual(["arch_AI.png", "arch_AI.svg", "arch_AI.svg.json", "fog_AI.png", "fog_AI.svg", "fog_AI.svg.json"]);
-    expect(text(`upload-status-${FOG}`)).toContain("Discovered");
+    expect([text(`upload-status-${FOG}`), text(`upload-status-${ARCH}`)]).toEqual([expect.stringContaining("Processed"), expect.stringContaining("Discovered")]);
 
     await act(async () => { setUploadName(FOG, "Fog over a hill", "fog"); });
     await says("↻ Changed · save to DB");
@@ -110,7 +110,7 @@ describe("the database note of a row in SVG to upload", () => {
   });
 
   it("a name with hyphens stays as it is and is not “changed” right after the save", async () => {
-    root = approvedUploadRoot("architecture", ["fog", "old-arch"]);
+    names = ["fog", "old-arch"];
     await open();
     const id = uploadPairId("architecture", "old-arch");
     await says("Not in DB · save", id);
@@ -130,6 +130,7 @@ describe("the database note of a row in SVG to upload", () => {
     await click(`upload-db-${FOG}`);
     await says("✓ In DB");
     db.down = true;
+    setLibraryMode("folder"); // on 🗄 Database there would be no row at all
     await reopen();
     await settle(400);
     expect(note()).toBeNull();
@@ -192,9 +193,10 @@ describe("🗄 Save to DB for the checked icons", () => {
   });
 
   it("works on 📁 Folders too", async () => {
-    mode = "folder";
+    setLibraryMode("folder");
     await open(); await says("Not in DB · save");
     await click(`upload-db-${FOG}`); await says("✓ In DB");
+    expect(text(`upload-status-${FOG}`)).toContain("Discovered"); // nothing was exported: the folder's own status is untouched
   });
 
   it("the Upload tab on Database lists what was saved, with its JPG drawn on demand", async () => {

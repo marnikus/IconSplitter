@@ -58,10 +58,10 @@ class MemFile implements FileHandleLike {
     return {
       write: async (d: Blob) => { chunks.push(d); },
       close: async () => {
-        const blob = new Blob(chunks);
+        const blob = new Blob(chunks), before = this.written;
         this.written = blob;
+        try { await this.wrote?.(blob); } catch (error) { this.written = before; throw error; } // not saved: it stays as it was
         this.at.mtime = Date.now();
-        if (this.wrote !== null) await this.wrote(blob);
       },
     };
   }
@@ -220,15 +220,23 @@ export function createPackageRoot(rows: readonly PackageRow[], io: PackageIo, me
   return root;
 }
 
-/** A file whose content is asked for when it is first read (an icon's drawing, iconroot.ts); null from `read` = it is not there. */
-export function addSourceFile(root: DirHandleLike, path: string, at: { size: number; mtime: number }, read: () => Promise<string | null>): void {
+/** How a file's content is got; null = it is not there. `wrote`: what a write does — it throws when the database refuses; without it a write stays in this session. */
+export interface SourceText { read: () => Promise<string | null>; wrote?: (text: string) => Promise<void> }
+
+/** A file whose content is asked for when it is first read (an icon's drawing, iconroot.ts). */
+export function addSourceFile(root: DirHandleLike, path: string, at: { size: number; mtime: number }, { read, wrote }: SourceText): void {
   if (!(root instanceof MemDir)) return;
   const name = baseOf(path, path);
   root.at(parentOf(path)).children.set(name, new MemFile(name, { ...at }, async () => {
     const text = await read();
     if (text === null) throw new DOMException(`"${name}" is not in the library database`, "NotFoundError");
     return new Blob([text]);
-  }));
+  }, wrote === undefined ? null : async (blob) => wrote(await blob.text())));
+}
+
+/** Takes a file out of the tree again. */
+export function dropSourceFile(root: DirHandleLike, path: string): void {
+  if (root instanceof MemDir) root.at(parentOf(path)).children.delete(baseOf(path, path));
 }
 
 /** Whether a folder handle is the database's package tree (Database mode) rather than a real folder. */

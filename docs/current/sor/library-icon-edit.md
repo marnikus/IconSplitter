@@ -9,7 +9,8 @@ sheet and saves it. Then it will be re-saved in the DB and it tells the user abo
 
 | Where | How |
 |---|---|
-| **Generate SVG** on 🗄 Database | ✓ Approve (one or many; an icon that is approved already is saved as well); a [changed approved icon](library-db-note.md#an-approved-icon-follows-its-changes) by itself |
+| **Generate SVG** on 📁 Folders | ✓ Approve (one or many; an icon that is approved already is saved as well); a [changed approved icon](library-db-note.md#an-approved-icon-follows-its-changes) by itself |
+| **Generate SVG** on 🗄 Database | an icon that is edited, or another version of it shown ([contract](svg-from-database.md)) |
 | **SVG builder** on 🗄 Database | only an icon the user edits on a sheet (below) |
 
 ## 🗄 Import templates and artboards to database
@@ -24,7 +25,7 @@ Double-click an icon on the sheet → the editor → **Finish**. On 🗄 Databas
 
 1. `POST /library/icons/redraw { id, svg, fingerprint }` → `{ saved: 0|1 }` puts the new drawing on the icon's row: words, metadata, usage and place stay, the
    drawing before goes to [`icon_versions`](library-db-linked.md), the change is in the database's history. `0` = it does not have this icon.
-2. The icon's **file** is written too if an open folder has it with the very drawing the database had. Any other file stays as it is.
+2. No file is written (2026-12-28): the icon's file in a folder keeps its older drawing.
 3. The builder says **"“Apple” is saved in the database — 3 artboards show the new drawing. Finished files follow by themselves"**, and
    [they do](library-sheets-follow.md).
 

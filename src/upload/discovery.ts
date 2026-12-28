@@ -36,6 +36,8 @@ export interface UploadRowSource {
   approvedValid: number;
   /** The icon comes from the library database (library/iconroot.ts), and so do its finished files. */
   database?: true;
+  /** From the database: the label of the folder it was taken from (lib/folderlabel). */
+  folder?: string;
 }
 
 export type UploadExclusionKind =

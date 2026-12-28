@@ -2,7 +2,7 @@
 // (2026-12-18, stage 3 of docs/current/sor/library-db.md; user: "SVG saved as
 // approved, then it goes in the DB"). Every item decision the app writes is
 // announced (svg/reviewundo `onSvgReviewsWritten`) — a click in any tab, an
-// Undo, a Redo. In Database mode this follower:
+// Undo, a Redo. On 📁 Folders this follower:
 //   * approved  → finds the item's icon by a scan of ITS OWN folder only
 //                 (lib/narrowroot; the same rules as a full scan) and saves it
 //                 whole: SVG code, words, pair / export / index documents;
@@ -15,12 +15,14 @@
 // is not in a folder (`noFile`, the Undo of its Remove) comes back whole that way.
 // So taking an approval back — also by Undo — takes the icon out again, and the
 // database's own journal can still bring any of it back.
-// On Folders nothing is sent. Nothing here throws; a refusal is logged with its
+// On 🗄 Database a decision is written into the database itself and no folder is
+// read (2026-12-28, decide.ts). Nothing here throws; a refusal is logged with its
 // reason (never a key, a prompt or file content).
 import { useEffect } from "react";
 import { beginFileLoad } from "../lib/fileload";
 import { readTextAt, type DirHandleLike } from "../lib/fs";
-import { putIcons, removeIcons, restoreRemoved, type LibraryIcon } from "../lib/library/client";
+import { libraryStatus, putIcons, type LibraryIcon } from "../lib/library/client";
+import { indexDocument } from "../lib/iconIndex/record";
 import { importBatches, libraryIconOf } from "../lib/library/importplan";
 import { mapLimited } from "../lib/limiter";
 import { narrowRoot } from "../lib/narrowroot";
@@ -31,26 +33,16 @@ import { libraryMode } from "../state/librarymode";
 import { createReviewPlaces, onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
 import { loadBridgeConfig } from "../upload/configstore";
-import { newsWithSheets, sheetNewsOf, type SheetNews } from "./iconleaves";
-import { packagesRemoved, packagesSaved } from "./packagenotes";
+import { removeGone, restore, type Back } from "./decide";
+import { newsWithSheets } from "./iconleaves";
+import { announceLibraryChanged, onLibraryChanged } from "./news";
+import { takenFrom } from "./takenfrom";
 
 export interface SyncResult { saved: number; removed: number; notReady: number; failed: string | null }
 export interface SyncPlace { root: DirHandleLike; metaPath: string }
 export interface SyncIo { placeOf: (rec: SvgReviewRec) => Promise<SyncPlace | null> }
 
-/** What is new in the database: these icons (2026-12-25: a listener asks for no more than it needs), or "all" — another database, an import, a revert. `sheets`: what that did to the sheets, when it did something. */
-export type LibraryNews = "all" | { saved: readonly string[]; removed: readonly string[]; sheets?: SheetNews };
-const listeners = new Set<(news: LibraryNews) => void>();
-/** Called after the database's content changed here. */
-export function onLibraryChanged(fn: (news: LibraryNews) => void): () => void {
-  listeners.add(fn);
-  return () => { listeners.delete(fn); };
-}
-
-/** Nothing said = the content changed some other way (a revert in the history window): everything may be new. */
-export function announceLibraryChanged(news: LibraryNews = "all"): void {
-  for (const fn of [...listeners]) fn(news);
-}
+export { announceLibraryChanged, onLibraryChanged, type LibraryNews } from "./news";
 
 const dirOf = (path: string): string => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
@@ -77,19 +69,20 @@ async function foldersOf(recs: readonly SvgReviewRec[], io: SyncIo): Promise<{ j
 }
 
 /** One item's icon as the scan of its own folder found it; null when it has no usable approved SVG (yet). */
-async function iconOf(id: string, root: DirHandleLike, found: BuilderDiscovery): Promise<LibraryIcon | null> {
+async function iconOf(id: string, { root, from }: { root: DirHandleLike; from: DirHandleLike }, found: BuilderDiscovery): Promise<LibraryIcon | null> {
   const asset = found.assets.find((a) => a.id === id);
   if (asset === undefined) return null;
-  const svg = await readTextAt(root, asset.svgPath).catch(() => null);
+  const svg = await readTextAt(from, asset.svgPath).catch(() => null);
   if (svg === null || svg === "") return null;
-  const [pair, exportRecord] = await Promise.all([docAt(root, asset.metaPath), docAt(root, `${exportDirOf(dirOf(asset.svgPath))}/export.json`)]);
-  return libraryIconOf(asset, { svg, root: root.name, pair, exportRecord, index: found.index.get(id) ?? null, usage: found.usage.get(id) });
+  const index = found.index.get(id);
+  const [pair, exportRecord, folder] = await Promise.all([docAt(from, asset.metaPath), docAt(from, `${exportDirOf(dirOf(asset.svgPath))}/export.json`), takenFrom(root, from, asset.metaPath)]);
+  return libraryIconOf(asset, { svg, root: root.name, folder, pair, exportRecord, index: index === undefined ? null : indexDocument(index), usage: found.usage.get(id) });
 }
 
 /** `from`: the job's root as it is read now. */
 async function iconsOf(job: FolderJob, from: DirHandleLike): Promise<(LibraryIcon | null)[]> {
   const found = await discoverBuilderAssets(narrowRoot(from, job.dir)).catch(() => null);
-  return Promise.all(job.ids.map((id) => (found === null ? null : iconOf(id, from, found).catch(() => null))));
+  return Promise.all(job.ids.map((id) => (found === null ? null : iconOf(id, { root: job.root, from }, found).catch(() => null))));
 }
 
 /** A folder inside another one that is read anyway is read with it: an icon's styles lie in folders of its own (2026-12-26). */
@@ -157,35 +150,22 @@ async function putAll(icons: readonly LibraryIcon[], base: string, out: Saving):
   if (saved.length > 0) announceLibraryChanged({ saved, removed: out.untold.splice(0) });
 }
 
-interface Gone extends Pick<SyncResult, "removed" | "failed"> { sheets: SheetNews | null }
-/** Takes the items that are no longer approved out of the database, the declined ones with all that shows only them. */
-async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Gone> {
-  if (recs.length === 0) return { removed: 0, failed: null, sheets: null };
-  const cut = await removeIcons(recs.map((r) => r.id), recs.filter((r) => r.review === "declined").map((r) => r.id), base);
-  if (!cut.ok) return { removed: 0, failed: cut.reason, sheets: null };
-  packagesRemoved(cut.value.packages ?? []);
-  return { removed: recs.length, failed: null, sheets: sheetNewsOf(cut.value) };
-}
+const NOTHING: SyncResult = { saved: 0, removed: 0, notReady: 0, failed: null };
 
-/** What was removed and is approved again. An older helper cannot: then a click on the row's note saves it. */
-async function bringBack(recs: readonly SvgReviewRec[], base: string): Promise<{ icons: string[]; sheets: string[] }> {
-  if (recs.length === 0) return { icons: [], sheets: [] };
-  const got = await restoreRemoved(recs.filter((r) => r.noFile === true).map((r) => r.id), recs.map((r) => r.id), base);
-  if (!got.ok) return { icons: [], sheets: [] };
-  packagesSaved(got.value.packages ?? []);
-  return { icons: got.value.icons ?? [], sheets: got.value.artboards ?? [] };
-}
+/** Follows the decisions made on 📁 Folders into the database. Answers what happened; never throws. */
+export const syncReviewsToLibrary = (recs: readonly SvgReviewRec[], io?: SyncIo): Promise<SyncResult> =>
+  (libraryMode() === "database" ? Promise.resolve(NOTHING) : follow(recs, io ?? { placeOf: createReviewPlaces() }));
 
-/** Follows the decisions into the database (Database mode only). Answers what happened; never throws. */
-export async function syncReviewsToLibrary(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: createReviewPlaces() }): Promise<SyncResult> {
-  if (libraryMode() !== "database" || recs.length === 0) return { saved: 0, removed: 0, notReady: 0, failed: null };
-  const base = loadBridgeConfig().url;
+async function follow(recs: readonly SvgReviewRec[], io: SyncIo): Promise<SyncResult> {
+  if (recs.length === 0) return NOTHING;
+  const base = loadBridgeConfig().url, there = await libraryStatus(base);
+  if (!there.available) return { ...NOTHING, failed: there.reason ?? "no library database" }; // before any folder is read for it
   const gone = recs.filter((r) => r.review !== "approved"), approved = recs.filter((r) => r.review === "approved");
   const cut = await removeGone(gone, base);
   const { untold, ...put } = await saveApproved(approved.filter((r) => r.noFile !== true), io, base, cut.removed > 0 ? gone.map((r) => r.id) : []);
-  const back = put.failed === null ? await bringBack(approved, base) : { icons: [], sheets: [] };
-  const news: Exclude<LibraryNews, "all"> = { saved: back.icons, removed: untold, ...newsWithSheets(cut.sheets, back.sheets) };
-  if (news.sheets !== undefined || untold.length + back.icons.length > 0) announceLibraryChanged(news);
+  const back: Pick<Back, "icons" | "sheets"> = put.failed !== null ? { icons: [], sheets: [] } : await restore(approved.filter((r) => r.noFile === true).map((r) => r.id), approved.map((r) => r.id), base);
+  const sheets = newsWithSheets(cut.sheets, back.sheets);
+  if (sheets.sheets !== undefined || untold.length + back.icons.length > 0) announceLibraryChanged({ saved: back.icons, removed: untold, ...sheets });
   return { ...put, saved: put.saved + back.icons.length, removed: cut.removed, failed: put.failed ?? cut.failed };
 }
 
@@ -196,22 +176,22 @@ export async function saveApprovedIcon(rec: SvgReviewRec, io?: SyncIo): Promise<
   return out.saved > 0 ? null : out.failed ?? "its approved SVG was not found in the folder";
 }
 
-/** Several approved icons saved now (library/autosave.ts): which of them are, and why the database refused the others. */
+/** Several approved icons saved now from the folder they were changed in (library/autosave.ts), also when the app went to 🗄 Database meanwhile: which of them are, and why the database refused the others. */
 export async function saveApprovedIcons(recs: readonly SvgReviewRec[], io: SyncIo): Promise<{ saved: ReadonlySet<string>; failed: string | null }> {
   const saved = new Set<string>();
   const stop = onLibraryChanged((news) => { if (news !== "all") for (const id of news.saved) saved.add(id); });
-  const out = await syncReviewsToLibrary(recs, io).finally(stop);
+  const out = await follow(recs, io).finally(stop);
   report(out);
   return { saved, failed: out.failed };
 }
 
 function report(out: SyncResult): void {
   if (out.notReady > 0) log({ level: "warn", feature: "library", action: "approval-sync-left-out", detail: `Database: ${out.notReady} approved icon(s) not saved — no approved SVG found in the folder` });
-  if (out.failed !== null) log({ level: "error", feature: "library", action: "approval-sync-failed", detail: `The database did not follow a decision — ${out.failed}` });
+  if (out.failed !== null) log({ level: "warn", feature: "library", action: "approval-sync-failed", detail: `The database did not follow a decision — ${out.failed}` });
   else if (out.saved + out.removed > 0) log({ feature: "library", action: "approval-sync", detail: `Database: ${out.saved} icon(s) saved, ${out.removed} removed` });
 }
 
-/** Mounted once in the shell: every written decision is followed while the app is on Database. */
+/** Mounted once in the shell: every decision written on 📁 Folders is followed. */
 export function useLibraryApprovalSync(): void {
   useEffect(() => onSvgReviewsWritten((recs) => { void syncReviewsToLibrary(recs).then(report); }), []);
 }

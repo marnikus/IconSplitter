@@ -9,6 +9,8 @@ import type { DirHandleLike } from "../lib/fs";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { fnv1a32 } from "../lib/pairing";
 import { iconsIn } from "../library/iconroot";
+import { isPackageRoot } from "../library/packageroot";
+import { scanWords } from "../ui/databasewords";
 import { openFolder } from "../state/folderscan";
 import { ROOT_KEYS } from "../state/tabroot";
 import { discoverUploadSources, type UploadDiscovery, type UploadRowSource } from "./discovery";
@@ -42,7 +44,8 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
   const finish = audible ? startCompletionSound() : () => undefined;
   const ticket = beginScan(refs.seq);
   refs.seq = ticket.seq;
-  setters.setBusy("Scanning approved SVGs…");
+  const words = scanWords(isPackageRoot(root), "Scanning approved SVGs…");
+  setters.setBusy(words.busy);
   const folder = await openFolder(root); // open until the rows are there: they read their records through it too (rowmodel)
   try {
     const found = iconsIn(root) ?? await discoverUploadSources(folder.from);
@@ -56,9 +59,7 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
     for (const warning of warnings(found)) setters.say(warning, true);
     await assembled;
   } catch {
-    if (isCurrent(refs.seq, ticket.id)) {
-      setters.say("Rescan failed — the folder may be unreadable", true);
-    }
+    if (isCurrent(refs.seq, ticket.id)) setters.say(words.failed, true);
   } finally {
     folder.close();
     if (isCurrent(refs.seq, ticket.id)) setters.setBusy(null);

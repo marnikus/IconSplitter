@@ -29,7 +29,7 @@ vi.mock("../src/batch/store", async (importOriginal) => ({ ...await importOrigin
   loadHandles: vi.fn(async () => (folder === null ? null : { source: folder })) }));
 
 const svg = (d: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="${d}"/></svg>`;
-const OLD = svg("M3 3h18v18H3z"), NEW = svg("M4 4h16v16H4z"), OTHER = svg("M9 9h2v2H9z"), NOW = "2026-12-01T00:00:00.000Z";
+const OLD = svg("M3 3h18v18H3z"), NEW = svg("M4 4h16v16H4z"), NOW = "2026-12-01T00:00:00.000Z";
 const icon = (id: string) => ({ id, name: id, label: id, style: "base", category: "food", svg: OLD, version: 3, fingerprint: "24:1", title: `Title of ${id}`, tags: ["food"], sourceRoot: "icons", sourcePath: `food/${id}.svg`,
   pair: { kept: "pair" }, exportRecord: null, index: null, usage: [{ artboardId: "art-9", at: NOW }],
   asset: { ...ICON_ASSET, id, base: id, label: id, category: "food", version: 3, fingerprint: "24:1", svgPath: `food/${id}.svg`, svgName: `${id}.svg`, metaPath: `food/${id}.svg.json` } });
@@ -114,16 +114,14 @@ describe("an icon edited on a sheet, on 🗄 Database", () => {
     expect(await drawing("apple")).toBe(OLD);
   });
 
-  it("its file is written too when an open folder has this very drawing — a file with another drawing stays", async () => {
+  it("no file is written, though the app remembers a folder with this very drawing", async () => {
     folder = new FakeDir("icons");
-    const food = new FakeDir("food"), file = (name: string) => food.children.get(name) as FakeFile;
-    food.children.set("apple.svg", new FakeFile("apple.svg", OLD.length, 1, OLD)); food.children.set("bread.svg", new FakeFile("bread.svg", OTHER.length, 1, OTHER));
+    const food = new FakeDir("food");
+    food.children.set("apple.svg", new FakeFile("apple.svg", OLD.length, 1, OLD));
     folder.children.set("food", food);
     await ready();
     await act(async () => { await edit(NEW); });
-    expect(file("apple.svg").text).toBe(NEW);
-    await act(async () => { expect(await saveIconEdit({ id: "bread", svgPath: "food/bread.svg", label: "bread", before: OLD, after: NEW, push: () => undefined })).toBe(true); });
-    expect([await drawing("bread"), file("bread.svg").text]).toEqual([NEW, OTHER]);
+    expect([await drawing("apple"), (food.children.get("apple.svg") as FakeFile).text]).toEqual([NEW, OLD]);
   });
 
   it("not saved: it says why, records nothing, and the editor can stay open", async () => {

@@ -7,7 +7,9 @@ import { fnv1a32 } from "../lib/pairing";
 import { beginScan, isCurrent, type ScanSeq } from "../lib/scanseq";
 import { discoverExportedItems, type StockDiscovery } from "../lib/stockupload/discovery";
 import { sourcePairsOf } from "./sourcepairs";
+import { isPackageRoot } from "../library/packageroot";
 import { startCompletionSound } from "../ui/completionSound";
+import { scanWords } from "../ui/databasewords";
 import { saveScanSnapshot } from "./scansnapshot";
 
 export const STOCK_UPLOAD_HANDLE_KEY = ROOT_KEYS.stock;
@@ -54,7 +56,8 @@ export async function scanStockUpload(
   const finish = audible ? startCompletionSound() : () => undefined;
   const ticket = beginScan(refs.seq);
   refs.seq = ticket.seq;
-  setters.setBusy("Scanning export/ folders…");
+  const words = scanWords(isPackageRoot(root), "Scanning export/ folders…");
+  setters.setBusy(words.busy);
   try {
     const found = await inFolder(root, (from) => discoverExportedItems(from, { sourcePairs: sourcePairsOf }));
     if (!isCurrent(refs.seq, ticket.id)) return;
@@ -66,7 +69,7 @@ export async function scanStockUpload(
     void saveScanSnapshot(root, found); // shown at the next start before the folder is read (scansnapshot.ts)
     for (const w of scanWarnings(found)) setters.say(w, true);
   } catch {
-    if (isCurrent(refs.seq, ticket.id)) setters.say("Rescan failed — the folder may be unreadable", true);
+    if (isCurrent(refs.seq, ticket.id)) setters.say(words.failed, true);
   } finally {
     if (isCurrent(refs.seq, ticket.id)) setters.setBusy(null);
     finish(!isCurrent(refs.seq, ticket.id));

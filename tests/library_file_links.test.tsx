@@ -9,12 +9,10 @@ import { createHash } from "node:crypto";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { loadHandles } from "../src/batch/store";
 import type { HistoryEntry } from "../src/lib/history";
-import { serializePairMeta, withReview } from "../src/lib/pairmeta";
 import { pairId } from "../src/lib/pairing";
-import type { ReviewStatus } from "../src/lib/svgmodel";
-import { announceLibraryChanged, syncReviewsToLibrary } from "../src/library/approvalsync";
+import { announceLibraryChanged } from "../src/library/approvalsync";
+import { decideInDatabase } from "../src/library/decide";
 import FileLinksBar from "../src/library/FileLinksBar";
 import { resetFileLinks } from "../src/library/filelinks";
 import { resetPackageNotes } from "../src/library/packagenotes";
@@ -27,12 +25,9 @@ import { resetAppStore } from "../src/state/appstore";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { setLibraryMode } from "../src/state/librarymode";
 import { clearScanCaches } from "../src/svgBuilder/scancache";
-import { FakeDir, FakeFile } from "./helpers/fakefs";
 import { packageOf } from "./helpers/factoryitems";
-import { pairFile } from "./helpers/pairfile";
 import { settle, waitUntil } from "./helpers/quiet";
 import { startStateHelper, type StateHelper } from "./helpers/statedb";
-import { svgVersion } from "./helpers/svgpair";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock("../src/batch/store", async (importOriginal) => ({ ...await importOriginal<typeof import("../src/batch/store")>(), saveHandles: vi.fn(async () => undefined), loadHandles: vi.fn(async () => null) }));
@@ -74,7 +69,6 @@ const seed = async (icons: unknown[], items: unknown[]) => { await put("/library
 
 beforeEach(() => {
   localStorage.clear(); resetAppStore(); resetFileLinks(); resetPackageNotes(); clearScanCaches(); pushed.length = 0; said = [];
-  vi.mocked(loadHandles).mockImplementation(async () => null);
   db = startStateHelper();
   setLibraryMode("database");
   host = document.createElement("div"); document.body.append(host); ui = createRoot(host);
@@ -115,7 +109,7 @@ describe("the app says by itself which finished files are not of the current ico
     await seed([icon("cat"), icon("dog")], [files("cat"), files("dog")]);
     await show();
     await waitUntil(() => q("stock-links-quiet") !== null, "nothing yet");
-    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "needs-review" }]); });
+    await act(async () => { await decideInDatabase([{ id: idOf("cat"), review: "needs-review" }]); });
     await waitUntil(() => /1 of an icon you declined/.test(text("stock-links")), "it asks");
     expect(Object.keys(await packages()).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     await click("stock-links-remove");
@@ -133,10 +127,10 @@ describe("the app says by itself which finished files are not of the current ico
   it("a decline takes the icon's own files out at once, wherever it was made; approved again they are back (2026-12-28)", async () => {
     await seed([icon("cat"), icon("dog")], [files("cat"), files("dog")]);
     await show();
-    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "declined" }]); });
+    await act(async () => { await decideInDatabase([{ id: idOf("cat"), review: "declined" }]); });
     expect(Object.keys(await packages())).toEqual([idOf("dog")]);
     await waitUntil(() => /All 1 finished file/.test(text("stock-links-quiet")), "nothing is asked");
-    await act(async () => { await syncReviewsToLibrary([{ id: idOf("cat"), review: "approved", noFile: true }]); });
+    await act(async () => { await decideInDatabase([{ id: idOf("cat"), review: "approved" }]); });
     expect(Object.keys(await packages()).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
   });
 
@@ -214,37 +208,17 @@ describe("the app says by itself which finished files are not of the current ico
   }, 20_000);
 });
 
-describe("old work whose icon the database never had", () => {
-  function folder(names: Array<[string, ReviewStatus]>): FakeDir {
-    const root = new FakeDir("lib"), icons = new FakeDir("icons");
-    root.children.set("icons", icons);
-    for (const [n, review] of names) {
-      const dir = new FakeDir(n), rel = `icons/${n}`;
-      const meta = serializePairMeta(withReview(pairFile(rel, `${n}_AI.png`, { versions: [svgVersion(`${rel}/${n}_AI.svg`, { version: 1, review })] }), review));
-      icons.children.set(n, dir);
-      dir.children.set(`${n}_AI.png`, new FakeFile(`${n}_AI.png`, 20, 3100, "ai"));
-      dir.children.set(`${n}_AI.svg`, new FakeFile(`${n}_AI.svg`, OLD.length, 3400, OLD));
-      dir.children.set(`${n}_AI.svg.json`, new FakeFile(`${n}_AI.svg.json`, meta.length, 3500, meta));
-    }
-    return root;
-  }
-
-  it("is looked for in the open folder by itself: an approved icon is saved and linked, a declined one is known as declined, the rest can be removed", async () => {
-    await seed([], [files("cat"), files("dog"), files("owl")]);
-    const root = folder([["cat", "approved"], ["dog", "declined"]]);
-    vi.mocked(loadHandles).mockImplementation(async (key: string) => (key === "__svg__" ? { source: root as never } : null));
+describe("old work whose icon the database does not have", () => {
+  it("is named and can be removed; no folder is looked through for it (2026-12-28)", async () => {
+    await seed([], [files("owl")]);
     await show();
-    await waitUntil(() => /1 of an icon you declined/.test(text("stock-links")) && /1 whose icon the database does not have/.test(text("stock-links")), "looked for", 8000);
-    expect(((await db.post("/library/icons/saved")).icons as object)).toHaveProperty(idOf("cat"));
-    expect(said.join(" ")).toMatch(/1 .*found in the folder/);
-    const asked = questions();
-    await settle(300);
-    expect(questions()).toBe(asked); // not looked for again and again
+    await waitUntil(() => /1 whose icon the database does not have/.test(text("stock-links")), "it is told of");
     await click("stock-links-show");
-    expect(text(`file-link-${idOf("owl")}`)).toMatch(/not in the database.*not found/i);
+    expect(text(`file-link-${idOf("owl")}`)).toMatch(/not in the database/i);
     await click(`file-link-remove-${idOf("owl")}`);
     await waitUntil(() => q(`file-link-${idOf("owl")}`) === null, "gone");
-  }, 15_000);
+    expect(await packages()).toEqual({});
+  });
 });
 
 describe("SVG to upload", () => {

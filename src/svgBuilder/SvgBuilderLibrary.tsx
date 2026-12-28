@@ -1,9 +1,11 @@
 // SvgBuilderLibrary.tsx — left column "Icon library N · STROKE ONLY": the
 // selection recipe, search, category chips, a 6-column icon grid (click to add
 // / remove, selected check, Similar-match dot) and the "N of C cells" footer.
+import { useMemo } from "react";
 import { iconText } from "../lib/iconIndex/record";
 import { placedOnly } from "../lib/svgBuilder/slots";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
 import SvgBuilderAssetThumb from "./SvgBuilderAssetThumb";
 import GetDataButton from "../ui/GetDataButton";
 import { builderDataRows } from "./getdatarows";
@@ -25,6 +27,7 @@ export default function SvgBuilderLibrary({ b }: { b: BuilderApi }) {
       <SvgBuilderRecipe b={b} />
       <SearchBox b={b} />
       <CategoryChips b={b} testid="builder-category" />
+      <FolderFilter b={b} />
       <IconGrid b={b} />
     </div>
     <LibraryFooter b={b} />
@@ -40,6 +43,12 @@ function SearchBox({ b }: { b: BuilderApi }) {
     {q !== "" && <button type="button" className="svg-btn ghost tiny" data-testid="builder-search-clear" aria-label="Clear search"
       onClick={() => b.actions.setSearch("")}>×</button>}
   </div>;
+}
+
+/** From which folder the icons were taken: a label of the database, so only on 🗄 Database. */
+function FolderFilter({ b }: { b: BuilderApi }) {
+  const labels = useMemo(() => b.pickable.map((a) => a.folder), [b.pickable]);
+  return <FolderLabelFilter testid="builder-filter-folder" label="FOLDER" labels={labels} value={b.listView.fromFolder} onChange={b.actions.setFromFolder} />;
 }
 
 function IconGrid({ b }: { b: BuilderApi }) {

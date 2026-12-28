@@ -1,8 +1,9 @@
 // loadlist.ts — how SVG to upload fills its list (split out of useUpload.ts 2026-12-26): from the folder it works in, or,
-// with ☑ Only from the database, from the library database (onlydatabase.ts). Never from both.
+// on 🗄 Database, from the library database (onlydatabase.ts). Never from both.
 import { useCallback, useMemo, useRef, type Dispatch } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import { PACKAGE_ROOT_NAME } from "../library/packageroot";
+import { beginScan } from "../lib/scanseq";
+import { isPackageRoot, PACKAGE_ROOT_NAME } from "../library/packageroot";
 import { LOCKED_NOTE, rootAccess } from "../state/tabroot";
 import type { UploadRowSource } from "./discovery";
 import { interruptedIds } from "./jobstore";
@@ -38,13 +39,13 @@ export function useLoadAll(refs: UploadRefs, dispatch: Dispatch<UploadAction>, s
       void loadChosen({ refs, dispatch, setters, say }, () => mine === turn.current, audible);
     } else if (root !== null) void scanUpload(refs, root, setters, audible);
   }, [refs, dispatch, setters, say]);
-  useOnlyDatabase(model.runningMeta + model.runningExport === 0, loadAll);
+  useOnlyDatabase(model.runningMeta + model.runningExport === 0, { load: loadAll, leave: () => { turn.current += 1; leaveSide({ refs, dispatch, setters, say }); } });
   return loadAll;
 }
 
 /** The database's list, or the way back from it to the folder. What cannot be read leaves an empty list and its reason, never the other one's icons. */
 async function loadChosen(l: Loader, current: () => boolean, audible: boolean): Promise<void> {
-  if (onlyDatabase()) l.setters.setRootName(PACKAGE_ROOT_NAME);
+  if (onlyDatabase() !== isPackageRoot(l.refs.root.current as DirHandleLike | null)) leaveSide(l);
   l.setters.setBusy("Reading the database…");
   const { root, reason } = await rootToRead(l.refs.root.current as DirHandleLike | null);
   if (!current()) return; // turned again, or asked for once more
@@ -55,6 +56,15 @@ async function loadChosen(l: Loader, current: () => boolean, audible: boolean): 
   showNothing(l);
   if (reason !== undefined) l.say(`Database not available — ${reason}`, true);
   else if (root !== null) l.say(LOCKED_NOTE);
+}
+
+/** Nothing of the side the tab leaves stays: no folder, no row of it — a row still on the screen would read its picture there. */
+function leaveSide(l: Loader): void {
+  l.refs.seq = beginScan(l.refs.seq).seq; // a scan still under way shows nothing
+  l.refs.root.current = null;
+  l.setters.setBusy(null);
+  l.setters.setRootName(onlyDatabase() ? PACKAGE_ROOT_NAME : "");
+  showNothing(l);
 }
 
 function showNothing(l: Loader): void {

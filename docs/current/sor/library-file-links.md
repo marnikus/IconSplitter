@@ -22,7 +22,7 @@ from and which drawing it shows (16 letters of the SVG's sha256). A sheet has on
 | `unlinked` | the database never had this icon |
 | `unknown` | the record names no drawing (a sheet from before 2026-12-26) |
 
-`POST /library/packages/links { pairs?, also? }` → `{ links, current }`: only what is **not** current, and the number of the
+`POST /library/packages/links { also? }` → `{ links, current }`: only what is **not** current, and the number of the
 rest; `also` = drawings wanted though current ([exports with lines missing](upload-geometry.md)). Kept ready: 44 ms the first
 time, 18 ms after a save. `POST /library/packages/records { ids }` → whole records.
 
@@ -60,13 +60,10 @@ it out (`lib/stockupload/deletedgate.ts`), and so a sheet with an empty cell or 
 
 ## Old work
 
-`library/findicons.ts` looks for each `unlinked` icon once a session in the folders the tabs have open, at the place the
-record names: approved there → saved to the database and so linked; declined or not approved → noted as that; not found → said
-in the list, where it can be removed. A locked folder says nothing about its icons.
-
-A decision made on 📁 Folders does not reach the database: such an icon counts as approved until it is decided on 🗄 Database.
+An `unlinked` icon is not looked for in a folder (2026-12-28; before, `library/findicons.ts` did): approve it on 📁 Folders and it
+is in the database and so linked, or remove its files in the list. A decision made on 📁 Folders reaches the database by itself.
 
 ## Tests
 
-`bridge_library_file_links` (table, triggers, first linking, states), `library_file_links` (bar, update, remove, Undo, old
-work, the tab), `stockupload_old_files` (marks, gate, confirmation), `svg_preview_stroke` (`seenAt`: thin lines in the list).
+`bridge_library_file_links` (table, triggers, first linking, states), `library_file_links` (bar, update, remove, Undo, the
+tab), `stockupload_old_files` (marks, gate, confirmation), `svg_preview_stroke` (`seenAt`: thin lines in the list).

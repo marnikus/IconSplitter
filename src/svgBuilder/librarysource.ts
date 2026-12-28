@@ -33,7 +33,8 @@ export function assetOfLibrary(row: LibraryIconSummary): BuilderIconAsset {
   const a = row.asset;
   const usable = isRecord(a) && a.id === row.id && typeof a.label === "string" && typeof a.svgPath === "string" && typeof a.svgName === "string"
     && typeof a.fingerprint === "string" && Array.isArray(a.tags);
-  return usable ? { ...(a as unknown as BuilderIconAsset), approved: true } : assetFromColumns(row);
+  const asset = usable ? { ...(a as unknown as BuilderIconAsset), approved: true as const } : assetFromColumns(row);
+  return typeof row.folder === "string" && row.folder !== "" ? { ...asset, folder: row.folder } : asset;
 }
 
 /** The builder's usage record of an icon (how often, when last, newest first); null when it was never exported. */

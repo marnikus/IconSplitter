@@ -11,19 +11,25 @@ import type { SvgRow } from "./types";
 
 export type ActionIds = "svg" | "svg-sheet";
 
+function removeTitle(row: SvgRow): string {
+  if (row.running || row.queued) return "Generating or queued — wait, or drop it from the queue first";
+  return row.source.database === true ? "Remove from this list and from the database (Undo brings it back)"
+    : "Remove from this list: marks the image declined in Selection V2 (Undo brings it back)";
+}
+
 /** Location / copy / code / history — all disabled until a version exists. */
 export function FileActions({ row, a, ids = "svg", children }: { row: SvgRow; a: SvgRowPresentation; ids?: ActionIds; children?: ReactNode }) {
   const id = row.source.id;
   // The version Copy hands out is the version the preview shows — one owner.
   const target = previewTargetOf(row);
   const version = target?.version ?? 0;
-  const hasSvg = target !== null;
+  const hasSvg = target !== null, database = row.source.database === true;
   const click = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };
   return (
     <div className="svg-file-actions">
       {children}
-      <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${id}`}
-        onClick={click(() => a.openLocation(id))}>Location</button>
+      {!database && <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${id}`}
+        onClick={click(() => a.openLocation(id))}>Location</button>}
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-copy-${id}`} disabled={!hasSvg}
         onClick={click(() => a.copyCode(id, version))}>Copy</button>
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-code-${id}`} disabled={!hasSvg}
@@ -31,15 +37,34 @@ export function FileActions({ row, a, ids = "svg", children }: { row: SvgRow; a:
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-history-${id}`} disabled={(row.meta?.versions.length ?? 0) === 0}
         onClick={click(() => a.showHistory(id))}>Versions</button>
       <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-remove-${id}`} disabled={row.running || row.queued}
-        title={row.running || row.queued ? "Generating or queued — wait, or drop it from the queue first"
-          : "Remove from this list: marks the image declined in Selection V2 (Undo brings it back)"}
+        title={removeTitle(row)}
         onClick={click(() => a.remove([id]))}>Remove</button>
     </div>
   );
 }
 
+interface DecisionProps { row: SvgRow; imgBusy: boolean; a: SvgRowPresentation; ids?: ActionIds }
+
+/** On 🗄 Database an icon is in it (✓) or not (✕); everything else needs the folder it was made in. */
+export function DecisionActions(p: DecisionProps) {
+  return p.row.source.database === true ? <DatabaseDecisions {...p} /> : <FolderDecisions {...p} />;
+}
+
+function DatabaseDecisions({ row, a, ids = "svg" }: DecisionProps) {
+  const id = row.source.id, inside = row.review === "approved";
+  const decide = (decision: "approved" | "declined") => (e: React.MouseEvent) => { e.stopPropagation(); a.decide([id], decision); };
+  return (
+    <div className="svg-decision-actions">
+      <button type="button" className="svg-btn tiny success" data-testid={`${ids}-approve-${id}`} disabled={inside}
+        title={inside ? "It is in the database" : "Bring it back into the database"} onClick={decide("approved")}>✓</button>
+      <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-decline-${id}`} disabled={!inside}
+        title="Decline: take this icon out of the database (✓ or Undo brings it back)" onClick={decide("declined")}>✕</button>
+    </div>
+  );
+}
+
 /** The row's own generate/regenerate and its approve/decline/needs-review/regenerate marks. */
-export function DecisionActions({ row, imgBusy, a, ids = "svg" }: { row: SvgRow; imgBusy: boolean; a: SvgRowPresentation; ids?: ActionIds }) {
+function FolderDecisions({ row, imgBusy, a, ids = "svg" }: DecisionProps) {
   const id = row.source.id;
   const shown = shownVersion(row);
   const click = (fn: () => void) => (e: React.MouseEvent) => { e.stopPropagation(); fn(); };

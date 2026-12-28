@@ -1,4 +1,4 @@
-# Library database — tables, and what belongs to what (schema 9, 2026-12-27)
+# Library database — tables, and what belongs to what (schema 10, 2026-12-28)
 
 [Database](library-db.md) · [Sheets in the database](library-db-sheets.md) · [Speed](library-db-speed.md) · [Packages](library-db-packages.md)
 
@@ -13,8 +13,8 @@ from an artboard is drawn with the current drawings.
 
 | Table | Keeps | Module |
 |---|---|---|
-| `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row); source root + path; approved / updated time | `icons.mjs` |
-| `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first) | `links.mjs` |
+| `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row); source root + path; **`folder`**: [where it was taken from](library-db-folder-label.md); approved / updated time | `icons.mjs` |
+| `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first); [one of them can be shown again](svg-from-database.md) | `links.mjs` |
 | `artboard_cells` | which icon is in which cell of which artboard, its hero icon too; view `artboard_icons` = which icon is on which artboard ([sheets](library-db-sheets.md)) | `cells.mjs` |
 | `icon_aliases` | other ids of an icon (the folder was opened one level higher) | `aliases.mjs` |
 | `removed_icons` | icons that were taken out ([declined](library-icon-leaves.md), not approved any more): id, label, time, declined or not. An icon that comes back leaves it | `links.mjs` |
@@ -33,7 +33,7 @@ artboard is put.
 ## Opening an older file
 
 New tables are made, new columns added, all rows kept. Below schema 6 `linkFirst` links the artboards there are and takes the
-removed icons from the journal; below schema 7 `linkFilesFirst` links the finished files; below schema 8 `fillCellsFirst` makes the cells; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
+removed icons from the journal; below schema 7 `linkFilesFirst` links the finished files; below schema 8 `fillCellsFirst` makes the cells; below schema 10 the icons get their folder's label; the lists' lines are made by `catchUp`. Rehearsed on a copy of the user's database.
 
 ## A new drawing on its artboards
 

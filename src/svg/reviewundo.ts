@@ -11,6 +11,8 @@
 // it. Every applied change is announced (`onSvgReviewsWritten`) so each list
 // follows a click, an undo and a redo the same way.
 
+import { decideInDatabase } from "../library/decide";
+import { libraryMode } from "../state/librarymode";
 import { rootAccess, workingRoot } from "../state/tabroot";
 import { withReview, type PairMeta } from "../lib/pairmeta";
 import type { ReviewStatus } from "../lib/svgmodel";
@@ -35,6 +37,8 @@ export interface SvgReviewRec {
   at?: ReviewAt;
   /** There was no pair file when the item was removed (2026-12-26): the lists and the database follow all the same, also on Undo. */
   noFile?: boolean;
+  /** Removed from Generate SVG's list on 🗄 Database: its row goes too; a plain ✕ leaves it there as declined (2026-12-28). */
+  offList?: boolean;
 }
 
 /**
@@ -97,11 +101,23 @@ function settled(recs: readonly SvgReviewRec[], results: ReviewResults, changed:
 export async function applySvgReviewPatch(patch: SvgReviewPatch, results: ReviewResults = new Map()): Promise<boolean> {
   let changed = false;
   try {
-    changed = live ? await live(patch, results) : await writeReviewsToFiles(patch.recs, results);
+    changed = live ? await live(patch, results) : await writeReviews(patch.recs, results);
   } finally {
     announceSvgReviews(settled(patch.recs, results, changed));
   }
   return changed || patch.recs.some((rec) => rec.noFile === true && isAway(results.get(rec.id)));
+}
+
+/** Writes decisions where the app works now, no list involved: into the database on 🗄 Database (2026-12-28), else into the pair files. */
+export const writeReviews = (recs: readonly SvgReviewRec[], results: ReviewResults = new Map()): Promise<boolean> =>
+  libraryMode() === "database" ? writeReviewsToDatabase(recs, results) : writeReviewsToFiles(recs, results);
+
+/** No folder is looked for: ✕ takes the icon out of the database, ✓ brings it back. One it did not take throws. */
+async function writeReviewsToDatabase(recs: readonly SvgReviewRec[], results: ReviewResults): Promise<boolean> {
+  const { done, reason } = await decideInDatabase(recs);
+  for (const rec of recs) results.set(rec.id, done.has(rec.id) ? "written" : "failed");
+  if (done.size < recs.length) throw new Error(`${recs.length - done.size} decision(s) could not be saved — ${reason ?? "the database refused"}`);
+  return done.size > 0;
 }
 
 /** Writes each decision straight into its pair file (no list involved). */

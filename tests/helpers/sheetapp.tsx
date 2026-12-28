@@ -15,7 +15,7 @@ import { resetFileLinks } from "../../src/library/filelinks";
 import { resetPackageNotes } from "../../src/library/packagenotes";
 import { resetAppStore } from "../../src/state/appstore";
 import { setLibraryMode } from "../../src/state/librarymode";
-import { announceSvgReviews } from "../../src/svg/reviewundo";
+import { applySvgReviewPatch } from "../../src/svg/reviewundo";
 import { resetLibrarySent } from "../../src/svgBuilder/actions/librarysource";
 import { saveBuilderFormats } from "../../src/svgBuilder/formatstore";
 import { resetLostSheets } from "../../src/svgBuilder/lostsheets";
@@ -67,7 +67,7 @@ async function openLists(): Promise<void> {
   await press("builder-template-check-tpl-pair"); await press("builder-template-check-tpl-one");
   await waitUntil(() => q("builder-artboard-both") !== null && q("builder-artboard-lone") !== null, "the sheets are listed");
 }
-export const decide = (review: "declined" | "needs-review" | "approved", ids: string[]) => act(async () => { announceSvgReviews(ids.map((id) => ({ id, review, noFile: true }))); });
+export const decide = (review: "declined" | "needs-review" | "approved", ids: string[]) => act(async () => { await applySvgReviewPatch({ recs: ids.map((id) => ({ id, review })) }).catch(() => false); });
 
 const TIMING = { ...followTiming };
 /** Called once in a test file: the app is started before each test, with two finished sheets. */

@@ -71,6 +71,9 @@ export function serializeIndexRecord(r: IconIndexRecord): string {
     image: encodeVector(vectors.image), text: vectors.text === null ? null : encodeVector(vectors.text) }, null, 1);
 }
 
+/** The same as an object: what the database keeps. The record itself (its vectors are number arrays) cannot be read back from JSON. */
+export const indexDocument = (r: IconIndexRecord): unknown => JSON.parse(serializeIndexRecord(r));
+
 export function parseIndexRecord(raw: unknown): IconIndexRecord | null {
   if (!isRecord(raw) || raw.v !== INDEX_VERSION || !isRecord(raw.models) || !isRecord(raw.render)) return null;
   const vectors = parseVectors(raw);

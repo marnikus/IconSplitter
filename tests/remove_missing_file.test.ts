@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
 // remove_missing_file.test.ts — "Remove" works also when an icon's file is not in the folder (2026-12-26, svg/declineitems.ts,
 // svg/reviewundo.ts; docs/current/sor/remove-without-file.md). User: "if file is not available in folder it still should be
-// able to remove it from DB and make correct changes in folders and in DB". What can be written in the folder is written;
-// the list and the database follow in every case; a folder the browser may not read is never taken for a missing file.
+// able to remove it from DB and make correct changes in folders and in DB". On 📁 Folders what can be written in the folder is
+// written, the list and the database follow in every case, and a folder the browser may not read is never taken for a
+// missing file. On 🗄 Database no folder is looked for at all: the icon leaves the database (2026-12-28).
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { loadHandles } from "../src/batch/store";
 import type { HistoryEntry } from "../src/lib/history";
@@ -54,13 +55,13 @@ function sink() {
 let calls: Array<{ path: string; body: Record<string, unknown> }>, heard: SvgReviewRec[], syncs: Promise<unknown>[], off: () => void;
 const asked = (path: string) => calls.filter((c) => c.path === path).map((c) => c.body);
 beforeEach(async () => {
-  localStorage.clear(); setLibraryMode("database"); stored({});
+  localStorage.clear(); setLibraryMode("folder"); stored({});
   for (const tab of TAB_ROOTS) await bootTabRoot(tab, { show: () => undefined, scan: () => undefined }); // no tab shows a folder
   calls = []; heard = []; syncs = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const at = { path: new URL(url).pathname, body: init?.body === undefined ? {} : JSON.parse(String(init.body)) as Record<string, unknown> };
     calls.push(at);
-    return new Response(JSON.stringify({ ok: true, saved: 1, removed: 1, icons: at.body.icons ?? {}, packages: at.body.packages ?? {} }), { status: 200 });
+    return new Response(JSON.stringify({ ok: true, available: true, saved: 1, removed: 1, icons: at.body.icons ?? {}, packages: at.body.packages ?? {} }), { status: 200 });
   }));
   off = onSvgReviewsWritten((recs) => { heard.push(...recs); syncs.push(syncReviewsToLibrary(recs)); }); // as the shell does
 });
@@ -104,7 +105,7 @@ describe("Remove in SVG to upload", () => {
     expect(await reviewOf(root, "dog")).toBe("declined");
     expect(heard.map((r) => r.id).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     expect(s.last()).toMatchObject({ err: false });
-    expect(s.last().msg).toMatch(/Removed 2 items — declined in Generate SVG; for 1 no file was found in the folder, so only the list and the database changed/);
+    expect(s.last().msg).toMatch(/Removed 2 items — declined in Generate SVG; for 1 no file was found in the folder, so only the list changed/);
     await Promise.all(syncs);
     expect(asked("/library/icons/remove").flatMap((b) => b.ids as string[]).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     expect(asked("/library/icons/remove").flatMap((b) => b.declined as string[]).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
@@ -154,58 +155,65 @@ describe("Remove in SVG to upload", () => {
   });
 });
 
-describe("Remove in Upload while it lists the database", () => {
+describe("Remove on 🗄 Database", () => {
   const tab = (s: ReturnType<typeof sink>, items: ExportedItem[]) => ({ items, uploading: false, say: s.say, hist: s.hist });
-  it("finds the item's file in a folder another tab knows, declines it there, and takes it out of the database", async () => {
-    const root = await library(["cat"]), s = sink();
-    stored({ __svg__: root });
-    expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(true);
-    expect(await reviewOf(root, "cat")).toBe("declined");
-    await Promise.all(syncs);
-    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]);
+  let root: FakeDir;
+  beforeEach(async () => { root = await library(["cat"]); stored({ __svg__: root, __upload__: root, __stock_upload__: root }); vi.mocked(loadHandles).mockClear(); setLibraryMode("database"); });
+  afterEach(async () => {
+    expect(vi.mocked(loadHandles)).not.toHaveBeenCalled(); // no folder was looked for…
+    expect(await reviewOf(root, "cat")).toBe("approved"); // …and the file that is there is as it was
   });
 
-  it("the list's own folder does not have it, another tab's does: declined there, and Undo approves it there", async () => {
-    const root = await library(["cat"]), own = await library(["dog"], "other"), s = sink();
-    stored({ __stock_upload__: own, __svg__: root });
-    expect(await removeStockItems(tab(s, [item("cat"), item("dog")]), [idOf("cat"), idOf("dog")])).toBe(true);
-    expect([await reviewOf(root, "cat"), await reviewOf(own, "dog"), await reviewOf(own, "cat")]).toEqual(["declined", "declined", null]);
-    expect(s.last().msg).toMatch(/Removed 2 items — declined in Generate SVG(?!.*no file)/);
-    await applyEntry(s.pushed[0], s.pushed[0].before);
-    expect([await reviewOf(root, "cat"), await reviewOf(own, "dog")]).toEqual(["approved", "approved"]);
+  it("SVG to upload: the icon and its finished files leave the database, one Undo brings both back", async () => {
+    const s = sink();
+    expect(await removeUploadRows({ rows: [row("cat")], say: s.say, hist: s.hist }, [idOf("cat")])).toBe(true);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]); // in one step (leaving.mjs)
+    expect(s.last()).toEqual({ err: false, msg: "Removed 1 item — taken out of the database (Undo brings it back)" });
+    expect(s.pushed).toHaveLength(1);
+    expect(JSON.stringify(s.pushed[0])).not.toContain("metaPath"); // nothing of it names a file
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
+      const at = { path: new URL(url).pathname, body: JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown> };
+      calls.push(at);
+      return new Response(JSON.stringify({ ok: true, icons: at.path === "/library/restore" ? at.body.icons : [], packages: [] }), { status: 200 });
+    }));
+    expect(await applyEntry(s.pushed[0], JSON.parse(JSON.stringify(s.pushed[0].before)))).toBe(true);
+    expect(asked("/library/restore")).toEqual([{ icons: [idOf("cat")], packages: [idOf("cat")] }]);
+    await Promise.all(syncs);
+    expect(asked("/library/icons/put")).toEqual([]);
+  });
+
+  it("Upload: the same", async () => {
+    const s = sink();
+    expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(true);
+    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]);
   });
 
   it("a sheet has no icon file: its files leave the database", async () => {
-    const root = await library(["cat"]), s = sink();
-    stored({ __svg__: root });
+    const s = sink();
     const sheet = item("cat", { id: "sheet-1", recordPath: "_artboard_sheets/set/export/export.json", exportDir: "_artboard_sheets/set/export" } as Partial<ExportedItem>);
     expect(await removeStockItems(tab(s, [sheet]), ["sheet-1"])).toBe(true);
-    await Promise.all(syncs);
     expect(asked("/library/icons/remove")).toEqual([{ ids: ["sheet-1"], declined: ["sheet-1"] }]);
-    expect(await reviewOf(root, "cat")).toBe("approved");
-  });
-
-  it("an item with no file in any folder leaves the database alone", async () => {
-    const s = sink();
-    expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(true);
-    await Promise.all(syncs);
-    expect(asked("/library/icons/remove")).toEqual([{ ids: [idOf("cat")], declined: [idOf("cat")] }]);
-    expect(s.last().msg).toMatch(/Removed 1 item.*no file/);
   });
 
   it("files saved under another id (an older root folder) leave with their item", async () => {
-    const root = await library(["cat"]), s = sink();
-    stored({ __svg__: root });
+    const s = sink();
     expect(await removeStockItems(tab(s, [item("cat", { id: "pair_old" })]), ["pair_old"])).toBe(true);
-    await Promise.all(syncs);
     expect(asked("/library/icons/remove").flatMap((b) => b.declined as string[]).sort()).toEqual([idOf("cat"), "pair_old"].sort());
     expect(s.last().msg).toMatch(/Removed 1 item /);
   });
 
-  it("on Folders an export without its pair file is still refused: only the folder could be changed", async () => {
-    setLibraryMode("folder");
+  it("a database that does not answer: the reason, and nothing is removed", async () => {
     const s = sink();
-    expect(await removeStockItems(tab(s, [item("cat")]), [idOf("cat")])).toBe(false);
-    expect(heard).toEqual([]);
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    expect(await removeUploadRows({ rows: [row("cat")], say: s.say, hist: s.hist }, [idOf("cat")])).toBe(false);
+    expect(s.last()).toMatchObject({ err: true });
+    expect(s.last().msg).toMatch(/Nothing was removed — .*helper is not running/);
+    expect([heard, s.pushed]).toEqual([[], []]);
   });
+});
+
+it("on Folders an export in Upload without its pair file is refused: only the folder could be changed", async () => {
+  const s = sink();
+  expect(await removeStockItems({ items: [item("cat")], uploading: false, say: s.say, hist: s.hist }, [idOf("cat")])).toBe(false);
+  expect(heard).toEqual([]);
 });

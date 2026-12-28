@@ -6,6 +6,7 @@
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadHandles } from "../src/batch/store";
 import Workbench from "../src/ui/Workbench";
 import { getAppState, resetAppStore } from "../src/state/appstore";
 import { setLibraryMode } from "../src/state/librarymode";
@@ -247,18 +248,18 @@ describe("the finished files in the database belong to the database's sheets", (
 });
 
 describe("the rest of the app on Database", () => {
-  it("no file is written into an open folder", async () => {
+  it("no file is written into the folder the app remembers", async () => {
     const root = new FakeDir("my_folder");
-    (window as unknown as { showDirectoryPicker: unknown }).showDirectoryPicker = async () => root;
+    vi.mocked(loadHandles).mockImplementation(async () => ({ source: root as never }));
     await start();
     await toDatabase();
-    await click("builder-open-folder");
-    await settle(200);
+    expect(q("builder-open-folder")).toBeNull();
     await click("builder-template-check-tpl-1");
     await click("builder-template-add-artboard-tpl-1");
     await waitUntil(() => db.artboards.size === 3, "the new sheet is in the database", 6000);
     await settle(1300);
     expect([...root.children.keys()]).toEqual([]);
+    vi.mocked(loadHandles).mockImplementation(async () => null);
     expect(q("builder-register")).toHaveProperty("disabled", true);
     expect(q("builder-import-library")).toHaveProperty("disabled", true);
   });

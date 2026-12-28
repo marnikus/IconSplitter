@@ -22,6 +22,7 @@ import type { PromptWindowProps } from "../ui/PromptWindow";
 import SvgPromptZone from "./SvgPromptZone";
 import type { SvgDir, SvgListFilter, SvgSort } from "../lib/svglist";
 import SvgListFilters from "./SvgListFilters";
+import type { DatabaseChoices } from "./databasechoices";
 import type { ModelCaps, SamplingParams } from "../lib/modelcaps";
 import SvgSampling from "./SvgSampling";
 import SourceLine, { type SvgCounts } from "./SourceLine";
@@ -50,6 +51,8 @@ export interface SvgControlsProps {
   keySource: KeySource;
   /** false while the provider card is minimized to its header (RULE 6 pref). */
   providerOpen: boolean;
+  /** 🗄 Database: what its icons' filters offer; null = 📁 Folders, with the prompt and the provider. */
+  database: DatabaseChoices | null;
   filter: SvgListFilter;
   sort: SvgSort;
   shown: number;
@@ -78,8 +81,18 @@ export interface SvgControlsProps {
 function SvgControlsView(p: SvgControlsProps) {
   return (
     <section className="svg-controls" aria-label="SVG generation controls">
-      <SourceLine rootName={p.rootName} root={p.root} discovery={p.discovery} busy={p.busy} counts={p.counts}
+      <SourceLine rootName={p.rootName} root={p.root} database={p.database !== null} discovery={p.discovery} busy={p.busy} counts={p.counts}
         onChooseRoot={p.onChooseRoot} onRescan={p.onRescan} />
+      {p.database === null && <GenerateControls p={p} />}
+      <SvgListFilters root={p.root} database={p.database} filter={p.filter} sort={p.sort} sortDir={p.sortDir} shown={p.shown} total={p.total}
+        onFilter={p.onFilter} onSort={p.onSort} onSortDir={p.onSortDir} onClear={p.onClearFilters} />
+    </section>
+  );
+}
+
+/** The prompt and the provider: SVGs are made from the AI pictures of a folder. */
+function GenerateControls({ p }: { p: SvgControlsProps }) {
+  return (
       <div className="svg-toolbar">
         <SvgPromptZone win={p.prompt} />
         <ProviderCard provider={p.provider} config={p.config} caps={p.caps} params={p.params}
@@ -90,9 +103,6 @@ function SvgControlsView(p: SvgControlsProps) {
           onConfig={p.onConfig} onParams={p.onParams} onRefreshModels={p.onRefreshModels}
           onDismissNote={p.onDismissNote} onSaveKey={p.onSaveKey} onForgetKey={p.onForgetKey} onToggleOpen={p.onProviderOpen} />
       </div>
-      <SvgListFilters root={p.root} filter={p.filter} sort={p.sort} sortDir={p.sortDir} shown={p.shown} total={p.total}
-        onFilter={p.onFilter} onSort={p.onSort} onSortDir={p.onSortDir} onClear={p.onClearFilters} />
-    </section>
   );
 }
 

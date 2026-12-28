@@ -9,7 +9,8 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { iconSvgs, libraryStatus, listIcons, putIcons } from "../src/lib/library/client";
 import { libraryIconOf, importBatches, IMPORT_BATCH } from "../src/lib/library/importplan";
-import { LIBRARY_MODE_KEY, libraryMode, setLibraryMode, workFromFolder } from "../src/state/librarymode";
+import { onLibraryChanged } from "../src/library/approvalsync";
+import { LIBRARY_MODE_KEY, libraryMode, setLibraryMode } from "../src/state/librarymode";
 import LibraryModeSwitch from "../src/ui/LibraryModeSwitch";
 import type { BuilderIconAsset } from "../src/lib/svgBuilder/types";
 
@@ -64,7 +65,7 @@ describe("what an import sends", () => {
     version: 2, fingerprint: "24:3400", metaPath: "food/apple_AI.svg.json", approved: true, title: "Apple icon", description: "A red apple.", keywords: ["fruit"], name: "Apple",
   };
   it("one icon carries its SVG, its words, its documents and where it came from", () => {
-    const icon = libraryIconOf(asset, { svg: SVG, root: "my_icons", pair: { id: "pair_1" }, exportRecord: null, index: null,
+    const icon = libraryIconOf(asset, { svg: SVG, folder: "F:\\icons", root: "my_icons", pair: { id: "pair_1" }, exportRecord: null, index: null,
       usage: { v: 1, id: "pair_1", svgPath: asset.svgPath, used: 1, last: "2026-12-01T00:00:00.000Z", history: [{ at: "2026-12-01T00:00:00.000Z", artboard: "art-1" }] } });
     expect(icon).toMatchObject({ id: "pair_1", name: "apple_AI", label: "Apple", category: "food", svg: SVG, version: 2, fingerprint: "24:3400",
       title: "Apple icon", description: "A red apple.", tags: ["fruit"], sourceRoot: "my_icons", sourcePath: "food/apple_AI.svg",
@@ -107,24 +108,37 @@ describe("the Folders / Database switch", () => {
     expect(q("library-mode-note")!.textContent).toMatch(/helper is not running/);
   });
 
-  it("a remembered Database choice falls back to Folders when the database is gone at start", async () => {
+  // until 2026-12-28 the app went to 📁 Folders by itself; user: "in DB mode it do not use any folder any more"
+  it("a remembered Database choice stays when the database does not answer at start: no folder instead, the reason, and it is asked again", async () => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
     setLibraryMode("database");
     helper({ "/library/status": { ok: true, available: false, reason: "the library database could not be opened" } });
     await act(async () => { ui.render(<LibraryModeSwitch />); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-    expect(libraryMode()).toBe("folder");
-    expect(q("library-mode-note")!.textContent).toMatch(/could not be opened/);
+    expect(libraryMode()).toBe("database");
+    expect(q("library-mode-note")!.textContent).toMatch(/could not be opened.*No folder is read/);
+    const heard = vi.fn(), off = onLibraryChanged(heard);
+    const later = async () => { await act(async () => { vi.advanceTimersByTime(5000); await new Promise((r) => setTimeout(r, 0)); }); };
+    await later();
+    expect(heard).not.toHaveBeenCalled();
+    helper({ "/library/status": STATUS });
+    await later();
+    expect(heard.mock.calls).toEqual([["all"]]); // every tab reads the database now
+    expect(q("library-mode-note")!.textContent).toMatch(/1280 icons/);
+    await later();
+    expect(heard).toHaveBeenCalledTimes(1);
+    off(); vi.useRealTimers();
   });
 
-  it("the check at start never turns Database on again after a folder was opened meanwhile", async () => {
+  it("the check at start never turns Database on again after 📁 Folders was chosen meanwhile", async () => {
     setLibraryMode("database");
     let answer: () => void = () => undefined;
     const late = new Promise<void>((r) => { answer = r; });
     vi.stubGlobal("fetch", vi.fn(async () => { await late; return new Response(JSON.stringify(STATUS), { status: 200 }); }));
     await act(async () => { ui.render(<LibraryModeSwitch />); });
-    await act(async () => { workFromFolder("my_icons"); });
+    await act(async () => { setLibraryMode("folder"); });
     await act(async () => { answer(); await new Promise((r) => setTimeout(r, 0)); });
     expect(libraryMode()).toBe("folder");
-    expect(q("library-mode-note")!.textContent).toMatch(/you opened “my_icons”/);
+    expect(q("library-mode-note")).toBeNull();
   });
 });

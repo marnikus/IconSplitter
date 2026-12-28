@@ -75,6 +75,7 @@ export function iconPlaceOf(rootPath: string, svgPath: string): { folder: string
 /** 📂 on an icon of the artboard: its SVG file shown in its folder in Explorer (path copied too). */
 async function openIconLocation(ctx: BuilderActionContext, id: string): Promise<void> {
   const asset = ctx.assets.find((a) => a.id === id);
+  if (ctx.model.libraryRepo !== null) return ctx.say("On 🗄 Database an icon has no file in a folder");
   if (asset === undefined) return ctx.say("That icon is no longer in the library", true);
   // combined folders (2026-11-30): the path of the member folder that holds this icon
   const home = ctx.model.root === null ? null : isCombinedRoot(ctx.model.root) ? await memberHolding(ctx.model.root, asset.svgPath) : ctx.model.root;

@@ -3,6 +3,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { stemOf } from "../lib/upload/export";
 import EditButton from "../ui/EditButton";
+import { onlyDatabase } from "./onlydatabase";
 import type { UploadJobStatus, UploadRow } from "./types";
 import type { UploadRowPresentation } from "./UploadRow";
 
@@ -33,11 +34,11 @@ export function UploadRowButtons({ row, a, onToggleRename, ids = "upload", first
       )}
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-settings-btn-${id}`}
         onClick={click(() => a.openSettings(id))}>Settings</button>
-      <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${id}`}
+      {!onlyDatabase() && <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${id}`}
         title={row.record === null
           ? "Copy the export folder path — the folder is created at the first export"
           : "Copy the export folder path (the browser cannot open Explorer for you)"}
-        onClick={click(() => a.openLocation(id))}>Location</button>
+        onClick={click(() => a.openLocation(id))}>Location</button>}
       <button type="button" className="svg-btn tiny primary" data-testid={`${ids}-export-${id}`}
         onClick={click(() => a.exportRow(id))}>Export</button>
       <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-remove-${id}`} disabled={row.running !== null}

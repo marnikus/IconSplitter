@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { resetAppStore } from "../src/state/appstore";
 import { setLibraryMode } from "../src/state/librarymode";
-import { announceLibraryChanged, syncReviewsToLibrary } from "../src/library/approvalsync";
+import { announceLibraryChanged } from "../src/library/approvalsync";
 import { resetFileLinks } from "../src/library/filelinks";
 import { resetPackageNotes } from "../src/library/packagenotes";
 import { drawingsOf } from "../src/lib/library/drawingmark";
@@ -26,7 +26,7 @@ import { DEFAULT_UPLOAD_SETTINGS } from "../src/lib/upload/settings";
 import { resetStockPresets, saveStockPresetState } from "../src/stockupload/presetstore";
 import { resetFtpCredentialsForTests, saveFtpCredentials } from "../src/stockupload/keystore";
 import StockUploadPanel from "../src/stockupload/StockUploadPanel";
-import { announceSvgReviews } from "../src/svg/reviewundo";
+import { applySvgReviewPatch } from "../src/svg/reviewundo";
 import { resetLostSheets } from "../src/svgBuilder/lostsheets";
 import { EPS_ONLY, packageOf } from "./helpers/factoryitems";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -123,7 +123,7 @@ describe("the Upload tab on Database", () => {
   });
 
   it("an icon whose approval is taken back keeps its row, marked, and no stock gets it; Remove above the list takes it out", async () => {
-    await act(async () => { announceSvgReviews([{ id: "moon", review: "needs-review" }]); await syncReviewsToLibrary([{ id: "moon", review: "needs-review" }]); });
+    await act(async () => { await applySvgReviewPatch({ recs: [{ id: "moon", review: "needs-review" }] }); });
     await waitUntil(() => q("stock-declined-icon-moon") !== null, "the row stays and says so");
     await click("stock-check-moon"); await click("stock-upload-start");
     await waitUntil(() => /nothing is sent/.test(q("stock-toast")?.textContent ?? ""), "it alone cannot be sent");

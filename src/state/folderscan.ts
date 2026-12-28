@@ -7,6 +7,7 @@ import { openView, type ViewResult } from "../lib/diskview";
 import type { DirHandleLike } from "../lib/fs";
 import { ANSWER_MS, boundRootPathInfo, resolveRootPath, withinMs } from "../lib/knownroots";
 import { log } from "../log/logstore";
+import { libraryMode } from "./librarymode";
 import { loadBridgeConfig } from "../upload/configstore";
 
 export interface FolderScan { from: DirHandleLike; fast: boolean; close: () => void }
@@ -31,6 +32,7 @@ async function openNow(root: DirHandleLike, dirs?: readonly string[]): Promise<V
 export async function openFolder(root: DirHandleLike, dirs?: readonly string[]): Promise<FolderScan> {
   const plain: FolderScan = { from: root, fast: false, close: () => undefined };
   if (!isPicked(root)) return plain;
+  if (libraryMode() === "database") log({ level: "warn", feature: "folder", action: "read-on-database", detail: "A folder was read while the app is on 🗄 Database — only work begun on 📁 Folders does that" });
   const got = await openNow(root, dirs).catch((): ViewResult => ({ ok: false, why: "the folder could not be opened" }));
   if (got.ok) return { from: got.root, fast: true, close: got.close };
   if (dirs === undefined) log({ feature: "folder", action: "read-by-browser", detail: `The folder is read by the browser, which is slower: ${got.why}` });

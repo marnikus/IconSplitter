@@ -17,6 +17,7 @@ import SheetNotice from "../library/SheetNotice";
 import { setAppState, type AppState } from "../state/appstore";
 import { useEditVisit } from "../state/editvisit";
 import { HistoryProvider } from "../state/HistoryProvider";
+import { useLibraryMode } from "../state/librarymode";
 import { useAppSlice } from "../state/useAppState";
 import { usePrefsAutosave } from "../state/usePrefsAutosave";
 import { useSessionAutosave } from "../state/useSessionAutosave";
@@ -26,6 +27,7 @@ import { armCompletionSound } from "./completionSound";
 import ScrollTopButton from "./ScrollTopButton";
 import ActivityBars from "./ActivityBars";
 import EditReturn from "./EditReturn";
+import FolderOnlyTab from "./FolderOnlyTab";
 import LibraryModeSwitch from "./LibraryModeSwitch";
 import StorageStatus from "./StorageStatus";
 import LazyPreviewsToggle from "./LazyPreviewsToggle";
@@ -126,22 +128,39 @@ function Panels({ tab }: { tab: AppState["tab"] }) {
   return (
     <>
       {tab === "sheets" && <App />}
-      <div className="batch-shell-outer w-full" data-testid="batch-shell-outer" hidden={tab !== "batch"}>
-        <TabWrapper>
-          <BatchPanel active={tab === "batch"} />
-        </TabWrapper>
-      </div>
-      {tab === "selectionV2" && (
-        <div className="v2-shell w-full px-4 py-3">
-          <SelectionV2Panel />
-        </div>
-      )}
+      <PictureTabs tab={tab} />
       <div className="svg-shell px-4 py-3" data-testid="svg-shell" hidden={tab !== "generateSvg"}>
         <SvgWorkspace active={tab === "generateSvg"} />
       </div>
       <UploadWorkspace active={tab === "upload"} />
       <SvgBuilderWorkspace active={tab === "svgBuilder"} />
       <StockUploadWorkspace active={tab === "stockUpload"} />
+    </>
+  );
+}
+
+const FOLDER_ONLY: Partial<Record<AppState["tab"], { name: string; testid: string }>> = {
+  batch: { name: "Batch folders", testid: "batch-folder-only" }, selectionV2: { name: "Selection V2", testid: "v2-folder-only" },
+};
+
+/**
+ * Batch folders and Selection V2 work with pictures in a folder: on 🗄 Database (2026-12-28) they are not there, so nothing
+ * reads the remembered folder. A Batch opened on 📁 Folders before stays mounted behind the note: its run goes on.
+ */
+function PictureTabs({ tab }: { tab: AppState["tab"] }) {
+  const folders = useLibraryMode() === "folder", batch = tab === "batch";
+  const note = folders ? undefined : FOLDER_ONLY[tab];
+  const [opened, setOpened] = useState(folders);
+  useEffect(() => { if (folders) setOpened(true); }, [folders]);
+  return (
+    <>
+      {(folders || opened) && <div className="batch-shell-outer w-full" data-testid="batch-shell-outer" hidden={!batch || !folders}>
+        <TabWrapper>
+          <BatchPanel active={batch && folders} />
+        </TabWrapper>
+      </div>}
+      {tab === "selectionV2" && folders && <div className="v2-shell w-full px-4 py-3"><SelectionV2Panel /></div>}
+      {note !== undefined && <TabWrapper><FolderOnlyTab {...note} /></TabWrapper>}
     </>
   );
 }

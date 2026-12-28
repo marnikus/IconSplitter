@@ -33,11 +33,11 @@ export function StockRowButtons({ item, a, ids = "stock", first }: { item: Expor
     <div className="svg-file-actions">
       {first}
       <EditItem item={item} testid={`${ids}-edit-${item.id}`} />
-      <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${item.id}`}
+      {libraryMode() !== "database" && <button type="button" className="svg-btn tiny" data-testid={`${ids}-location-${item.id}`}
         title="Copy export folder path"
         onClick={(e) => { e.stopPropagation(); a.openLocation(item.id); }}>
         Location
-      </button>
+      </button>}
       <button type="button" className="svg-btn tiny danger" data-testid={`${ids}-remove-${item.id}`}
         disabled={a.uploading || !canRemove(item)} title={removeTitle(item, a.uploading)}
         onClick={(e) => { e.stopPropagation(); a.removeItems([item.id]); }}>

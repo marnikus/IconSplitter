@@ -30,10 +30,11 @@ the browser's storage.
 5. **First users:** the Upload tab and the SVG builder's icons.
 6. **Folder method stays** exactly as it is; the database is opt-in
    (`state/librarymode.ts`, default `folder`).
+7. **On 🗄 Database no folder and no JSON file is used at all** (2026-12-28): [without folders](database-without-folders.md).
 
 ## Tables
 
-[Tables, links and icon versions](library-db-linked.md) (schema 9, `db.mjs` joins the modules), [the database's own sheets](library-db-sheets.md); [why the lists answer at once](library-db-speed.md).
+[Tables, links and icon versions](library-db-linked.md) (schema 10, `db.mjs` joins the modules), [the database's own sheets](library-db-sheets.md); [why the lists answer at once](library-db-speed.md).
 A second save of an id replaces its row (a newer approved version). A request is written whole or not at all. A file of an
 older schema is brought up to date when it is opened; its rows are kept.
 
@@ -41,7 +42,7 @@ older schema is brought up to date when it is opened; its rows are kept.
 
 `GET /library/status` → `{ available, path, schema, counts }` or `{ available:
 false, reason }` (no SQLite in this Node, file cannot be opened).
-`POST /library/icons/{put,redraw,list,saved,svg,docs,indexes}`, `/library/templates/{put,list}`,
+`POST /library/icons/{put,redraw,list,saved,svg,docs,indexes,index,pairs,drawings,version}`, `/library/templates/{put,list}`,
 `/library/artboards/{put,list}` — `list` never carries SVG code; `put` of sheets
 takes `remove: [ids]`. Bad input is a 400 with the reason; 64 MB per request,
 so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
@@ -56,7 +57,7 @@ so the app sends icons 50 at a time. SQLite is Node's own `node:sqlite`
   🗄 Database** in the top bar (`library-mode`, `-folder`, `-database`,
   `-note`). Database turns on only while the helper answers with a database;
   otherwise the switch stays on Folders and says why. A remembered Database
-  choice is checked again at start.
+  choice stays, and [is asked again](database-without-folders.md#the-switch).
 - `src/svgBuilder/actions/libraryimport.ts` — **🗄 Import templates and artboards
   to database** (`builder-import-library`): those it does not have, [never an
   icon](library-icon-edit.md) (2026-12-27). Icons come from ✓ Approve.
@@ -86,7 +87,7 @@ Tests: `bridge_library_journal.test.ts`, `svg_builder_database_undo.test.tsx`.
 ## Approvals follow by themselves (stage 3, first part)
 
 `src/library/approvalsync.ts`, mounted once in the shell: every announced item
-decision (a click in any tab, an Undo, a Redo) is followed in Database mode —
+decision (a click in any tab, an Undo, a Redo) made on 📁 Folders is followed (2026-12-28; on 🗄 Database [it is made in the database itself](svg-from-database.md)) —
 **approved**: the item's icon is found by a scan of its own folder only
 (`lib/narrowroot.ts`, the same rules as a full scan; [many together](folder-saving.md)) and saved whole;
 **anything else**: `POST /library/icons/remove`; `declined` also takes out its finished files, an Undo brings them back ([remove without a file](remove-without-file.md)). Then `onLibraryChanged` says which icons changed; [who asks again](library-db-note.md#who-asks-again).
@@ -110,15 +111,14 @@ A refusal is logged with its reason; each row says [if it is in the database](li
   `templates/list`, `artboards/list` and patches a `discovery` shaped like a
   folder scan's plus `model.libraryRepo` — an `AssetRepository` whose `readSvg`
   sends every id asked in one tick as ONE `icons/svg` request and keeps the
-  answers. No folder is read; the start's folder scan is skipped, Rescan
-  reloads the database, Open folder only sets the export folder.
+  answers. No folder is read; ↻ Read again reloads the database.
 - The database's templates / artboards take the screen, [the folder's stay as they are](library-db-sheets.md);
   a database without a template is given the app's.
 - Every change of the lists is sent after 400 ms (`pushLibraryLists`,
   `listDiff`: only new / changed items and removed ids). A refusal is said and
   retried with the next change. localStorage and the folder's files are not written.
-- Back on Folders (`leaveLibrary`): the database's library is let go; Rescan
-  reads the opened folder again. Automatic register is off in Database mode.
+- Back on Folders (`leaveLibrary`): the database's library is let go, the
+  folder is opened and scanned again (`useBuilderBoot.ts`). Automatic register is off in Database mode.
 
 Folder-only: 🗂 Register, 📂 Location, the icon map.
 

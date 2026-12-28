@@ -5,7 +5,9 @@
 //
 // Only a change SEEN here is followed: the database had this very SVG, and then the file or the chosen version became
 // another one. An icon that differs from the start (a copy of the folder with older files, another database, a change
-// taken back in the history window) is never written over by itself; its row keeps the button.
+// taken back in the history window, an edit made on 🗄 Database) is never written over by itself; its row keeps the button.
+// This is about files, so about 📁 Folders (2026-12-28): on 🗄 Database a change is made in the database itself. A save
+// that waits when the user goes there is still done.
 import { useSyncExternalStore } from "react";
 import type { DirHandleLike } from "../lib/fs";
 import { libraryMode } from "../state/librarymode";
@@ -50,7 +52,11 @@ function forget(): void {
   if (states.size > 0) set(new Map([...states.keys()].map((id) => [id, null])));
 }
 
-onLibraryChanged((news) => { if (news === "all") { staleTurn = seenTurn; queue.clear(); forget(); } }); // what waited was meant for the database as it was
+onLibraryChanged((news) => {
+  if (news === "all") { staleTurn = seenTurn; queue.clear(); forget(); return; } // what waited was meant for the database as it was
+  if (libraryMode() !== "database") return;
+  for (const id of [...news.saved, ...news.removed]) { seen.delete(id); settled.delete(id); queue.delete(id); } // changed there: its file is not what the database has any more
+});
 
 /** Tests: nothing seen, nothing waiting. */
 export function resetAutoSave(): void {
@@ -80,7 +86,7 @@ function settle(taken: ReadonlyMap<string, Place>, out: { saved: ReadonlySet<str
 
 /** The queue's icons, saved together (one request per group of folders). */
 async function saveQueue(): Promise<void> {
-  if (busy || queue.size === 0 || libraryMode() !== "database") return;
+  if (busy || queue.size === 0) return;
   busy = true;
   const taken = new Map(queue);
   queue.clear();
@@ -110,7 +116,7 @@ function letGo(root: DirHandleLike, id: string): null | undefined {
 /** What the row's change means for the queue; undefined = the row's state stays. */
 function follow(root: DirHandleLike, row: FollowedRow): AutoSave | null | undefined {
   if (dbNoteOf(row.id)?.state === "in") { seen.add(row.id); settled.delete(row.id); }
-  if (libraryMode() !== "database" || !isDue(row)) return letGo(root, row.id);
+  if (libraryMode() === "database" || !isDue(row)) return letGo(root, row.id);
   queue.set(row.id, { root, metaPath: row.metaPath, handleKey: "svg", file: fileOf(row.path) });
   return states.get(row.id)?.state === "failed" ? undefined : { state: "saving" };
 }
