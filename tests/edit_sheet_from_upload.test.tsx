@@ -5,7 +5,7 @@
 import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAppState } from "../src/state/appstore";
-import { boardIds, db, iconsOf, press, q, reopen, sentFiles, sheetApp, text, until } from "./helpers/sheetapp";
+import { boardIds, db, decide, iconsOf, press, q, reopen, sentFiles, sheetApp, text, until } from "./helpers/sheetapp";
 import { settle, waitUntil } from "./helpers/quiet";
 
 vi.mock("../src/batch/store", async (importOriginal) => ({ ...await importOriginal<typeof import("../src/batch/store")>(), saveHandles: vi.fn(async () => undefined), loadHandles: vi.fn(async () => null) }));
@@ -72,5 +72,24 @@ describe("✎ Edit on a sheet", () => {
     await act(async () => { q("tab-stock-upload")!.click(); });
     expect(q("edit-return")).toBeNull();
     await until(async () => (await iconsOf("both")).includes("cake"), "the change is in its files");
+  }, 30_000);
+});
+
+// 2026-12-29, the user on the yellow warning "6 sheets with empty cells": "add link and edit this row in this warning"
+describe("✎ Edit in the warning about finished files", () => {
+  it("the name and ✎ open the sheet with the empty cell; filled, the list is still open on the way back and does not name it any more", async () => {
+    await decide("declined", ["bread"]); await press("tab-stock-upload");
+    await press("stock-links-show");
+    await waitUntil(() => /^t_v1 bread left it: ✎ Edit it and click the red cell to put another icon there/.test(q("file-link-both")?.querySelector(".file-link-words")?.textContent ?? ""), "the row says what to do", 8000);
+    await press("file-link-open-both"); await opened("both"); // the name is a link
+    expect([getAppState().tab, text("edit-return")]).toEqual(["svgBuilder", "← Upload"]);
+    await press("edit-return");
+    expect(q("file-links-list")).not.toBeNull();
+    await press("file-link-edit-both"); await opened("both");
+    await press("builder-cell-exclude-1"); // another icon in the empty cell
+    await waitUntil(() => q("builder-cell-1")?.dataset.gone === undefined, "it is filled");
+    await press("edit-return");
+    await until(async () => JSON.stringify(await iconsOf("both")) === JSON.stringify(["apple", "cake"]), "its files are made again");
+    await waitUntil(() => q("file-link-both") === null, "it is not named any more", 8000);
   }, 30_000);
 });

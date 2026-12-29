@@ -27,6 +27,7 @@ import {
 import { useStockPanelOps, type StockPanelOps } from "./panelops";
 import { useStockRenameOps, type StockRenameOps } from "./renameops";
 import { getStockPresetState, subscribeStockPresets } from "./presetstore";
+import { useProblemRank } from "./problems";
 import { filterAndSortItems, stockHeaderState } from "./rowlist";
 import { scanFingerprint, scanStockUpload } from "./scan";
 import { loadScanSnapshot } from "./scansnapshot";
@@ -193,15 +194,12 @@ function useListedItems(model: StockUploadModel, active: boolean): ExportedItem[
   return useMemo(() => [...withFileLinks(withDeletedIcons(model.discovery?.items ?? [], lost), links)], [model.discovery, lost, links]);
 }
 
-function useDerivedList(
-  model: StockUploadModel,
-  checked: readonly string[],
-  rowBadges: RowBadgeState, active: boolean,
-) {
-  const items = useListedItems(model, active);
-  const visible = useMemo(() => filterAndSortItems({
-    items, filter: model.filter, sort: model.sort, rowBadges, checked,
-  }), [items, model.filter, model.sort, rowBadges, checked]);
+interface ListParts { model: StockUploadModel; checked: readonly string[]; rowBadges: RowBadgeState; presets: StockPresetState; active: boolean }
+
+function useDerivedList({ model, checked, rowBadges, presets, active }: ListParts) {
+  const items = useListedItems(model, active), rank = useProblemRank(model.sort, presets, rowBadges);
+  const visible = useMemo(() => filterAndSortItems({ items, filter: model.filter, sort: model.sort, rowBadges, checked, rank }),
+    [items, model.filter, model.sort, rowBadges, checked, rank]);
   const header = useMemo(() => stockHeaderState(visible, checked), [visible, checked]);
   // The selection is the checked rows that are SHOWN (2026-12-08): a narrower filter narrows every count and button.
   return { items, visible, header, checked: useShownChecks(checked, visible, itemId) };
@@ -249,7 +247,7 @@ export function useStockUpload(active = true): StockUploadApi {
   const runScan = useScanTrigger(r, dispatch, say);
   useBootEffects(r, presetState.presets, dispatch, { runScan, say });
   useDatabasePackages(active, runScan);
-  const { items, visible, header, checked } = useDerivedList(model, selSlice.checked, rowBadges, active);
+  const { items, visible, header, checked } = useDerivedList({ model, checked: selSlice.checked, rowBadges, presets: presetState, active });
   const selection = useStockSelectionActions({ visible, checked }, hist, say);
   const badges = useStockRowBadgeActions(hist, say, (id) => dropBadgeFromFilter(model, dispatch, id), checked);
   const ftp = useStockFtpActions({

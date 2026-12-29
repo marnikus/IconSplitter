@@ -10,7 +10,7 @@ import { anyOf, isAllPicked, type Multi } from "../lib/multifilter";
 import { matchesSearch } from "../lib/textsearch";
 import { inStockKind, inStockStyle, itemIconCount, type StockKind } from "../lib/stockupload/itemstyle";
 
-export type StockUploadSort = "name" | "path" | "selected" | IconSort;
+export type StockUploadSort = "name" | "path" | "selected" | "problems" | IconSort;
 
 export interface StockListFilter {
   search: string;
@@ -97,9 +97,16 @@ type Order = (a: ExportedItem, b: ExportedItem) => number;
 const byPath: Order = (a, b) => compareNames(a.recordPath, b.recordPath) || compareNames(a.stem, b.stem);
 const byName: Order = (a, b) => compareNames(a.stem, b.stem) || compareNames(a.recordPath, b.recordPath);
 
+/** By a number each row has, the smallest first. */
+function byNumber(items: readonly ExportedItem[], of: (item: ExportedItem) => number): Order {
+  const numbers = new Map(items.map((item) => [item, of(item)]));
+  return (a, b) => numbers.get(a)! - numbers.get(b)! || byPath(a, b);
+}
+
 /** The picked order; what is equal in it follows the folders. */
-function orderOf(sort: StockUploadSort, items: readonly ExportedItem[], checked: readonly string[]): Order {
+function orderOf({ sort, checked, rank }: SortArgs, items: readonly ExportedItem[]): Order {
   if (sort === "name") return byName;
+  if (sort === "problems") return rank == null ? byPath : byNumber(items, rank);
   if (sort === "selected") {
     const on = new Set(checked);
     return (a, b) => Number(on.has(b.id)) - Number(on.has(a.id)) || byPath(a, b);
@@ -109,15 +116,16 @@ function orderOf(sort: StockUploadSort, items: readonly ExportedItem[], checked:
   return (a, b) => compareIconCounts(counts.get(a) ?? null, counts.get(b) ?? null, sort) || byPath(a, b);
 }
 
-export function filterAndSortItems(args: {
-  items: readonly ExportedItem[];
-  filter: StockListFilter;
+interface SortArgs {
   sort: StockUploadSort;
-  rowBadges: RowBadgeState;
   checked: readonly string[];
-}): ExportedItem[] {
+  /** For "problems": how bad each row is (problems.ts). */
+  rank?: ((item: ExportedItem) => number) | null;
+}
+
+export function filterAndSortItems(args: SortArgs & { items: readonly ExportedItem[]; filter: StockListFilter; rowBadges: RowBadgeState }): ExportedItem[] {
   const filtered = args.items.filter((item) => matchesStockFilter(item, args.filter, args.rowBadges));
-  return filtered.sort(orderOf(args.sort, filtered, args.checked));
+  return filtered.sort(orderOf(args, filtered));
 }
 
 export function stockHeaderState(visible: readonly ExportedItem[], checked: readonly string[]): "none" | "some" | "all" {

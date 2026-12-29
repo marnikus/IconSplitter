@@ -21,7 +21,7 @@ import { newExportRecord } from "../src/lib/upload/export";
 import { DEFAULT_UPLOAD_SETTINGS, settingsFingerprint } from "../src/lib/upload/settings";
 import { dbSettings } from "../src/upload/dbstate";
 import { applyEntry } from "../src/state/apply";
-import { resetAppStore } from "../src/state/appstore";
+import { getAppState, resetAppStore, setAppState } from "../src/state/appstore";
 import { HistoryProvider } from "../src/state/HistoryProvider";
 import { setLibraryMode } from "../src/state/librarymode";
 import { clearScanCaches } from "../src/svgBuilder/scancache";
@@ -185,6 +185,24 @@ describe("the app says by itself which finished files are not of the current ico
     expect(text("file-link-art-1")).toMatch(/Sheet_art-1.*The cat.*SVG builder/);
     expect(q("file-link-update-art-1")).toBeNull();
     expect(text("file-link-art-2")).toMatch(/cannot be checked/);
+    expect(q("file-link-edit-art-2")).not.toBeNull(); // 2026-12-29: every sheet can be opened from here
+    await click("file-link-edit-art-1");
+    expect(getAppState().tab).toBe("svgBuilder");
+  });
+
+  it("a single icon opens in Generate SVG, by its name and by ✎ Edit; one that is not approved any more has nothing to open (2026-12-29)", async () => {
+    await seed([icon("cat", NEW, 2), icon("dog")], [files("cat"), files("dog")]);
+    await decideInDatabase([{ id: idOf("dog"), review: "needs-review" }]);
+    await show();
+    await click("stock-links-show");
+    await waitUntil(() => q(`file-link-${idOf("dog")}`) !== null, "both are named");
+    expect([q(`file-link-edit-${idOf("dog")}`), q(`file-link-open-${idOf("dog")}`)]).toEqual([null, null]);
+    expect(text(`file-link-open-${idOf("cat")}`)).toBe("Nice_cat");
+    for (const how of ["open", "edit"]) {
+      await act(async () => { setAppState({ tab: "stockUpload" }); });
+      await click(`file-link-${how}-${idOf("cat")}`);
+      expect(getAppState().tab).toBe("generateSvg");
+    }
   });
 
   it("on Folders, and in a tab that is not shown, nothing is asked", async () => {
@@ -214,7 +232,8 @@ describe("old work whose icon the database does not have", () => {
     await show();
     await waitUntil(() => /1 whose icon the database does not have/.test(text("stock-links")), "it is told of");
     await click("stock-links-show");
-    expect(text(`file-link-${idOf("owl")}`)).toMatch(/not in the database/i);
+    expect(text(`file-link-${idOf("owl")}`)).toMatch(/Nice_owl.*not in the database/i);
+    expect([q(`file-link-edit-${idOf("owl")}`), q(`file-link-open-${idOf("owl")}`)]).toEqual([null, null]); // there is nothing to open
     await click(`file-link-remove-${idOf("owl")}`);
     await waitUntil(() => q(`file-link-${idOf("owl")}`) === null, "gone");
     expect(await packages()).toEqual({});

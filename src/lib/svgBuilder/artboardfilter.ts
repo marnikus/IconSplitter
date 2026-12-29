@@ -19,13 +19,14 @@ import { anyOf, isAllPicked, parseMulti, type Multi } from "../multifilter";
 import { matchesSearch } from "../textsearch";
 import { iconsShown } from "./artboardcells";
 import { artboardIcons, type FinalArtboard } from "./artboards";
+import { deletedOn, openCells } from "./losticons";
 
 export type ArtboardMetaPick = "all" | "none" | "draft" | "edited" | "invalid" | "accepted";
 export type ArtboardExportPick = "all" | "yes" | "no";
 export type ArtboardIconsPick = "all" | "full" | "gaps" | "none";
 export type ArtboardNamePick = "all" | "custom" | "work";
-/** "template" = as its template keeps them. */
-export type ArtboardSort = "template" | IconSort;
+/** "template" = as its template keeps them; "problems" = what needs the user's hand on top (2026-12-29). */
+export type ArtboardSort = "template" | "problems" | IconSort;
 
 export interface ArtboardFilter {
   metadata: Multi<ArtboardMetaPick>;
@@ -75,7 +76,7 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
     iconCount: parseIconCount(raw.iconCount),
     fileName: parseMulti(raw.fileName, valuesOf(ARTBOARD_NAME_OPTIONS), "all"),
     search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
-    sort: isIconSort(raw.sort) ? raw.sort : "template",
+    sort: raw.sort === "problems" || isIconSort(raw.sort) ? raw.sort : "template",
   };
 }
 
@@ -89,6 +90,12 @@ export function isFilteringArtboards(f: ArtboardFilter): boolean {
 function metaPickOf(a: FinalArtboard): ArtboardMetaPick {
   const state = a.metadata?.state ?? "empty";
   return state === "empty" ? "none" : state;
+}
+
+/** 0 = an empty cell of a deleted icon: no file of it is made; 1 = its texts did not pass; 2 = nothing. */
+export function artboardProblem(a: FinalArtboard, cells: number): number {
+  if (openCells(a, cells) > 0 || deletedOn(a).length > 0) return 0;
+  return metaPickOf(a) === "invalid" ? 1 : 2;
 }
 
 /** As the picture shows it: a cell whose icon the library does not have is empty; "none" = no icon was ever placed. */

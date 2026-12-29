@@ -1,0 +1,38 @@
+// problems.ts — the order "Problems first" of the Upload list (2026-12-29, user: "add the option sort by warning /
+// problematic items"): the rows with a warning on top, what keeps an image from every stock before what is only said.
+import { useMemo, useSyncExternalStore } from "react";
+import { showsDeletedIcon } from "../lib/stockupload/deletedgate";
+import type { DeclinedItem } from "../lib/stockupload/declined";
+import { hasUploadMetadata } from "../lib/stockupload/metadatagate";
+import { isRenamedForUpload } from "../lib/stockupload/namegate";
+import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
+import { losesParts } from "../lib/upload/damagedexports";
+import type { RowBadgeState } from "../lib/upload/rowbadge";
+import { subscribeStockUploadBatches } from "./batchhistorystore";
+import { declinedItems } from "./declinedmarks";
+import type { StockUploadSort } from "./rowlist";
+import { lacksOf, useWantedFiles, type WantedFiles } from "./wantedfiles";
+
+export interface ProblemFacts { wanted: readonly WantedFiles[]; rowBadges: RowBadgeState; /** What a stock refused. */ declined: ReadonlyMap<string, DeclinedItem> }
+
+/** The worst first: the first one that is true of a row is its place. */
+const PROBLEMS: ReadonlyArray<(item: ExportedItem, facts: ProblemFacts) => boolean> = [
+  (item) => showsDeletedIcon(item) || losesParts(item.record), // a declined icon, an empty cell, lines missing: no stock gets it
+  (item, { wanted, rowBadges }) => lacksOf(item, wanted, rowBadges).length > 0,
+  (item) => !hasUploadMetadata(item),
+  (item) => !isRenamedForUpload(item),
+  (item) => item.olderThanDrawing === true,
+  (item, { declined }) => declined.has(item.id),
+];
+
+/** 0 = the worst; a row without a problem has the largest number. */
+export function problemRank(item: ExportedItem, facts: ProblemFacts): number {
+  const at = PROBLEMS.findIndex((has) => has(item, facts));
+  return at === -1 ? PROBLEMS.length : at;
+}
+
+/** null with any other order: the list is not sorted again for a badge or an answer of a stock. */
+export function useProblemRank(sort: StockUploadSort, presets: StockPresetState, rowBadges: RowBadgeState): ((item: ExportedItem) => number) | null {
+  const wanted = useWantedFiles(presets, rowBadges), declined = useSyncExternalStore(subscribeStockUploadBatches, declinedItems), on = sort === "problems";
+  return useMemo(() => (on ? (item) => problemRank(item, { wanted, rowBadges, declined }) : null), [on, wanted, rowBadges, declined]);
+}

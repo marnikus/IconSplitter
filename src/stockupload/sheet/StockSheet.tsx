@@ -10,7 +10,7 @@ import SheetToolbar, { type ToolsPlace } from "../../ui/sheet/SheetToolbar";
 import ShowRowButton, { showRow } from "../../ui/sheet/ShowRowButton";
 import UploadRowBadges from "../../upload/UploadRowBadges";
 import DeclinedBadge from "../DeclinedBadge";
-import { useWantedFiles } from "../MissingFilesNote";
+import { useWantedFiles } from "../wantedfiles";
 import { StockRowButtons, StockRowNotes } from "../StockRowActions";
 import { toRowPresentation } from "../StockUploadList";
 import type { StockRowPresentation } from "../StockUploadRow";

@@ -8,6 +8,7 @@ import { useLibraryMode } from "../state/librarymode";
 import { readKey, writeKey } from "../state/safestorage";
 import { loadBridgeConfig } from "../upload/configstore";
 import { onLibraryChanged } from "./approvalsync";
+import { onGoOn } from "./filefollow";
 import { onPackagesChanged } from "./packagenotes";
 
 export interface KnownFileLinks { links: ReadonlyMap<string, FileLink>; current: number }
@@ -52,7 +53,7 @@ export function useFileLinks(on: boolean, also: () => boolean = nobody): KnownFi
   useEffect(() => {
     if (!ready) return undefined;
     const ask = () => { if (wanted.current()) refreshSoon(); };
-    const offs = [onLibraryChanged(ask), onPackagesChanged(ask)];
+    const offs = [onLibraryChanged(ask), onPackagesChanged(ask), onGoOn(ask)]; // onGoOn: a repaired sheet reaches the database after its files (2026-12-29)
     return () => { for (const off of offs) off(); };
   }, [ready]);
   return ready ? now : null;

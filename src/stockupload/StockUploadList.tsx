@@ -4,7 +4,7 @@ import { cloneElement, useMemo } from "react";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
 import { useLibraryMode } from "../state/librarymode";
-import { useWantedFiles, type WantedFiles } from "./MissingFilesNote";
+import { useWantedFiles, type WantedFiles } from "./wantedfiles";
 import StockUploadRowView, { type StockRowPresentation } from "./StockUploadRow";
 import type { StockUploadApi } from "./useStockUpload";
 import { withRowIndexes } from "../ui/LazyPreview";

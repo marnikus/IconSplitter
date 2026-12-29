@@ -165,6 +165,21 @@ describe("Upload tab — on Database", () => {
     expect(calls.filter((c) => c.path === "/library/packages/put")).toEqual([]); // showing the list writes nothing
   });
 
+  it("“Problems first” puts the package without accepted texts above the good one (2026-12-29)", async () => {
+    const good = recordOf("item-0", "pack_0", "icon_0"), metadata = { title: "A cup", description: "A cup of tea", tags: ["cup", "tea"], state: "accepted" } as ExportRecord["metadata"];
+    dbPackages = [{ ...good, metadata }, recordOf("item-1", "pack_1", "icon_1")].map((record, k) => ({ id: `item-${k}`, kind: "icon", exportDir: `pack_${k}/export`, stem: `Nice_${k}`, record,
+      svgBytes: SVG.length, epsBytes: EPS.length, sheet: null, updatedAt: "2026-12-18T10:00:00.000Z" }));
+    setLibraryMode("database");
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    const rows = () => [...document.querySelectorAll('[data-testid^="stock-row-item-"]')].map((r) => r.getAttribute("data-testid")!.slice(-1)).join("");
+    await waitUntil(() => rows() === "01", "as the folders have them");
+    const pick = async (value: string) => { await act(async () => { const s = q("stock-sort") as HTMLSelectElement; s.value = value; s.dispatchEvent(new Event("change", { bubbles: true })); }); };
+    await pick("problems");
+    await waitUntil(() => rows() === "10", "the one with a problem is on top");
+    await pick("path");
+    await waitUntil(() => rows() === "01", "back in the usual order");
+  });
+
   // 2026-12-25: every approval or decline in Generate SVG listed all packages again — 27 MB, in a tab nobody looked at
   it("an approved or declined icon lists nothing again; another database or a revert does — in a hidden tab once it is shown", async () => {
     const listed = () => calls.filter((c) => c.path === "/library/packages/list").length;

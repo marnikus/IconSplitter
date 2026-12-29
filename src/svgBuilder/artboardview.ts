@@ -4,7 +4,7 @@
 // one result for the rows, the header checkbox, the gestures and the bulk scope — in the order picked beside them.
 import { compareIconCounts } from "../lib/iconcount";
 import { checkedInView } from "../lib/reviewselect";
-import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
+import { artboardProblem, DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
 import { cellsOn, iconsShown, idsOf } from "../lib/svgBuilder/artboardcells";
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
@@ -47,15 +47,16 @@ export function listedIconCounts(m: View): number[] {
   return listedGroups(m).flatMap((g) => g.artboards.map((a) => iconsShown(a, cellsOn(g.template, a), known)));
 }
 
-/** By the number of icons (2026-12-27): inside each template, and the templates by their first artboard. The saved list keeps its order. */
+/** By the number of icons (2026-12-27), or what has a problem first: inside each template, and the templates by their first artboard. The saved list keeps its order. */
 function inOrder(groups: ArtboardGroup[], { sort }: ArtboardFilter, m: Counted): ArtboardGroup[] {
   if (sort === "template") return groups;
-  const known = knownIn(m);
+  const known = knownIn(m), problems = sort === "problems", by = problems ? "icons-fewest" : sort; // both are numbers, a problem's smallest is the worst
+  const numberOf = (t: SheetTemplate, a: FinalArtboard) => (problems ? artboardProblem(a, cellsOn(t, a)) : iconsShown(a, cellsOn(t, a), known));
   const sorted = groups.map((g) => {
-    const rows = g.artboards.map((a) => ({ a, n: iconsShown(a, cellsOn(g.template, a), known) })).sort((x, y) => compareIconCounts(x.n, y.n, sort));
+    const rows = g.artboards.map((a) => ({ a, n: numberOf(g.template, a) })).sort((x, y) => compareIconCounts(x.n, y.n, by));
     return { n: rows[0]?.n ?? null, group: { template: g.template, artboards: rows.map((r) => r.a) } };
   });
-  return sorted.sort((x, y) => compareIconCounts(x.n, y.n, sort)).map((s) => s.group);
+  return sorted.sort((x, y) => compareIconCounts(x.n, y.n, by)).map((s) => s.group);
 }
 
 /**

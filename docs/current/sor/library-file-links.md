@@ -36,7 +36,7 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 | `{upload,stock}-links` | how many of each kind |
 | `-links-update` ↻ Update n to the newest | older ones and those with lines missing, [made by themselves](library-sheets-follow.md) since 2026-12-28: asked only when that failed |
 | `-links-remove` 🗑 Remove n from the database | those of icons not approved any more |
-| `-links-show` | the list: the files' picture → the icon's now, the reason, `file-link-update-<id>`, `file-link-remove-<id>`; `file-links-more` |
+| `-links-show` | the list: the files' picture → the icon's now, the reason, `file-link-update-<id>`, `file-link-remove-<id>`; `file-links-more`. The name (`file-link-open-<id>`) is a link and `file-link-edit-<id>` a button: [✎ Edit](edit-from-lists.md) opens the sheet, or the icon if the database has it (2026-12-29) |
 | `-links-later` Not now | one quiet line (`-links-quiet`, `-links-again`) until something new is found; remembered (`iconSplitter.library.fileLinksNotNow.v1`) |
 | `-links-progress`, `-links-stop` | Update at work |
 | Nothing to say | "✓ All 1,683 finished files are of the current icons" |
@@ -65,5 +65,5 @@ is in the database and so linked, or remove its files in the list. A decision ma
 
 ## Tests
 
-`bridge_library_file_links` (table, triggers, first linking, states), `library_file_links` (bar, update, remove, Undo, the
+`bridge_library_file_links` (table, triggers, first linking, states), `library_file_links` (bar, update, remove, Undo, what can be opened, the
 tab), `stockupload_old_files` (marks, gate, confirmation), `svg_preview_stroke` (`seenAt`: thin lines in the list).

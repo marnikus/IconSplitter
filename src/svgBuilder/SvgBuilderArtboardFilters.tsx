@@ -8,6 +8,7 @@ import {
   ARTBOARD_EXPORT_OPTIONS, ARTBOARD_ICONS_OPTIONS, ARTBOARD_META_OPTIONS, ARTBOARD_NAME_OPTIONS,
   isFilteringArtboards, type ArtboardFilter, type ArtboardSort,
 } from "../lib/svgBuilder/artboardfilter";
+import { PROBLEMS_FIRST } from "../lib/statesort";
 import MultiSelect from "../ui/MultiSelect";
 import SearchField from "../ui/SearchField";
 import { listedIconCounts } from "./artboardview";
@@ -17,6 +18,7 @@ function SortField({ sort, onSort }: { sort: ArtboardSort; onSort: (sort: Artboa
   return <label className="svg-field"><span className="svg-label">Sort</span>
     <select className="svg-input" data-testid="builder-artboard-sort" value={sort} onChange={(e) => onSort(e.target.value as ArtboardSort)}>
       <option value="template">Template order</option>
+      <option value={PROBLEMS_FIRST[0]} title="Sheets with an empty cell of a deleted icon, then sheets whose texts did not pass">{PROBLEMS_FIRST[1]}</option>
       {ICON_SORT_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select></label>;
 }

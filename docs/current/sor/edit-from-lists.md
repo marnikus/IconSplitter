@@ -13,7 +13,8 @@ to the same list in the other tab."*
 | a sheet (Upload) | SVG builder, the sheet on the stage — as a click on its row there, so unsaved edits of another sheet are saved or asked about first |
 | an icon (SVG to upload, Upload) | Generate SVG with **this row alone**, active, whatever its filters or the small preview would show |
 
-- The button is in every row and beside every picture of the ▦ small preview (`ui/EditButton.tsx`, one component).
+- The button is in every row and beside every picture of the ▦ small preview (`ui/EditButton.tsx`, one component), and since 2026-12-29 in every row of the
+  [yellow warning](library-file-links.md) about finished files, where the name is a link too. A repaired sheet leaves the warning as soon as the database has it.
 - A line above the page, always in view (`ui/EditReturn.tsx`): **← Upload** / **← SVG to upload**, what is open, and "Show all icons" or ✕ to stay there.
 - **Back** the list is as it was left: checks, filters, order, open preview, place of the page. A click on a tab ends the visit too.
 - Generate SVG's own list is not touched: its filters, checks and place are there again after the visit.
@@ -31,8 +32,8 @@ it in the two tabs. An icon may have two ids (the folder was opened one level hi
 
 ## Handles
 
-`{upload,upload-sheet,stock,stock-sheet}-edit-<id>`, `edit-return-line`, `edit-return` (←), `edit-return-text`, `edit-return-stay`.
+`{upload,upload-sheet,stock,stock-sheet}-edit-<id>`, `file-link-open-<id>`, `file-link-edit-<id>`, `edit-return-line`, `edit-return` (←), `edit-return-text`, `edit-return-stay`.
 
 ## Tests
 
-`edit_icon_from_lists` (a folder), `database_no_folders` (an icon of the database), `edit_sheet_from_upload` (the real database code).
+`edit_icon_from_lists` (a folder), `database_no_folders` (an icon of the database), `edit_sheet_from_upload` (the real database code; the warning).

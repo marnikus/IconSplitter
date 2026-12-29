@@ -51,6 +51,8 @@ export function problemsIn(links: ReadonlyMap<string, FileLink>): FileProblem[] 
 export const canUpdate = (p: FileProblem): boolean => p.kind === "older" || p.kind === "damaged";
 /** Made again from the sheet as it is now: an icon on it was changed, or another one is in the place of a declined one. */
 export const isOldSheet = (p: FileProblem): boolean => p.kind === "sheetOlder" || p.kind === "sheetDeclined";
+/** It can be opened where it is made (✎ Edit, 2026-12-29): every sheet, and an icon the database has. */
+export const canOpen = (p: FileProblem): boolean => p.link.kind === "sheet" || (p.kind !== "declined" && p.kind !== "unlinked");
 /** What asks for something to be done. An older sheet whose drawings nobody knows is only named in the list. */
 export const asksFor = (p: FileProblem): boolean => p.kind !== "unknown";
 /** One problem as it is now: when the icon changes once more, it is another one. */
@@ -73,7 +75,7 @@ export const groupWords = (problems: readonly FileProblem[]): string[] => ORDER.
 });
 
 const named = (icons: readonly string[] = []): string => `${icons.slice(0, 3).join(", ")}${icons.length > 3 ? ` and ${icons.length - 3} more` : ""}`;
-const IN_BUILDER = "open it in the SVG builder and 🗄 Save it to DB again";
+const IN_BUILDER = "✎ Edit opens it in the SVG builder: 🗄 Save it to DB again";
 
 function olderWords([made, now]: [number | null, number] = [null, 0]): string {
   if (made === now) return `the drawing was edited after the files were made (version ${now})`;
@@ -89,7 +91,7 @@ export function reasonWords({ kind, link }: FileProblem): string {
     case "unlinked": return "its icon is not in the database";
     case "sheetOlder": return `changed since: ${named(link.icons)} — ${IN_BUILDER}`;
     case "sheetDeclined": return `its files still show a declined icon: ${named(link.icons)} — ${IN_BUILDER}`;
-    case "sheetWaits": return `${named(link.icons)} left it: put another icon in the empty cell in the SVG builder — its files are then made again by themselves`;
+    case "sheetWaits": return `${named(link.icons)} left it: ✎ Edit it and click the red cell to put another icon there — its files are then made again by themselves`;
     case "unknown": return `cannot be checked: made before the app noted the drawings — ${IN_BUILDER}`;
   }
 }

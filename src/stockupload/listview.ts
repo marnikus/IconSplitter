@@ -12,7 +12,7 @@ import type { StockListFilter, StockUploadSort } from "./rowlist";
 export interface StockListView { filter: StockListFilter; sort: StockUploadSort }
 
 const FORMATS = ["all", "raster", "svg", "eps", "zip"] as const;
-const SORTS: StockUploadSort[] = ["name", "path", "selected", ...ICON_SORT_OPTIONS.map(([v]) => v)];
+const SORTS: StockUploadSort[] = ["name", "path", "selected", "problems", ...ICON_SORT_OPTIONS.map(([v]) => v)];
 
 export function parseStockListView(raw: unknown): StockListView {
   const v = isRecord(raw) ? raw : {};

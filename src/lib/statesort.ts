@@ -5,6 +5,9 @@ export const STATE_SORT_OPTIONS: [StateSort, string][] = [
   ["unapproved", "Not approved first"], ["approved", "Approved first"],
 ];
 
+/** The same order in the lists that show a warning on a row (2026-12-29); what is a problem is each list's own. */
+export const PROBLEMS_FIRST: readonly ["problems", string] = ["problems", "Problems first"];
+
 export function isStateSort(sort: string): sort is StateSort {
   return STATE_SORT_OPTIONS.some(([value]) => value === sort);
 }
