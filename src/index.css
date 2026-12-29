@@ -2395,6 +2395,10 @@
 .multi-select-option.invert[aria-disabled="true"] { opacity: 0.45; cursor: default; }
 .multi-select-option.invert[aria-disabled="true"]:hover { background: none; }
 .multi-select-option input { accent-color: var(--v2-purple); }
+/* The "Created" From–to filter (ui/CreatedRangeFilter, 2026-12-29): quick picks, two days, Clear. */
+.created-range-menu { display: grid; gap: 6px; min-width: 240px; padding: 8px; }
+.created-range-picks { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--v2-line); }
+.created-range-day { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 6px; color: var(--v2-text); font-size: 13px; }
 
 /* Full-screen SVG edit mode (svg/pathedit, 2026-11-06): every control outside the artboard. */
 .svg-edit-modal { position: fixed; inset: 0; z-index: 1000; background: rgb(5 8 18 / 94%); display: flex; }

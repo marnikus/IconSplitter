@@ -14,6 +14,8 @@ import { keepsFolder } from "../lib/folderlabel";
 import { anyOf } from "../lib/multifilter";
 import { rowMatchesBadges } from "../lib/upload/rowbadge";
 import { ALL_STYLES, styleOfId, styleOptions } from "../lib/svgBuilder/iconstyles";
+import { inCreatedRange } from "../lib/createdrange";
+import { compareCreated } from "../lib/createdtime";
 
 export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {}): UploadListRow {
   return {
@@ -25,12 +27,13 @@ export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {
     approvedValid: row.source.approvedValid,
     badges: assigned[row.source.id] ?? [],
     folder: row.source.folder,
+    createdAt: row.source.createdAt ?? null,
   };
 }
 
 export function applyUploadFilters(rows: readonly UploadListRow[], f: UploadListFilter): UploadListRow[] {
   const inFolder = keepsFolder(f.fromFolder, rows.map((r) => r.folder));
-  return rows.filter((r) => inFolder(r.folder) && inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style));
+  return rows.filter((r) => inFolder(r.folder) && inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style) && inCreatedRange(r.createdAt ?? null, f.created));
 }
 
 /** The row's style is in its id (`<row id>~<style>`); no `~` = the base line stroke. */
@@ -76,6 +79,8 @@ const COMPARATORS: Record<Exclude<UploadSort, StateSort>, (a: UploadListRow, b: 
   name: (a, b) => compareNames(a.relPath, b.relPath) || compareNames(a.id, b.id),
   status: (a, b) => rank(a.status) - rank(b.status) || compareNames(a.relPath, b.relPath),
   metadata: (a, b) => rank(a.metadata) - rank(b.metadata) || compareNames(a.relPath, b.relPath),
+  "created-newest": (a, b) => compareCreated(a.createdAt ?? null, b.createdAt ?? null, "newest") || COMPARATORS.name(a, b),
+  "created-oldest": (a, b) => compareCreated(a.createdAt ?? null, b.createdAt ?? null, "oldest") || COMPARATORS.name(a, b),
 };
 
 const STATUS_RANK: Record<UploadListRow["status"], number> = {

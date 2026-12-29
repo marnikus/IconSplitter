@@ -28,7 +28,9 @@ written:
   file time too), else the AI file's modification time from the scan fingerprint.
 - A row with no SVG has no `svg-created` time and sorts last, never first.
 
-Applies to Batch, Selection V2, Generate SVG and SVG to upload. Single sheets has
+Applies to Batch, Selection V2, Generate SVG and SVG to upload. (2026-12-29: SVG to upload in fact had no such
+order; it, Upload and Final artboards now sort **Newest / Oldest created first** by the same rule, moved to
+`lib/createdtime.ts` — [created range](list-created-range.md).) Single sheets has
 no checkable review list and is unchanged. These are **sorts, not filters**: no
 rows disappear, checks do not change, and active/anchor remain independent.
 

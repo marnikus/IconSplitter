@@ -77,8 +77,9 @@ describe("the artboard filter rule", () => {
 
   it("a stored filter is read field by field; anything unknown is the default (RULE 13)", () => {
     expect(parseArtboardFilter(null)).toEqual(DEFAULT_ARTBOARD_FILTER);
+    expect(parseArtboardFilter({ created: { from: "2026-12-28", to: "2026-12-20" }, sort: "created-newest" })).toMatchObject({ created: { from: "2026-12-20", to: "2026-12-28" }, sort: "created-newest" });
     expect(parseArtboardFilter({ metadata: ["draft", "bogus"], exported: "maybe", icons: ["gaps", "none"], fileName: 7, search: "cafe" }))
-      .toEqual({ metadata: "draft", exported: "all", icons: ["gaps", "none"], iconCount: "all", fileName: "all", search: "cafe", sort: "template" });
+      .toEqual({ metadata: "draft", exported: "all", icons: ["gaps", "none"], iconCount: "all", fileName: "all", search: "cafe", created: { from: null, to: null }, sort: "template" });
   });
 });
 

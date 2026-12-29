@@ -9,6 +9,8 @@
 // straight back to it.
 
 import { STATE_SORT_OPTIONS } from "../lib/statesort";
+import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
+import CreatedRangeFilter from "../ui/CreatedRangeFilter";
 import type { KeySource } from "../lib/keyvault";
 import { KeyEditor, useKeyDraft, KeySlot, type KeySlotText } from "../ui/KeySlot";
 import type { DirHandleLike } from "../lib/fs";
@@ -239,9 +241,10 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
         options={[["all", "All metadata"], ["empty", "Empty"], ["pending", "Generating"], ["generated", "Generated"], ["invalid", "Invalid"], ["accepted", "Accepted"], ["interrupted", "Interrupted"]]}
         onChange={(v) => p.onFilter({ metadata: v as UploadListFilter["metadata"] })} />
       <Select label="Sort by" testid="upload-sort" value={p.sort}
-        options={[["name", "Filename"], ["status", "Package status"], ["metadata", "Metadata state"], ...STATE_SORT_OPTIONS]}
+        options={[["name", "Filename"], ["status", "Package status"], ["metadata", "Metadata state"], ...STATE_SORT_OPTIONS, ...CREATED_SORT_OPTIONS]}
         onChange={(v) => p.onSort(v as UploadSort)} />
       <UploadStyleFilter value={p.filter.style} options={p.styleOptions} onFilter={p.onFilter} />
+      <CreatedRangeFilter testid="upload-created-range" value={p.filter.created} onChange={(created) => p.onFilter({ created })} />
       <FolderLabelFilter testid="upload-filter-folder" labels={p.folderLabels} value={p.filter.fromFolder} onChange={(fromFolder) => p.onFilter({ fromFolder })} />
       <UploadRowBadgeFilter filter={p.filter} catalog={p.badgeCatalog} onFilter={p.onFilter} onOpen={p.onOpenRowBadges} />
       <SearchField testid="upload-search" value={p.filter.search} placeholder="Filename, folder, version or status…"
@@ -253,7 +256,7 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
 }
 
 function Select({ label, testid, value, options, onChange }: {
-  label: string; testid: string; value: string; options: [string, string][]; onChange: (v: string) => void;
+  label: string; testid: string; value: string; options: ReadonlyArray<readonly [string, string]>; onChange: (v: string) => void;
 }) {
   return (
     <label className="svg-field">

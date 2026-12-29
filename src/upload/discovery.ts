@@ -14,6 +14,7 @@ import { preferredVersion, svgStem } from "../lib/svgfile";
 import type { PairMeta } from "../lib/pairmeta";
 import { loadPairFiles } from "../selection/pairstore";
 import type { SvgVersion } from "../lib/svgmodel";
+import { svgCreatedAtOf } from "../lib/createdtime";
 
 /** The export folder is never a discovery source (no export loops). */
 export const EXPORT_IGNORE = ["export"];
@@ -38,6 +39,8 @@ export interface UploadRowSource {
   database?: true;
   /** From the database: the label of the folder it was taken from (lib/folderlabel). */
   folder?: string;
+  /** When the shown SVG was created (2026-12-29, lib/createdtime `svgCreatedAtOf`; on 🗄 Database its file time); null = not known. */
+  createdAt?: number | null;
 }
 
 export type UploadExclusionKind =
@@ -195,7 +198,7 @@ function collectPair(meta: PairMeta, path: string, ctx: PairCtx): void {
     id: meta.id, base: meta.base, suffix: meta.suffix, dirPath: meta.dirPath,
     version: selected.version, svgPath: file.relPath, svgName: file.name,
     fingerprint: `${file.size}:${file.mtime}`,
-    aiPath: meta.ai.relPath, metaPath: path, approvedValid: valid.length,
+    aiPath: meta.ai.relPath, metaPath: path, approvedValid: valid.length, createdAt: svgCreatedAtOf(selected),
   });
 }
 

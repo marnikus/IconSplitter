@@ -12,6 +12,7 @@ import { LIST_VIEW_KEYS, loadListView, useSaveListView } from "../src/state/list
 import { loadSvgListView } from "../src/svg/listview";
 import { loadUploadListView } from "../src/upload/listview";
 import { loadStockListView } from "../src/stockupload/listview";
+import { ANY_CREATED as ANY } from "../src/lib/createdrange";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -34,18 +35,27 @@ describe("Generate SVG", () => {
 describe("SVG to upload and Upload", () => {
   it("SVG to upload restores package, metadata, badges, search, styles and sort", () => {
     put(LIST_VIEW_KEYS.upload, { filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons" }, sort: "status" });
-    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons" }, sort: "status" });
+    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons", created: ANY }, sort: "status" });
     put(LIST_VIEW_KEYS.upload, { filter: { status: "weird", badge: [3] }, sort: "nope" });
-    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "", style: "all", fromFolder: "all" }, sort: "name" });
+    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "", style: "all", fromFolder: "all", created: ANY }, sort: "name" });
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });
-    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", kind: "all", style: "all", iconCount: "all" }, sort: "name" });
+    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", kind: "all", style: "all", iconCount: "all", created: ANY }, sort: "name" });
     put(LIST_VIEW_KEYS.stock, { filter: { kind: "sheets", style: ["base", "colored_wiggle"] }, sort: "name" }); // Type (2026-12-08) + Styles (2026-12-04)
     expect(loadStockListView().filter).toMatchObject({ kind: "sheets", style: ["base", "colored_wiggle"] });
     put(LIST_VIEW_KEYS.stock, { filter: { style: [7] }, sort: "name" });
     expect(loadStockListView().filter.style).toBe("all");
     expect(loadListView("no-such-key", () => 7)).toBe(7);
+  });
+  // 2026-12-29 (user): "add in tabs new sorting option (date creating - range to sort group of created icons)"
+  it("both keep the Created range and the created sorts; a bad range is any, From after To is swapped", () => {
+    put(LIST_VIEW_KEYS.upload, { filter: { created: { from: "2026-12-28", to: "2026-12-20" } }, sort: "created-oldest" });
+    expect(loadUploadListView()).toMatchObject({ filter: { created: { from: "2026-12-20", to: "2026-12-28" } }, sort: "created-oldest" });
+    put(LIST_VIEW_KEYS.stock, { filter: { created: { from: "2026-12-20", to: null } }, sort: "created-newest" });
+    expect(loadStockListView()).toMatchObject({ filter: { created: { from: "2026-12-20", to: null } }, sort: "created-newest" });
+    put(LIST_VIEW_KEYS.stock, { filter: { created: "last week" }, sort: "created-sideways" });
+    expect(loadStockListView()).toMatchObject({ filter: { created: ANY }, sort: "path" });
   });
 });
 

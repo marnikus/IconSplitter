@@ -14,6 +14,8 @@ import { stockAuditLine } from "./scan";
 import type { StockUploadApi } from "./useStockUpload";
 import { PROBLEMS_FIRST } from "../lib/statesort";
 import { ICON_SORT_OPTIONS, iconCountOptions } from "../lib/iconcount";
+import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
+import CreatedRangeFilter from "../ui/CreatedRangeFilter";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
@@ -92,6 +94,7 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
         options={stockStyleOptions(g.items, f.style)} onChange={(style) => g.setFilter({ style })} />
       <MultiSelect label="Number of icons" testid="stock-filter-iconcount" value={f.iconCount}
         options={iconCountOptions(g.items.map(itemIconCount), f.iconCount)} onChange={(iconCount) => g.setFilter({ iconCount })} />
+      <CreatedRangeFilter testid="stock-created-range" value={f.created} onChange={(created) => g.setFilter({ created })} />
     </>
   );
 }
@@ -119,7 +122,7 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
           <option value="name">Item name</option>
           <option value="selected">Selected first</option>
           <option value={PROBLEMS_FIRST[0]} title="Rows with a warning on top: an empty cell or a declined icon, a missing file, no texts, not renamed, older files, declined by a stock">{PROBLEMS_FIRST[1]}</option>
-          {ICON_SORT_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+          {[...ICON_SORT_OPTIONS, ...CREATED_SORT_OPTIONS].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </label>
       <button type="button" className="svg-btn" data-testid="stock-clear-filters" onClick={g.clearFilters}>

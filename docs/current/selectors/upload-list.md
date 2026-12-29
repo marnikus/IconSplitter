@@ -2,10 +2,10 @@
 
 [Conventions](shared.md#i-selector-object-structure--for-every-element); [Upload](upload.md).
 
-Filters: `upload-filter-status` (all / processed / partial / failed / cancelled /
-stale / not exported), `upload-filter-metadata` (all / empty / generating /
-generated / invalid / accepted / interrupted), `upload-sort` (name / package
-status / metadata state / selected / unselected / unapproved / approved), `upload-filter-badge` (all / none / any / a catalog
+Filters: `upload-filter-status`, `upload-filter-metadata` (their options are the
+package and metadata states), `upload-sort` (name / package status / metadata
+state / selected / unselected / unapproved / approved / created newest / oldest),
+`upload-created-range` ([created](../sor/list-created-range.md)), `upload-filter-badge` (all / none / any / a catalog
 id — [row badges](upload-row-badges.md)), `upload-search`, `upload-shown` ("Showing N of M"),
 `upload-clear-filters`, `upload-rowbadges-open`.
 

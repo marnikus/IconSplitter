@@ -9,8 +9,10 @@ import { badgesOf, rowMatchesBadges, type RowBadgeState } from "../lib/upload/ro
 import { anyOf, isAllPicked, type Multi } from "../lib/multifilter";
 import { matchesSearch } from "../lib/textsearch";
 import { inStockKind, inStockStyle, itemIconCount, type StockKind } from "../lib/stockupload/itemstyle";
+import { ANY_CREATED, inCreatedRange, type CreatedRange } from "../lib/createdrange";
+import { compareCreated, createdOrderOf, isCreatedSort, timeOf, type CreatedSort } from "../lib/createdtime";
 
-export type StockUploadSort = "name" | "path" | "selected" | "problems" | IconSort;
+export type StockUploadSort = "name" | "path" | "selected" | "problems" | IconSort | CreatedSort;
 
 export interface StockListFilter {
   search: string;
@@ -23,6 +25,8 @@ export interface StockListFilter {
   style: Multi<string>;
   /** How many icons it shows (2026-12-27, lib/iconcount): a single icon is one. */
   iconCount: Multi<string>;
+  /** The days it was created on (2026-12-29, `itemCreatedAt`, lib/createdrange); both open = any. */
+  created: CreatedRange;
 }
 
 export const ALL_STOCK_FILTER: StockListFilter = {
@@ -32,6 +36,7 @@ export const ALL_STOCK_FILTER: StockListFilter = {
   kind: "all",
   style: "all",
   iconCount: "all",
+  created: ANY_CREATED,
 };
 
 export const STOCK_FORMAT_OPTIONS: ReadonlyArray<readonly [string, string]> = [
@@ -83,6 +88,9 @@ function inSearch(item: ExportedItem, query: string): boolean {
   return matchesSearch(query, [item.stem, item.workName, item.exportDir, meta?.title, meta?.tags, meta?.state, item.record.source?.approval]);
 }
 
+/** When a package was created: its source SVG's time (`createdAt`), else when the package itself was made. */
+export const itemCreatedAt = (item: ExportedItem): number | null => item.createdAt ?? timeOf(item.record.timestamps?.committedAt);
+
 /** One package against the whole Find & filter bar — the list, and a line of an upload factory (factorydraw.ts). */
 export function matchesStockFilter(item: ExportedItem, filter: StockListFilter, rowBadges: RowBadgeState): boolean {
   return inSearch(item, filter.search)
@@ -90,7 +98,8 @@ export function matchesStockFilter(item: ExportedItem, filter: StockListFilter, 
     && anyOf(filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
     && inStockKind(item, filter.kind)
     && inStockStyle(item, filter.style)
-    && (isAllPicked(filter.iconCount, "all") || hasIconCount(itemIconCount(item), filter.iconCount));
+    && (isAllPicked(filter.iconCount, "all") || hasIconCount(itemIconCount(item), filter.iconCount))
+    && inCreatedRange(itemCreatedAt(item), filter.created);
 }
 
 type Order = (a: ExportedItem, b: ExportedItem) => number;
@@ -107,6 +116,7 @@ function byNumber(items: readonly ExportedItem[], of: (item: ExportedItem) => nu
 function orderOf({ sort, checked, rank }: SortArgs, items: readonly ExportedItem[]): Order {
   if (sort === "name") return byName;
   if (sort === "problems") return rank == null ? byPath : byNumber(items, rank);
+  if (isCreatedSort(sort)) return (a, b) => compareCreated(itemCreatedAt(a), itemCreatedAt(b), createdOrderOf(sort)) || byPath(a, b);
   if (sort === "selected") {
     const on = new Set(checked);
     return (a, b) => Number(on.has(b.id)) - Number(on.has(a.id)) || byPath(a, b);

@@ -10,11 +10,16 @@ and Deselect all. A new list uses it too. The builder's **Saved templates** and 
 (`svgBuilder/SheetListSelection.tsx`; rules and undo step `builderRows` in `svgBuilder/rowchecks.ts`): "N selected" counts the shown checks, a check of a hidden
 artboard is kept, and Undo of a check opens no other sheet on the stage. Test: `svg_builder_selection_controls`.
 
+## Created From–to (2026-12-29)
+
+User: *"add in tabs new sorting option (date creating - range to sort group of created icons)"* — a **Created**
+From–to filter (quick picks, two dates, Clear) and a created sort in SVG to upload, Upload and Final artboards:
+[created range](list-created-range.md).
+
 ## Invert selection
 
-Every list tab's bulk bar has **⇄ Invert** beside "Select (all) visible":
-each **visible** row flips (checked ↔ unchecked); checks hidden by filters
-stay, the header checkbox's scope rule. One undoable step, recorded through
+Every list tab's bulk bar has **⇄ Invert**: each **visible** row flips;
+checks hidden by filters stay. One undoable step, recorded through
 the tab's own selection entry (`batchChecked`, `checked`, `svgChecked`,
 `uploadChecked`, `stockUploadChecked`, `builderChecked`, `builderRows`).
 
@@ -31,15 +36,12 @@ Batch inverts only its selectable rows (`selectableIds`), as Select visible does
 ## The selection follows the filter (the two upload tabs, 2026-12-08)
 
 Bug: 1156 rows were checked, a filter narrowed the list, and the bar still
-said *1156 selected* — Upload, Rename, Remove, Get data and the badge buttons
-would act on rows nobody could see, until *Deselect all*. Cause: the tabs
-handed the stored checks to every count and action.
+said *1156 selected*; every bulk button acted on rows nobody could see.
 
 Now the selection is the checked rows that are **shown**
 (`shownChecks(checked, visibleIds)`, `lib/reviewselect.ts`), computed once
 (`ui/useShownChecks.ts`) in each tab's hook and handed to every
-count, button and action. A check on a hidden row is kept in the store (so a
-mistyped search loses nothing, and Undo stays exact) and counts again when its
+count, button and action. A check on a hidden row is kept (Undo stays exact) and counts again when its
 row is shown; *Deselect all* still clears every check. Also true when a row
 leaves the list by itself (it got the badge the filter excludes). Tests:
 `selection_follows_filter.test.ts`, `stockupload_ui`, `upload_ui`,
@@ -97,10 +99,9 @@ it. An inverted filter is remembered like any other.
 
 ## Remembered across a reload
 
-Every list tab keeps the view it was left with: Batch (`lib/batchprefs`) and
-Selection V2 (`lib/session`) already did; Generate SVG, SVG to upload and
-Upload now store their filters (one value or several), the search text, the
-sort and Generate SVG's direction in `state/listviewstore.ts`
+Every list tab keeps the view it was left with: Batch (`lib/batchprefs`),
+Selection V2 (`lib/session`); Generate SVG, SVG to upload and Upload keep
+filters, search, sort (and Generate SVG's direction) in `state/listviewstore.ts`
 (`iconSplitter.{svg,upload,stockUpload,svgBuilder}.listView.v1`), each read back through
 the tab's own parser (`svg/listview.ts`, `upload/listview.ts`,
 `stockupload/listview.ts`, `svgBuilder/listview.ts`; the builder's artboard filters in

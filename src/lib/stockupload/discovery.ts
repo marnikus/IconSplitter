@@ -27,8 +27,8 @@ export interface StockDiscoveryAudit {
   declinedSources: number;
 }
 
-/** A pair file found by the walk: the item's id, its path, and whether it is approved. */
-export interface SourcePair { id: string; metaPath: string; approved: boolean }
+/** A pair file found by the walk: id, path, approved; `created` (2026-12-29): version → when its SVG was created (lib/createdtime). */
+export interface SourcePair { id: string; metaPath: string; approved: boolean; created?: Readonly<Record<number, number>> }
 
 /** Reads the walk's pair files; keyed by `sourcePairKey`. */
 export type SourcePairLookup = (root: DirHandleLike, entries: readonly FileEntry[], handles?: ReadonlyMap<string, FileHandleLike>) => Promise<Map<string, SourcePair>>;
@@ -273,8 +273,15 @@ function collectBucket(bucket: ExportFolderBucket, { loaded, sheet }: Prepared, 
     files: resolved.files,
     missingRecorded: resolved.missing,
     ...(st.pairs === null ? {} : { source: source === null ? null : { id: source.id, metaPath: source.metaPath } }),
+    ...createdOf(source, loaded.record),
     ...sheet,
   });
+}
+
+/** When the package's source SVG version was created, from its pair file (2026-12-29); nothing when it is not known. */
+function createdOf(source: SourcePair | null, record: ExportRecord): Pick<ExportedItem, "createdAt"> {
+  const at = source?.created?.[record.source.version];
+  return at === undefined ? {} : { createdAt: at };
 }
 
 /**

@@ -3,12 +3,14 @@
 // above the head"). The same controls as every list tab (ui/MultiSelect,
 // ui/SearchField); the rule is lib/svgBuilder/artboardfilter.ts, and the list,
 // its header checkbox and its gestures follow it through artboardview.ts.
+import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
 import { ICON_SORT_OPTIONS, iconCountOptions } from "../lib/iconcount";
 import {
   ARTBOARD_EXPORT_OPTIONS, ARTBOARD_ICONS_OPTIONS, ARTBOARD_META_OPTIONS, ARTBOARD_NAME_OPTIONS,
   isFilteringArtboards, type ArtboardFilter, type ArtboardSort,
 } from "../lib/svgBuilder/artboardfilter";
 import { PROBLEMS_FIRST } from "../lib/statesort";
+import CreatedRangeFilter from "../ui/CreatedRangeFilter";
 import MultiSelect from "../ui/MultiSelect";
 import SearchField from "../ui/SearchField";
 import { listedIconCounts } from "./artboardview";
@@ -19,7 +21,7 @@ function SortField({ sort, onSort }: { sort: ArtboardSort; onSort: (sort: Artboa
     <select className="svg-input" data-testid="builder-artboard-sort" value={sort} onChange={(e) => onSort(e.target.value as ArtboardSort)}>
       <option value="template">Template order</option>
       <option value={PROBLEMS_FIRST[0]} title="Sheets with an empty cell of a deleted icon, then sheets whose texts did not pass">{PROBLEMS_FIRST[1]}</option>
-      {ICON_SORT_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
+      {[...ICON_SORT_OPTIONS, ...CREATED_SORT_OPTIONS].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select></label>;
 }
 
@@ -38,6 +40,7 @@ export default function SvgBuilderArtboardFilters({ b, shown, listed, invalid }:
       onChange={(iconCount) => set({ iconCount })} />
     <MultiSelect label="File name" testid="builder-artboard-filter-filename" value={f.fileName} options={ARTBOARD_NAME_OPTIONS}
       onChange={(v) => set({ fileName: v as ArtboardFilter["fileName"] })} />
+    <CreatedRangeFilter testid="builder-artboard-created-range" value={f.created} onChange={(created) => set({ created })} />
     <SearchField testid="builder-artboard-search" value={f.search} placeholder="Name, title, id, upload name or tag…"
       onChange={(search) => set({ search })} />
     <SortField sort={f.sort} onSort={(sort) => set({ sort })} />

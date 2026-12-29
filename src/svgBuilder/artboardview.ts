@@ -2,9 +2,10 @@
 // the CHECKED templates, else of the active template; grouped in template order.
 // Since 2026-12-08 narrowed by the list's filters (lib/svgBuilder/artboardfilter.ts):
 // one result for the rows, the header checkbox, the gestures and the bulk scope — in the order picked beside them.
+import { compareCreated, createdOrderOf, isCreatedSort, timeOf } from "../lib/createdtime";
 import { compareIconCounts } from "../lib/iconcount";
 import { checkedInView } from "../lib/reviewselect";
-import { artboardProblem, DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter } from "../lib/svgBuilder/artboardfilter";
+import { artboardProblem, DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, matchesArtboard, type ArtboardFilter, type ArtboardSort } from "../lib/svgBuilder/artboardfilter";
 import { cellsOn, iconsShown, idsOf } from "../lib/svgBuilder/artboardcells";
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
@@ -47,16 +48,25 @@ export function listedIconCounts(m: View): number[] {
   return listedGroups(m).flatMap((g) => g.artboards.map((a) => iconsShown(a, cellsOn(g.template, a), known)));
 }
 
-/** By the number of icons (2026-12-27), or what has a problem first: inside each template, and the templates by their first artboard. The saved list keeps its order. */
+interface Ranker { numberOf: (t: SheetTemplate, a: FinalArtboard) => number | null; compare: (x: number | null, y: number | null) => number }
+
+/** What a sort ranks by, all numbers: a problem's smallest is the worst; created = its own time (2026-12-29), none last both ways. */
+function rankerOf(sort: Exclude<ArtboardSort, "template">, m: Counted): Ranker {
+  if (isCreatedSort(sort)) return { numberOf: (_t, a) => timeOf(a.created), compare: (x, y) => compareCreated(x, y, createdOrderOf(sort)) };
+  const known = knownIn(m), problems = sort === "problems", by = problems ? "icons-fewest" : sort;
+  const numberOf = (t: SheetTemplate, a: FinalArtboard) => (problems ? artboardProblem(a, cellsOn(t, a)) : iconsShown(a, cellsOn(t, a), known));
+  return { numberOf, compare: (x, y) => compareIconCounts(x, y, by) };
+}
+
+/** By the number of icons (2026-12-27), what has a problem first, or when it was created: inside each template, and the templates by their first artboard. The saved list keeps its order. */
 function inOrder(groups: ArtboardGroup[], { sort }: ArtboardFilter, m: Counted): ArtboardGroup[] {
   if (sort === "template") return groups;
-  const known = knownIn(m), problems = sort === "problems", by = problems ? "icons-fewest" : sort; // both are numbers, a problem's smallest is the worst
-  const numberOf = (t: SheetTemplate, a: FinalArtboard) => (problems ? artboardProblem(a, cellsOn(t, a)) : iconsShown(a, cellsOn(t, a), known));
+  const { numberOf, compare } = rankerOf(sort, m);
   const sorted = groups.map((g) => {
-    const rows = g.artboards.map((a) => ({ a, n: numberOf(g.template, a) })).sort((x, y) => compareIconCounts(x.n, y.n, by));
+    const rows = g.artboards.map((a) => ({ a, n: numberOf(g.template, a) })).sort((x, y) => compare(x.n, y.n));
     return { n: rows[0]?.n ?? null, group: { template: g.template, artboards: rows.map((r) => r.a) } };
   });
-  return sorted.sort((x, y) => compareIconCounts(x.n, y.n, by)).map((s) => s.group);
+  return sorted.sort((x, y) => compare(x.n, y.n)).map((s) => s.group);
 }
 
 /**

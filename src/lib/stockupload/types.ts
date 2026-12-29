@@ -82,6 +82,8 @@ export interface ExportedItem {
   sheetStyles?: string[];
   /** A SHEET package only (2026-12-27): how many icons it shows, from the same file. Absent = not a sheet, or not known. */
   sheetIcons?: number;
+  /** When its source SVG was created (2026-12-29, the svg-created rule, from the pair file the scan read). Absent = not known (a sheet, no pair file found). */
+  createdAt?: number;
   /** A sheet that shows deleted icons (deletedgate.ts, 2026-12-26): their names. It goes to no stock. Absent = it shows none. */
   deletedIcons?: readonly string[];
   /** Its files are older than the approved drawing in the database (oldfiles.ts, 2026-12-26). A warning only. */

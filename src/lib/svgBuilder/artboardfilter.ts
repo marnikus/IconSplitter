@@ -9,10 +9,13 @@
 //   Number     how many icons it shows (lib/iconcount.ts, 2026-12-27)
 //   File name  has an upload file name / still the working name
 //   Search     name, banner title, id, template, upload file name, metadata text
+//   Created    From–to, its own `created` day (lib/createdrange, 2026-12-29); no real time = in no range
 // `sort` is the order of what is left, no filter: it hides nothing.
 // Pure (RULE 3/8). The list, its header checkbox and its gestures read the same
 // result through svgBuilder/artboardview.ts.
 
+import { ANY_CREATED, inCreatedRange, isAnyCreated, parseCreatedRange, type CreatedRange } from "../createdrange";
+import { isCreatedSort, timeOf, type CreatedSort } from "../createdtime";
 import { hasIconCount, isIconSort, parseIconCount, type IconSort } from "../iconcount";
 import { isRecord } from "../isrecord";
 import { anyOf, isAllPicked, parseMulti, type Multi } from "../multifilter";
@@ -25,8 +28,8 @@ export type ArtboardMetaPick = "all" | "none" | "draft" | "edited" | "invalid" |
 export type ArtboardExportPick = "all" | "yes" | "no";
 export type ArtboardIconsPick = "all" | "full" | "gaps" | "none";
 export type ArtboardNamePick = "all" | "custom" | "work";
-/** "template" = as its template keeps them; "problems" = what needs the user's hand on top (2026-12-29). */
-export type ArtboardSort = "template" | "problems" | IconSort;
+/** "template" = as its template keeps them; "problems" = what needs the user's hand on top; created newest / oldest first (2026-12-29). */
+export type ArtboardSort = "template" | "problems" | IconSort | CreatedSort;
 
 export interface ArtboardFilter {
   metadata: Multi<ArtboardMetaPick>;
@@ -35,6 +38,8 @@ export interface ArtboardFilter {
   iconCount: Multi<string>;
   fileName: Multi<ArtboardNamePick>;
   search: string;
+  /** The days it was created on (lib/createdrange); both open = any. */
+  created: CreatedRange;
   sort: ArtboardSort;
 }
 
@@ -48,7 +53,7 @@ export interface ArtboardFacts {
   templateName: string;
 }
 
-export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", sort: "template" };
+export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, sort: "template" };
 
 /** The dropdowns' options, "all" first (ui/MultiSelect). */
 export const ARTBOARD_META_OPTIONS: ReadonlyArray<readonly [ArtboardMetaPick, string]> = [
@@ -76,14 +81,15 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
     iconCount: parseIconCount(raw.iconCount),
     fileName: parseMulti(raw.fileName, valuesOf(ARTBOARD_NAME_OPTIONS), "all"),
     search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
-    sort: raw.sort === "problems" || isIconSort(raw.sort) ? raw.sort : "template",
+    created: parseCreatedRange(raw.created),
+    sort: raw.sort === "problems" || isIconSort(raw.sort) || isCreatedSort(raw.sort) ? raw.sort : "template",
   };
 }
 
 /** True when anything narrows the list. */
 export function isFilteringArtboards(f: ArtboardFilter): boolean {
   return f.search.trim() !== "" || !isAllPicked(f.metadata, "all") || !isAllPicked(f.exported, "all")
-    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all");
+    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all") || !isAnyCreated(f.created);
 }
 
 /** No metadata yet and metadata still empty are one state to the user: nothing generated. */
@@ -115,5 +121,6 @@ export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: Artb
     && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts) === w)
     && (isAllPicked(f.iconCount, "all") || hasIconCount(iconsShown(a, facts.cells, facts.known ?? null), f.iconCount))
     && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
-    && inSearch(a, f.search, facts);
+    && inSearch(a, f.search, facts)
+    && inCreatedRange(timeOf(a.created), f.created);
 }

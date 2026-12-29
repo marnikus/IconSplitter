@@ -9,6 +9,8 @@ import type { SentPreview } from "../lib/upload/sentpreview";
 import type { GeminiUsage } from "../lib/upload/gemini";
 import type { BadgeFilter } from "../lib/upload/rowbadge";
 import type { Multi } from "../lib/multifilter";
+import { ANY_CREATED, type CreatedRange } from "../lib/createdrange";
+import type { CreatedSort } from "../lib/createdtime";
 import type { ScanSeq } from "../lib/scanseq";
 import type { MetadataJournal } from "./journal";
 import type { UploadRowSource } from "./discovery";
@@ -86,7 +88,7 @@ export interface UploadRow {
 
 export type UploadStatusFilter = "all" | "processed" | "partial" | "failed" | "cancelled" | "stale" | "not-exported";
 export type UploadMetaFilter = "all" | "empty" | "pending" | "generated" | "invalid" | "accepted" | "interrupted";
-export type UploadSort = StateSort | "name" | "status" | "metadata";
+export type UploadSort = StateSort | "name" | "status" | "metadata" | CreatedSort;
 
 export interface UploadListFilter {
   /** One value, several, or all — lib/multifilter. */
@@ -99,9 +101,11 @@ export interface UploadListFilter {
   style: Multi<string>;
   /** On 🗄 Database: the folders the icons were taken from (lib/folderlabel). */
   fromFolder: Multi<string>;
+  /** The days its SVG was created on (2026-12-29, lib/createdrange); both open = any. */
+  created: CreatedRange;
 }
 
-export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all", fromFolder: "all" };
+export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all", fromFolder: "all", created: ANY_CREATED };
 
 /** The row fields a filter or sort may look at. */
 export interface UploadListRow {
@@ -114,6 +118,8 @@ export interface UploadListRow {
   badges: string[];
   /** The label of the folder it was taken from; absent on Folders. */
   folder?: string;
+  /** When its SVG was created (the source's `createdAt`, lib/createdtime); null = not known. */
+  createdAt?: number | null;
 }
 
 // --- dialogs ------------------------------------------------------------------

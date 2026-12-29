@@ -6,6 +6,7 @@
 import type { DirHandleLike } from "../lib/fs";
 import { iconSvgs, listIcons, listPackages } from "../lib/library/client";
 import { compareNames } from "../lib/scan";
+import { fingerprintTime } from "../lib/createdtime";
 import { fnv1a32 } from "../lib/pairing";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import { assetOfLibrary } from "../svgBuilder/librarysource";
@@ -51,6 +52,7 @@ function rowOf(asset: BuilderIconAsset): UploadRowSource {
     id: asset.id, base: asset.base, suffix: asset.suffix, dirPath: dirOf(asset.metaPath === "" ? asset.svgPath : asset.metaPath),
     version: asset.version, svgPath: asset.svgPath, svgName: asset.svgName, fingerprint: asset.fingerprint,
     aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true, folder: asset.folder,
+    createdAt: fingerprintTime(asset.fingerprint), // the drawing's file time: the database keeps no version runs
   };
 }
 
