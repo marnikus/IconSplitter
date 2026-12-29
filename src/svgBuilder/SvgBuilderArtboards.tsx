@@ -31,6 +31,9 @@ import { DeletedIconNote } from "./SvgBuilderDeleted";
 import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
 import { BuilderFilesFollow } from "../library/FilesFollowLine";
+import GetDataButton from "../ui/GetDataButton";
+import { artboardDataRows } from "./getdatarows";
+import { artboardFactsOf } from "./artboarddata";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   useUploadNames(); // the File name filter follows a rename at once
@@ -77,6 +80,7 @@ function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {
         title="Rename exported files of checked artboards from Title + Description (keeps ID and working name unchanged)">
         ✎ Rename for upload ({scope.length})</button>
       <ResetLooks b={b} scope={scope} />
+      <GetDataButton testid="builder-artboards" count={scope.length} rows={() => artboardDataRows(b.artboards, scope, artboardFactsOf(b))} />
       <button type="button" className="svg-btn tiny danger" data-testid="builder-artboards-remove" disabled={scope.length === 0}
         onClick={() => b.actions.removeArtboards(scope)}>✕ Remove ({scope.length})</button>
       {b.editingArtboardId !== null && <button type="button" className="svg-btn tiny" data-testid="builder-artboard-close"

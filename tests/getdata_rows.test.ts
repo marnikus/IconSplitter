@@ -3,7 +3,8 @@
 // (generation, review …) and the path, from its own row model.
 import { describe, expect, it } from "vitest";
 import { batchDataRows } from "../src/batch/getdatarows";
-import { builderDataRows } from "../src/svgBuilder/getdatarows";
+import { artboardDataRows, builderDataRows, type ArtboardDataFacts } from "../src/svgBuilder/getdatarows";
+import type { FinalArtboard } from "../src/lib/svgBuilder/artboards";
 import { pairDataRows } from "../src/selectionv2/getdatarows";
 import { sheetDataRows } from "../src/sheets/getdatarows";
 import { stockDataRows } from "../src/stockupload/getdatarows";
@@ -112,5 +113,38 @@ describe("SVG builder", () => {
     expect(builderDataRows(as([asset("fish"), asset("owl")]), ["owl"])).toEqual([
       { svg: { name: "owl.svg", path: "Sea/owl.svg" }, png: null, status: ["Approved"] },
     ]);
+  });
+});
+
+// 2026-12-29 (user): "add get data btn feature - same as using in other tabs already" — the Final artboards bar.
+describe("SVG builder: Final artboards", () => {
+  const board = (id: string, over: Partial<FinalArtboard> = {}) => ({ id, placedIds: ["a", "b"], metadata: null, exportedAt: null, folder: null, ...over }) as unknown as FinalArtboard;
+  const boards = [
+    board("one", { exportedAt: "2026-12-02T00:00:00.000Z", folder: "_artboard_sheets/Plain/artboard_01_breakfast", metadata: { state: "accepted" } as FinalArtboard["metadata"] }),
+    board("two", { metadata: { state: "invalid" } as FinalArtboard["metadata"] }),
+    board("three", { exportedAt: "2026-12-03T00:00:00.000Z", folder: "_artboard_sheets/Plain/artboard_03_tea" }),
+  ];
+  const facts = (over: Partial<ArtboardDataFacts> = {}) => (a: FinalArtboard): ArtboardDataFacts =>
+    ({ stem: `${a.id}_upload`, cells: 2, folder: a.folder, formats: { svg: true, png: true }, ...over });
+
+  it("takes the checked artboards in list order: the files its upload name carries, their path once exported, metadata · exported · problem", () => {
+    expect(artboardDataRows(boards, ["three", "one", "two"], facts())).toEqual([
+      { svg: { name: "three_upload.svg", path: "_artboard_sheets/Plain/artboard_03_tea/export/three_upload.svg" },
+        png: { name: "three_upload.png", path: "_artboard_sheets/Plain/artboard_03_tea/export/three_upload.png" }, status: ["No metadata", "Exported"] },
+      { svg: { name: "one_upload.svg", path: "_artboard_sheets/Plain/artboard_01_breakfast/export/one_upload.svg" },
+        png: { name: "one_upload.png", path: "_artboard_sheets/Plain/artboard_01_breakfast/export/one_upload.png" }, status: ["Metadata accepted", "Exported"] },
+      { svg: { name: "two_upload.svg", path: "" }, png: { name: "two_upload.png", path: "" }, status: ["Metadata invalid", "Not exported", "Texts did not pass"] },
+    ]);
+  });
+
+  it("on Database there is no folder: names, no path; a format switched off gives no file of it; an id not in the list is skipped", () => {
+    expect(artboardDataRows(boards, ["one", "gone"], facts({ folder: null, formats: { svg: true, png: false } }))).toEqual([
+      { svg: { name: "one_upload.svg", path: "" }, png: null, status: ["Metadata accepted", "Exported"] },
+    ]);
+  });
+
+  it("an empty cell of a deleted icon is said", () => {
+    const lost = board("hole", { lost: { b: { label: "bread", at: "t" } } } as Partial<FinalArtboard>);
+    expect(artboardDataRows([lost], ["hole"], facts()).map((r) => r.status)).toEqual([["No metadata", "Not exported", "Empty cell of a deleted icon"]]);
   });
 });

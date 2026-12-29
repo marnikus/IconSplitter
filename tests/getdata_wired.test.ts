@@ -15,6 +15,7 @@ describe("every tab with selectable rows has the button", () => {
     ["Upload (stock)", "src/stockupload/StockUploadBulkBar.tsx", 'testid="stock"', "src/stockupload/StockUploadBulkBar.tsx", "stockDataRows("],
     ["Single sheets", "src/sheets/SheetsList.tsx", 'testid="sheet"', "src/sheets/SheetsList.tsx", "sheetDataRows("],
     ["SVG builder", "src/svgBuilder/SvgBuilderLibrary.tsx", 'testid="builder"', "src/svgBuilder/SvgBuilderLibrary.tsx", "builderDataRows("],
+    ["SVG builder: Final artboards", "src/svgBuilder/SvgBuilderArtboards.tsx", 'testid="builder-artboards"', "src/svgBuilder/SvgBuilderArtboards.tsx", "artboardDataRows("],
   ])("%s", (_tab, barFile, id, mapperFile, mapper) => {
     const bar = src(barFile);
     expect(bar).toContain("<GetDataButton");

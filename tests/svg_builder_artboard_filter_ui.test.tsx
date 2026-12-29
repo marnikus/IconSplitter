@@ -200,6 +200,26 @@ describe("SVG builder: the Final artboards filters", () => {
     expect(text("builder-artboards-hint")).toMatch(/No artboards with problems/);
   });
 
+  // 2026-12-29 (user): "add get data btn feature - same as using in other tabs already" — on the Final artboards bar.
+  it("⧉ Get data is off with nothing selected, and copies only the checked artboards that are shown", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    await mount();
+    expect((q("builder-artboards-get-data") as HTMLButtonElement).disabled).toBe(true);
+    await click("builder-artboards-check-all");
+    await pickOnly(host, "builder-artboard-filter-exported", "yes"); // art-3 stays checked but hidden
+    expect(text("builder-artboards-selected-count")).toBe("2 selected");
+    await click("builder-artboards-get-data");
+    expect(q("builder-artboards-get-data-dialog")).not.toBeNull();
+    for (const [field, on] of [["svg", false], ["png", false], ["status", true], ["path", false]] as const) {
+      if ((q(`builder-artboards-get-data-field-${field}`) as HTMLInputElement).checked !== on) await click(`builder-artboards-get-data-field-${field}`);
+    }
+    const preview = (q("builder-artboards-get-data-preview") as HTMLTextAreaElement).value;
+    expect(preview).toBe("Metadata accepted · Exported, No metadata · Exported");
+    await click("builder-artboards-get-data-copy");
+    expect(writeText).toHaveBeenCalledWith(preview);
+  });
+
   it("the picks are remembered across a reload", async () => {
     await mount();
     await pickOnly(host, "builder-artboard-filter-exported", "yes");

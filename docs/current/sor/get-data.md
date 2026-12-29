@@ -35,6 +35,12 @@ blocked clipboard says so and never claims it copied.
 | Upload (stock) | `stock-get-data` | `stockupload/getdatarows.ts` | exported SVG / exported PNG (a JPEG is not a PNG) / per stock "Adobe Stock: uploaded", else "not uploaded" |
 | Single sheets | `sheet-get-data` | `sheets/getdatarows.ts` | – / the sheet's file name (an upload has no folder: no path) / "N of M icons" |
 | SVG builder | `builder-get-data` | `svgBuilder/getdatarows.ts` | placed icons' approved SVG / – / Approved |
+| SVG builder: Final artboards (2026-12-29) | `builder-artboards-get-data` | `artboardDataRows` (same file), facts from `svgBuilder/artboarddata.ts` | the files its upload name carries (`wantedStemOf`; SVG / PNG as the builder's format switches) — the path `<folder>/export/<name>` only once exported on 📁 Folders, none on 🗄 Database (no folders) / metadata state · Exported or Not exported · its problem (`artboardProblem`) |
+
+Final artboards (user: *"add get data btn feature - same as using in other tabs already"*): the checked artboards that
+are **shown** (the bar's scope, so a check a filter hides is left out), in list order; off at 0 selected. A not yet
+exported artboard gives its file names without a path. Title, description and tags are not choices: the dialog's
+model is file names, status and path for every tab, and a new field would change every tab's dialog.
 
 Handles per tab id `<id>`: `<id>-get-data`, `-get-data-dialog`,
 `-get-data-field-{svg,png,status,path}`, `-get-data-preview`, `-get-data-copy`,
@@ -42,4 +48,4 @@ Handles per tab id `<id>`: `<id>-get-data`, `-get-data-dialog`,
 
 Tests: `getdata.test.ts` (the list rules), `getdata_ui.test.tsx` (button and
 dialog), `getdata_rows.test.ts` (each tab's mapper), `getdata_wired.test.ts`
-(every tab has the button).
+(every tab has the button), `svg_builder_artboard_filter_ui` (Final artboards: off at 0, hidden checks left out).
