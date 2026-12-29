@@ -11,6 +11,7 @@ import {
 } from "../lib/svgBuilder/artboardfilter";
 import { PROBLEMS_FIRST } from "../lib/statesort";
 import CreatedRangeFilter from "../ui/CreatedRangeFilter";
+import ProblemsOnlyBox from "../ui/ProblemsOnlyBox";
 import MultiSelect from "../ui/MultiSelect";
 import SearchField from "../ui/SearchField";
 import { listedIconCounts } from "./artboardview";
@@ -44,6 +45,7 @@ export default function SvgBuilderArtboardFilters({ b, shown, listed, invalid }:
     <SearchField testid="builder-artboard-search" value={f.search} placeholder="Name, title, id, upload name or tag…"
       onChange={(search) => set({ search })} />
     <SortField sort={f.sort} onSort={(sort) => set({ sort })} />
+    <ProblemsOnlyBox testid="builder-artboard-problems-only" checked={f.problemsOnly} onChange={(problemsOnly) => set({ problemsOnly })} />
     {invalid > 0 && <button type="button" className="svg-btn bld-artboard-invalid" data-testid="builder-artboard-invalid"
       title="Metadata that did not pass validation — show only these artboards; each row says what is wrong"
       onClick={() => set({ metadata: "invalid" })}>⚠ {invalid} invalid</button>}

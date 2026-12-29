@@ -169,6 +169,37 @@ describe("SVG builder: the Final artboards filters", () => {
     expect(rows()).toEqual(["art-2"]);
   });
 
+  // 2026-12-29 (user): "add option not sort by problems first but as checkbox display - problem items only"
+  it("⚠ Problems only hides the sheets without a problem; N of M; the selection follows; × Clear filters unticks it; remembered", async () => {
+    const invalid = { ...accepted, state: "invalid" } as SheetMetadata;
+    saveArtboards([BOARDS[0], { ...BOARDS[1], metadata: invalid }, BOARDS[2]]);
+    await mount();
+    await click("builder-artboards-check-all");
+    expect(text("builder-artboards-selected-count")).toBe("3 selected");
+    await click("builder-artboard-problems-only");
+    expect((q("builder-artboard-problems-only") as HTMLInputElement).checked).toBe(true);
+    expect(rows()).toEqual(["art-2"]);
+    expect(text("builder-artboard-filter-count")).toBe("1 of 3 shown");
+    expect(text("builder-artboards-selected-count")).toBe("1 selected");
+    expect(text("builder-artboards-remove")).toMatch(/\(1\)/);
+    expect(JSON.parse(localStorage.getItem(LIST_VIEW_KEYS.builderArtboards)!)).toMatchObject({ problemsOnly: true });
+    unmount();
+    resetAppStore();
+    await mount();
+    expect(rows()).toEqual(["art-2"]);
+    expect((q("builder-artboard-problems-only") as HTMLInputElement).checked).toBe(true);
+    await click("builder-artboard-clear-filters");
+    expect((q("builder-artboard-problems-only") as HTMLInputElement).checked).toBe(false);
+    expect(rows()).toEqual(["art-1", "art-2", "art-3"]);
+  });
+
+  it("⚠ Problems only with nothing wrong says so plainly", async () => {
+    await mount();
+    await click("builder-artboard-problems-only");
+    expect(rows()).toEqual([]);
+    expect(text("builder-artboards-hint")).toMatch(/No artboards with problems/);
+  });
+
   it("the picks are remembered across a reload", async () => {
     await mount();
     await pickOnly(host, "builder-artboard-filter-exported", "yes");

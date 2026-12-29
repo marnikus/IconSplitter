@@ -47,14 +47,19 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
       <BuilderFilesFollow on={b.libraryRepo !== null} />
     </div>
     {groups.length === 0
-      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{listed > 0
-        ? "No artboard matches the filters — × Clear filters shows them all again."
-        : "Select one or more templates above to see their final artboards."}</p>
+      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{emptyHint(listed, b.artboardFilter.problemsOnly)}</p>
       : <div className="bld-artboard-list" tabIndex={0} data-testid="builder-artboard-list" onKeyDown={(e) => onListKeys(e, b, ids)}>
         {groups.map((g, k) => <ArtboardGroupView key={g.template.id} b={b} template={g.template} artboards={g.artboards}
           first={groups.slice(0, k).reduce((n, x) => n + x.artboards.length, 0)} />)}
       </div>}
   </section>;
+}
+
+/** Why the list is empty, in plain words (⚠ Problems only: 2026-12-29). */
+function emptyHint(listed: number, problemsOnly: boolean): string {
+  if (listed === 0) return "Select one or more templates above to see their final artboards.";
+  return problemsOnly ? "No artboards with problems match — untick ⚠ Problems only (or × Clear filters) to see the rest."
+    : "No artboard matches the filters — × Clear filters shows them all again.";
 }
 
 function ArtboardsHead({ b, ids }: { b: BuilderApi; ids: string[] }) {

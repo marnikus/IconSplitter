@@ -27,7 +27,7 @@ import {
 import { useStockPanelOps, type StockPanelOps } from "./panelops";
 import { useStockRenameOps, type StockRenameOps } from "./renameops";
 import { getStockPresetState, subscribeStockPresets } from "./presetstore";
-import { useProblemRank } from "./problems";
+import { problemTest, useProblemRank } from "./problems";
 import { filterAndSortItems, stockHeaderState } from "./rowlist";
 import { scanFingerprint, scanStockUpload } from "./scan";
 import { loadScanSnapshot } from "./scansnapshot";
@@ -197,8 +197,8 @@ function useListedItems(model: StockUploadModel, active: boolean): ExportedItem[
 interface ListParts { model: StockUploadModel; checked: readonly string[]; rowBadges: RowBadgeState; presets: StockPresetState; active: boolean }
 
 function useDerivedList({ model, checked, rowBadges, presets, active }: ListParts) {
-  const items = useListedItems(model, active), rank = useProblemRank(model.sort, presets, rowBadges);
-  const visible = useMemo(() => filterAndSortItems({ items, filter: model.filter, sort: model.sort, rowBadges, checked, rank }),
+  const items = useListedItems(model, active), rank = useProblemRank(model.sort === "problems" || model.filter.problemsOnly, presets, rowBadges);
+  const visible = useMemo(() => filterAndSortItems({ items, filter: model.filter, sort: model.sort, rowBadges, checked, rank, isProblem: problemTest(rank) }),
     [items, model.filter, model.sort, rowBadges, checked, rank]);
   const header = useMemo(() => stockHeaderState(visible, checked), [visible, checked]);
   // The selection is the checked rows that are SHOWN (2026-12-08): a narrower filter narrows every count and button.

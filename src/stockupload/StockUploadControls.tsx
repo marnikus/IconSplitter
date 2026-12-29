@@ -16,6 +16,7 @@ import { PROBLEMS_FIRST } from "../lib/statesort";
 import { ICON_SORT_OPTIONS, iconCountOptions } from "../lib/iconcount";
 import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
 import CreatedRangeFilter from "../ui/CreatedRangeFilter";
+import ProblemsOnlyBox from "../ui/ProblemsOnlyBox";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
@@ -125,6 +126,7 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
           {[...ICON_SORT_OPTIONS, ...CREATED_SORT_OPTIONS].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </label>
+      <ProblemsOnlyBox testid="stock-problems-only" checked={g.model.filter.problemsOnly} onChange={(problemsOnly) => g.setFilter({ problemsOnly })} />
       <button type="button" className="svg-btn" data-testid="stock-clear-filters" onClick={g.clearFilters}>
         Reset filters
       </button>

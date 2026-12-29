@@ -79,7 +79,7 @@ describe("the artboard filter rule", () => {
     expect(parseArtboardFilter(null)).toEqual(DEFAULT_ARTBOARD_FILTER);
     expect(parseArtboardFilter({ created: { from: "2026-12-28", to: "2026-12-20" }, sort: "created-newest" })).toMatchObject({ created: { from: "2026-12-20", to: "2026-12-28" }, sort: "created-newest" });
     expect(parseArtboardFilter({ metadata: ["draft", "bogus"], exported: "maybe", icons: ["gaps", "none"], fileName: 7, search: "cafe" }))
-      .toEqual({ metadata: "draft", exported: "all", icons: ["gaps", "none"], iconCount: "all", fileName: "all", search: "cafe", created: { from: null, to: null }, sort: "template" });
+      .toEqual({ metadata: "draft", exported: "all", icons: ["gaps", "none"], iconCount: "all", fileName: "all", search: "cafe", created: { from: null, to: null }, problemsOnly: false, sort: "template" });
   });
 });
 

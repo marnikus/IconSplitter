@@ -48,6 +48,13 @@ function useRenderedRows(g: StockUploadApi) {
   }, [base, g.visible, g.activeId]);
 }
 
+/** Why nothing is listed, in plain words (⚠ Problems only: 2026-12-29). */
+function emptyText(g: StockUploadApi): string {
+  if (g.items.length === 0) return "No exported items found in `export/` folders with a committed `export.json`.";
+  return g.model.filter.problemsOnly ? "No packages with problems match — untick ⚠ Problems only (or Reset filters) to see the rest."
+    : "No package matches the filters — Reset filters shows them all again.";
+}
+
 export default function StockUploadList({ g }: { g: StockUploadApi }) {
   const rows = useRenderedRows(g);
   return (
@@ -58,9 +65,7 @@ export default function StockUploadList({ g }: { g: StockUploadApi }) {
         <div className="svg-rows" role="listbox" aria-label="Exported packages to upload" data-testid="stock-rows">
           {rows}
           {g.visible.length === 0 && (
-            <p className="svg-empty" data-testid="stock-empty">
-              No exported items found in `export/` folders with a committed `export.json`.
-            </p>
+            <p className="svg-empty" data-testid="stock-empty">{emptyText(g)}</p>
           )}
         </div>
       </div>

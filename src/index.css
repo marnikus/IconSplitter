@@ -2398,6 +2398,7 @@
 /* The "Created" From–to filter (ui/CreatedRangeFilter, 2026-12-29): quick picks, two days, Clear. */
 .created-range-menu { display: grid; gap: 6px; min-width: 240px; padding: 8px; }
 .created-range-picks { display: flex; flex-wrap: wrap; gap: 4px; padding-bottom: 6px; border-bottom: 1px solid var(--v2-line); }
+.problems-only-box { display: flex; align-items: center; gap: 6px; min-height: 30px; color: var(--v2-text); font-size: 13px; white-space: nowrap; cursor: pointer; }
 .created-range-day { display: grid; grid-template-columns: 44px 1fr; align-items: center; gap: 6px; color: var(--v2-text); font-size: 13px; }
 
 /* Full-screen SVG edit mode (svg/pathedit, 2026-11-06): every control outside the artboard. */

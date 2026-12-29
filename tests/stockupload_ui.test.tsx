@@ -383,6 +383,47 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(q("stock-selected-count")?.textContent).toBe("2 selected");
   });
 
+  // 2026-12-29 (user): "add option not sort by problems first but as checkbox display - problem items only".
+  it("⚠ Problems only shows only the packages with a problem; the selection follows; Reset filters unticks it; remembered", async () => {
+    const ws = makeWorkspace(true, 3, true);
+    const exp = (ws.children.get("icons_1") as FakeDir).children.get("export") as FakeDir;
+    const rec = JSON.parse((exp.children.get("export.json") as FakeFile).text);
+    rec.metadata = null; // no accepted texts: a problem (problems.ts)
+    const json = JSON.stringify(rec);
+    exp.children.set("export.json", new FakeFile("export.json", json.length, 1000, json));
+    stored.set("__stock_upload__", { source: ws });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-2") !== null, "stock rows loaded");
+    await clickEl(q("stock-select-visible")!);
+    expect(q("stock-selected-count")?.textContent).toBe("3 selected");
+    await clickEl(q("stock-problems-only")!);
+    await waitUntil(() => q("stock-row-item-2") === null, "only the package with a problem");
+    expect(q("stock-row-item-1")).not.toBeNull();
+    expect(q("stock-row-item-star")).toBeNull();
+    expect(q("stock-count-visible")?.textContent).toContain("1");
+    expect(q("stock-selected-count")?.textContent).toBe("1 selected");
+    expect(JSON.parse(localStorage.getItem("iconSplitter.stockUpload.listView.v1") ?? "{}").filter.problemsOnly).toBe(true);
+    act(() => ui.unmount());
+    resetAppStore();
+    ui = createRoot(host);
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-1") !== null, "remembered after a reload");
+    expect(q("stock-row-item-2")).toBeNull();
+    expect((q("stock-problems-only") as HTMLInputElement).checked).toBe(true);
+    await clickEl(q("stock-clear-filters")!);
+    await waitUntil(() => q("stock-row-item-2") !== null, "the whole list again");
+    expect((q("stock-problems-only") as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("⚠ Problems only with nothing wrong says so plainly", async () => {
+    stored.set("__stock_upload__", { source: makeWorkspace(true, 2, true) });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-1") !== null, "stock rows loaded");
+    await clickEl(q("stock-problems-only")!);
+    await waitUntil(() => q("stock-row-item-1") === null, "nothing has a problem");
+    expect(q("stock-empty")?.textContent).toMatch(/No packages with problems/);
+  });
+
   // 2026-12-08 (user): "not renamed files can not be uploaded: give a warning and reject uploading it on any stock".
   it("a package still under its working name is marked, left out of the run, and a run of only such rows does not start", async () => {
     const ws = makeWorkspace(true, 2, true);

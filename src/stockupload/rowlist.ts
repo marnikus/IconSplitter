@@ -27,6 +27,8 @@ export interface StockListFilter {
   iconCount: Multi<string>;
   /** The days it was created on (2026-12-29, `itemCreatedAt`, lib/createdrange); both open = any. */
   created: CreatedRange;
+  /** ⚠ Problems only (2026-12-29): the rows `problems.ts` finds a problem in. */
+  problemsOnly: boolean;
 }
 
 export const ALL_STOCK_FILTER: StockListFilter = {
@@ -37,6 +39,7 @@ export const ALL_STOCK_FILTER: StockListFilter = {
   style: "all",
   iconCount: "all",
   created: ANY_CREATED,
+  problemsOnly: false,
 };
 
 export const STOCK_FORMAT_OPTIONS: ReadonlyArray<readonly [string, string]> = [
@@ -131,10 +134,17 @@ interface SortArgs {
   checked: readonly string[];
   /** For "problems": how bad each row is (problems.ts). */
   rank?: ((item: ExportedItem) => number) | null;
+  /** For ⚠ Problems only: does the row have one (problems.ts `hasProblem`)? Absent = nothing is hidden. */
+  isProblem?: ((item: ExportedItem) => boolean) | null;
+}
+
+/** ⚠ Problems only: a row passes when problems.ts finds one in it; without the facts nothing is hidden. */
+function passesProblems(item: ExportedItem, filter: StockListFilter, isProblem: SortArgs["isProblem"]): boolean {
+  return !filter.problemsOnly || isProblem == null || isProblem(item);
 }
 
 export function filterAndSortItems(args: SortArgs & { items: readonly ExportedItem[]; filter: StockListFilter; rowBadges: RowBadgeState }): ExportedItem[] {
-  const filtered = args.items.filter((item) => matchesStockFilter(item, args.filter, args.rowBadges));
+  const filtered = args.items.filter((item) => matchesStockFilter(item, args.filter, args.rowBadges) && passesProblems(item, args.filter, args.isProblem));
   return filtered.sort(orderOf(args, filtered));
 }
 

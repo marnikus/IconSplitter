@@ -3,11 +3,12 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import type { ExportedItem } from "../src/lib/stockupload/types";
 import { newArtboard, type FinalArtboard } from "../src/lib/svgBuilder/artboards";
-import { DEFAULT_ARTBOARD_FILTER, parseArtboardFilter, type ArtboardFilter } from "../src/lib/svgBuilder/artboardfilter";
+import { DEFAULT_ARTBOARD_FILTER, isFilteringArtboards, parseArtboardFilter, type ArtboardFilter } from "../src/lib/svgBuilder/artboardfilter";
 import { DEFAULT_CONFIG, parseSheetConfig } from "../src/lib/svgBuilder/config";
 import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { parseStockListView } from "../src/stockupload/listview";
-import { problemRank, type ProblemFacts } from "../src/stockupload/problems";
+import { hasProblem, problemRank, type ProblemFacts } from "../src/stockupload/problems";
+import { newFactoryLine } from "../src/stockupload/factorymodel";
 import { ALL_STOCK_FILTER, filterAndSortItems, type StockUploadSort } from "../src/stockupload/rowlist";
 import { artboardGroups, visibleArtboards } from "../src/svgBuilder/artboardview";
 import { clearUploadNamesInMemory } from "../src/upload/uploadnamestore";
@@ -50,6 +51,23 @@ describe("Upload", () => {
   it("is remembered", () => {
     expect(parseStockListView({ sort: "problems" }).sort).toBe("problems");
   });
+
+  // 2026-12-29 (user): "add option not sort by problems first but as checkbox display - problem items only"
+  it("⚠ Problems only keeps the rows with a problem, in the order picked, with the other filters (AND)", () => {
+    const only = (filter = ALL_STOCK_FILTER, sort: StockUploadSort = "path") => filterAndSortItems({ items, filter: { ...filter, problemsOnly: true }, sort, rowBadges: badges, checked: [], rank: (i) => problemRank(i, facts), isProblem: (i) => hasProblem(i, facts) }).map((i) => i.id[0]).join("");
+    expect(only()).toBe("gibcdefh");
+    expect(only(ALL_STOCK_FILTER, "problems")).toBe("gifedcbh");
+    expect(only({ ...ALL_STOCK_FILTER, search: "no-" })).toBe("de");
+    expect(hasProblem(items[0], facts)).toBe(false);
+    expect(hasProblem(items[1], facts)).toBe(true);
+  });
+
+  it("⚠ Problems only is remembered; unknown is off; a factory line never keeps it", () => {
+    expect(parseStockListView({ filter: { problemsOnly: true } }).filter.problemsOnly).toBe(true);
+    expect(parseStockListView({ filter: { problemsOnly: "yes" } }).filter.problemsOnly).toBe(false);
+    expect(ALL_STOCK_FILTER.problemsOnly).toBe(false);
+    expect(newFactoryLine({ ...ALL_STOCK_FILTER, problemsOnly: true }).filter.problemsOnly).toBe(false);
+  });
 });
 
 describe("SVG builder: Final artboards", () => {
@@ -68,5 +86,19 @@ describe("SVG builder: Final artboards", () => {
 
   it("is remembered", () => {
     expect(parseArtboardFilter({ sort: "problems" }).sort).toBe("problems");
+  });
+
+  // 2026-12-29 (user): "add option not sort by problems first but as checkbox display - problem items only"
+  it("⚠ Problems only keeps the sheets with a problem; a template with none is not drawn; it counts as filtering", () => {
+    expect(visibleArtboards(view({ problemsOnly: true })).map((a) => a.id)).toEqual(["text", "hole"]);
+    expect(visibleArtboards(view({ problemsOnly: true, sort: "problems" })).map((a) => a.id)).toEqual(["hole", "text"]);
+    expect(visibleArtboards(view({ problemsOnly: true, search: "hole" })).map((a) => a.id)).toEqual(["hole"]);
+    expect(isFilteringArtboards({ ...DEFAULT_ARTBOARD_FILTER, problemsOnly: true })).toBe(true);
+    expect(DEFAULT_ARTBOARD_FILTER.problemsOnly).toBe(false);
+  });
+
+  it("⚠ Problems only is remembered; anything but true is off", () => {
+    expect(parseArtboardFilter({ problemsOnly: true }).problemsOnly).toBe(true);
+    expect(parseArtboardFilter({ problemsOnly: 1 }).problemsOnly).toBe(false);
   });
 });

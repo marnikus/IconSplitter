@@ -10,6 +10,7 @@
 //   File name  has an upload file name / still the working name
 //   Search     name, banner title, id, template, upload file name, metadata text
 //   Created    From–to, its own `created` day (lib/createdrange, 2026-12-29); no real time = in no range
+//   Problems   ⚠ Problems only (2026-12-29): `artboardProblem` finds one (the rule of Problems first)
 // `sort` is the order of what is left, no filter: it hides nothing.
 // Pure (RULE 3/8). The list, its header checkbox and its gestures read the same
 // result through svgBuilder/artboardview.ts.
@@ -40,6 +41,8 @@ export interface ArtboardFilter {
   search: string;
   /** The days it was created on (lib/createdrange); both open = any. */
   created: CreatedRange;
+  /** ⚠ Problems only: the sheets `artboardProblem` finds a problem in. */
+  problemsOnly: boolean;
   sort: ArtboardSort;
 }
 
@@ -53,7 +56,7 @@ export interface ArtboardFacts {
   templateName: string;
 }
 
-export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, sort: "template" };
+export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, problemsOnly: false, sort: "template" };
 
 /** The dropdowns' options, "all" first (ui/MultiSelect). */
 export const ARTBOARD_META_OPTIONS: ReadonlyArray<readonly [ArtboardMetaPick, string]> = [
@@ -82,6 +85,7 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
     fileName: parseMulti(raw.fileName, valuesOf(ARTBOARD_NAME_OPTIONS), "all"),
     search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
     created: parseCreatedRange(raw.created),
+    problemsOnly: raw.problemsOnly === true,
     sort: raw.sort === "problems" || isIconSort(raw.sort) || isCreatedSort(raw.sort) ? raw.sort : "template",
   };
 }
@@ -89,7 +93,7 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
 /** True when anything narrows the list. */
 export function isFilteringArtboards(f: ArtboardFilter): boolean {
   return f.search.trim() !== "" || !isAllPicked(f.metadata, "all") || !isAllPicked(f.exported, "all")
-    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all") || !isAnyCreated(f.created);
+    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all") || !isAnyCreated(f.created) || f.problemsOnly;
 }
 
 /** No metadata yet and metadata still empty are one state to the user: nothing generated. */
@@ -98,11 +102,17 @@ function metaPickOf(a: FinalArtboard): ArtboardMetaPick {
   return state === "empty" ? "none" : state;
 }
 
+/** The rank of a sheet without a problem. */
+export const NO_ARTBOARD_PROBLEM = 2;
+
 /** 0 = an empty cell of a deleted icon: no file of it is made; 1 = its texts did not pass; 2 = nothing. */
 export function artboardProblem(a: FinalArtboard, cells: number): number {
   if (openCells(a, cells) > 0 || deletedOn(a).length > 0) return 0;
-  return metaPickOf(a) === "invalid" ? 1 : 2;
+  return metaPickOf(a) === "invalid" ? 1 : NO_ARTBOARD_PROBLEM;
 }
+
+/** Has the sheet any problem at all? (⚠ Problems only) */
+export const hasArtboardProblem = (a: FinalArtboard, cells: number): boolean => artboardProblem(a, cells) < NO_ARTBOARD_PROBLEM;
 
 /** As the picture shows it: a cell whose icon the library does not have is empty; "none" = no icon was ever placed. */
 function iconsPickOf(a: FinalArtboard, { cells, known }: ArtboardFacts): ArtboardIconsPick {
@@ -115,12 +125,18 @@ function inSearch(a: FinalArtboard, query: string, facts: ArtboardFacts): boolea
   return matchesSearch(query, [a.name, a.title, a.subtitle, a.id, facts.templateName, facts.uploadName, a.folder, m?.title, m?.description, m?.tags ?? []]);
 }
 
+/** The two icon filters: Icons (full / gaps / none) and Number of icons, both as the picture shows them. */
+function inIconFilters(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
+  return anyOf(f.icons, "all", (w) => iconsPickOf(a, facts) === w)
+    && (isAllPicked(f.iconCount, "all") || hasIconCount(iconsShown(a, facts.cells, facts.known ?? null), f.iconCount));
+}
+
 export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
   return anyOf(f.metadata, "all", (w) => metaPickOf(a) === w)
     && anyOf(f.exported, "all", (w) => (a.exportedAt !== null) === (w === "yes"))
-    && anyOf(f.icons, "all", (w) => iconsPickOf(a, facts) === w)
-    && (isAllPicked(f.iconCount, "all") || hasIconCount(iconsShown(a, facts.cells, facts.known ?? null), f.iconCount))
+    && inIconFilters(a, f, facts)
     && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
     && inSearch(a, f.search, facts)
-    && inCreatedRange(timeOf(a.created), f.created);
+    && inCreatedRange(timeOf(a.created), f.created)
+    && (!f.problemsOnly || hasArtboardProblem(a, facts.cells));
 }

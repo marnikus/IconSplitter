@@ -27,6 +27,7 @@ export function parseStockListView(raw: unknown): StockListView {
       iconCount: parseIconCount(f.iconCount),
       search: typeof f.search === "string" ? f.search : "",
       created: parseCreatedRange(f.created),
+      problemsOnly: f.problemsOnly === true,
     },
     sort: SORTS.includes(v.sort as StockUploadSort) ? (v.sort as StockUploadSort) : "path",
   };
