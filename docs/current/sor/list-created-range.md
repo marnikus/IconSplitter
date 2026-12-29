@@ -12,6 +12,8 @@ a **From–to date filter** in **SVG to upload**, **Upload (FTPS)** and the **SV
   while a range is set, shown when it is "any".
 - Stored values are parsed by `parseCreatedRange` (RULE 13): not an object → any; an end that is not a real day
   (`2026-02-30`, `20261228`, a number) is dropped alone; **From after To is swapped**, never an empty list.
+- Typing in the popover (`editRange`): the end typed **wins** — a From after To moves To to it, a To before From moves
+  From to it (a swap there would turn 1–5 → From 10 → To 15 into 5–15).
 - Quick picks from an injected `now`: Today, Yesterday, Last 7 days, Last 30 days (today counted), This month, All time.
 - The button says `createdLabel`: "Created: any", "Created: today", "Created: yesterday", "Created: 20–28 Dec 2026",
   "Created: 20 Nov – 28 Dec 2026", "Created: from 20 Dec 2026", "Created: until 28 Dec 2026" (fixed month names, no locale).
@@ -41,10 +43,13 @@ tab's list-view store, read back by the tab's own parser — saved in the databa
 | Tab | Store / parser | Filter field | Sort |
 |---|---|---|---|
 | SVG to upload | `iconSplitter.upload.listView.v1`, `upload/listview.ts` | `filter.created` | `upload-sort` (had no created order before, although [sorting](list-state-sorting.md#created-time-orders-2026-11-02) listed it) |
-| Upload (FTPS) | `iconSplitter.stockUpload.listView.v1`, `stockupload/listview.ts` (also each factory line's filter) | `filter.created` | `stock-sort` |
+| Upload (FTPS) | `iconSplitter.stockUpload.listView.v1`, `stockupload/listview.ts` | `filter.created` | `stock-sort` |
 | Final artboards | `iconSplitter.svgBuilder.artboardsView.v1`, `parseArtboardFilter` | `created`; counts in `isFilteringArtboards` | `builder-artboard-sort`; × Clear filters keeps the order |
 
-Filter changes in these tabs are not undo entries (they never were), so the range is not one either.
+Filter changes in these tabs are not undo entries (checked: `upload/uploadundo.ts`, the stock model, `keepArtboardFilter`
+record none), so the range is not one either. An upload **factory line** never keeps a range (`lineFilter` in
+`stockupload/factorymodel.ts`, made or read back): "＋ Add current filter" would freeze one week's days on a line that
+has no control to see them. SVG to upload's scan key includes `createdAt`, so a version's new time is committed.
 
 ## The control (`ui/CreatedRangeFilter.tsx`)
 

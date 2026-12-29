@@ -92,7 +92,6 @@ async function sort(value: string): Promise<void> {
 }
 async function range(from: string, to: string): Promise<void> {
   if (q("stock-created-range-menu") === null) await click("stock-created-range");
-  if (!(q("stock-created-range-clear") as HTMLButtonElement).disabled) await click("stock-created-range-clear"); // a fresh range: From after the old To would swap
   await setDay(document, "stock-created-range-from", from);
   await setDay(document, "stock-created-range-to", to);
 }

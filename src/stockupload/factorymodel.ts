@@ -7,6 +7,7 @@
 // checks before a save. Storage: factorystore.ts.
 
 import { iconCountText } from "../lib/iconcount";
+import { ANY_CREATED } from "../lib/createdrange";
 import { isRecord } from "../lib/isrecord";
 import { multiText } from "../lib/multifilter";
 import { STOCK_KIND_OPTIONS } from "../lib/stockupload/itemstyle";
@@ -31,8 +32,11 @@ export function parseLineCount(raw: unknown): number {
   return typeof raw === "number" && Number.isFinite(raw) && raw >= 1 ? Math.min(MAX_COUNT, Math.floor(raw)) : 0;
 }
 
+/** A line is drawn from at every run: it never keeps the list's Created range (2026-12-29) — those days would stay forever, unseen on the line. */
+const lineFilter = (filter: StockListFilter): StockListFilter => ({ ...filter, created: ANY_CREATED });
+
 export const newFactoryLine = (filter: StockListFilter = { ...ALL_STOCK_FILTER, kind: "single" }, count = DEFAULT_LINE_COUNT): FactoryLine =>
-  ({ id: crypto.randomUUID(), filter: { ...filter }, count });
+  ({ id: crypto.randomUUID(), filter: lineFilter(filter), count });
 
 export const newFactory = (stockId: string): UploadFactory =>
   ({ id: crypto.randomUUID(), stockId, name: "", lines: [newFactoryLine()], updatedAt: "" });
@@ -42,7 +46,7 @@ const text = (v: unknown): v is string => typeof v === "string" && v.trim() !== 
 function parseLine(raw: unknown): FactoryLine[] {
   if (!isRecord(raw) || !text(raw.id)) return [];
   const count = parseLineCount(raw.count);
-  return count === 0 ? [] : [{ id: raw.id, count, filter: parseStockListView({ filter: raw.filter }).filter }];
+  return count === 0 ? [] : [{ id: raw.id, count, filter: lineFilter(parseStockListView({ filter: raw.filter }).filter) }];
 }
 
 /** One stored factory as a list of one, or none when it is damaged. */

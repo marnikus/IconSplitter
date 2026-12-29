@@ -38,7 +38,17 @@ export function parseCreatedRange(raw: unknown): CreatedRange {
   return from !== null && to !== null && from > to ? { from: to, to: from } : { from, to };
 }
 
-export const isAnyCreated = (r: CreatedRange): boolean => r.from === null && r.to === null;
+/**
+ * One end typed in the popover: that end wins. A From after To moves To to it, a To before From moves From to it
+ * (the swap is only for stored values: while typing it would turn 1–5 → From 10 → To 15 into 5–15). Not a day = open.
+ */
+export function editRange(r: CreatedRange, end: "from" | "to", day: string | null): CreatedRange {
+  const value = isDay(day) ? day : null;
+  if (end === "from") return { from: value, to: value !== null && r.to !== null && value > r.to ? value : r.to };
+  return { from: value !== null && r.from !== null && value < r.from ? value : r.from, to: value };
+}
+
+export const isAnyCreated =(r: CreatedRange): boolean => r.from === null && r.to === null;
 
 /** Is this time on one of the range's days? `YYYY-MM-DD` texts compare as the days do. */
 export function inCreatedRange(time: number | null, r: CreatedRange): boolean {

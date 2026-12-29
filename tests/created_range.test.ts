@@ -4,7 +4,7 @@
 // Dates are built with the local `new Date(y, m, d, h)`, never "…Z" strings: the day edges are the user's own days.
 import { describe, expect, it } from "vitest";
 import {
-  ANY_CREATED, CREATED_PICKS, createdLabel, dayOf, inCreatedRange, isAnyCreated, parseCreatedRange, pickRange,
+  ANY_CREATED, CREATED_PICKS, createdLabel, dayOf, editRange, inCreatedRange, isAnyCreated, parseCreatedRange, pickRange,
 } from "../src/lib/createdrange";
 import { compareCreated, fingerprintTime, svgCreatedAtOf, timeOf } from "../src/lib/createdtime";
 import type { SvgVersion } from "../src/lib/svgmodel";
@@ -31,6 +31,18 @@ describe("parseCreatedRange (RULE 13)", () => {
     expect(isAnyCreated(ANY_CREATED)).toBe(true);
     expect(isAnyCreated({ from: "2026-12-20", to: null })).toBe(false);
     expect(isAnyCreated({ from: null, to: "2026-12-20" })).toBe(false);
+  });
+});
+
+describe("editRange: the end the user edits wins (no swap while typing)", () => {
+  it("From after To moves To to it; To before From moves From to it; clearing an end opens it", () => {
+    const r = { from: "2026-12-01", to: "2026-12-05" };
+    expect(editRange(r, "from", "2026-12-10")).toEqual({ from: "2026-12-10", to: "2026-12-10" });
+    expect(editRange(editRange(r, "from", "2026-12-10"), "to", "2026-12-15")).toEqual({ from: "2026-12-10", to: "2026-12-15" });
+    expect(editRange(r, "to", "2026-11-20")).toEqual({ from: "2026-11-20", to: "2026-11-20" });
+    expect(editRange(r, "from", "2026-12-03")).toEqual({ from: "2026-12-03", to: "2026-12-05" });
+    expect(editRange(r, "to", null)).toEqual({ from: "2026-12-01", to: null });
+    expect(editRange(r, "from", "2026-02-30")).toEqual({ from: null, to: "2026-12-05" }); // not a day: that end opens
   });
 });
 

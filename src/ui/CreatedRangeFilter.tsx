@@ -1,12 +1,12 @@
 // CreatedRangeFilter.tsx — the one "Created" From–to filter of SVG to upload, Upload and the builder's Final
 // artboards (2026-12-29, user: "add in tabs new sorting option (date creating - range to sort group of created
 // icons)"). A button that says what is picked and a small popover: the quick picks, From and To (local days,
-// both inclusive) and Clear; Escape or a press outside closes it (ui/usedismiss, as ui/MultiSelect).
+// both inclusive; the end typed wins, lib/createdrange `editRange`) and Clear; Escape or a press outside closes it (ui/usedismiss, as ui/MultiSelect).
 // Handles: `<testid>` (button), `<testid>-menu`, `-from`, `-to`, `-pick-<key>`, `-clear`. The rules live in
 // lib/createdrange; this only draws them.
 import { useRef, useState } from "react";
 import { useDismiss } from "./usedismiss";
-import { CREATED_PICKS, createdLabel, isAnyCreated, parseCreatedRange, pickRange, type CreatedRange } from "../lib/createdrange";
+import { ANY_CREATED, CREATED_PICKS, createdLabel, editRange, isAnyCreated, pickRange, type CreatedRange } from "../lib/createdrange";
 
 export interface CreatedRangeFilterProps {
   testid: string;
@@ -33,7 +33,6 @@ export default function CreatedRangeFilter(p: CreatedRangeFilterProps) {
 }
 
 function RangeMenu({ p }: { p: CreatedRangeFilterProps }) {
-  const set = (patch: Partial<CreatedRange>) => p.onChange(parseCreatedRange({ ...p.value, ...patch }));
   return (
     <div className="multi-select-menu created-range-menu" role="dialog" aria-label="Created between" data-testid={`${p.testid}-menu`}>
       <div className="created-range-picks">
@@ -42,10 +41,10 @@ function RangeMenu({ p }: { p: CreatedRangeFilterProps }) {
             onClick={() => p.onChange(pickRange(key, new Date()))}>{text}</button>
         ))}
       </div>
-      <DayField label="From" testid={`${p.testid}-from`} value={p.value.from} onChange={(from) => set({ from })} />
-      <DayField label="To" testid={`${p.testid}-to`} value={p.value.to} onChange={(to) => set({ to })} />
+      <DayField label="From" testid={`${p.testid}-from`} value={p.value.from} onChange={(day) => p.onChange(editRange(p.value, "from", day))} />
+      <DayField label="To" testid={`${p.testid}-to`} value={p.value.to} onChange={(day) => p.onChange(editRange(p.value, "to", day))} />
       <button type="button" className="svg-btn" data-testid={`${p.testid}-clear`} disabled={isAnyCreated(p.value)}
-        onClick={() => p.onChange(parseCreatedRange(null))}>Clear</button>
+        onClick={() => p.onChange(ANY_CREATED)}>Clear</button>
     </div>
   );
 }

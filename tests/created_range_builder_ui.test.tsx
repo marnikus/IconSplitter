@@ -63,7 +63,6 @@ function unmount(): void {
 }
 async function range(from: string, to: string): Promise<void> {
   if (q("builder-artboard-created-range-menu") === null) await click("builder-artboard-created-range");
-  if (!(q("builder-artboard-created-range-clear") as HTMLButtonElement).disabled) await click("builder-artboard-created-range-clear"); // a fresh range: From after the old To would swap
   await setDay(host, "builder-artboard-created-range-from", from);
   await setDay(host, "builder-artboard-created-range-to", to);
 }
@@ -91,6 +90,11 @@ describe("SVG builder Final artboards: Created From–to", () => {
     expect(text("builder-artboard-filter-count")).toBe("1 of 3 shown");
     expect(text("builder-artboard-created-range")).toMatch(/1–5 Dec 2026/);
     await range("2026-12-10", "2026-12-10"); // the whole day, from its first minute
+    expect(rows()).toEqual(["art-2"]);
+    await range("2026-12-01", "2026-12-05"); // From after the old To moves To; the typed end wins, no swap while typing
+    await setDay(host, "builder-artboard-created-range-from", "2026-12-10");
+    await setDay(host, "builder-artboard-created-range-to", "2026-12-15");
+    expect(text("builder-artboard-created-range")).toMatch(/10–15 Dec 2026/);
     expect(rows()).toEqual(["art-2"]);
     await click("builder-artboard-created-range-clear");
     expect(rows()).toEqual(["art-1", "art-2", "art-3"]); // "any" shows the artboard with no time too

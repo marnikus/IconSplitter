@@ -112,6 +112,15 @@ describe("a saved factory", () => {
     expect(factoriesOf(read, "shutterstock").map((f) => f.name)).toEqual(["Shutter"]);
   });
 
+  // 2026-12-29: a line is drawn from at every run; a Created range taken from the list ("＋ Add current filter") would
+  // keep one week's days forever, with no control to see or change it on the line — a line never keeps one.
+  it("a line never keeps the list's Created range, made or read back", () => {
+    const made = newFactoryLine({ ...ALL_STOCK_FILTER, created: { from: "2026-12-20", to: "2026-12-28" } });
+    expect(made.filter.created).toEqual({ from: null, to: null });
+    const stored = withFactory(EMPTY_FACTORIES, factory([{ id: "l1", count: 3, filter: { ...ALL_STOCK_FILTER, created: { from: "2026-12-20", to: null } } }]));
+    expect(parseFactories(JSON.stringify(stored)).factories[0].lines[0].filter.created).toEqual({ from: null, to: null });
+  });
+
   it("drops what cannot be a factory, and keeps the good ones (never a line of 0 = everything)", () => {
     const raw = { v: 1, removed: { gone: "2026-12-22T00:00:00.000Z", bad: 7 }, factories: [
       DAILY, { ...DAILY, id: "" }, { ...DAILY, id: "x", lines: [] }, { ...DAILY, id: "y", name: "  " }, "junk",
