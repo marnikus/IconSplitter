@@ -7,6 +7,7 @@
 // start, one bar over all lines, one Cancel. Files that fail hold nothing back; only
 // a run of which nothing arrives stops: a refused sign-in is not tried for every line.
 
+import { notReadYet } from "../ui/databasewords";
 import type { DirHandleLike } from "../lib/fs";
 import { boundRootPathInfo } from "../lib/knownroots";
 import { rf123AfterRun } from "../lib/stockupload/rf123";
@@ -122,7 +123,7 @@ const nothingSent = (reason: string): FactoryEnd => ({ files: 0, failed: 0, canc
 /** Why this run cannot start at all, before anything is asked. */
 function refusal(c: OpsCtx, plan: FactoryPlan): string | null {
   if (c.model.uploading || c.r.abort.current !== null) return "An upload is already running — wait until it ends, or cancel it";
-  return plan.problem ?? creativeRefusal([plan.stock]) ?? (c.r.root.current === null ? "Open a folder first" : null);
+  return plan.problem ?? creativeRefusal([plan.stock]) ?? (c.r.root.current === null ? notReadYet() : null);
 }
 
 /** All lines, once the stock can be reached. */

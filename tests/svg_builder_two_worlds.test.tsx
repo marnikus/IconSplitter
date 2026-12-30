@@ -260,8 +260,7 @@ describe("the rest of the app on Database", () => {
     await settle(1300);
     expect([...root.children.keys()]).toEqual([]);
     vi.mocked(loadHandles).mockImplementation(async () => null);
-    expect(q("builder-register")).toHaveProperty("disabled", true);
-    expect(q("builder-import-library")).toHaveProperty("disabled", true);
+    expect(["builder-register", "builder-import-library", "builder-auto-register"].map(q)).toEqual([null, null, null]); // nothing to register or to import there (2026-12-30)
   });
 
   it("a note “an icon was deleted” of the folder's list holds nothing back on Database", async () => {

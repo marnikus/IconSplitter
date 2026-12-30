@@ -49,7 +49,7 @@ function RemoveChecked({ b }: { b: BuilderApi }) {
   const scope = removalScope(b);
   const what = scope.kind === "templates" ? "the checked templates with all their artboards" : "the checked artboards";
   return <button type="button" className="svg-btn tiny danger" data-testid="builder-templates-remove" disabled={scope.ids.length === 0}
-    title={`Remove ${what} (with no template checked: the checked artboards) — their folders move to _artboard_sheets/.removed versions; Undo brings everything back`}
+    title={`Remove ${what} (with no template checked: the checked artboards) — ${b.libraryRepo !== null ? "they leave the database" : "their folders move to _artboard_sheets/.removed versions"}; Undo brings everything back`}
     onClick={b.actions.removeChecked}>✕ Remove ({scope.ids.length})</button>;
 }
 
@@ -87,7 +87,7 @@ function TemplateBlock({ b, template }: { b: BuilderApi; template: SheetTemplate
       <span className="bld-template-facts">{templateFacts(template.config)}</span>
       <button type="button" className="svg-btn tiny" data-testid={`builder-template-remove-${template.id}`}
         onClick={() => b.actions.removeTemplate(template.id)} aria-label={`Remove ${template.name}`}
-        title="Remove this template with its artboards — its folder moves to _artboard_sheets/.removed versions; Undo brings it all back">✕</button>
+        title={`Remove this template with its artboards — ${b.libraryRepo !== null ? "they leave the database" : "its folder moves to _artboard_sheets/.removed versions"}; Undo brings it all back`}>✕</button>
     </div>
   </article>;
 }

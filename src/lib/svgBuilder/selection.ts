@@ -2,6 +2,7 @@
 // pools, a seeded draw, locked icons that keep their cell, a seeded top-up from
 // the whole library that is always REPORTED (shortfall), and grid grow/shrink.
 import { isRecord } from "../isrecord";
+import { keepsGroup } from "../library/groups";
 import { scoreOf } from "./assets";
 import { isSelectionMode } from "./config";
 import { RANGES, clampTo } from "./ranges";
@@ -55,10 +56,16 @@ export function profileOf(profiles: readonly BuilderProfile[], recipe: Selection
 export function poolOf(assets: readonly BuilderIconAsset[], profiles: readonly BuilderProfile[], recipe: SelectionRecipe,
   score?: SheetPick["score"]): BuilderIconAsset[] {
   if (recipe.mode === "random") return [...assets];
-  if (recipe.mode === "filtered") return isAll(recipe.category) ? [...assets] : assets.filter((a) => a.category === recipe.category);
+  if (recipe.mode === "filtered") return filteredPool(assets, recipe);
   if (score !== undefined) return assets.filter((a) => (score(a) ?? -1) * 100 >= recipe.threshold);
   const profile = profileOf(profiles, recipe);
   return assets.filter((a) => scoreOf(a, profile) * 100 >= recipe.threshold);
+}
+
+/** Filtered: one category — or, on 🗄 Database, the picked groups. */
+function filteredPool(assets: readonly BuilderIconAsset[], { category, group }: SelectionRecipe): BuilderIconAsset[] {
+  if (group !== undefined) { const inGroup = keepsGroup(group); return assets.filter((a) => inGroup(a.groupId)); }
+  return isAll(category) ? [...assets] : assets.filter((a) => a.category === category);
 }
 
 /** Re-draw every unlocked cell; locked icons keep their cell index. */
@@ -96,6 +103,7 @@ export function refillOne(pick: SheetPick): string | null {
 /** The line under "Reshuffle N icons". */
 export function recipeCaption(recipe: SelectionRecipe): string {
   if (recipe.mode === "random") return "Random from the full library";
+  if (recipe.mode === "filtered" && recipe.group !== undefined) return recipe.group === "all" ? "Random from every group" : "Random from the picked groups";
   if (recipe.mode === "filtered") return isAll(recipe.category) ? "Random from every category" : `Random from ${recipe.category.toLowerCase()}`;
   return `≥ ${recipe.threshold}% similar · ${100 - recipe.textWeight}% look alike + ${recipe.textWeight}% mean alike`;
 }

@@ -1,6 +1,7 @@
 // actions/selection.ts — the reference selection behaviour. Placement changes
 // are ONE global selection entry each; the recipe, seed and locks are working
 // state (as in the reference) and do not add undo entries of their own.
+import { notReadYet } from "../../ui/databasewords";
 import { recipeCaption, refillOne, reshuffleSheet, resizeSheet, shortfallMessage, type SheetPick } from "../../lib/svgBuilder/selection";
 import { ALL_EMPTY_SLOTS, emptySlotFor, isEmptySlot, placedOnly, trimTrailingEmpty } from "../../lib/svgBuilder/slots";
 import type { BuilderListView, SelectionRecipe } from "../../lib/svgBuilder/types";
@@ -12,7 +13,7 @@ import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf 
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type SelectionActions = Pick<BuilderActions,
-  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "setFromFolder" | "autoPlace" | "fitSelection"
+  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "setGroup" | "dropGroupPick" | "autoPlace" | "fitSelection"
   | "excludeAsset" | "restoreExcluded">;
 
 export const FULL_MESSAGE = "Every cell is filled. Deselect an icon first, or add a row to the grid.";
@@ -25,7 +26,8 @@ export function selectionActions(get: () => BuilderActionContext): SelectionActi
     toggleLock: (id) => toggleLock(get(), id),
     clearSelection: () => { get().dispatch({ lockedIds: [] }); place(get(), [], "Clear the sheet"); },
     setCategory: (category) => setCategory(get(), category),
-    setFromFolder: (fromFolder) => setListView(get(), { fromFolder }),
+    setGroup: (group) => setGroup(get(), group),
+    dropGroupPick: (group) => setListView(get(), { group }),
     autoPlace: () => autoPlace(get()),
     fitSelection: () => fitSelection(get()),
     excludeAsset: (id, keepEmpty) => excludeAsset(get(), id, keepEmpty === true),
@@ -33,8 +35,11 @@ export function selectionActions(get: () => BuilderActionContext): SelectionActi
   };
 }
 
+/** 🗄 Database: Filtered draws from the groups picked in the library's GROUP filter; a category is a folder's name (2026-12-30). */
+export const recipeNow = (libraryRepo: unknown, listView: BuilderListView, recipe: SelectionRecipe): SelectionRecipe => (libraryRepo === null ? recipe : { ...recipe, group: listView.group });
+
 export function pickOf(ctx: BuilderActionContext, recipe: SelectionRecipe, seed: number): SheetPick {
-  return { assets: ctx.pickable, profiles: ctx.profiles, recipe, seed, capacity: ctx.layout.capacity, // only the STYLES the sheet allows (2026-11-23)
+  return { assets: ctx.pickable, profiles: ctx.profiles, recipe: recipeNow(ctx.model.libraryRepo, ctx.model.listView, recipe), seed, capacity: ctx.layout.capacity, // only the STYLES the sheet allows (2026-11-23)
     current: ctx.placedIds, lockedIds: ctx.model.lockedIds, score: ctx.reference.image === null ? undefined : ctx.scoreOf,
     excludedIds: ctx.model.excludedIds };
 }
@@ -54,7 +59,7 @@ function setRecipe(ctx: BuilderActionContext, patch: Partial<SelectionRecipe>): 
 }
 
 function reshuffle(ctx: BuilderActionContext, recipe: SelectionRecipe, opts: { toast: boolean }): void {
-  if (ctx.assets.length === 0) return ctx.say("Open a folder with approved SVGs first", true);
+  if (ctx.assets.length === 0) return ctx.say(notReadYet("Open a folder with approved SVGs first"), true);
   if (ctx.pickable.length === 0) return ctx.say("No icon has a checked style — pick more in STYLES", true);
   if (isStyleSet(ctx)) return reshuffleStyleSet(ctx); // one icon in its styles, never a mix (2026-11-30)
   if (recipe.mode === "similar" && ctx.reference.image === null) return ctx.say(NO_REFERENCE, true);
@@ -63,7 +68,7 @@ function reshuffle(ctx: BuilderActionContext, recipe: SelectionRecipe, opts: { t
   ctx.dispatch({ seed });
   place(ctx, result.ids, `Reshuffle ${result.ids.length} icons`);
   if (result.shortfall !== null && opts.toast) ctx.say(shortfallMessage(recipe, result.shortfall), true);
-  else ctx.say(`${result.ids.length} icons · ${recipeCaption(recipe)} · seed ${seed}`);
+  else ctx.say(`${result.ids.length} icons · ${recipeCaption(recipeNow(ctx.model.libraryRepo, ctx.model.listView, recipe))} · seed ${seed}`);
 }
 
 /** Library click: in the sheet → remove (and unlock), later cells shift up; else append to the first free cell. */
@@ -116,6 +121,12 @@ function setCategory(ctx: BuilderActionContext, category: string): void {
   setListView(ctx, { category });
   if (ctx.model.recipe.mode === "filtered") setRecipe(ctx, { category });
   else ctx.dispatch({ recipe: { ...ctx.model.recipe, category } });
+}
+
+/** 🗄 Database: the Group filter of the library; in Filtered mode it also re-picks, as a category does. */
+function setGroup(ctx: BuilderActionContext, group: BuilderListView["group"]): void {
+  setListView(ctx, { group });
+  if (ctx.model.recipe.mode === "filtered") setRecipe({ ...ctx, model: { ...ctx.model, listView: { ...ctx.model.listView, group } } }, {});
 }
 
 /** First scan with an empty sheet: draw the current recipe once, without an undo entry. */

@@ -1,3 +1,4 @@
+import { notReadYet } from "../ui/databasewords";
 import { armCompletionSound } from "../ui/completionSound";
 // downloadactions.ts — "Download all" (2026-10-08, design
 // docs/archive/2026-10-08-upload-download-all/design.md): the selection's
@@ -47,7 +48,7 @@ export function downloadPlanOf(c: Pick<UploadCtx, "rows">, ids: string[]): Downl
 
 function downloadGuard(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
-  if (c.refs.root.current === null) return "Open a folder first";
+  if (c.refs.root.current === null) return notReadYet();
   if (c.m.busy !== null) return "Wait for the current step to finish";
   return null;
 }

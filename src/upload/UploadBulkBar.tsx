@@ -11,6 +11,7 @@
 // and Cancel while a run is in flight. Every bulk action applies to the
 // SELECTION only.
 
+import type { ReactNode } from "react";
 import type { PreviewBackground } from "../lib/svgbackground";
 import PreviewStroke from "../svg/PreviewStroke";
 import { clampZoom, ZOOM_MAX, ZOOM_MIN, ZOOM_STEP, zoomLabel } from "../lib/zoom";
@@ -75,6 +76,8 @@ export interface UploadBulkBarProps {
   rowBadges: RowBadgeState;
   checkedIds: string[];
   onApplyRowBadge: (ids: string[], badgeId: string) => void;
+  /** 🗄 Database: "Move to group…" (the panel gives it; absent on 📁 Folders). */
+  groupMove?: ReactNode;
 }
 
 const STROKE_TITLE = "Export stroke width in px, written on every visible stroke of every icon (the live previews show it). default = each SVG keeps its own widths.";
@@ -110,6 +113,7 @@ function BulkRight({ p }: { p: UploadBulkBarProps }) {
       </button>
       {p.getData && <GetDataButton testid="upload" count={p.checkedCount} rows={p.getData} />}
       <UploadRowBadgeApply state={p.rowBadges} ids={p.checkedIds} onApply={p.onApplyRowBadge} />
+      {p.groupMove}
       <span className="svg-divider" aria-hidden="true" />
       <Progress p={p} running={running} />
       {running > 0 && (

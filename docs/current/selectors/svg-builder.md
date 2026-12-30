@@ -32,7 +32,7 @@
 | `builder-random-note` | Random pane | "A seeded draw from all N glyphs…" |
 | `builder-reshuffle-recipe` / `builder-recipe-caption` | `Reshuffle N icons` + caption | |
 | `builder-search` / `builder-search-clear` | "Search name or #tag" | leading `#` stripped |
-| `builder-category` | library category drop-down (`<select>`, 2026-11-14; was chips) | All + categories |
+| `builder-category` | category list, 📁 Folders only | All + categories |
 | `builder-icon-grid` / `builder-asset-{id}` | 6-column tiles | `data-asset-id`, `data-selected`, `aria-pressed`; `builder-match-{id}` Similar dot; `builder-unindexed-{id}` ⚠ + `data-unindexed`; `data-nometa` dashed amber tile; `builder-prev-{id}` stroke-only preview |
 | `builder-library-empty` / `builder-library-nomatch` / `builder-library-more` | empty states | |
 | `builder-cells` / `builder-locked-count` / `builder-clear` | footer | "N of C cells", "N locked", CLEAR |

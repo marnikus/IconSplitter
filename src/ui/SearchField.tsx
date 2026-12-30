@@ -3,6 +3,8 @@
 // lib/textsearch. `look` picks the tab's control family so it sits in its bar:
 // "svg" (Generate SVG, SVG to upload, Upload) or "v2" (Selection V2, Batch).
 
+import { useLibraryMode } from "../state/librarymode";
+
 export interface SearchFieldProps {
   testid: string;
   value: string;
@@ -13,12 +15,12 @@ export interface SearchFieldProps {
 }
 
 export default function SearchField(p: SearchFieldProps) {
-  const look = p.look ?? "svg";
+  const look = p.look ?? "svg", database = useLibraryMode() === "database"; // no folder to search by there (2026-12-30)
   return (
     <label className={`${look}-field`}>
       <span className={`${look}-label`}>Search</span>
-      <input className={`${look}-input`} data-testid={p.testid} type="search" aria-label="Search by name, folder or status"
-        placeholder={p.placeholder ?? "Name, folder or status…"} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
+      <input className={`${look}-input`} data-testid={p.testid} type="search" aria-label={database ? "Search by name or status" : "Search by name, folder or status"}
+        placeholder={p.placeholder ?? (database ? "Name or status…" : "Name, folder or status…")} value={p.value} onChange={(e) => p.onChange(e.target.value)} />
     </label>
   );
 }

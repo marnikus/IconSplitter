@@ -1,3 +1,4 @@
+import { notReadYet } from "../ui/databasewords";
 import { hasOutputFormats, NO_OUTPUT_FORMATS } from "../lib/upload/formats";
 import { rowSettings } from "../lib/upload/decorations";
 // metaselect.ts — the SELECTION-level metadata entry points: generation,
@@ -97,7 +98,7 @@ function nothingToGenerate(c: UploadCtx, ids: string[]): string {
 /** Why "Export selected" cannot start, or null when it can. */
 function exportGuardForSelection(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
-  if (c.refs.root.current === null) return "Open a folder first";
+  if (c.refs.root.current === null) return notReadYet();
   if (c.m.runningExport > 0) return "An export is already in flight — cancel it or wait";
   if (c.m.runningMeta > 0) return "A metadata request is already in flight — cancel it or wait";
   // The button PROMISES metadata, so an icon that needs it and no key that could
@@ -115,7 +116,7 @@ function exportGuardForSelection(c: UploadCtx, ids: string[]): string | null {
 /** Why a metadata batch cannot start right now, or null when it can. */
 function metaGuard(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
-  if (c.refs.root.current === null) return "Open a folder first";
+  if (c.refs.root.current === null) return notReadYet();
   if (c.refs.key.current === null || c.refs.key.current.trim() === "") return "No Gemini API key — add one in the provider card";
   if (c.m.runningMeta > 0) return "A metadata request is already in flight — cancel it or wait";
   return null;

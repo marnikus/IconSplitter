@@ -141,6 +141,7 @@ describe("the Export menu", () => {
   function api(over: Record<string, unknown> = {}): BuilderApi {
     return {
       busy: null,
+      libraryRepo: null,
       root: { name: "icons" },
       config: { artboard: { width: 1080, height: 660 } },
       artboards: [{ id: "a1" }],
@@ -173,6 +174,8 @@ describe("the Export menu", () => {
     expect(item.textContent).not.toContain("JPEG");
     expect(item.textContent).toContain("EPS (Inkscape CLI (local helper))");
     expect(item.getAttribute("title") ?? "").toContain("_artboard_sheets");
+    act(() => root.render(<SvgBuilderExportMenu b={api({ libraryRepo: {}, actions: { exportSelectedArtboards: () => { exported += 1; } } })} />));
+    expect(q("builder-export-package")!.title).toMatch(/keeps them in the database$/); // 🗄 Database: no folder (2026-12-30)
     click("builder-export-package");
     expect(exported).toBe(1);
   });

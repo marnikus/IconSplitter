@@ -7,7 +7,7 @@ import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
 import DatabaseRow from "../ui/DatabaseRow";
 import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
-import { useLibraryMode } from "../state/librarymode";
+import { libraryMode, useLibraryMode } from "../state/librarymode";
 import StockFtpPanel from "./StockFtpPanel";
 import { STOCK_FORMAT_OPTIONS, type StockListFilter, type StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
@@ -56,7 +56,7 @@ function SourceBar({ g }: { g: StockUploadApi }) {
           <span className="svg-recursive" data-testid="stock-scope-copy">
             {database ? FROM_DATABASE : "Exported packages only (`export/` + `export.json`)"} · {total} items
           </span>
-          {disc !== null && <span className="svg-audit" data-testid="stock-audit">{stockAuditLine(disc)}</span>}
+          {disc !== null && <span className="svg-audit" data-testid="stock-audit">{stockAuditLine(disc, database)}</span>}
           <StockPackagesImport root={g.rootRef.current} items={g.items} />
         </div>
         <div className="svg-summary">
@@ -86,7 +86,7 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
   const f = g.model.filter;
   return (
     <>
-      <SearchField testid="stock-filter-search" value={f.search} placeholder="Name, folder, title, tag or status…"
+      <SearchField testid="stock-filter-search" value={f.search} placeholder={libraryMode() === "database" ? "Name, title, tag or status…" : "Name, folder, title, tag or status…"}
         onChange={(search) => g.setFilter({ search })} />
       <MultiSelect label="Format present" testid="stock-filter-format" value={f.format}
         options={STOCK_FORMAT_OPTIONS} onChange={(format) => g.setFilter({ format: format as StockListFilter["format"] })} />
@@ -120,7 +120,7 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
         <span className="svg-label">Sort</span>
         <select className="svg-input" data-testid="stock-sort" value={g.model.sort}
           onChange={(e) => g.setSort(e.target.value as StockUploadSort)}>
-          <option value="path">Folder / path</option>
+          <option value="path">{libraryMode() === "database" ? "Default order" : "Folder / path"}</option>
           <option value="name">Item name</option>
           <option value="selected">Selected first</option>
           <option value={PROBLEMS_FIRST[0]} title="Rows with a warning on top: an empty cell or a declined icon, a missing file, no texts, not renamed, older files, declined by a stock">{PROBLEMS_FIRST[1]}</option>

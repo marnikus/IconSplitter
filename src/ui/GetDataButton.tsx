@@ -4,6 +4,7 @@
 // and opens the dialog (ui/GetDataDialog).
 
 import { useState } from "react";
+import { useLibraryMode } from "../state/librarymode";
 import type { DataRow } from "../lib/getdata";
 import GetDataDialog from "./GetDataDialog";
 
@@ -17,11 +18,11 @@ export interface GetDataButtonProps {
 }
 
 export default function GetDataButton({ testid, count, rows }: GetDataButtonProps) {
-  const [open, setOpen] = useState<readonly DataRow[] | null>(null);
+  const [open, setOpen] = useState<readonly DataRow[] | null>(null), database = useLibraryMode() === "database";
   return (
     <>
       <button type="button" className="svg-btn" data-testid={`${testid}-get-data`} disabled={count === 0}
-        title="Copy the file names, status or path of the selected rows as a comma-separated list"
+        title={`Copy the file names${database ? " or status" : ", status or path"} of the selected rows as a comma-separated list`}
         onClick={() => setOpen(rows())}>
         ⧉ Get data
       </button>

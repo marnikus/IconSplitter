@@ -1,6 +1,7 @@
 // SvgBuilderStage.tsx — centre column: LAYOUT presets (+ CUSTOM pill), zoom
 // − NN% + / fit / 1:1, the fitted artboard with its preview overlays, the
 // floating Reshuffle and Corrected-brief buttons, and the live status line.
+import { libraryMode } from "../state/librarymode";
 import { useEffect, useRef, useState } from "react";
 import { LAYOUT_PRESETS, type LayoutPresetId } from "../lib/svgBuilder/config";
 import SvgBuilderArtboard from "./SvgBuilderArtboard";
@@ -103,6 +104,7 @@ function PresetThumb({ id }: { id: LayoutPresetId }) {
 }
 
 function emptyWords(b: BuilderApi): string {
+  if (b.libraryRepo === null && libraryMode() === "database") return "The library database is not read yet";
   if (b.libraryRepo !== null) return b.assets.length === 0 ? "No icons in the database yet" : "Loading the icons…";
   if (b.root === null) return "Open a folder to see approved icons";
   return b.assets.length === 0 ? "No approved SVGs in this folder" : "Loading approved SVGs…";
@@ -111,7 +113,7 @@ function emptyWords(b: BuilderApi): string {
 function StageEmpty({ b }: { b: BuilderApi }) {
   return <div className="bld-stage-empty" data-testid="builder-stage-empty">
     <h3>{emptyWords(b)}</h3>
-    <p>Nothing is generated here. {b.libraryRepo !== null ? "The icons of the library database can be placed." : "Only `.svg.json`-approved icons from every folder in the selected root can be placed."}</p>
+    <p>Nothing is generated here. {libraryMode() === "database" ? "The icons of the library database can be placed." : "Only `.svg.json`-approved icons from every folder in the selected root can be placed."}</p>
   </div>;
 }
 

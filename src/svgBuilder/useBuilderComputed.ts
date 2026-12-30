@@ -55,15 +55,16 @@ export function useBuilderComputed(
   const styles = useStyleFilter(assets, model.prefs.styles);
   const categories = useMemo(() => categoriesOf(assets), [assets]);
   const profiles = useMemo(() => profilesOf(assets), [assets]);
-  const visibleAssets = useMemo(() => filterAssets(styles.pickable, model.listView.query, model.listView.category, model.listView.fromFolder),
-    [styles.pickable, model.listView.query, model.listView.category, model.listView.fromFolder]);
+  // 🗄 Database: the group filter; the folder's categories and a remembered pick of one are 📁 Folders' (2026-12-30)
+  const { query, group: picked, category: chosen } = model.listView, category = model.libraryRepo === null ? chosen : "All", group = model.libraryRepo === null ? "all" : picked;
+  const visibleAssets = useMemo(() => filterAssets(styles.pickable, query, category, group), [styles.pickable, query, category, group]);
   const layout = useMemo(() => computeLayout(model.config), [model.config]);
   // Database mode: the icons are read from the helper's database, whatever folder is open (2026-12-18)
   const repository = useMemo(() => model.libraryRepo ?? (model.root === null ? null : createAssetRepository(model.root, assets)),
     [model.libraryRepo, model.root, assets]);
   const { document, templateSampleIds } = useStageDocument({ model, placedIds, patch, assets, sample: styles.pickable, layout, repository });
   const auditLine = useMemo(() => model.discovery === null ? "No approved assets scanned yet"
-    : builderAuditLine(model.discovery), [model.discovery]);
+    : builderAuditLine(model.discovery, model.libraryRepo !== null), [model.discovery, model.libraryRepo]);
   const indexView = useIconIndex(assets, model.discovery?.index, { placed: placedIds, locked: model.lockedIds, textWeight: model.recipe.textWeight });
   // The open artboard counts with what its stage shows now, saved or not (2026-11-14: edits are a draft until saved).
   const cells = useMemo(() => cellsIn(model.templates), [model.templates]);

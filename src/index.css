@@ -1794,6 +1794,8 @@
 /* The database history window (2026-12-18, ui/LibraryHistoryDialog). */
 .library-history-open { margin-left: 6px; }
 .library-history { width: min(860px, 94vw); max-height: 86vh; display: flex; flex-direction: column; gap: 10px; }
+.library-history > :not(.svg-modal-head, .svg-modal-body) { margin-inline: 16px; }
+.library-history > :last-child:not(.svg-modal-body) { margin-bottom: 16px; }
 .library-history-help { margin: 0; color: var(--v2-muted); font-size: 12px; line-height: 1.5; }
 .library-history-note { margin: 0; max-width: none; white-space: normal; }
 .library-history-list { list-style: none; margin: 0; padding: 0; overflow: auto; display: grid; gap: 4px; }
@@ -2786,3 +2788,15 @@ button.variant-tile-label { border: 0; font-family: inherit; pointer-events: aut
 .variant-popover-hint { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); padding: 2px 8px; border-radius: 4px; background: rgba(11, 16, 32, 0.85); color: #fff; font-size: 10px; white-space: nowrap; }
 .variant-view-select { padding: 1px 4px; border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 4px; background: #0f172a; color: #e2e8f0; font-size: 12px; }
 .variant-view { display: inline-flex; align-items: center; gap: 6px; color: var(--v2-muted, #8a93ad); font-size: 9px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+
+/* Groups on 🗄 Database (2026-12-30, docs/current/sor/library-db-groups.md): ⚙ Groups, Move to group… */
+.groups-new, .move-group-new { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.groups-new .svg-input, .move-group-new .svg-input { flex: 1; min-width: 0; }
+.groups-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 80px 86px; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--v2-line); border-radius: 6px; background: var(--v2-surface-2); font-size: 12px; }
+.groups-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.groups-count, .groups-fixed { color: var(--v2-muted, #888); font-size: 11px; }
+.groups-fixed { grid-column: 3 / span 2; }
+.move-group { position: relative; }
+.move-group .multi-select-menu { min-width: 240px; }
+.move-group .multi-select-option { display: block; width: 100%; text-align: left; }
+.bld-group-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: flex-end; margin: 6px 0; }

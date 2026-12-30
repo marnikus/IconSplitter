@@ -21,16 +21,19 @@ export interface BuilderFormatProps {
   artboard: { width: number; height: number };
   onPatch: (patch: Partial<ExportFormatOptions>) => void;
   onClose: () => void;
+  /** On 🗄 Database: the files are kept there, in no folder. */
+  database?: boolean;
 }
 
 /** The dialog's markup — pure props, so tests and the panel share one tree. */
-export function BuilderFormatSettings({ value, artboard, onPatch, onClose }: BuilderFormatProps) {
+export function BuilderFormatSettings({ value, artboard, onPatch, onClose, database }: BuilderFormatProps) {
   return <ExportModal title="Export settings — what the next export writes" titleId="builder-format-title"
     testid="builder-format-dialog" backdropTestid="builder-format-backdrop" closeTestid="builder-format-close"
     backdropClass="bld-export-backdrop" onClose={onClose}>
     <p className="builder-note" data-testid="builder-format-note">
-      Every checked artboard (else the open one) is written under <b>_artboard_sheets</b> in the folder: the ticked
-      SVG, PNG and EPS beside export.json. Anything a stage cannot write is named and left out.
+      {database === true ? <>The SVG and EPS of every checked artboard (else the open one) are kept in the library database; a PNG is drawn from them when it is needed.</>
+        : <>Every checked artboard (else the open one) is written under <b>_artboard_sheets</b> in the folder: the ticked
+          SVG, PNG and EPS beside export.json.</>} Anything a stage cannot write is named and left out.
     </p>
     <EpsTextNote value={value} />
     <div className="up-set-grid">
@@ -60,5 +63,5 @@ export default function SvgBuilderFormatDialog({ b }: { b: BuilderApi }) {
     saveBuilderFormats(next);
   };
   const { width, height } = b.config.artboard;
-  return <BuilderFormatSettings value={value} artboard={{ width, height }} onPatch={onPatch} onClose={b.actions.closeDialog} />;
+  return <BuilderFormatSettings value={value} artboard={{ width, height }} onPatch={onPatch} onClose={b.actions.closeDialog} database={b.libraryRepo !== null} />;
 }

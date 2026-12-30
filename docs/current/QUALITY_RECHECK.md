@@ -6487,3 +6487,21 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - `bridge_library_icon_files` 5/5, `svg_database_files` 4/4; Database, helper and library suites 38 files / 287 tests green.
 - `npm run verify:fast` after the rebase onto the groups revert: Types, Lint, Quality, Build PASS; Tests 17 failed = exactly the baseline (verify_execution 4, upload_flag_viewport 10, getty_web_browser 1, fs_case_collisions 1, docs_navigation budget 1). Four upgrade tests now ask schema ≥ 10.
 - Dry run on a copy of the user database: upgrade in 0.3 s; 200 icons imported in 28.4 s (333 SVG versions, 792 pictures, 26 named files not found, 397 MB of pictures); 50 of them again in 0.17 s, all kept.
+
+## 2026-12-30 — library groups, helper (schema 11)
+
+- New `tools/bridge/library/groups.mjs` (165 lines), `groupsfirst.mjs` (64 lines); every new function ≤ 30 lines, ≤ 4 params; `npx eslint tools/bridge/library` clean (no complexity warnings). `db.mjs` `prepare` 30 lines; `revertChange` split into a `REVERTS` table (CC down from 9).
+- `bridge_library_groups` 10/10; all `bridge_library*`, `bridge_*`, `library_*` tests 363/363 green.
+- Dry run on a copy of the user database: 4,591 icons → Picked 2,794, test_process_6 1,797; first open 2.0 s, second 0.13 s, nothing changed.
+
+## 2026-12-30 — groups on screen (🗄 Database), no folder data there
+
+- New `src/lib/library/groups.ts` (52 lines), `src/library/groupstore.ts` (~95), `src/ui/GroupFilter.tsx` (28), `src/ui/GroupsDialog.tsx` (55), `src/ui/MoveToGroup.tsx` (47); every new function ≤ 30 lines, ≤ 4 params; `UploadRow.tsx` `FileCell` kept at CC ≤ 10 by `placeOf`. Removed `src/lib/folderlabel.ts`, `src/ui/FolderLabelFilter.tsx`.
+- `npx tsc --noEmit` clean; `npm run lint` 0 errors / 30 warnings (all pre-existing); `npm run quality:changed` GATE PASSED.
+- Full suite: 7,589 passed, 18 failed = the 17 known at HEAD + `shutterweb_flow` (timing under load; 36/36 alone).
+
+## 2026-12-30 — groups follow-up: cross-tab move, FTPS history, dry run from the schema-10 copy
+
+- `upload/scan.ts` scan key includes the group on 🗄 Database; `StockUploadHistoryFiles` hides path + Location on 🗄 Database; `groupstore` asks the first list once for many rows. New test: a move in Generate SVG reaches SVG to upload, the icon mark unchanged.
+- tsc clean, lint 0 errors, quality:changed passed; focused tests 137/138 (docs_navigation budget, known).
+- 2026-12-30 — groups back (schema 12, `36bf6fc7` reverted) and no folder named on 🗄 Database: removal and move are Undo steps (`groups/step`), the builder’s category is the group, no Register / Import / File path / folder choice there, `bringSheets` keeps an icon that came back. Tried in Chrome on a copy of the user’s database: 2,320 icons moved, undone and redone in 1.3 s each. Tests: `database_no_folder_words`, `database_no_folders`, `group_filter`, `bridge_library_groups`, `stockupload_auto_database`.

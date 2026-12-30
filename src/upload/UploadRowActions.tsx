@@ -2,6 +2,7 @@
 // of the grid (upload/sheet, 2026-12-26). `ids` starts their test ids: "upload" in the list, "upload-sheet" in the grid.
 import type { MouseEvent, ReactNode } from "react";
 import { stemOf } from "../lib/upload/export";
+import { renameTitle } from "../ui/databasewords";
 import EditButton from "../ui/EditButton";
 import { onlyDatabase } from "./onlydatabase";
 import type { UploadJobStatus, UploadRow } from "./types";
@@ -29,7 +30,7 @@ export function UploadRowButtons({ row, a, onToggleRename, ids = "upload", first
         onClick={click(() => a.requestMetadata([id]))}>Metadata</button>
       {onToggleRename && (
         <button type="button" className="svg-btn tiny" data-testid={`${ids}-rename-btn-${id}`}
-          title="Edit exported upload file name (stored in export.json only, never in metadata)"
+          title={renameTitle()}
           onClick={click(onToggleRename)}>✎ File name</button>
       )}
       <button type="button" className="svg-btn tiny" data-testid={`${ids}-settings-btn-${id}`}

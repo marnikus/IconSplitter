@@ -1,6 +1,8 @@
 // autowords.ts — ⏱ Auto upload in words: the clock, what comes next and what it may
 // add, and the bar while it looks at a stock. Pure.
 
+import { PACKAGE_ROOT_NAME } from "../library/packageroot";
+import { libraryMode } from "../state/librarymode";
 import type { AdobeProcess } from "./adoberun";
 import { files, type AdobeBar } from "./adobewords";
 import { siteOf } from "./runsites";
@@ -40,9 +42,18 @@ function submitWords({ stock, state }: AutoDoc): string {
 /** Why it does not go on although it is on: its folder is not open (`folder`), or another stock's step runs (`turn`). */
 export type AutoHold = "folder" | "turn" | null;
 
+/** Its icons come from another place than the one that is open: a folder, or the database (2026-12-30). */
+function awayWords(folder: string, database: boolean): Pick<AutoLine, "what" | "then"> {
+  const ofDatabase = folder === PACKAGE_ROOT_NAME;
+  if (database && ofDatabase) return { what: "Waits until the database is read", then: "it goes on by itself" };
+  if (database) return { what: "Waits: it was turned on on 📁 Folders", then: "open ⏱ Auto upload and press Save, then it works from the database" };
+  if (ofDatabase) return { what: "Waits for 🗄 Database", then: "it goes on when you switch back to it" };
+  return { what: `Waits for the folder “${folder}”`, then: "it goes on when that folder is open in the Upload tab" };
+}
+
 function heldLine({ folder }: AutoSettings, hold: Exclude<AutoHold, null>): AutoLine {
   if (hold === "turn") return { clock: "", what: "Its turn comes next", then: "another stock is at work now" };
-  return { clock: "", what: `Waits for the folder “${folder}”`, then: "it goes on when that folder is open in the Upload tab" };
+  return { clock: "", ...awayWords(folder, libraryMode() === "database") };
 }
 
 /** Outside its times: what they are, and the clock to the look when they begin. */

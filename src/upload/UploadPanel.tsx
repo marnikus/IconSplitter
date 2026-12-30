@@ -16,6 +16,7 @@ import { useUpload, type UploadApi } from "./useUpload";
 import { uploadBulkSummary } from "./bulksummary";
 import UploadProgressHeaders from "./UploadProgressHeaders";
 import UploadBulkBar from "./UploadBulkBar";
+import MoveToGroup from "../ui/MoveToGroup";
 import { uploadDataRows } from "./getdatarows";
 import { resettableIds } from "./selectedsettings";
 import UploadControls from "./UploadControls";
@@ -40,7 +41,6 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
   useUploadHotkeys({ visible: g.visible, activeId: g.activeId, setActive: g.setActive }, active && g.dialog === null);
   // A reload must not land inside a metadata/export/download run.
   useRunning("upload", g.runningMeta + g.runningExport > 0 || g.processes.download?.status === "running");
-  const folderLabels = useMemo(() => g.rows.map((r) => r.source.folder), [g.rows]);
   if (!g.supported && !onlyDatabase()) return <Unsupported onPick={g.chooseRoot} />;
   return (
     <div className="svg up" data-testid="upload-panel" style={thumbStyle(g.thumb)}>
@@ -51,7 +51,7 @@ export default function UploadPanel({ active = true }: { active?: boolean }) {
         onGemini={g.setGemini} onCheckModel={g.checkModel} onProviderOpen={g.setProviderOpen}
       onSaveKey={g.saveKey} onForgetKey={g.forgetKey}
         onFilter={g.setFilter} onSort={g.setSort} onClearFilters={g.clearFilters}
-        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} folderLabels={folderLabels} />
+        badgeCatalog={g.rowBadges.catalog} onOpenRowBadges={g.openRowBadges} styleOptions={uploadStyleOptions(g.rows, g.filter.style)} />
       <Banners g={g} active={active} />
       <Body g={g} rootRef={rootRef} active={active} />
       <UploadProgressHeaders g={g} />
@@ -127,6 +127,7 @@ function PinnedBulkBar({ g }: { g: UploadApi }) {
         onExport={() => g.exportSelected(g.checked)} onSaveToDb={() => g.saveToDb(g.checked)} onDownload={() => g.downloadSelected(g.checked)} onRemove={() => g.removeRows(g.checked)}
         onCancel={() => g.processes.download?.status === "running" ? g.cancelDownload() : g.runningMeta > 0 ? g.cancelMetadata() : g.cancelExport()}
         rowBadges={g.rowBadges} checkedIds={g.checked} onApplyRowBadge={g.applyRowBadgeSelected}
+        groupMove={onlyDatabase() ? <MoveToGroup testid="upload-move-group" ids={g.checked} onDone={(o) => g.say(o.text, !o.ok)} /> : undefined}
         getData={() => uploadDataRows(g.rows, g.checked)} />
     </div>
   );
@@ -212,7 +213,7 @@ function StatusBar({ g }: { g: UploadApi }) {
   return (
     <footer className="svg-statusbar" data-testid="upload-statusbar">
       <div className="svg-status-group">
-        <span>{g.rootName === "" ? "No folder picked yet" : `Root ${g.rootName}`}</span>
+        <span>{onlyDatabase() ? "From the library database" : g.rootName === "" ? "No folder picked yet" : `Root ${g.rootName}`}</span>
         <span data-testid="upload-status-counts">
           {g.counts.processed} processed · {g.counts.partial} partial · {g.counts.failed} failed · {g.counts.stale} stale
         </span>

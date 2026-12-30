@@ -124,7 +124,7 @@ export function initialBuilderModel(): BuilderModel {
   const lists = startLists();
   return {
     supported: hasFolderPicker(), autoRegister: loadAutoRegister(), root: null, discovery: null, busy: null,
-    status: "Open a folder to build from approved SVGs", statusSeq: 0, error: false,
+    status: libraryMode() === "database" ? "Reading the library database…" : "Open a folder to build from approved SVGs", statusSeq: 0, error: false,
     config: loadSheetConfig(), recipe: DEFAULT_SELECTION_RECIPE, seed: DEFAULT_SEED,
     lockedIds: getAppState().builder.lockedIds ?? [], excludedIds: getAppState().builder.excludedIds ?? [], mergeMarks: [], listView: loadBuilderListView(), prefs: loadBuilderPrefs(),
     prompt: loadBuilderPrompt(), presets: builderPresets.load(), presetPick: "",

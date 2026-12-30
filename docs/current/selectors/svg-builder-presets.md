@@ -43,7 +43,7 @@ Parent: [SVG builder selectors](svg-builder.md) · behaviour: [templates & prese
 | `builder-auto-save` | stage top-right, first | Auto-save: edits saved by themselves, leaving never asks ([auto-save](../sor/svg-builder-autosave.md), 2026-11-30) |
 | `builder-artboard-count` | joined to the stage's ＋ Artboard | how many artboards one click makes, 1–50 ([＋ N Artboards](../sor/svg-builder-batch.md), 2026-11-30) |
 | `builder-style-filter` (+ `-menu`, `-opt-all`, `-opt-base`, `-opt-<style>`) / `builder-library-styles` | header, after Icons indexing / library eyebrow | STYLES: which icon styles may be in sheets ([icon styles](../sor/svg-builder-styles.md), 2026-11-23) / the checked styles' names |
-| `builder-register` / `builder-auto-register` | header, beside Icons indexing | 🗂 Register templates and artboards (new folders + files edited outside the app, 2026-11-22) / the after-every-scan switch |
+| `builder-register` / `builder-auto-register` | header, 📁 Folders only | 🗂 Register templates and artboards (new folders, files edited outside the app) / the after-every-scan switch |
 | `builder-artboard-meta-fields-<id>` | under the active artboard row | the upload editor `upload-meta-{title,description,tags,accept,regen,state}-<id>`; row button `builder-artboard-regen-<id>` |
 
 ## Padding per side (2026-11-24)

@@ -110,7 +110,9 @@ function cleanExportMeta(m: unknown): ExportMeta | null {
     ...(name !== "" ? { name } : {}) };
 }
 
-export function builderAuditLine(found: BuilderDiscovery): string {
+/** 🗄 Database (`database`): its icons, no files (2026-12-30). */
+export function builderAuditLine(found: BuilderDiscovery, database = false): string {
+  if (database) return `${found.assets.length} approved icon(s) from the database · ${found.withMetadata} with a title and tags`;
   return `${found.assets.length} approved SVG asset(s) · ${found.audit.svgFiles} SVG file(s) · `
     + `${found.withMetadata} with export metadata · ${found.excluded.length} pair(s) not listed · ${found.corruptFiles.length} corrupt pair file(s)`;
 }

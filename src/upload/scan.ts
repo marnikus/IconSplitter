@@ -69,7 +69,7 @@ export async function scanUpload(refs: UploadScanRefs, root: DirHandleLike, sett
 
 /** The one audit line the source bar shows and the scan logs (RULE 10). */
 export function auditLine(found: UploadDiscovery): string {
-  if (found.database !== undefined) return `${found.rows.length} icons from the database · the folder is not read`;
+  if (found.database !== undefined) return `${found.rows.length} icons from the database`;
   return `${found.rows.length} approved SVG(s) · ${found.audit.svgFiles} SVG file(s) · ${found.excluded.length} pair(s) not listed · ${found.corruptFiles.length} corrupt pair file(s)`;
 }
 
@@ -77,7 +77,7 @@ export function auditLine(found: UploadDiscovery): string {
 function scanKeyOf(rootName: string, found: UploadDiscovery): string {
   const canonical = JSON.stringify({
     root: rootName,
-    rows: found.rows.map((r) => [r.id, r.svgPath, r.fingerprint, r.version, r.createdAt ?? null]), // createdAt: a version's time moves the Created filter
+    rows: found.rows.map((r) => [r.id, r.svgPath, r.fingerprint, r.version, r.createdAt ?? null, ...(r.database === true ? [r.groupId ?? 0] : [])]), // createdAt: a version's time moves the Created filter; groupId: a move to another group (🗄 Database)
     excluded: found.excluded.map((e) => [e.id, e.kind]),
     audit: found.audit,
     ...(found.database === undefined ? {} : { database: found.database.stamp }),

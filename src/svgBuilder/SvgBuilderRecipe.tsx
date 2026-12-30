@@ -4,6 +4,7 @@ import { RANGES } from "../lib/svgBuilder/ranges";
 import { recipeCaption } from "../lib/svgBuilder/selection";
 import type { SelectionMode } from "../lib/svgBuilder/types";
 import { Field, Segmented, Slider, type SegOption } from "./SvgBuilderFields";
+import { recipeNow } from "./actions/selection";
 import type { BuilderApi } from "./useSvgBuilder";
 
 const MODES: readonly SegOption<SelectionMode>[] = [
@@ -21,7 +22,7 @@ export default function SvgBuilderRecipe({ b }: { b: BuilderApi }) {
       A seeded draw from all {b.assets.length} glyphs. Same seed, same sheet.</p>}
     <button type="button" className="svg-btn primary bld-wide" data-testid="builder-reshuffle-recipe" disabled={b.assets.length === 0}
       onClick={b.actions.reshuffle}>↻ Reshuffle {b.layout.capacity} icons</button>
-    <p className="bld-caption" data-testid="builder-recipe-caption">{recipeCaption(b.recipe)}</p>
+    <p className="bld-caption" data-testid="builder-recipe-caption">{recipeCaption(recipeNow(b.libraryRepo, b.listView, b.recipe))}</p>
   </section>;
 }
 
@@ -67,14 +68,14 @@ function referenceText(b: BuilderApi): string {
 }
 
 function FilteredPane({ b }: { b: BuilderApi }) {
+  if (b.libraryRepo !== null) return <p className="bld-hint" data-testid="builder-recipe-groups">Draws from the groups picked in GROUP below; empties fill from the full library</p>;
   return <>
     <CategoryChips b={b} testid="builder-recipe-category" />
     <p className="bld-hint">Empties — fill from full library</p>
   </>;
 }
 
-/** All + every category; shared by the Filtered recipe and the library filter. */
-/** The category: one drop-down list (2026-11-14; was a wall of chips, unusable with many folders). */
+/** 📁 Folders: all + every category, shared by the Filtered recipe and the library filter: one drop-down list (2026-11-14; was a wall of chips, unusable with many folders). */
 export function CategoryChips({ b, testid }: { b: BuilderApi; testid: string }) {
   const current = b.listView.category;
   return <label className="bld-category">

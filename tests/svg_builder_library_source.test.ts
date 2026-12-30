@@ -8,6 +8,7 @@
 //  - icon SVG code is fetched from the database in ONE request per burst, read
 //    once, and a bad SVG is an unreadable icon, never a crash;
 //  - which templates / artboards changed since they were last sent.
+import { builderAuditLine } from "../src/svgBuilder/discovery";
 import { describe, expect, it, vi } from "vitest";
 import type { LibraryIconSummary } from "../src/lib/library/client";
 import { assetOfLibrary, createLibraryRepository, discoveryFromLibrary, discoveryWith, listDiff, usageOfLibrary } from "../src/svgBuilder/librarysource";
@@ -21,14 +22,21 @@ const row = (id: string, over: Partial<LibraryIconSummary> = {}): LibraryIconSum
 });
 
 describe("a database row as the builder's icon", () => {
-  it("is the asset that was imported", () => {
-    expect(assetOfLibrary(row("apple"))).toMatchObject({ id: "apple", label: "Label apple", category: "food", svgPath: "food/apple_AI.svg", version: 3, title: "Apple icon", approved: true });
+  it("is the asset that was imported; its category is its group, not the folder it was made in", () => {
+    expect(assetOfLibrary(row("apple", { groupId: 2, group: "Fruit" })).category).toBe("Fruit");
+    expect(assetOfLibrary(row("apple"))).toMatchObject({ id: "apple", label: "Label apple", category: "Ungrouped", svgPath: "food/apple_AI.svg", version: 3, title: "Apple icon", approved: true });
   });
   it("is rebuilt from the row's own columns when no asset document was kept (a stage-1 row) or it names another icon", () => {
     for (const asset of [null, { id: "other", label: "x", svgPath: "y" }, "nonsense"]) {
       expect(assetOfLibrary(row("apple", { asset, title: "Apple", description: "Red." }))).toMatchObject({
-        id: "apple", label: "apple", category: "ui", svgPath: "ui/apple_AI.svg", svgName: "apple_AI.svg", version: 1, fingerprint: "10:100", approved: true, title: "Apple", description: "Red.", keywords: ["x"] });
+        id: "apple", label: "apple", category: "Ungrouped", svgPath: "ui/apple_AI.svg", svgName: "apple_AI.svg", version: 1, fingerprint: "10:100", approved: true, title: "Apple", description: "Red.", keywords: ["x"] });
     }
+  });
+  it("is not found by the names of the folders it was made in; its own words stay", () => {
+    const asset = { ...(row("x").asset as object), id: "x", base: "red-apple", label: "Red apple", category: "asset 6", svgPath: "2026-11/asset 6/apple/red-apple_0B.svg", tags: ["approved", "asset", "2026", "11", "apple", "red", "fruit"], keywords: ["fruit"] };
+    expect(assetOfLibrary(row("x", { asset })).tags).toEqual(["approved", "apple", "red", "fruit"]);
+    const { category: _none, ...old } = asset;
+    expect(assetOfLibrary(row("x", { asset: old })).tags).toEqual(["approved", "apple", "red", "fruit"]);
   });
   it("its usage is the builder's usage record: how often, when last, newest first", () => {
     expect(usageOfLibrary(row("apple"))).toBeNull();
@@ -43,6 +51,7 @@ describe("a database row as the builder's icon", () => {
     expect(found.index.size).toBe(0); // an index document that does not parse is no index
     expect(found).toMatchObject({ rows: [], excluded: [], corruptFiles: [], unreadable: [], withMetadata: 1 });
     expect(found.audit.svgFiles).toBe(2);
+    expect(builderAuditLine(found, true)).toBe("2 approved icon(s) from the database · 1 with a title and tags");
   });
 });
 

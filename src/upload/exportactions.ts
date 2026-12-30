@@ -8,6 +8,7 @@
 // itself (preflight → prepare → optimize → render → embed → eps → validate →
 // atomic commit) lives in runexport + exportstages/validate/commit.
 
+import { notReadYet } from "../ui/databasewords";
 import type { ProcessReporter } from "../lib/processprogress";
 import { startUploadProgress } from "./processprogress";
 import { useCallback, useRef } from "react";
@@ -83,7 +84,7 @@ function artifactPathOf(row: UploadRow): string {
 /** Why an export batch cannot start right now, or null when it can. */
 function exportGuard(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
-  if (c.refs.root.current === null) return "Open a folder first";
+  if (c.refs.root.current === null) return notReadYet();
   if (c.m.runningExport > 0) return "An export or a save to the database is already in flight — cancel it or wait";
   return null;
 }

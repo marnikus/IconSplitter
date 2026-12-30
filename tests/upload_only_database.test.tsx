@@ -90,7 +90,7 @@ describe("SVG to upload on 🗄 Database", () => {
     await lists([FOG, ARCH]);
     await act(async () => { setLibraryMode("database"); });
     await lists([FOG, CAT]);
-    expect(text("upload-audit")).toMatch(/2 icons from the database.*folder is not read/);
+    expect(text("upload-audit")).toBe("2 icons from the database");
     for (const id of ["upload-only-db", "upload-folder-path", "upload-open-folder"]) expect([id, q(id)]).toEqual([id, null]);
     expect(text("upload-database-row")).toContain("library.sqlite");
     await waitUntil(() => q(`upload-prev-${CAT}`)?.shadowRoot?.querySelector("path") != null, "its drawing is shown");
@@ -98,6 +98,20 @@ describe("SVG to upload on 🗄 Database", () => {
     await act(async () => { setLibraryMode("folder"); });
     await lists([FOG, ARCH]);
     expect(q("upload-open-folder")).not.toBeNull();
+  });
+
+  it("each row names its group, never a folder or an export path; the Group filter is there only on 🗄 Database (2026-12-30)", async () => {
+    await open();
+    await lists([FOG, CAT]);
+    await waitUntil(() => text(`upload-group-${CAT}`) === "Ungrouped", "the group");
+    expect([q(`upload-target-${CAT}`), text(`upload-export-path-${CAT}`).includes("export →")]).toEqual([null, false]);
+    expect(host.textContent).not.toContain("architecture/");
+    expect(q("upload-filter-group")).not.toBeNull();
+    expect((q("upload-search") as HTMLInputElement).placeholder).toContain("group");
+    await act(async () => { setLibraryMode("folder"); });
+    await lists([FOG, ARCH]);
+    expect([q("upload-filter-group"), q(`upload-group-${FOG}`)]).toEqual([null, null]);
+    expect(text(`upload-export-path-${FOG}`)).toContain("export →");
   });
 
   // 2026-12-28, seen on the user's 4,606 icons: "4606 icons from the database", and not one row

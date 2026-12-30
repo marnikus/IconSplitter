@@ -100,13 +100,13 @@ export interface UploadListFilter {
   badge: Multi<BadgeFilter>;
   /** Which styles are listed (2026-11-30): "base" = Line stroke, or a registered style's name — one, several (combined) or all. */
   style: Multi<string>;
-  /** On 🗄 Database: the folders the icons were taken from (lib/folderlabel). */
-  fromFolder: Multi<string>;
+  /** On 🗄 Database: the icons' groups, by id (lib/library/groups, 2026-12-30). */
+  group: Multi<string>;
   /** The days its SVG was created on (2026-12-29, lib/createdrange); both open = any. */
   created: CreatedRange;
 }
 
-export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all", fromFolder: "all", created: ANY_CREATED };
+export const ALL_UPLOAD_FILTER: UploadListFilter = { status: "all", metadata: "all", search: "", badge: "all", style: "all", group: "all", created: ANY_CREATED };
 
 /** The row fields a filter or sort may look at. */
 export interface UploadListRow {
@@ -117,8 +117,8 @@ export interface UploadListRow {
   metadata: UploadMetaFilter;
   approvedValid: number;
   badges: string[];
-  /** The label of the folder it was taken from; absent on Folders. */
-  folder?: string;
+  /** On 🗄 Database: its group's id (0 = Ungrouped); absent on Folders. */
+  groupId?: number;
   /** When its SVG was created (the source's `createdAt`, lib/createdtime); null = not known. */
   createdAt?: number | null;
   /** Its database note says ↻ Changed (the Package filter's "Changed", upload/dbchanged.ts); absent = not known. */

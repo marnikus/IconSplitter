@@ -12,6 +12,7 @@ import { startEdit } from "../src/state/editvisit";
 import { setLibraryMode } from "../src/state/librarymode";
 import { ROOT_KEYS, resetTabRoots } from "../src/state/tabroot";
 import { serializePairMeta, withReview } from "../src/lib/pairmeta";
+import { refreshGroups, resetGroups } from "../src/library/groupstore";
 import { resetDatabaseRoot } from "../src/library/svgroot";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
 import { FakeDir, FakeFile } from "./helpers/fakefs";
@@ -76,7 +77,7 @@ async function visitAll(): Promise<void> {
 const icons = async (): Promise<string[]> => (await db.post<{ icons: { id: string }[] }>("/library/icons/list")).icons.map((i) => i.id).sort();
 
 beforeEach(async () => {
-  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetDatabaseRoot(); resetTabRoots();
+  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetDatabaseRoot(); resetTabRoots(); resetGroups();
   touched = []; closed = false; store.asked = []; store.folder = watched(workFolder(), "work");
   db = await realLibrary();
   await db.post("/library/icons/put", { icons: [savedIcon("apple")] });
@@ -116,6 +117,39 @@ describe("🗄 Database with remembered folders", () => {
     expect(q("builder-open-folder")).toBeNull();
     await click("tab-stock-upload");
     expect(q("stock-open-folder")).toBeNull();
+    expectNoFolder();
+  });
+
+  it("the database does not answer (or not yet): no tab asks for a folder instead", async () => {
+    db.down = true;
+    setLibraryMode("database");
+    await start();
+    for (const tab of TABS.filter((t) => t !== "tab-sheets")) {
+      await click(tab);
+      expect([tab, /(open|pick|choose) (a|the)( workspace root)? folder/i.exec(host.textContent ?? "")?.[0] ?? null]).toEqual([tab, null]);
+      await settle(200);
+      expect([tab, /(open|pick|choose) (a|the)( workspace root)? folder/i.exec(host.textContent ?? "")?.[0] ?? null]).toEqual([tab, null]);
+    }
+    expect(host.textContent).toMatch(/Database not available/);
+  });
+
+  it("Move to group… is in every list of icons: SVG to upload moves the checked one, and ↶ Undo takes it back", async () => {
+    closed = true;
+    setLibraryMode("database");
+    await start();
+    await click("tab-upload");
+    await waitUntil(() => q("upload-row-bread") !== null, "the icon in SVG to upload");
+    await click("upload-check-bread");
+    const { group } = await db.post<{ group: { id: number } }>("/library/groups/create", { name: "Bakery" });
+    const groupOf = async () => (await db.post<{ icons: Array<{ id: string; group: string }> }>("/library/icons/list")).icons.find((i) => i.id === "bread")!.group;
+    await click("upload-move-group");
+    await act(async () => { await refreshGroups(); });
+    await click(`upload-move-group-to-${group.id}`);
+    await waitUntil(() => /Bakery/.test(q("upload-row-bread")?.textContent ?? ""), "the row says its new group");
+    expect(await groupOf()).toBe("Bakery");
+    await click("hist-undo");
+    await waitUntil(() => /Ungrouped/.test(q("upload-row-bread")?.textContent ?? ""), "the row says Ungrouped again");
+    expect(await groupOf()).toBe("Ungrouped");
     expectNoFolder();
   });
 

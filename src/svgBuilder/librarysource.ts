@@ -10,6 +10,8 @@
 import { isRecord } from "../lib/isrecord";
 import { parseIndexRecord, type IconIndexRecord } from "../lib/iconIndex/record";
 import type { LibraryIconSummary } from "../lib/library/client";
+import { UNGROUPED, UNGROUPED_ID } from "../lib/library/groups";
+import { withoutMark } from "../lib/naming";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import type { UsageRecord } from "../lib/svgBuilder/usage";
 import { buildSvgPreview, type SvgPreview } from "../lib/svgpreview";
@@ -28,13 +30,27 @@ function assetFromColumns(row: LibraryIconSummary): BuilderIconAsset {
   };
 }
 
+const TEXTS = ["label", "svgPath", "svgName", "fingerprint"] as const;
+const usable = (a: unknown, id: string): a is BuilderIconAsset => isRecord(a) && a.id === id && TEXTS.every((key) => typeof a[key] === "string") && Array.isArray(a.tags);
+
 /** The icon as it was imported; a missing, foreign or malformed asset document falls back to the row's columns. */
 export function assetOfLibrary(row: LibraryIconSummary): BuilderIconAsset {
-  const a = row.asset;
-  const usable = isRecord(a) && a.id === row.id && typeof a.label === "string" && typeof a.svgPath === "string" && typeof a.svgName === "string"
-    && typeof a.fingerprint === "string" && Array.isArray(a.tags);
-  const asset = usable ? { ...(a as unknown as BuilderIconAsset), approved: true as const } : assetFromColumns(row);
-  return typeof row.folder === "string" && row.folder !== "" ? { ...asset, folder: row.folder } : asset;
+  const asset = usable(row.asset, row.id) ? { ...row.asset, approved: true as const } : assetFromColumns(row);
+  const { folder: _folder, ...own } = asset as BuilderIconAsset & { folder?: unknown }; // no folder on 🗄 Database (2026-12-30)
+  return { ...own, tags: withoutFolderWords(own), ...groupOf(row) };
+}
+
+/** Its group is its category too; `category` "" = this answer does not name the group, the filter's list does. */
+function groupOf({ groupId = UNGROUPED_ID, group }: LibraryIconSummary): Pick<BuilderIconAsset, "category" | "groupId" | "group"> {
+  return { category: group ?? (groupId === UNGROUPED_ID ? UNGROUPED : ""), groupId, ...(group === undefined ? {} : { group }) };
+}
+
+const wordsIn = (text: string): string[] => withoutMark(text).toLowerCase().split(/[^a-z0-9]+/);
+/** An icon scanned from a folder got the folder's names as tags ("asset", "6"): on 🗄 Database it is not found by them (2026-12-30). */
+function withoutFolderWords(a: BuilderIconAsset): readonly string[] {
+  const own = new Set([a.base, a.suffix, a.label, a.title ?? "", a.description ?? "", ...(a.keywords ?? [])].flatMap(wordsIn));
+  const dir = a.svgPath.slice(0, Math.max(0, a.svgPath.lastIndexOf("/"))), folder = new Set([...wordsIn(dir), ...wordsIn(a.category ?? "")].filter((w) => !own.has(w))); // an old document may say no category
+  return folder.size === 0 ? a.tags : a.tags.filter((t) => !folder.has(t));
 }
 
 /** The builder's usage record of an icon (how often, when last, newest first); null when it was never exported. */

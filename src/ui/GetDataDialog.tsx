@@ -1,8 +1,9 @@
 // GetDataDialog.tsx — the "Get data" dialog (2026-11-10), shared by every tab:
-// four checkboxes (SVG name, PNG name, status, file path), the list they make as
+// four checkboxes (SVG name, PNG name, status, file path — no path on 🗄 Database, 2026-12-30), the list they make as
 // a live preview, and Copy. The list is separated with commas (lib/getdata).
 
 import { useEffect, useState } from "react";
+import { useLibraryMode } from "../state/librarymode";
 import { DATA_FIELDS, countData, formatData, type DataField, type DataRow } from "../lib/getdata";
 import { getGetDataChoice, setGetDataChoice } from "./getdatachoice";
 
@@ -33,13 +34,14 @@ function useCopy(text: string, count: number): { note: string | null; error: str
 }
 
 export default function GetDataDialog({ testid, rows, onClose }: GetDataDialogProps) {
-  const [fields, setFields] = useState<readonly DataField[]>(getGetDataChoice);
+  const [chosen, setFields] = useState<readonly DataField[]>(getGetDataChoice), offered = useOffered();
+  const fields = chosen.filter((id) => offered.some((f) => f.id === id));
   useEsc(onClose);
   const text = formatData(rows, fields);
   const count = countData(rows, fields);
   const copy = useCopy(text, count);
   const toggle = (id: DataField, on: boolean) => {
-    const next = on ? [...fields, id] : fields.filter((f) => f !== id);
+    const next = on ? [...chosen, id] : chosen.filter((f) => f !== id);
     setGetDataChoice(next);
     setFields(getGetDataChoice());
   };
@@ -53,7 +55,7 @@ export default function GetDataDialog({ testid, rows, onClose }: GetDataDialogPr
         </div>
         <div className="svg-modal-body">
           <p>{rows.length} selected {rows.length === 1 ? "row" : "rows"} — tick what to copy:</p>
-          <Choices testid={testid} fields={fields} onToggle={toggle} />
+          <Choices testid={testid} offered={offered} fields={fields} onToggle={toggle} />
           <Preview testid={testid} text={text} />
           <CopyBar testid={testid} empty={text === ""} copy={copy} />
         </div>
@@ -80,10 +82,17 @@ function CopyBar({ testid, empty, copy }: { testid: string; empty: boolean; copy
   );
 }
 
-function Choices({ testid, fields, onToggle }: { testid: string; fields: readonly DataField[]; onToggle: (id: DataField, on: boolean) => void }) {
+/** 🗄 Database: its files are at no path. */
+function useOffered(): typeof DATA_FIELDS {
+  const database = useLibraryMode() === "database";
+  return database ? DATA_FIELDS.filter((f) => f.id !== "path") : DATA_FIELDS;
+}
+
+type ChoicesProps = { testid: string; offered: typeof DATA_FIELDS; fields: readonly DataField[]; onToggle: (id: DataField, on: boolean) => void };
+function Choices({ testid, offered, fields, onToggle }: ChoicesProps) {
   return (
     <div className="svg-field-checks" role="group" aria-label="What to copy">
-      {DATA_FIELDS.map((f) => (
+      {offered.map((f) => (
         <label key={f.id} className="svg-field-check">
           <input type="checkbox" data-testid={`${testid}-get-data-field-${f.id}`} checked={fields.includes(f.id)} onChange={(e) => onToggle(f.id, e.target.checked)} />
           <span>{f.label}</span>

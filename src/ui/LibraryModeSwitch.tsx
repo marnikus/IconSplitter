@@ -22,10 +22,10 @@ const holds = (s: LibraryStatus): string => {
   const c = s.counts;
   if (c !== undefined && c.icons + c.templates + c.artboards + (c.packages ?? 0) === 0) return "The database is empty — 📁 Folders works from a folder, and what you approve there is saved here by itself";
   // every tab with icons, sheets and uploads works from the database alone (2026-12-28, docs/current/sor/database-without-folders.md)
-  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — every tab works from it, no folder is read; new icons are made from pictures on 📁 Folders`;
+  return `${c === undefined ? "Database ready" : `${c.icons} icons · ${c.templates} templates · ${c.artboards} artboards · ${c.packages ?? 0} packages`} — every tab works from it; new icons are made from pictures on 📁 Folders`;
 };
 
-const WAITING = "No folder is read instead: the database is asked again by itself. To work from a folder choose 📁 Folders";
+const WAITING = "Nothing else is read instead: the database is asked again by itself. To work from a folder choose 📁 Folders";
 
 /** Asks the helper; on "no" the app stays where it is. Answers the line to show; null = the choice was changed while a kept one was checked. */
 async function checkDatabase(kept: boolean): Promise<{ ok: boolean; note: string; path: string } | null> {
@@ -100,7 +100,7 @@ export default function LibraryModeSwitch() {
       <button type="button" className={`svg-btn tiny${mode === "folder" ? " primary" : ""}`} data-testid="library-mode-folder" aria-pressed={mode === "folder"}
         title="The app reads and writes the folders you open (the method it always used)" onClick={toFolders}>📁 Folders</button>
       <button type="button" className={`svg-btn tiny${mode === "database" ? " primary" : ""}`} data-testid="library-mode-database" aria-pressed={mode === "database"}
-        title="Approved icons, templates and artboards are kept in one database file on this computer, owned by the local helper — no folder has to be re-opened"
+        title="Approved icons, templates and artboards are kept in one database file on this computer, owned by the local helper. Every tab works from it alone"
         onClick={() => { void toDatabase(); }}>🗄 Database</button>
       <LibraryWindows history={mode === "database"} />
       <ModeNote note={note} />

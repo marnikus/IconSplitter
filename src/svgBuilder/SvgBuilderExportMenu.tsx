@@ -27,7 +27,7 @@ function itemsOf(b: BuilderApi, onLoad: () => void): Item[] {
     { id: "svg", label: "Editable SVG", hint: "Paths, strokes and text", run: b.actions.exportSvg },
     { id: "png", label: "PNG — 2×", hint: `${width * 2} × ${height * 2}px`, run: b.actions.exportPng },
     { id: "copy", label: "Copy SVG markup", hint: "Paste into your design tool", run: b.actions.copySvg },
-    { id: "package", label: "Export package", hint: formatPlan(loadBuilderFormats()), title: PACKAGE_TITLE,
+    { id: "package", label: "Export package", hint: formatPlan(loadBuilderFormats()), title: b.libraryRepo !== null ? DATABASE_TITLE : PACKAGE_TITLE,
       run: b.actions.exportSelectedArtboards },
     { id: "formats", label: "Export settings…", hint: "SVG / PNG / EPS, PNG size, expansion, rescale", run: b.actions.openExportFormats },
     { id: "preset", label: "Save preset", hint: "Settings, text, icons by name (.json)", run: b.actions.savePreset },
@@ -38,6 +38,7 @@ function itemsOf(b: BuilderApi, onLoad: () => void): Item[] {
 
 const PACKAGE_TITLE = "Writes each checked artboard (else the open one) under _artboard_sheets in the folder: "
   + "the ticked SVG, PNG and EPS and export.json";
+const DATABASE_TITLE = "Makes the finished files (SVG + EPS) of each checked artboard (else the open one) and keeps them in the database";
 
 /** The open menu: the items and its footnote. */
 function MenuItems({ b, onLoad, onDone }: { b: BuilderApi; onLoad: () => void; onDone: () => void }) {

@@ -88,8 +88,10 @@ export interface BuilderActions {
   clearSelection: () => void;
   setSearch: (query: string) => void;
   setCategory: (category: string) => void;
-  /** The library's Folder filter on 🗄 Database (ui/FolderLabelFilter). */
-  setFromFolder: (fromFolder: Multi<string>) => void;
+  /** The library's Group filter on 🗄 Database (ui/GroupFilter). */
+  setGroup: (group: Multi<string>) => void;
+  /** The pick without a group that was removed: the sheet stays as it is. */
+  dropGroupPick: (group: Multi<string>) => void;
   autoPlace: () => void;
   fitSelection: () => void;
   setZoom: (zoom: number) => void;

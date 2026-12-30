@@ -3,6 +3,7 @@
 // nothing and no text is paid for. Icons the database already has as they are now are left alone. It takes the export's
 // place while it runs (one at a time, the same Cancel), so the two never build the same icon at once. With ☑ Only from
 // the database (onlydatabase.ts) every export is this save, and the rows show its record as they show an export's.
+import { notReadYet } from "../ui/databasewords";
 import { useCallback, useRef } from "react";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { rowSettings } from "../lib/upload/decorations";
@@ -35,7 +36,7 @@ export function useDbSaveActions(ctx: UploadCtx): Slice<"saveToDb"> {
 
 function saveGuard(c: UploadCtx, ids: string[]): string | null {
   if (ids.length === 0) return "Select at least one icon first";
-  if (c.refs.root.current === null) return "Open a folder first";
+  if (c.refs.root.current === null) return notReadYet();
   if (c.refs.abortExport.current !== null) return "An export or a save to the database is running — cancel it or wait";
   return null;
 }

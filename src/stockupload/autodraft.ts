@@ -2,6 +2,8 @@
 // stored settings, to settings that can be used (or what is wrong with them), and what
 // Save makes of it. Pure.
 
+import { PACKAGE_ROOT_NAME } from "../library/packageroot";
+import { libraryMode } from "../state/librarymode";
 import { autoSiteOf, isOn, MAX_BELOW, MAX_TIMES, parseHours, parseWhole, turnedOff, turnedOn, withSettings, type AutoDoc, type AutoSettings, type AutoStockId } from "./automodel";
 import { DEFAULT_TIMES, parseTimes, type AutoTimes } from "./autotimes";
 import type { UploadFactory } from "./factorymodel";
@@ -21,12 +23,15 @@ export interface AutoDraft extends Record<AutoField, string> {
  */
 export const hasFolder = (stock: AutoStockId): boolean => stock !== "adobe-stock";
 
-/** `open` = the folder that is open now. Turned on anew, it takes that one; while it is on, it keeps its own. */
+/**
+ * `open` = the folder that is open now. Turned on anew, it takes that one; while it is on, it keeps its own. On 🗄 Database
+ * there is no folder to choose or to wait for (2026-12-30): it works from the database, also one that was set up on 📁 Folders.
+ */
 export function draftOf(doc: AutoDoc, open: string): AutoDraft {
   const { everyH, below, times, waitH, factoryId, folder, window: only } = doc.settings, on = isOn(doc);
   return {
     on, every: String(everyH), below: String(below), times: String(times), wait: String(waitH), factoryId, limited: only !== null, window: only ?? DEFAULT_TIMES,
-    folder: !hasFolder(doc.stock) ? "" : on ? folder : open || folder,
+    folder: !hasFolder(doc.stock) ? "" : libraryMode() === "database" ? PACKAGE_ROOT_NAME : on ? folder : open || folder,
   };
 }
 

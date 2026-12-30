@@ -12,6 +12,7 @@ import { styleSetIds } from "../src/lib/svgBuilder/styleset";
 import type { SheetConfig } from "../src/lib/svgBuilder/types";
 import { configActions } from "../src/svgBuilder/actions/config";
 import { selectionActions } from "../src/svgBuilder/actions/selection";
+import { DEFAULT_BUILDER_LIST_VIEW } from "../src/svgBuilder/listview";
 import type { BuilderActionContext } from "../src/svgBuilder/actiontypes";
 import { DEFAULT_BUILDER_PREFS } from "../src/svgBuilder/prefsstore";
 
@@ -22,7 +23,7 @@ const grid = (config: SheetConfig, columns: number): SheetConfig => ({ ...config
 
 function fakeCtx(config: SheetConfig, placed: string[], more: Record<string, unknown> = {}) {
   const assets = IDS.map(asset);
-  const model: Record<string, unknown> = { config, seed: 1, lockedIds: [], excludedIds: [], artboards: [], templates: [],
+  const model: Record<string, unknown> = { config, seed: 1, lockedIds: [], excludedIds: [], artboards: [], templates: [], libraryRepo: null, listView: DEFAULT_BUILDER_LIST_VIEW,
     recipe: { ...DEFAULT_SELECTION_RECIPE, mode: "random" }, prefs: DEFAULT_BUILDER_PREFS, editingArtboardId: "a1", editingTemplateId: null, ...more };
   const state = { placed, said: [] as string[] };
   const ctx = {

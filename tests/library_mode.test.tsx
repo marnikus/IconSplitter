@@ -116,7 +116,7 @@ describe("the Folders / Database switch", () => {
     await act(async () => { ui.render(<LibraryModeSwitch />); });
     await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
     expect(libraryMode()).toBe("database");
-    expect(q("library-mode-note")!.textContent).toMatch(/could not be opened.*No folder is read/);
+    expect(q("library-mode-note")!.textContent).toMatch(/could not be opened.*Nothing else is read instead/);
     const heard = vi.fn(), off = onLibraryChanged(heard);
     const later = async () => { await act(async () => { vi.advanceTimersByTime(5000); await new Promise((r) => setTimeout(r, 0)); }); };
     await later();

@@ -1,8 +1,9 @@
 // StockAutoSettings.tsx — the settings of ONE stock in the window ⏱ Auto upload: when to
 // look, when to upload what, when to submit, what would go now, and the stock's own
 // answers (Adobe: category, AI box and its statements; Shutterstock: folder, category and
-// how the robot works the page; 123RF: folder and what its "Proceed" agrees to).
+// how the robot works the page; 123RF: folder and what its "Proceed" agrees to; no folder on 🗄 Database).
 import type { ReactNode } from "react";
+import { libraryMode, useLibraryMode } from "../state/librarymode";
 import { files } from "./adobewords";
 import { factoryOf, hasFolder, type AutoDraft, type AutoField } from "./autodraft";
 import { autoSiteOf, MAX_TIMES, parseWhole, type AutoDoc, type AutoStockId } from "./automodel";
@@ -42,8 +43,10 @@ function FactoryChoice({ p }: { p: P }) {
   );
 }
 
-/** Its own folder, or the one that is open now. */
+/** Its own folder, or the one that is open now. On 🗄 Database there is none to choose. */
 function FolderChoice({ p }: { p: P }) {
+  const database = useLibraryMode() === "database";
+  if (database) return <span data-testid="stock-auto-from-database"> from the database</span>;
   const names = [...new Set([p.draft.folder, p.doc.settings.folder, p.open])].filter((name) => name !== "");
   return (
     <>
@@ -76,6 +79,7 @@ function Rules({ p }: { p: P }) {
 function Forecast({ p }: { p: P }) {
   const factoryId = factoryOf(p.draft, p.factories), away = p.draft.folder !== "" && p.draft.folder !== p.open;
   const forecast = useAutoForecast(p.g, { stock: p.doc.stock, factoryId, times: factoryId === "" || away ? null : parseWhole(p.draft.times, MAX_TIMES) });
+  if (away && libraryMode() === "database") return null; // the list is being read
   if (away) return <p className="svg-warning" data-testid="stock-auto-forecast">The folder “{p.draft.folder}” is not open now: it waits until you open it in the Upload tab.</p>;
   if (forecast === null) return null;
   const text = forecast.problem !== null ? `Nothing can be uploaded now: ${forecast.problem}` : `One upload would now add ${files(forecast.files)} (${icons(forecast.icons)}), drawn at random by the factory.`;

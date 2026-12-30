@@ -6,7 +6,7 @@
 Every tab with rows to select has a **⧉ Get data** button in its bar. It is off
 while nothing is selected. Pressed, it opens a dialog (`ui/GetDataDialog.tsx`)
 with four checkboxes — **SVG file name**, **PNG file name** (separate choices),
-**Status (generation, review …)** and **File path** — a live preview of the
+**Status (generation, review …)** and **File path** (not on 🗄 Database, 2026-12-30) — a live preview of the
 list, and **Copy**. The list goes to the clipboard separated with commas; a
 blocked clipboard says so and never claims it copied.
 

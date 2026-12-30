@@ -34,9 +34,9 @@ export function createJournal(db) {
   const add = db.prepare("INSERT INTO changes (at, kind, id, before_json, after_json, cause) VALUES (?, ?, ?, ?, ?, ?)");
   const prune = db.prepare("DELETE FROM changes WHERE seq <= (SELECT max(seq) FROM changes) - ?");
   return {
-    /** One changed item. `before`: it was so, in `put` shape as JSON text (null = new); `name`: what it is called now (null = removed); `cause`: what it left with (leaving.mjs). */
+    /** One changed item; answers its line's number. `before`: it was so, in `put` shape as JSON text (null = new); `name`: what it is called now (null = removed); `cause`: what it left with (leaving.mjs). */
     add(kind, id, { before, name, cause = null }) {
-      add.run(new Date().toISOString(), kind, id, before, name === null ? null : JSON.stringify({ name }), cause);
+      return Number(add.run(new Date().toISOString(), kind, id, before, name === null ? null : JSON.stringify({ name }), cause).lastInsertRowid);
     },
     /** Takes the entries that are no longer kept out of the file. Large ones: done in a quiet moment, not within a save (db.mjs). */
     trim: () => { prune.run(JOURNAL_KEEP); },

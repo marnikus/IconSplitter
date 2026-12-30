@@ -1,5 +1,6 @@
 // panelops.ts — folder pick/rescan, metadata accept/copy, list view and dialogs; the upload run itself: uploadops.ts.
 
+import { notReadYet } from "../ui/databasewords";
 import { useMemo, useRef } from "react";
 import { locateFolder } from "../ui/locate";
 import { buildGettyEspCsv } from "../lib/stockupload/gettycsv";
@@ -70,7 +71,7 @@ async function performChooseRoot(c: OpsCtx): Promise<void> {
 
 async function performAcceptMeta(c: OpsCtx, item: ExportedItem): Promise<void> {
   const root = c.r.root.current;
-  if (!root) { c.say("Open a folder first", true); return; }
+  if (!root) { c.say(notReadYet(), true); return; }
   const cur = c.model.drafts[item.id] ?? initialMetaDraft(item);
   const res = await saveExportedMetadata(root, item, cur.metadata);
   if (!res.ok) {
@@ -87,7 +88,7 @@ async function performAcceptMeta(c: OpsCtx, item: ExportedItem): Promise<void> {
 function triggerGettyCsvDownload(c: OpsCtx): void {
   const checkedSet = new Set(c.checked);
   const rows = checkedSet.size > 0 ? c.items.filter((it) => checkedSet.has(it.id)) : c.items;
-  if (rows.length === 0) { c.say("Open a folder with exported items first", true); return; }
+  if (rows.length === 0) { c.say(notReadYet("Open a folder with exported items first"), true); return; }
   const csv = buildGettyEspCsv(rows);
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);

@@ -117,7 +117,7 @@ export async function loadFromLibrary(get: Get): Promise<void> {
     adopt(get, lists, discovery, base);
     const n = discovery.assets.length;
     // 2026-12-30: no more "approve them again by hand" — an approval goes to the database by itself (library/approvalretry.ts)
-    get().say(n === 0 ? "The database has no icons yet — no folder is read on 🗄 Database" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
+    get().say(n === 0 ? "The database has no icons yet" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded`, n === 0);
   } finally {
     get().setBusy(null);
   }
@@ -156,7 +156,8 @@ async function bringSheets(get: Get, ids: readonly string[]): Promise<void> {
   const back = got.artboards.filter((a) => ids.includes(a.id) && !had.has(a.id));
   if (back.length === 0) return;
   for (const a of back) sent.artboards.set(a.id, a);
-  storeArtboards(ctx, [...artboards, ...withLostNotes({ ...got, artboards: back }, discovery)]);
+  const known = new Set(discovery.assets.map((a) => a.id)); // the icon came back a moment ago: the list here may still say it is lost (2026-12-30)
+  storeArtboards(ctx, [...withFound(artboards, (id) => known.has(id)), ...withLostNotes({ ...got, artboards: back }, discovery)]);
 }
 
 /**

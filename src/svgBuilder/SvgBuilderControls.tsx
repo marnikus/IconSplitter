@@ -74,19 +74,26 @@ export function StyleFilterControl({ b }: { b: BuilderApi }) {
   return <MultiSelect label="STYLES" testid="builder-style-filter" value={b.prefs.styles} options={b.styleOptions} onChange={b.actions.setStyleFilter} />;
 }
 
-/** Register hand-added template / artboard folders (2026-11-16): now, or after every scan. */
-export function RegisterControl({ b }: { b: BuilderApi }) {
-  const noFolder = b.root === null || b.libraryRepo !== null; // 🗄 Database: its sheets are in no folder (2026-12-26)
+/** 📁 Folders: register hand-added template / artboard folders (2026-11-16), now or after every scan, and copy them to the database. */
+function FolderSheets({ b }: { b: BuilderApi }) {
   return <>
-    <button type="button" className="svg-btn" data-testid="builder-register" disabled={noFolder}
+    <button type="button" className="svg-btn" data-testid="builder-register" disabled={b.root === null}
       title="Find template folders (template.json) and artboard folders (sheet.json / metadata.json) added or changed by hand under _artboard_sheets. Check templates first to read THEIR files and their artboards' files again, whatever changed"
       onClick={() => b.actions.registerSheets()}>🗂 Register templates and artboards</button>
-    <button type="button" className="svg-btn" data-testid="builder-import-library" disabled={b.libraryRepo !== null || b.templates.length === 0}
+    <button type="button" className="svg-btn" data-testid="builder-import-library" disabled={b.templates.length === 0}
       title="Copy the templates and artboards the database does not have yet into the database on this computer (the local helper keeps it). Icons are not saved here: an icon is saved when it is approved in Generate SVG on 🗄 Database, or when you edit it on a sheet there."
       onClick={b.actions.importToLibrary}>🗄 Import templates and artboards to database</button>
     <label className="v2-chip" title="Register them after every scan of the folder">
       <input type="checkbox" data-testid="builder-auto-register" checked={b.autoRegister} onChange={(e) => b.actions.setAutoRegister(e.target.checked)} /> Automatic register
     </label>
+  </>;
+}
+
+/** What saves the sheets. On 🗄 Database they are in no folder (2026-12-26): nothing to register or to import there (2026-12-30). */
+export function RegisterControl({ b }: { b: BuilderApi }) {
+  const database = useLibraryMode() === "database";
+  return <>
+    {!database && <FolderSheets b={b} />}
     {/* Auto-save (2026-11-30; here beside Automatic register since 2026-12-01): edits saved by themselves, leaving never asks */}
     <label className="v2-chip" title="Template and artboard edits are saved by themselves after a short pause, and leaving them never asks Save / Discard — so ✓ Save and ↺ Reset show only for a moment. Undo still works.">
       <input type="checkbox" data-testid="builder-auto-save" checked={b.prefs.autoSave} onChange={(e) => b.actions.setAutoSave(e.target.checked)} /> Automatic save
