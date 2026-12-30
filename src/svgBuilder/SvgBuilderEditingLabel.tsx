@@ -60,8 +60,9 @@ function TemplateSteps({ b }: { b: BuilderApi }) {
   </span>;
 }
 
-/** 📂 Location (2026-11-16): this artboard's / template's folder in Explorer. */
+/** 📂 Location (2026-11-16): this artboard's / template's folder in Explorer. Not on 🗄 Database: no folder there (2026-12-30). */
 function Location({ b }: { b: BuilderApi }) {
+  if (b.libraryRepo !== null) return null;
   return <button type="button" className="svg-btn bld-editing-add" data-testid="builder-editing-location"
     title="Open this artboard's folder (or the template's) in Explorer — through the local helper" onClick={b.actions.openLocation}>📂 Location</button>;
 }

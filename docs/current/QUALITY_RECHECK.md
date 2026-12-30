@@ -6485,3 +6485,9 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - New `tools/bridge/library/groups.mjs` (165 lines), `groupsfirst.mjs` (64 lines); every new function ≤ 30 lines, ≤ 4 params; `npx eslint tools/bridge/library` clean (no complexity warnings). `db.mjs` `prepare` 30 lines; `revertChange` split into a `REVERTS` table (CC down from 9).
 - `bridge_library_groups` 10/10; all `bridge_library*`, `bridge_*`, `library_*` tests 363/363 green.
 - Dry run on a copy of the user database: 4,591 icons → Picked 2,794, test_process_6 1,797; first open 2.0 s, second 0.13 s, nothing changed.
+
+## 2026-12-30 — groups on screen (🗄 Database), no folder data there
+
+- New `src/lib/library/groups.ts` (52 lines), `src/library/groupstore.ts` (~95), `src/ui/GroupFilter.tsx` (28), `src/ui/GroupsDialog.tsx` (55), `src/ui/MoveToGroup.tsx` (47); every new function ≤ 30 lines, ≤ 4 params; `UploadRow.tsx` `FileCell` kept at CC ≤ 10 by `placeOf`. Removed `src/lib/folderlabel.ts`, `src/ui/FolderLabelFilter.tsx`.
+- `npx tsc --noEmit` clean; `npm run lint` 0 errors / 30 warnings (all pre-existing); `npm run quality:changed` GATE PASSED.
+- Full suite: 7,589 passed, 18 failed = the 17 known at HEAD + `shutterweb_flow` (timing under load; 36/36 alone).

@@ -42,8 +42,9 @@ export interface BuilderIconAsset {
   name?: string;
   /** The pair's AI preview image, relative to the root (icon-map.json), when known. */
   aiPath?: string;
-  /** The folder it was taken from: a label of the database (lib/folderlabel), absent on Folders. */
-  folder?: string;
+  /** On 🗄 Database: its group (lib/library/groups, 0 = Ungrouped) and the group's name when listed; absent on Folders. */
+  groupId?: number;
+  group?: string;
 }
 
 /** The searchable metadata block of an icon's export record. */
@@ -188,4 +189,4 @@ export interface BuilderUndoPatch {
   recipe: SelectionRecipe;
 }
 
-export interface BuilderListView { query: string; category: string; sort: "name" | "category"; /** The database's folder labels (lib/folderlabel). */ fromFolder: Multi<string> }
+export interface BuilderListView { query: string; category: string; sort: "name" | "category"; /** 🗄 Database: the groups, by id (lib/library/groups). */ group: Multi<string> }

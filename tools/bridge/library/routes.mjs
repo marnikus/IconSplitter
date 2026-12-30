@@ -45,7 +45,7 @@
 //   POST /library/groups/list     {}                          → { ok, groups: [{ id, name, count, createdAt, updatedAt }] }   (groups.mjs; id 0 = Ungrouped, first)
 //   POST /library/groups/create   { name }                    → { ok, group: { id, name } }
 //   POST /library/groups/rename   { id, name }                → { ok, group: { id, name } }
-//   POST /library/groups/remove   { id }                      → { ok, moved }   (its icons are Ungrouped; no icon is deleted)
+//   POST /library/groups/remove   { id }                      → { ok, moved, ids }   (its icons are Ungrouped; no icon is deleted)
 //   POST /library/groups/move     { ids, group }              → { ok, moved }   (group 0 = Ungrouped)
 
 import os from "node:os";
@@ -104,7 +104,7 @@ const POSTS = {
   "/library/groups/list": (lib) => ({ groups: lib.listGroups() }),
   "/library/groups/create": (lib, b) => ({ group: lib.createGroup({ name: b.name }) }),
   "/library/groups/rename": (lib, b) => ({ group: lib.renameGroup({ id: b.id, name: b.name }) }),
-  "/library/groups/remove": (lib, b) => ({ moved: lib.removeGroup({ id: b.id }) }),
+  "/library/groups/remove": (lib, b) => { const ids = lib.removeGroup({ id: b.id }); return { moved: ids.length, ids }; },
   "/library/groups/move": (lib, b) => ({ moved: lib.moveToGroup({ ids: list(b.ids), group: b.group }) }),
 };
 

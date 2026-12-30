@@ -59,6 +59,8 @@ export interface ArtboardFacts {
   templateName: string;
   /** Its database note says ↻ Changed (svgBuilder/artboardchanged.ts); absent = not known, so not changed. */
   dbChanged?: boolean;
+  /** 🗄 Database: the sheet's folder is not searched (2026-12-30, no folder there). */
+  noFolder?: boolean;
 }
 
 export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, problemsOnly: false, changedOnly: false, sort: "template" };
@@ -129,7 +131,7 @@ function iconsPickOf(a: FinalArtboard, { cells, known }: ArtboardFacts): Artboar
 
 function inSearch(a: FinalArtboard, query: string, facts: ArtboardFacts): boolean {
   const m = a.metadata;
-  return matchesSearch(query, [a.name, a.title, a.subtitle, a.id, facts.templateName, facts.uploadName, a.folder, m?.title, m?.description, m?.tags ?? []]);
+  return matchesSearch(query, [a.name, a.title, a.subtitle, a.id, facts.templateName, facts.uploadName, facts.noFolder === true ? null : a.folder, m?.title, m?.description, m?.tags ?? []]);
 }
 
 /** The two icon filters: Icons (full / gaps / none) and Number of icons, both as the picture shows them. */

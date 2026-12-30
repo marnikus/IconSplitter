@@ -12,8 +12,8 @@ known. It is only a text: nothing is looked up there, and the folder may be gone
   (`files/<name>.sqlite`), the folder that has this very source file. An icon in none of them has the folder's name only.
 - The place inside it stays in `source_path`, as before.
 
-**Filter "Folder"** (`builder-filter-folder`, `upload-filter-folder`, in Generate SVG the folder filter): several can be chosen;
-the last part of the path is shown, the whole path as its tooltip; two folders with the same last part show more of it
-(`lib/folderlabel.ts`, `ui/FolderLabelFilter.tsx`). It is hidden while all icons have the same label.
+**Since 2026-12-30 the label is neither shown nor used on 🗄 Database.** It gave each icon its first
+[group](library-db-groups.md), once. It is still saved and kept, and nothing reads it there. The Folder filter of the database
+(`lib/folderlabel.ts`, `ui/FolderLabelFilter.tsx`) is gone; the [Group filter](library-db-groups.md#on-screen) takes its place.
 
-Tests: `bridge_library_icon_folders`, `folder_label_filter`.
+Tests: `bridge_library_icon_folders`.

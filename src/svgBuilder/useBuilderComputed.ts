@@ -55,8 +55,8 @@ export function useBuilderComputed(
   const styles = useStyleFilter(assets, model.prefs.styles);
   const categories = useMemo(() => categoriesOf(assets), [assets]);
   const profiles = useMemo(() => profilesOf(assets), [assets]);
-  const visibleAssets = useMemo(() => filterAssets(styles.pickable, model.listView.query, model.listView.category, model.listView.fromFolder),
-    [styles.pickable, model.listView.query, model.listView.category, model.listView.fromFolder]);
+  const visibleAssets = useMemo(() => filterAssets(styles.pickable, model.listView.query, model.listView.category, model.listView.group),
+    [styles.pickable, model.listView.query, model.listView.category, model.listView.group]);
   const layout = useMemo(() => computeLayout(model.config), [model.config]);
   // Database mode: the icons are read from the helper's database, whatever folder is open (2026-12-18)
   const repository = useMemo(() => model.libraryRepo ?? (model.root === null ? null : createAssetRepository(model.root, assets)),

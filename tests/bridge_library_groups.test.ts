@@ -106,7 +106,7 @@ describe("groups after that", () => {
     expect(groupOf(l)).toEqual({ a: "Food", b: "Food", c: "Ungrouped" });
     l.renameGroup({ id: food, name: "Meals" });
     expect(groupOf(l)).toEqual({ a: "Meals", b: "Meals", c: "Ungrouped" });
-    expect(l.removeGroup({ id: food })).toBe(2);
+    expect(l.removeGroup({ id: food })).toEqual(["a", "b"]);
     expect(groupOf(l)).toEqual({ a: "Ungrouped", b: "Ungrouped", c: "Ungrouped" });
     expect(l.listIcons()).toHaveLength(3);
     expect(counts(l)).toEqual({ Ungrouped: 3 });
@@ -168,7 +168,7 @@ describe("the helper's routes", () => {
     expect((await post("/library/groups/rename", { id, name: "Meals" })).body.group.name).toBe("Meals");
     expect((await post("/library/groups/list", {})).body.groups.map((g: Group) => [g.name, g.count])).toEqual([["Ungrouped", 0], ["Meals", 1]]);
     expect((await post("/library/groups/create", { name: "meals" })).status).toBe(400);
-    expect((await post("/library/groups/remove", { id })).body.moved).toBe(1);
+    expect((await post("/library/groups/remove", { id })).body).toEqual({ ok: true, moved: 1, ids: ["a"] });
     expect(existsSync(file)).toBe(true);
   });
 });

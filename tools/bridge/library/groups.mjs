@@ -79,14 +79,14 @@ function makeGroup(w, name, at = null) {
   return { id, name };
 }
 
-/** A group goes; its icons are Ungrouped. Answers how many icons it had. */
+/** A group goes; its icons are Ungrouped. Answers the icons it had. */
 function dropGroup(w, g) {
   const icons = w.s.inGroup.all(g.id).map((r) => r.icon_id);
   w.s.empty.run(g.id);
   w.s.drop.run(g.id);
   w.journal.add("group", String(g.id), { before: q({ id: g.id, name: g.name, icons }), name: null });
   w.kept.changed("group names", "icon groups");
-  return icons.filter((id) => w.s.has.get(id) !== undefined).length;
+  return icons.filter((id) => w.s.has.get(id) !== undefined);
 }
 
 /** Icons into `group` (null = Ungrouped): one journal line. Answers how many were moved. */

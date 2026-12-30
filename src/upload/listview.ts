@@ -4,7 +4,7 @@
 
 import { parseCreatedRange } from "../lib/createdrange";
 import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
-import { parseFromFolder } from "../lib/folderlabel";
+import { parseGroupPick } from "../lib/library/groups";
 import { isRecord } from "../lib/isrecord";
 import { parseAnyMulti, parseMulti } from "../lib/multifilter";
 import { parseStyleFilter } from "../lib/svgBuilder/iconstyles";
@@ -27,7 +27,7 @@ export function parseUploadListView(raw: unknown): UploadListView {
       badge: parseAnyMulti(f.badge, "all"),
       search: typeof f.search === "string" ? f.search : "",
       style: parseStyleFilter(f.style),
-      fromFolder: parseFromFolder(f.fromFolder),
+      group: parseGroupPick(f.group),
       created: parseCreatedRange(f.created),
     },
     sort: SORTS.includes(v.sort as UploadSort) ? (v.sort as UploadSort) : "name",

@@ -1,7 +1,7 @@
 // assets.ts — turns approved discovery rows into the builder's read-only asset
 // catalogue. Categories and tags come from the user's own folder tree and pair
 // names; there is no bundled icon set and no global registry file.
-import { keepsFolder } from "../folderlabel";
+import { keepsGroup } from "../library/groups";
 import type { Multi } from "../multifilter";
 import { withoutMark } from "../naming";
 import { compareNames } from "../scan";
@@ -89,11 +89,11 @@ function tokens(text: string): string[] {
 }
 
 export function filterAssets(
-  assets: readonly BuilderIconAsset[], query: string, category: string, fromFolder: Multi<string> = "all",
+  assets: readonly BuilderIconAsset[], query: string, category: string, group: Multi<string> = "all",
 ): BuilderIconAsset[] {
   const needle = query.trim().replace(/^#+/, "").toLowerCase();
-  const inFolder = keepsFolder(fromFolder, assets.map((a) => a.folder));
-  return assets.filter((asset) => inFolder(asset.folder) && categoryMatches(asset, category) && queryMatches(asset, needle));
+  const inGroup = keepsGroup(group);
+  return assets.filter((asset) => inGroup(asset.groupId) && categoryMatches(asset, category) && queryMatches(asset, needle));
 }
 
 function categoryMatches(asset: BuilderIconAsset, category: string): boolean {

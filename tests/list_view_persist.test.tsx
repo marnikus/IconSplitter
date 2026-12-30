@@ -22,7 +22,7 @@ const put = (key: string, v: unknown) => localStorage.setItem(key, JSON.stringif
 describe("Generate SVG", () => {
   it("restores filters (several values), search, sort and direction", () => {
     put(LIST_VIEW_KEYS.svg, { filter: { generation: ["generating", "generated"], review: "pending", search: "fog" }, sort: "name", sortDir: "desc" });
-    expect(loadSvgListView()).toEqual({ filter: { generation: ["generating", "generated"], review: "pending", search: "fog", style: "all", folders: "all", fromFolder: "all" }, sort: "name", sortDir: "desc" });
+    expect(loadSvgListView()).toEqual({ filter: { generation: ["generating", "generated"], review: "pending", search: "fog", style: "all", folders: "all", group: "all" }, sort: "name", sortDir: "desc" });
   });
   it("falls back to the defaults for anything unknown or a damaged entry", () => {
     put(LIST_VIEW_KEYS.svg, { filter: { generation: "bogus", review: ["nope"], search: 4 }, sort: "sideways", sortDir: "up" });
@@ -34,10 +34,11 @@ describe("Generate SVG", () => {
 
 describe("SVG to upload and Upload", () => {
   it("SVG to upload restores package, metadata, badges, search, styles and sort", () => {
-    put(LIST_VIEW_KEYS.upload, { filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons" }, sort: "status" });
-    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons", created: ANY }, sort: "status" });
+    put(LIST_VIEW_KEYS.upload, { filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], fromFolder: "F:\\icons", group: ["3", "x"] }, sort: "status" });
+    // a folder pick saved before groups (2026-12-30) is not read any more; a group pick is its id
+    expect(loadUploadListView()).toEqual({ filter: { status: ["processed", "stale"], metadata: "accepted", badge: ["none", "rb1"], search: "x", style: ["base", "bold_isometric"], group: "3", created: ANY }, sort: "status" });
     put(LIST_VIEW_KEYS.upload, { filter: { status: "weird", badge: [3] }, sort: "nope" });
-    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "", style: "all", fromFolder: "all", created: ANY }, sort: "name" });
+    expect(loadUploadListView()).toEqual({ filter: { status: "all", metadata: "all", badge: "all", search: "", style: "all", group: "all", created: ANY }, sort: "name" });
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });

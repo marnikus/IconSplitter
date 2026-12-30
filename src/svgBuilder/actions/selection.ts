@@ -12,7 +12,7 @@ import { fitStyleSet, isStyleSet, reshuffleStyleSet, showStyleSetOf, styleSetOf 
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 
 type SelectionActions = Pick<BuilderActions,
-  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "setFromFolder" | "autoPlace" | "fitSelection"
+  "setRecipe" | "reshuffle" | "toggleAsset" | "toggleLock" | "clearSelection" | "setCategory" | "setGroup" | "autoPlace" | "fitSelection"
   | "excludeAsset" | "restoreExcluded">;
 
 export const FULL_MESSAGE = "Every cell is filled. Deselect an icon first, or add a row to the grid.";
@@ -25,7 +25,7 @@ export function selectionActions(get: () => BuilderActionContext): SelectionActi
     toggleLock: (id) => toggleLock(get(), id),
     clearSelection: () => { get().dispatch({ lockedIds: [] }); place(get(), [], "Clear the sheet"); },
     setCategory: (category) => setCategory(get(), category),
-    setFromFolder: (fromFolder) => setListView(get(), { fromFolder }),
+    setGroup: (group) => setListView(get(), { group }),
     autoPlace: () => autoPlace(get()),
     fitSelection: () => fitSelection(get()),
     excludeAsset: (id, keepEmpty) => excludeAsset(get(), id, keepEmpty === true),

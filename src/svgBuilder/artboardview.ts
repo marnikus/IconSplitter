@@ -2,6 +2,7 @@
 // the CHECKED templates, else of the active template; grouped in template order.
 // Since 2026-12-08 narrowed by the list's filters (lib/svgBuilder/artboardfilter.ts):
 // one result for the rows, the header checkbox, the gestures and the bulk scope — in the order picked beside them.
+import { onDatabase } from "./sheetworld";
 import { compareCreated, createdOrderOf, isCreatedSort, timeOf } from "../lib/createdtime";
 import { compareIconCounts } from "../lib/iconcount";
 import { checkedInView } from "../lib/reviewselect";
@@ -85,9 +86,9 @@ export function artboardGroups(m: View): ArtboardGroup[] {
 
 /** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
 function passerOf(filter: ArtboardFilter, m: Passed): (template: SheetTemplate, a: FinalArtboard) => boolean {
-  const names = getUploadNames(), known = knownIn(m);
+  const names = getUploadNames(), known = knownIn(m), noFolder = onDatabase();
   return (template, a) => matchesArtboard(a, filter, { cells: cellsOn(template, a), known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name,
-    dbChanged: filter.changedOnly && isArtboardChanged(m, a) }); // ↻ Changed only (2026-12-30): asked only while ticked
+    dbChanged: filter.changedOnly && isArtboardChanged(m, a), noFolder }); // noFolder: 🗄 Database searches no folder // ↻ Changed only (2026-12-30): asked only while ticked
 }
 
 /** The visible order the gestures (Shift range, arrows, header checkbox) use. */

@@ -7,7 +7,7 @@
 // badges never merge them.
 
 import { paddingLabel } from "../lib/upload/padding";
-import { memo, useCallback, useState } from "react";
+import { memo, useCallback, useState, type ReactNode } from "react";
 import { useRowBinding, type RegisterCheckedRow } from "../ui/checkedrows";
 import { useRowShown } from "../ui/rowwindow";
 import UploadNameField from "../ui/UploadNameField";
@@ -31,6 +31,8 @@ import type { RowBadgeState } from "../lib/upload/rowbadge";
 import UploadRowBadges from "./UploadRowBadges";
 import LazyPreview from "../ui/LazyPreview";
 import UploadDbNote from "./UploadDbNote";
+import { groupName } from "../lib/library/groups";
+import { useGroups } from "../library/groupstore";
 import { StatusBadge, UploadRowButtons } from "./UploadRowActions";
 
 export interface UploadRowActions {
@@ -144,18 +146,32 @@ function RowDetail({ id, row, a }: { id: string; row: UploadRow; a: UploadRowPre
   );
 }
 
+/** On 🗄 Database the icon's group, where 📁 Folders says its file's path (2026-12-30). */
+function UploadGroupLine({ row }: { row: UploadRow }) {
+  const groups = useGroups();
+  return <div className="svg-file-sub" data-testid={`upload-group-${row.source.id}`} title="Its group — kept in the database">{groupName(row.source.groupId, groups, row.source.group)}</div>;
+}
+
+/** The second line (path, or the group on 🗄 Database) and what the export line starts with. */
+function placeOf(row: UploadRow): { line: ReactNode; title: string; lead: string } {
+  const s = row.source;
+  if (s.database === true) return { line: <UploadGroupLine row={row} />, title: "Its finished files are kept in the database", lead: "" };
+  const dir = exportDirOf(s.dirPath);
+  return { line: <div className="svg-file-sub" data-testid={`upload-target-${s.id}`} title={s.svgPath}>{s.svgPath}</div>, title: `everything commits into ${dir}`, lead: `export → ${dir} · ` };
+}
+
 function FileCell({ row, a }: { row: UploadRow; a: UploadRowPresentation }) {
   const id = row.source.id;
   const names = useUploadNames();
   const workName = stemOf(row.source.svgName);
   const savedUpload = names[id] ?? row.record?.uploadName ?? null;
-  const custom = savedUpload && savedUpload !== workName ? savedUpload : null;
+  const custom = savedUpload && savedUpload !== workName ? savedUpload : null, place = placeOf(row);
   return (
     <div className="svg-file-main">
       <div className="svg-file-name" title={row.source.svgName}>{row.source.svgName}</div>
-      <div className="svg-file-sub" data-testid={`upload-target-${id}`} title={row.source.svgPath}>{row.source.svgPath}</div>
-      <div className="svg-persist" data-testid={`upload-export-path-${id}`} title={`everything commits into ${exportDirOf(row.source.dirPath)}`}>
-        export → {exportDirOf(row.source.dirPath)} · approved v{row.source.version}
+      {place.line}
+      <div className="svg-persist" data-testid={`upload-export-path-${id}`} title={place.title}>
+        {place.lead}approved v{row.source.version}
         {row.source.approvedValid > 1 ? ` · ${row.source.approvedValid} approved versions` : ""}
         {custom !== null && (
           <> · <span data-testid={`upload-export-name-${id}`} title={`Upload file name: ${custom}`}>upload → {custom}</span></>

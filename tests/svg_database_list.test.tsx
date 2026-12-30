@@ -1,12 +1,13 @@
 // @vitest-environment happy-dom
 // svg_database_list.test.tsx — Generate SVG's list on 🗄 Database (2026-12-28, docs/current/sor/svg-from-database.md): the
-// database's icons, each with its place, folder label and the versions the database has; only an icon that changed is asked
+// database's icons, each with its place, group and the versions the database has; only an icon that changed is asked
 // for again; a database that does not answer leaves an empty list and its reason. The helper's real database answers.
 import "fake-indexeddb/auto";
 import { act } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { readTextAt } from "../src/lib/fs";
+import { resetGroups } from "../src/library/groupstore";
 import { announceLibraryChanged } from "../src/library/news";
 import { databaseRoot, readDatabaseIcons, resetDatabaseRoot } from "../src/library/svgroot";
 import { resetAppStore } from "../src/state/appstore";
@@ -21,7 +22,7 @@ vi.mock("../src/batch/store", async (importOriginal) => ({ ...await importOrigin
 let db: RealLibrary;
 const put = (...icons: unknown[]) => db.post("/library/icons/put", { icons });
 beforeEach(async () => {
-  localStorage.clear(); resetAppStore(); resetDatabaseRoot();
+  localStorage.clear(); resetAppStore(); resetDatabaseRoot(); resetGroups();
   db = await realLibrary();
   await put(savedIcon("apple"), savedIcon("bread", { folder: "Q:\\work\\two" }));
   await put(savedIcon("apple", { version: 3 }));
@@ -37,9 +38,12 @@ async function read(ids?: string[]) {
 }
 
 describe("the database's icons as rows", () => {
-  it("each has its folder label, is approved, and offers the versions the database has a drawing of", async () => {
+  it("each has its group (never a folder), is approved, and offers the versions the database has a drawing of", async () => {
+    const made = await db.post<{ group: { id: number } }>("/library/groups/create", { name: "Bakery" });
+    await db.post("/library/groups/move", { ids: ["bread"], group: made.group.id });
     const { sources, metas } = await read();
-    expect(sources.map((s) => [s.id, s.folder, s.database])).toEqual(expect.arrayContaining([["apple", "Q:\\work\\one", true], ["bread", "Q:\\work\\two", true]]));
+    expect(sources.map((s) => [s.id, s.groupId, s.group, s.database])).toEqual(expect.arrayContaining([["apple", 0, "Ungrouped", true], ["bread", made.group.id, "Bakery", true]]));
+    expect(sources.every((s) => !("folder" in s))).toBe(true);
     const apple = metas.get("apple")!;
     expect([apple.review, apple.preferred, apple.versions.map((v) => v.version)]).toEqual(["approved", 3, [1, 3]]); // version 2 was never saved
     for (const v of apple.versions) expect(await readTextAt(databaseRoot(), v.svgPath)).toBe(drawing(v.version));
@@ -79,6 +83,23 @@ describe("the list on the screen", () => {
     expect(db.asked.filter((at) => at === "/library/icons/pairs")).toHaveLength(1);
     await click("svg-rescan");
     await waitUntil(() => rows() === "apple,cake", "read again");
+  });
+
+  it("groups, never folders: each row names its group, the Group filter and Move to group… work (2026-12-30)", async () => {
+    const made = await db.post<{ group: { id: number } }>("/library/groups/create", { name: "Bakery" });
+    await db.post("/library/groups/move", { ids: ["bread"], group: made.group.id });
+    await open();
+    await waitUntil(() => rows() === "apple,bread" && q("svg-persist-bread")?.textContent === "Bakery", "the groups");
+    expect(q("svg-persist-apple")!.textContent).toBe("Ungrouped");
+    expect(q("svg-target-apple")).toBeNull(); // no folder path
+    expect(host.textContent).not.toContain("Q:\\work");
+    expect(q("svg-filter-folder")).toBeNull();
+    await click("svg-filter-group");
+    await click(`svg-filter-group-opt-${made.group.id}`);
+    await waitUntil(() => rows() === "bread", "only Bakery");
+    await click(`svg-filter-group-opt-${made.group.id}`);
+    await waitUntil(() => rows() === "apple,bread", "all again");
+    expect(q("svg-move-group")).not.toBeNull();
   });
 
   it("no answer: an empty list and the reason; ↻ Read again fills it", async () => {

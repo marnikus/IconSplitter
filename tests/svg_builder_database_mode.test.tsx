@@ -19,6 +19,7 @@ import { newTemplate } from "../src/lib/svgBuilder/templates";
 import { announceLibraryChanged, type LibraryNews } from "../src/library/approvalsync";
 import { announceSvgReviews, applySvgReviewPatch } from "../src/svg/reviewundo";
 import { resetLibrarySent } from "../src/svgBuilder/actions/librarysource";
+import { resetGroups } from "../src/library/groupstore";
 import { BUILDER_ARTBOARDS_KEY } from "../src/svgBuilder/artboardstore";
 import { BUILDER_TEMPLATES_KEY } from "../src/svgBuilder/templatestore";
 import { settle, waitUntil } from "./helpers/quiet";
@@ -63,6 +64,7 @@ function helper(): void {
       "/library/artboards/list": { ok: true, artboards: dbArtboards },
       "/library/templates/put": { ok: true, saved: 1 },
       "/library/artboards/put": { ok: true, saved: 0 },
+      "/library/groups/list": { ok: true, groups: [{ id: 0, name: "Ungrouped", count: dbIds.length - 1 }, { id: 4, name: "Bakery", count: 1 }] },
     };
     return new Response(JSON.stringify(answers[at] ?? { reason: "not found" }), { status: answers[at] === undefined ? 404 : 200 });
   }));
@@ -86,7 +88,7 @@ async function start(): Promise<void> {
   await click("tab-svg-builder");
 }
 
-beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); dbTemplates = []; dbArtboards = []; dbIds = IDS; redrawn = {}; helper(); });
+beforeEach(() => { localStorage.clear(); resetAppStore(); resetLibrarySent(); resetGroups(); dbTemplates = []; dbArtboards = []; dbIds = IDS; redrawn = {}; helper(); });
 afterEach(() => {
   act(() => ui.unmount());
   host.remove();
@@ -133,6 +135,21 @@ describe("the SVG builder on Database", () => {
     await start();
     await waitUntil(() => q(`builder-template-${kept.id}`) !== null, "the database's template is listed");
     expect(calls.some((c) => c.path === "/library/templates/put")).toBe(false); // what came from the database is not sent back
+  });
+
+  it("the icon library has the Group filter and Move to group…, never a folder filter (2026-12-30)", async () => {
+    dbIds = IDS;
+    setLibraryMode("database");
+    await start();
+    await waitUntil(() => text("builder-library-count") === "3" && q("builder-filter-group") !== null, "the group bar");
+    expect([q("builder-filter-folder"), q("builder-move-group") !== null]).toEqual([null, true]);
+    const tiles = () => host.querySelectorAll("[data-testid^='builder-asset-']").length;
+    await click("builder-filter-group");
+    await waitUntil(() => q("builder-filter-group-opt-4") !== null, "the groups are offered");
+    await act(async () => { q("builder-filter-group-opt-4")!.click(); });
+    await waitUntil(() => tiles() === 0, "no icon is in Bakery");
+    await act(async () => { q("builder-filter-group-opt-4")!.click(); });
+    await waitUntil(() => tiles() === 3, "all again");
   });
 
   it("on Folders nothing is asked of the database, and turning the switch lets the database's library go", async () => {

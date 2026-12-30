@@ -15,7 +15,7 @@ import {
 import { getAppState, patchSvg } from "../state/appstore";
 import { listTargetsKnown, rememberListTargets } from "../state/listtargets";
 import { checkState, pruneRowSelection, sameRowSelection } from "../lib/reviewselect";
-import { keepsFolder } from "../lib/folderlabel";
+import { keepsGroup } from "../lib/library/groups";
 import type { SvgSource } from "./sources";
 import { STYLE_ID_SEP } from "../lib/svgstyles";
 import type { SvgRow } from "./types";
@@ -97,6 +97,9 @@ function joinPath(dir: string, name: string): string {
 
 const listRowCache = new WeakMap<SvgRow, SvgListRow>();
 
+/** What search and the name sort read as the row's place: on 🗄 Database its group, never the folder it came from. */
+const listPathOf = (s: SvgRow["source"]): string => (s.database === true ? `${s.group ?? ""}/${s.name}` : s.relPath);
+
 export function toListRow(row: SvgRow): SvgListRow {
   const cached = listRowCache.get(row);
   if (cached !== undefined) return cached;
@@ -106,7 +109,7 @@ export function toListRow(row: SvgRow): SvgListRow {
   const hasAi = row.source.relPath !== "" || (row.meta?.imageVersions?.length ?? 0) > 0;
   const hasSvg = row.newest !== null;
   const built: SvgListRow = {
-    id: row.source.id, name: row.source.name, relPath: row.source.relPath,
+    id: row.source.id, name: row.source.name, relPath: listPathOf(row.source),
     generation: row.status, review: row.review, ...versionFields(v),
     svgCreatedAt: svgCreatedAtOf(v), aiCreatedAt: aiCreatedAtOf(row),
     style: sep === -1 ? "none" : hasSvg ? "svg" : "ai",
@@ -150,12 +153,12 @@ export interface SvgListView {
   folderOf?: ReadonlyMap<string, number>;
 }
 
-/** The Folder filter: on 🗄 Database by each icon's label, on 📁 Folders by the added folder that holds it. */
+/** On 📁 Folders the Folder filter (the added folder that holds a row); on 🗄 Database the Group filter (no folder there). */
 function inChosenFolders(kept: SvgListRow[], byId: ReadonlyMap<string, SvgRow>, filter: SvgListFilter, view: SvgListView): SvgListRow[] {
   const [first] = byId.values();
   if (first?.source.database !== true) return kept.filter((l) => inFolders(l.relPath, filter.folders, view.folderOf));
-  const keeps = keepsFolder(filter.fromFolder, [...byId.values()].map((r) => r.source.folder));
-  return kept.filter((l) => keeps(byId.get(l.id)?.source.folder));
+  const keeps = keepsGroup(filter.group);
+  return kept.filter((l) => keeps(byId.get(l.id)?.source.groupId));
 }
 
 /** Filter/sort copies; ordinary sorts respect the pin, state groups follow live flags. */

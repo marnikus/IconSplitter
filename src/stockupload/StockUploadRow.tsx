@@ -132,8 +132,9 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
         Work name: {workName}
       </div>
       <StockRowNotes item={item} a={a} />
-      <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
-      {libraryMode() !== "database" && <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div>}
+      {libraryMode() !== "database" && <>{/* on 🗄 Database no folder or path is said (2026-12-30) */}
+        <div className="svg-file-sub" data-testid={`stock-path-${item.id}`} title={primary}>{primary}</div>
+        <div className="svg-persist" title={item.recordPath}>export folder → {item.exportDir || "export"}</div></>}
       <UploadRowBadges pairId={item.id} state={a.rowBadges}
         onToggle={a.toggleRowBadge} onRemoveSelected={a.removeRowBadgeSelected} />
       <DeclinedBadge itemId={item.id} />

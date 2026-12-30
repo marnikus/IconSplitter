@@ -19,7 +19,7 @@ the database follows it by itself.
 | SVG builder | icons, templates, artboards, usage, similarity ([stage 2](library-db.md#svg-builder-in-database-mode-stage-2)). **Icons indexing** saves into the database (`POST /library/icons/index`) |
 | Upload | the finished files ([packages](library-db-packages.md)) |
 
-In all of them: no **Open folder**, no folder path, no **Location**; **↻ Read again** in place of ↻ Rescan; the row under
+In all of them: no **Open folder**, no folder path, no folder filter, no **Location**; icons are in [groups](library-db-groups.md) (2026-12-30); **↻ Read again** in place of ↻ Rescan; the row under
 the buttons names the database file (`ui/DatabaseRow.tsx`).
 
 ## The switch

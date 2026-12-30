@@ -7,7 +7,7 @@ import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import RescanButton from "../ui/RescanButton";
 import DatabaseRow from "../ui/DatabaseRow";
 import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
-import { useLibraryMode } from "../state/librarymode";
+import { libraryMode, useLibraryMode } from "../state/librarymode";
 import StockFtpPanel from "./StockFtpPanel";
 import { STOCK_FORMAT_OPTIONS, type StockListFilter, type StockUploadSort } from "./rowlist";
 import { stockAuditLine } from "./scan";
@@ -86,7 +86,7 @@ function SearchAndFormatFilters({ g }: { g: StockUploadApi }) {
   const f = g.model.filter;
   return (
     <>
-      <SearchField testid="stock-filter-search" value={f.search} placeholder="Name, folder, title, tag or status…"
+      <SearchField testid="stock-filter-search" value={f.search} placeholder={libraryMode() === "database" ? "Name, title, tag or status…" : "Name, folder, title, tag or status…"}
         onChange={(search) => g.setFilter({ search })} />
       <MultiSelect label="Format present" testid="stock-filter-format" value={f.format}
         options={STOCK_FORMAT_OPTIONS} onChange={(format) => g.setFilter({ format: format as StockListFilter["format"] })} />
