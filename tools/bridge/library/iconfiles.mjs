@@ -6,10 +6,13 @@
 //                   the bytes are in the pictures file (pictures.mjs)
 // Only icons the database has are read: nothing here adds an icon, approves one or changes one (user rule, 2026-12-30:
 // "never reapprove anything from the folders"). A file read again is skipped when its size and time are the same.
-// The files are found in the folder the icon was taken from (`icons.folder`), or in its `_split_output`.
+// The files are found in the folder the icon was taken from (`icons.folder`), or in its `_split_output`: under the path the
+// record names, else from its dated folder on (a record may have other folders in front of it). An icon that was copied
+// without its pictures has them from the folder it was made in: there the AI source is exactly the one the record names.
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { basePicture } from "./basepicture.mjs";
 import { pictureType } from "./pictures.mjs";
 import { undoc } from "./values.mjs";
 
@@ -43,10 +46,16 @@ export function filesOfPair(pair, current) {
   return { drawings, pictures };
 }
 
+/** The path of a file as the record names it, and from the app's dated folder on (`2026-11/2026-11-09/…`). */
+function pathsOf(rel) {
+  const dated = /(?:^|\/)(\d{4}-\d\d\/\d{4}-\d\d-\d\d\/.+)$/.exec(rel.replaceAll("\\", "/"))?.[1];
+  return dated === undefined || dated === rel ? [rel] : [rel, dated];
+}
+
 /** The file of `rel` in the first root that has it, never outside a root; null = none has it. */
 async function findFile(roots, rel) {
-  for (const root of roots) {
-    const file = path.resolve(root, rel), inside = path.relative(root, file);
+  for (const [root, at] of pathsOf(rel).flatMap((p) => roots.map((r) => [r, p]))) {
+    const file = path.resolve(root, at), inside = path.relative(root, file);
     if (inside === "" || inside.startsWith("..") || path.isAbsolute(inside)) continue;
     try {
       const s = await stat(file);
@@ -59,18 +68,42 @@ async function findFile(roots, rel) {
 const same = (had, found) => had !== undefined && had.size === found.size && had.mtime === found.mtime;
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
 
+/** Where this icon was made, when it is a copy of one in another folder: the AI source there has the size and time the record names. */
+async function madeIn(ai, folders) {
+  const rel = relOf(ai?.relPath);
+  for (const folder of rel === null ? [] : folders()) {
+    const roots = rootsOf(folder), found = await findFile(roots, rel);
+    if (found !== null && `${found.size}:${Math.floor(found.mtime)}` === ai.fingerprint) return roots;
+  }
+  return [];
+}
+
+/** Looks in the icon's own folder; the first file that is not there asks where it was made. */
+function finderOf(row, pair, folders) {
+  const roots = rootsOf(row.folder);
+  let made = null;
+  return async (rel) => (await findFile(roots, rel)) ?? findFile(made ??= await madeIn(pair?.ai, folders), rel);
+}
+
+/** A style icon's base picture, when its base icon is not in the database: the path the base's record names, or none. */
+async function baseOf(row, ai, { find, known }) {
+  const [base, style] = row.id.split("~"), own = style === undefined || known.icon(base) || relOf(ai?.relPath) === null ? null : await find(ai.relPath);
+  const rel = own === null ? null : await basePicture(own.file);
+  return relOf(rel) === null || pictureType(rel) === null || (await find(rel)) === null ? [] : [rel];
+}
+
 /** One icon's files that are new or changed since they were read; `missing`: named, but no file was found. */
 async function readIcon(row, known) {
-  const roots = rootsOf(row.folder), { drawings, pictures } = filesOfPair(undoc(row.pair_json), row.version);
+  const pair = undoc(row.pair_json), { drawings, pictures } = filesOfPair(pair, row.version), find = finderOf(row, pair, known.folders);
   const out = { id: row.id, drawings: [], pictures: [], missing: 0, kept: 0 };
   for (const d of drawings) {
-    const found = await findFile(roots, d.rel);
+    const found = await find(d.rel);
     if (found === null) out.missing += 1;
     else if (same(known.drawing(row.id, d.version), found)) out.kept += 1;
     else out.drawings.push({ version: d.version, rel: d.rel, ...found, svg: await readFile(found.file, "utf8") });
   }
-  for (const rel of pictures) {
-    const found = await findFile(roots, rel);
+  for (const rel of new Set([...pictures, ...await baseOf(row, pair?.ai, { find, known })])) {
+    const found = await find(rel);
     if (found === null) out.missing += 1;
     else if (same(known.picture(row.id, rel), found)) out.kept += 1;
     else { const bytes = await readFile(found.file); out.pictures.push({ rel, ...found, bytes, sha: sha256(bytes), type: pictureType(rel) }); }
@@ -81,6 +114,7 @@ async function readIcon(row, known) {
 function statements(db) {
   return {
     icon: db.prepare("SELECT id, folder, version, pair_json FROM icons WHERE id = ?"),
+    folders: db.prepare("SELECT DISTINCT folder FROM icons WHERE folder <> ''"),
     drawing: db.prepare("SELECT size, mtime FROM icon_drawings WHERE icon_id = ? AND version = ?"),
     picture: db.prepare("SELECT size, mtime, sha FROM icon_pictures WHERE icon_id = ? AND path = ?"),
     putDrawing: db.prepare(`INSERT INTO icon_drawings (icon_id, version, path, svg, size, mtime, imported_at) VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -116,12 +150,14 @@ function counted(read, notThere) {
 
 /** `ctx`: db, step, history (history.mjs) and the pictures file (pictures.mjs). */
 export function createIconFiles({ db, step, history, pictures }) {
-  const s = statements(db), known = { drawing: (id, v) => s.drawing.get(id, v), picture: (id, rel) => s.picture.get(id, rel) };
+  const s = statements(db);
+  /** What the database knows, for one import: the folders are asked for once, and only when a file is not where it should be. */
+  const knownNow = () => { let all = null; return { icon: (id) => s.icon.get(id) !== undefined, drawing: (id, v) => s.drawing.get(id, v), picture: (id, rel) => s.picture.get(id, rel), folders: () => (all ??= s.folders.all().map((r) => r.folder)) }; };
   let stopped = false, queue = Promise.resolve();
   /** The files of these icons, into the database. Answers how many were taken, kept as they were, or not found. */
   async function importFiles(ids) {
     const rows = [...new Set(ids)].map((id) => s.icon.get(String(id))).filter((r) => r !== undefined);
-    const read = [];
+    const read = [], known = knownNow();
     for (const row of rows) read.push(await readIcon(row, known));
     if (!stopped) writeRead({ s, step, pictures, history }, read);
     return counted(read, new Set(ids).size - rows.length);

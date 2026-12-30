@@ -23,7 +23,7 @@ export async function realLibrary(): Promise<RealLibrary> {
   const ask = async (at: string, method: string, body: string): Promise<Response> => {
     let answer = new Response("{}", { status: 500 });
     const json = (_res: unknown, status: number, value: unknown) => { answer = new Response(JSON.stringify(value), { status }); };
-    const bytes = (_res: unknown, status: number, value: Uint8Array) => { answer = new Response(String(value), { status }); };
+    const bytes = (_res: unknown, status: number, value: Uint8Array, type = "application/json") => { answer = new Response(new Blob([new Uint8Array(value)], { type }), { status, headers: { "content-type": type } }); };
     await (handleLibrary as (...a: unknown[]) => Promise<void>)({ method }, {}, at, { file, readBody: async () => body, json, bytes });
     return answer;
   };

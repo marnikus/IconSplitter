@@ -1,7 +1,7 @@
 // library/iconhistory.ts — what Generate SVG asks the database for beside the list of icons (2026-12-28,
 // docs/current/sor/svg-from-database.md): each icon's pair document and the drawings it had before
 // (tools/bridge/library/history.mjs). Nothing here throws: a refusal is an answer with its reason.
-import { ask } from "./client";
+import { ask, askFile } from "./client";
 
 /**
  * `pair`: the icon's record (null = none was kept), the AI pictures' history in it only when the database has its pictures;
@@ -21,5 +21,5 @@ export const putIconIndex = (id: string, index: unknown, base?: string) => ask<{
 export const showIconVersion = (id: string, version: number, base?: string) => ask<{ saved: number }>("/library/icons/version", { id, version }, base);
 /** Every SVG version and AI picture of these icons, from the folder each was taken from, into the database. */
 export const importIconFiles = (ids: readonly string[], base?: string) => ask<IconFilesImport>("/library/icons/import-files", { ids }, base);
-/** One AI picture of an icon, as it was imported. */
-export const iconPicture = (id: string, path: string, base?: string) => ask<{ type: string; base64: string }>("/library/icons/picture", { id, path }, base);
+/** One AI picture of an icon, as it was imported: the file itself. */
+export const iconPicture = (id: string, path: string, base?: string) => askFile("/library/icons/picture", { id, path, raw: true }, base);

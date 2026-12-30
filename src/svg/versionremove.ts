@@ -8,6 +8,7 @@
 import { useEffect, useRef } from "react";
 import { storedRoot } from "../state/tabroot";
 import { ensureDirPath, probePath, readBytesAt, TRASH_DIR, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
+import { isPackageRoot } from "../library/packageroot";
 import { isRecord } from "../lib/isrecord";
 import type { PairMeta } from "../lib/pairmeta";
 import { STYLE_ID_SEP } from "../lib/svgstyles";
@@ -16,6 +17,7 @@ import { getAppState } from "../state/appstore";
 import type { HistoryActions } from "../state/HistoryProvider";
 import { SVG_HANDLE_KEY } from "../state/handlekeys";
 import { rebuiltRow } from "./styles";
+import { removeInDatabase } from "./databaseparts";
 import { refusedOnDatabase } from "./world";
 import { bumpSvgFile } from "./usesvgtext";
 import type { SvgRefs, SvgRow } from "./types";
@@ -97,19 +99,24 @@ function sidesOf(row: SvgRow & { meta: PairMeta }, next: { meta: PairMeta; file:
   };
 }
 
-/** 🗑: removes that version from the row and its folder, as one undo step. */
+/** 🗑: removes that version from the row and its folder — or from the database on 🗄 Database — as one undo step. */
 export async function removeVersion(id: string, kind: VersionKind, version: number): Promise<void> {
   const b = live;
-  if (b === null || refusedOnDatabase({ root: { current: b.root() } }, b.say)) return;
+  if (b === null) return;
+  const root = b.root(), row = b.rows().find((r) => r.source.id === id);
+  if (row !== undefined && isPackageRoot(root)) return removeInDatabase(b, row, { kind, version });
+  if (!refusedOnDatabase({ root: { current: root } }, b.say)) await removeFromFolder(b, row, { kind, version });
+}
+
+async function removeFromFolder(b: Binding, row: SvgRow | undefined, { kind, version }: { kind: VersionKind; version: number }): Promise<void> {
   const root = b.root();
-  const row = b.rows().find((r) => r.source.id === id);
   if (root === null || row?.meta == null) return b.say("This version cannot be removed now — no folder or record", true);
   const next = withoutVersion(row.meta, kind, version);
   if (next === null) return b.say("That version is already gone", true);
   const { before, after } = sidesOf(row as SvgRow & { meta: PairMeta }, next);
   try { await applySide(root, after); } catch (error) { return b.say(`Version not removed — ${error instanceof Error ? error.message : "the folder refused"}`, true); }
   const label = `Remove ${kind === "svg" ? "SVG" : "AI source"} v${version} of ${row.source.name}`;
-  b.push({ type: "svgVersionRemove", label, origin: getAppState().tab, ids: [id], before, after });
+  b.push({ type: "svgVersionRemove", label, origin: getAppState().tab, ids: [row.source.id], before, after });
   b.say(`${label} — moved to ${TRASH_DIR}; Undo brings it back`);
 }
 

@@ -46,16 +46,28 @@ const OLD = "this helper is an older one without the library database — restar
 /** The answer of a helper that predates a route. */
 export const OLD_HELPER = OLD;
 
-/** One request to the helper (also library/databases.ts). `keepalive`: it is sent even when the page closes now. */
-export async function ask<T>(route: string, body: unknown, base?: string, keepalive = false): Promise<LibraryAnswer<T>> {
-  let res: Response;
+/** The helper's answer to one request; null = it did not answer. */
+async function sent(route: string, body: unknown, base?: string, keepalive = false): Promise<Response | null> {
   try {
-    res = await fetch(`${helperBase(base ?? DEFAULT_HELPER_URL)}${route}`, body === undefined ? undefined
+    return await fetch(`${helperBase(base ?? DEFAULT_HELPER_URL)}${route}`, body === undefined ? undefined
       : { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), keepalive });
   } catch {
-    return { ok: false, reason: DOWN };
+    return null;
   }
-  return answerOf<T>(res);
+}
+
+/** One request to the helper (also library/databases.ts). `keepalive`: it is sent even when the page closes now. */
+export async function ask<T>(route: string, body: unknown, base?: string, keepalive = false): Promise<LibraryAnswer<T>> {
+  const res = await sent(route, body, base, keepalive);
+  return res === null ? { ok: false, reason: DOWN } : answerOf<T>(res);
+}
+
+/** A request that is answered with a file (a picture): its bytes are taken as they come, nothing is converted on the page. */
+export async function askFile(route: string, body: unknown, base?: string): Promise<LibraryAnswer<Blob>> {
+  const res = await sent(route, body, base), file = res?.ok === true && !(res.headers.get("content-type") ?? "json").includes("json");
+  if (res !== null && file) return { ok: true, value: await res.blob() };
+  const said = res === null ? { ok: false as const, reason: DOWN } : await answerOf(res);
+  return said.ok ? { ok: false, reason: OLD } : said;
 }
 
 /** The helper's answer; a stand-in fetch that answers nothing (tests) is no helper either (2026-12-30: it threw outside any catch). */

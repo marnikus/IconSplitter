@@ -52,7 +52,7 @@ describe("a database from before gets its groups once", () => {
     const file = tempFile();
     await schema10(file, [icon("a", { folder: PICKED }), icon("b", { folder: PICKED }), icon("c", { folder: TEST6 })]);
     const l = await lib(file);
-    expect(LIBRARY_SCHEMA).toBe(12);
+    expect(LIBRARY_SCHEMA).toBe(13);
     expect(groupOf(l)).toEqual({ a: "Picked", b: "Picked", c: "test_process_6" });
     expect(counts(l)).toEqual({ Ungrouped: 0, Picked: 2, test_process_6: 1 });
     expect(backups(file)).toHaveLength(1);

@@ -98,7 +98,7 @@ function baseSide(row: SvgRow, id: string, box: { width: number; height: number 
   return {
     slot: { tag: "Base · Stroke", testid: `svg-base-ai-${id}`, width: box.width, height: box.height,
       children: <><Thumb url={url} alt={`${row.source.name} (base)`} testid={`svg-base-ai-img-${id}`} onDims={() => {}} />
-        <Corner id={id} side="base" /></> },
+        <Corner row={row} side="base" /></> },
     bar: null,
   };
 }
@@ -121,7 +121,7 @@ function aiSide({ row, id, box, url, onDims, bar, media }: AiSideArgs): PreviewS
   return {
     slot: { tag: "AI source", testid: `svg-ai-${id}`, width: box.width, height: box.height,
       children: <>{media ?? <Thumb url={url} alt={row.source.name} testid={`svg-ai-img-${id}`} onDims={onDims} />}
-        {url !== null && row.source.database !== true && <Corner id={id} side="ai" trash={aiCorner(row.meta, id)} />}</> }, // Paste and 🗑 change files of a folder
+        {url !== null && <Corner row={row} side="ai" trash={aiCorner(row)} />}</> },
     bar,
   };
 }

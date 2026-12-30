@@ -24,7 +24,7 @@ export function resetSheetWorld(): void { world = "folder"; }
 
 const STAGE_STEPS = new Set(["builderArtboards", "builderChecked", "builderConfig", "builderRows", "builderSvgEdit"]);
 /** Steps that change an icon itself: its file on 📁 Folders, the database on 🗄 Database (2026-12-28, docs/current/sor/database-without-folders.md). */
-const ICON_STEPS = new Set(["decisions", "svgReview", "svgEdit", "svgVersionRemove", "svgPasteOverwrite"]);
+const ICON_STEPS = new Set(["decisions", "svgReview", "svgEdit", "svgVersionRemove", "svgPasteOverwrite", "iconParts"]);
 interface Step { type: string }
 /** The side a step belongs to is where the app was; null = it is no matter of sides (what is checked, …). */
 function sideNow({ type }: Step): LibraryMode | null {

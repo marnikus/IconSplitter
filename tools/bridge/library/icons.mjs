@@ -196,10 +196,19 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
     return 1;
   };
 
+  /** An earlier drawing becomes the current one, within the step of a caller. Answers 0 when there is no such drawing. */
+  const showOne = ({ id, version }) => {
+    const old = get.get(String(id)), had = old === undefined || old.version === version ? undefined : drawn.get(old.id, Number(version));
+    if (had === undefined) return old !== undefined && old.version === version ? 1 : 0;
+    putOne({ now: withDrawing(old, had), usage: null, given: {} });
+    return 1;
+  };
+
   return {
     texts,
     /** One icon, within the step of a caller that takes out more than icons (leaving.mjs). */
     removeOne,
+    showOne,
     /** Icons got their folder's name: their lines say it. */
     relabelled(ids) { for (const id of ids) line(get.get(id)); },
     catchUp() {
@@ -220,12 +229,8 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
       const now = { ...Object.fromEntries(COLUMNS.map((c) => [c, old[c]])), svg, fingerprint: stamp, updated_at: new Date().toISOString(), asset_json: asset === null ? null : doc({ ...asset, fingerprint: stamp }) };
       return step(() => { putOne({ now, usage: null, given: {} }); return 1; });
     },
-    /** An earlier drawing becomes the current one (Generate SVG's version choice, 2026-12-28). Answers 0 when there is no such drawing. */
-    showIconVersion({ id, version }) {
-      const old = get.get(String(id)), had = old === undefined || old.version === version ? undefined : drawn.get(old.id, Number(version));
-      if (had === undefined) return old !== undefined && old.version === version ? 1 : 0;
-      return step(() => { putOne({ now: withDrawing(old, had), usage: null, given: {} }); return 1; });
-    },
+    /** Generate SVG's version choice (2026-12-28). */
+    showIconVersion: (o) => step(() => showOne(o)),
     /**
      * An icon's similarity index (2026-12-28; "Icons indexing" in the SVG builder has no folder to write it into). It is made
      * from the icon and can be made again: the icon stays "saved at" as it was, and the journal has no line of it.

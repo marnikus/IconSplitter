@@ -1,6 +1,6 @@
 # Every SVG version and AI picture of an icon in the database (schema 11, 2026-12-30)
 
-[Database](library-db.md) · [tables](library-db-linked.md) · [Generate SVG on 🗄 Database](svg-from-database.md) · [without folders](database-without-folders.md)
+[Database](library-db.md) · [tables](library-db-linked.md) · [Generate SVG on 🗄 Database](svg-from-database.md) · [without folders](database-without-folders.md) · [choose, remove, paste](library-db-icon-parts.md)
 
 User: *"import to DB also all SVG version and AI sources in Generate SVG tab. and store it in BD fully without folders support.
 now it only support the latest selected version of SVG."*
@@ -32,23 +32,32 @@ works with both (`icons.mjs` `DRAWN_AT`).
 | an icon is saved (✓ Approve on 📁 Folders, a changed approved icon) | the helper takes that icon's files after the answer, one save after the other; a failure is only in the helper's log |
 
 The helper reads the files itself: the folder the icon was taken from (`icons.folder`, [label](library-db-folder-label.md))
-or its `_split_output`, never a path outside it, only `.svg` for versions and pictures by their type. A file whose size and
+or its `_split_output`, never a path outside it, only `.svg` for versions and pictures by their type. A file is looked for in this
+order (2026-12-30: 174 icons had got nothing):
+
+1. under the path the record names;
+2. from its dated folder on (`2026-11/2026-11-09/…`): a record may have other folders in front of it (`Picked/_split_output/…`);
+3. for a copied icon, in the other folders the database's icons came from, but only where the AI source has exactly the size and time the
+   record names (`ai.fingerprint`): the same name alone is no proof.
+
+A style icon without its base icon in the database brings [the base's picture](library-db-icon-parts.md#the-base-picture-of-a-style) too. A file whose size and
 time are the same as when it was read is not read again. **Nothing is approved, added or changed**: only icons the database
 has, and not their row (no journal line, "saved at" stays). An icon whose folder is gone or not known keeps what it has.
 
-Paths: a record may name a picture from the folder above (`_split_output/2026-11/…`) and the row from inside it (`2026-11/…`);
-the page finds a picture by either (`library/svgroot.ts`).
+Paths: a record may name a picture from a folder above (`Picked/_split_output/2026-11/2026-11-09/…`) and the row from inside it;
+the page finds a picture by its path from the dated folder on (`library/svgroot.ts`).
 
 ## On 🗄 Database
 
 | What | Now |
 |---|---|
-| AI source | shown when the database has the picture: the chosen one, the variant grid or the chips (original + each kept regeneration). Choosing another one, regenerating, Paste and 🗑 stay on 📁 Folders |
+| AI source | shown when the database has the picture: the chosen one, the variant grid or the chips (original + each kept regeneration). [Choosing another one, 🗑 and Paste](library-db-icon-parts.md) work in the database; regenerating stays on 📁 Folders |
 | SVG versions | every version the database has, as tiles or chips; **Show** makes one the icon's drawing |
 | Download | the AI source picture too, when the database has it (`svg/download/downloadrows.ts`) |
 | a row without imported pictures | as before: the drawing alone |
 
-Routes: `POST /library/icons/import-files { ids }`, `POST /library/icons/picture { id, path }` (base64), and
+Routes: `POST /library/icons/import-files { ids }`, `POST /library/icons/picture { id, path, raw }` (`raw`: the file itself, else base64; the page takes the file, because converting the
+text of many pictures stopped it for 2.5 s), and
 `icons/pairs` names `pictures` (then the pair keeps its `imageVersions`) and `earlier` counts the imported versions.
 The page: `lib/library/iconhistory.ts`, `library/importfiles.ts`, `svg/ImportFilesBar.tsx`, `library/packageroot.ts`
 (`addPictureFile`), `svg/aivariants.ts` (`showsAiSource`). Handle: `svg-import-files`, bar prefix `svg-import-files`.

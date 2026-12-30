@@ -6512,3 +6512,8 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - New tests `stockupload_second_try`, `stockupload_second_try_ui`; more cases in `rf123web_slow_vectors`, `stockupload_auto`, `stockupload_factory`, `stockupload_limit`, `stockupload_rf123_ui`, `problems_first`: written first, seen failing.
 - Tried in Chrome on a copy of the user's database with a stand-in for 123RF's answer: two icons marked, their run counts 16 instead of 20 files, and put back when the next submit found both. Not yet on 123RF's own page.
 - Whole suite: 7,661 passed; failed are the 17 of the baseline and `bridge_update_watch` (needs a built `dist`, run in the main folder).
+
+## 2026-12-30 — the previews of 🗄 Database do what they do on 📁 Folders (schema 13)
+
+- 2026-12-30 — `docs/current/sor/library-db-icon-parts.md`: a click chooses the AI source, 🗑 takes the shown version out, 📋 Paste writes over a preview, style rows have their Base · Stroke preview; all in the database, one Undo step each. The import finds the files of the 174 icons that had got nothing (other folders in front of the dated one; copies whose pictures lie where they were made) and the base picture of styles without a base icon.
+- Tried in Chrome on a copy of the user's database: ⇪ over all 4,588 icons (174 without pictures before, 0 after, 0 files missing), the rows follow without a reload; choose, 🗑, Undo, Paste. Pictures travel as files, not as base64: the page's standstill when the style rows appear went from 2.5 s to 0.2 s.

@@ -13,6 +13,7 @@
 // The panel lends its folder, history push and row update, like versionremove.
 import { useEffect, useRef } from "react";
 import { ensureDirPath, probePath, readBytesAt, TRASH_DIR, writeFileOverwrite, type DirHandleLike } from "../lib/fs";
+import { isPackageRoot } from "../library/packageroot";
 import { isRecord } from "../lib/isrecord";
 import { svgFileName } from "../lib/svgfile";
 import { mainImageOf } from "../lib/svgimgreg";
@@ -27,7 +28,8 @@ import { previewTargetOf } from "./rowmodel";
 import { runRegisterFor, type RegisterCtx } from "./registerexisting";
 import { rebuiltRow } from "./styles";
 import { bumpSvgFile } from "./usesvgtext";
-import { validateSvg } from "../lib/svgvalidate";
+import { clipboardPng, clipboardSvg } from "./clipboardread";
+import { pasteInDatabase } from "./databaseparts";
 import type { SvgRefs, SvgRow } from "./types";
 
 export type PasteSide = "base" | "ai" | "svg";
@@ -98,32 +100,6 @@ function targetOf(row: SvgRow, side: PasteSide): { path: string | null; create: 
   const target = previewTargetOf(row);
   if (target !== null) return { path: target.svgPath, create: false };
   return { path: `${row.source.dirPath}/${svgFileName(row.source.stem, 1)}`, create: true };
-}
-
-interface Payload { blob: Blob | null; why: string | null }
-
-/** The clipboard's PNG item — or the honest reason there is none. */
-async function clipboardPng(): Promise<Payload> {
-  const clip = navigator.clipboard as (Clipboard & { read?: () => Promise<ClipboardItem[]> }) | undefined;
-  if (clip?.read === undefined) return { blob: null, why: "this browser cannot read images from the clipboard" };
-  let items: ClipboardItem[];
-  try { items = await clip.read(); } catch { return { blob: null, why: "the clipboard refused to be read" }; }
-  const item = items.find((i) => [...i.types].includes("image/png"));
-  if (item !== undefined) return { blob: await item.getType("image/png"), why: null };
-  const other = items.flatMap((i) => [...i.types]).find((t) => t.startsWith("image/"));
-  return { blob: null, why: other === undefined ? "the clipboard holds no PNG image — copy an image first" : `the clipboard holds ${other}, not a PNG image` };
-}
-
-/** The clipboard's SVG code, past the same gate a generated version passes. */
-async function clipboardSvg(): Promise<Payload> {
-  const text = (await navigator.clipboard?.readText?.()) ?? "";
-  if (text.trim() !== "") {
-    const check = validateSvg(text);
-    return check.ok ? { blob: new Blob([text], { type: "image/svg+xml" }), why: null }
-      : { blob: null, why: `the pasted code is not a usable SVG — ${check.errors[0] ?? "invalid"}` };
-  }
-  const held = await clipboardPng();
-  return held.blob !== null ? { blob: null, why: "the clipboard holds an image, not SVG code" } : { blob: null, why: "the clipboard is empty" };
 }
 
 /** Where pasted bytes wait before they move: `.removed versions/.paste-<stamp>/`. */
@@ -219,8 +195,10 @@ async function planOf(id: string, side: PasteSide): Promise<Plan | null> {
   return { b, root, row, path: target.path, stage: staged.stage, stamp: staged.stamp, create: target.create };
 }
 
-/** Paste the clipboard over the file this preview shows (the corner button). */
+/** Paste the clipboard over what this preview shows (the corner button). On 🗄 Database it is changed there (databaseparts.ts). */
 export async function pasteInto(id: string, side: PasteSide): Promise<void> {
+  const row = live?.rows().find((r) => r.source.id === id);
+  if (live !== null && row !== undefined && isPackageRoot(live.root())) return pasteInDatabase(live, row, side);
   if (live !== null && refusedOnDatabase({ root: { current: live.root() } }, live.say)) return;
   const plan = await planOf(id, side);
   if (plan === null) return;

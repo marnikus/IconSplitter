@@ -166,9 +166,9 @@ function cors(req, res) {
 
 const json = (res, status, body) => bytes(res, status, Buffer.from(JSON.stringify(body)));
 
-/** An answer that is JSON already (the library's ready lists). */
-function bytes(res, status, body) {
-  res.writeHead(status, { "content-type": "application/json; charset=utf-8", "content-length": body.length, "cache-control": "no-store" });
+/** An answer that is JSON already (the library's ready lists), or a file of another `type` (an AI picture). */
+function bytes(res, status, body, type = "application/json; charset=utf-8") {
+  res.writeHead(status, { "content-type": type, "content-length": body.length, "cache-control": "no-store" });
   res.end(body);
   return body.length;
 }

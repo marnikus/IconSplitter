@@ -4,16 +4,18 @@
 // that is taken out stays as Declined until the next reading.
 import { useEffect } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import { withReview } from "../lib/pairmeta";
+import { withReview, type PairMeta } from "../lib/pairmeta";
 import { beginScan, isCurrent } from "../lib/scanseq";
 import { onLibraryChanged, type LibraryNews } from "../library/news";
 import { isPackageRoot, PACKAGE_ROOT_NAME } from "../library/packageroot";
 import { databaseFiles, databaseRoot, readDatabaseIcons, type DatabaseIcons } from "../library/svgroot";
 import { log } from "../log/logstore";
 import { startCompletionSound } from "../ui/completionSound";
+import { baseRowId } from "../lib/svgstyles";
 import { pruneChecked, toRow } from "./rowmodel";
 import type { ScanSetters } from "./scan";
 import type { Discovery, SvgSource } from "./sources";
+import { baseFaceOf } from "./styles";
 import { setScannedStamps } from "./svgstamps";
 import type { SvgRefs, SvgRow } from "./types";
 
@@ -32,10 +34,16 @@ function discoveryOf(sources: SvgSource[], metas: DatabaseIcons["metas"]): Disco
   };
 }
 
-const rowsOf = (found: DatabaseIcons): SvgRow[] => found.sources.map((s) => toRow(s, found.metas.get(s.id) ?? null, false));
+type MetaOf = (id: string) => PairMeta | null | undefined;
+/** A style row with its Base · Stroke preview: the base icon's AI source, or the base picture kept with a style whose base is not here. */
+function faced(row: SvgRow, metaOf: MetaOf): SvgRow {
+  const face = baseFaceOf(row.source.id, metaOf) || row.source.basePath;
+  return face === undefined || face === row.baseAiPath ? row : { ...row, baseAiPath: face };
+}
+const rowsOf = (found: DatabaseIcons, metaOf: MetaOf): SvgRow[] => found.sources.map((s) => faced(toRow(s, found.metas.get(s.id) ?? null, false), metaOf));
 
 function show(refs: SvgRefs, s: ScanSetters, found: DatabaseIcons): void {
-  const rows = rowsOf(found);
+  const rows = rowsOf(found, (id) => found.metas.get(id));
   refs.metas.clear();
   for (const [id, meta] of found.metas) refs.metas.set(id, meta);
   refs.scanKey.current = found.stamp;
@@ -62,12 +70,12 @@ export async function listFromDatabase(refs: SvgRefs, s: ScanSetters, audible = 
   log({ feature: "svg", action: "database-list", detail: `${got.found.sources.length} icons listed from the database` });
 }
 
-/** The rows with these icons as the database has them now: changed ones exchanged, new ones added, those that are away marked declined. */
+/** The rows with these icons as the database has them now: changed ones exchanged (and the base preview of their styles), new ones added, those that are away marked declined. */
 function withNews(rows: readonly SvgRow[], now: ReadonlyMap<string, SvgRow>, away: ReadonlySet<string>, refs: SvgRefs): SvgRow[] {
-  const listed = new Set(rows.map((r) => r.source.id));
+  const listed = new Set(rows.map((r) => r.source.id)), metaOf = (id: string) => refs.metas.get(id);
   const next = rows.map((r) => {
     const id = r.source.id;
-    if (!away.has(id) || r.review !== "approved" || r.meta === null) return now.get(id) ?? r;
+    if (!away.has(id) || r.review !== "approved" || r.meta === null) return now.get(id) ?? (now.has(baseRowId(id)) ? faced(r, metaOf) : r);
     const meta = withReview(refs.metas.get(id) ?? r.meta, "declined");
     refs.metas.set(id, meta);
     return toRow(r.source, meta, false);
@@ -86,7 +94,7 @@ export async function renewFromDatabase(c: Shown, ids: readonly string[]): Promi
   setScannedStamps(databaseRoot(), databaseFiles());
   for (const [id, meta] of got.found.metas) c.refs.metas.set(id, meta);
   c.refs.scanKey.current = null; // the next whole reading says what holds
-  const now = new Map(rowsOf(got.found).map((r) => [r.source.id, r])), away = new Set(ids.filter((id) => !now.has(id)));
+  const now = new Map(rowsOf(got.found, (id) => c.refs.metas.get(id)).map((r) => [r.source.id, r])), away = new Set(ids.filter((id) => !now.has(id)));
   c.setRowsFn((rows) => withNews(rows, now, away, c.refs));
 }
 

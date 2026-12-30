@@ -8,6 +8,7 @@ import { iconDrawings, iconPairs, iconPicture, type IconPair } from "../lib/libr
 import { iconSvgs, listIcons, redrawIcon, type LibraryIconSummary } from "../lib/library/client";
 import { newPairMeta, parsePairDoc, type PairMeta } from "../lib/pairmeta";
 import { NO_COST, type SvgVersion } from "../lib/svgmodel";
+import { baseRowId, STYLE_ID_SEP } from "../lib/svgstyles";
 import type { SvgSource } from "../svg/sources";
 import { assetOfLibrary } from "../svgBuilder/librarysource";
 import { loadBridgeConfig } from "../upload/configstore";
@@ -27,13 +28,15 @@ let root: DirHandleLike | null = null;
 /** Every drawing's path → "size:time", and which paths an icon has. */
 let files: ReadonlyMap<string, string> = new Map();
 const pathsOf = new Map<string, string[]>();
+/** The AI pictures of each icon (`Pictures`). */
+const picturesKept = new Map<string, Pictures>();
 
 /** The tree; empty until something was listed. */
 export const databaseRoot = (): DirHandleLike => (root ??= packageRootOf([], base()));
 export const databaseFiles = (): ReadonlyMap<string, string> => files;
 
 /** Tests: as after a fresh start. */
-export function resetDatabaseRoot(): void { root = null; files = new Map(); pathsOf.clear(); }
+export function resetDatabaseRoot(): void { root = null; files = new Map(); pathsOf.clear(); picturesKept.clear(); }
 
 const currentOf = drawingReader(async (ids) => { const got = await iconSvgs(ids, base()); return got.ok ? got.value.svgs : {}; });
 /** All earlier drawings of an icon in one answer, as JSON text. */
@@ -49,8 +52,7 @@ async function earlierDrawing(id: string, version: number): Promise<string | nul
 /** An AI picture as the database keeps it; null = it does not have it (any more). */
 async function pictureOf(id: string, path: string): Promise<Blob | null> {
   const got = await iconPicture(id, path, base());
-  if (!got.ok) return null;
-  return new Blob([Uint8Array.from(atob(got.value.base64), (c) => c.charCodeAt(0))], { type: got.value.type });
+  return got.ok ? got.value : null;
 }
 
 async function saveDrawing(id: string, text: string): Promise<void> {
@@ -73,22 +75,30 @@ function versionAt(pair: PairMeta | null, n: number, svgPath: string): SvgVersio
 /** An earlier drawing's own path: it has no file of its own any more. */
 const earlierPath = (path: string, n: number): string => `${path.replace(/\.svg$/i, "")} (v${n}).svg`;
 
-function sourceOf(icon: LibraryIconSummary, pair: PairMeta | null): SvgSource {
+/** A style icon's picture that its record does not name is the base icon's (tools/bridge/library/basepicture.mjs). */
+function basePathOf(id: string, pair: PairMeta | null, pictures: Pictures): { basePath?: string } {
+  if (pair === null || !id.includes(STYLE_ID_SEP)) return {};
+  const named = new Set([pair.ai.relPath, pair.source?.relPath ?? "", ...pair.imageVersions.map((v) => v.file)].map(plain));
+  const other = [...pictures.keys()].find((path) => !named.has(path));
+  return other === undefined ? {} : { basePath: other };
+}
+
+function sourceOf(icon: LibraryIconSummary, pair: PairMeta | null, pictures: Pictures): SvgSource {
   const asset = assetOfLibrary(icon), aiPath = asset.aiPath ?? "", name = aiPath === "" ? asset.svgName : nameOf(aiPath);
   return {
     id: icon.id, name, stem: name.replace(/\.[a-z]+$/i, ""), relPath: aiPath === "" ? icon.sourcePath : aiPath, dirPath: dirOf(icon.sourcePath),
     fingerprint: pair?.ai.fingerprint ?? "", problems: [], metaPath: asset.metaPath === "" ? `${icon.sourcePath}.json` : asset.metaPath, base: asset.base, suffix: asset.suffix,
-    sourcePath: null, sourceFingerprint: null, database: true, groupId: icon.groupId ?? 0, ...(icon.group === undefined ? {} : { group: icon.group }),
+    sourcePath: null, sourceFingerprint: null, database: true, groupId: icon.groupId ?? 0, ...(icon.group === undefined ? {} : { group: icon.group }), ...basePathOf(icon.id, pair, pictures),
   };
 }
 
 /**
- * The paths of an icon's AI pictures, without the app's output folder in front: a record may name a picture from the folder
- * above it (`_split_output/2026-11/…`), the row from inside it (`2026-11/…`). Path without it → the path the database keeps.
+ * The paths of an icon's AI pictures from the app's dated folder on (`2026-11/2026-11-09/…`): a record may name a picture with
+ * other folders in front of it (`Picked/_split_output/2026-11/…`), the row without them. That path → the path the database keeps.
  */
 type Pictures = ReadonlyMap<string, string>;
-const OUTPUT = "_split_output/";
-const plain = (path: string): string => (path.startsWith(OUTPUT) ? path.slice(OUTPUT.length) : path);
+const OUTPUT = "_split_output/", DATED = /(?:^|\/)(\d{4}-\d\d\/\d{4}-\d\d-\d\d\/.+)$/;
+const plain = (path: string): string => DATED.exec(path)?.[1] ?? (path.startsWith(OUTPUT) ? path.slice(OUTPUT.length) : path);
 const picturesIn = (kept: IconPair | undefined): Pictures => new Map((kept?.pictures ?? []).map((path) => [plain(path), path]));
 
 /** What the database kept of an icon beside its line: its record, the numbers of its other drawings, its AI pictures. */
@@ -117,12 +127,29 @@ function metaOf(icon: LibraryIconSummary, source: SvgSource, kept: Kept): PairMe
   };
 }
 
-/** Each picture at its path with and without the output folder in front, so a path of either kind finds it. */
-const picturePaths = (pictures: Pictures): string[] => [...pictures.keys()].flatMap((path) => [path, `${OUTPUT}${path}`]);
+/** Every path a row or a record may name this picture by. */
+export const picturePaths = (kept: string): string[] => { const path = plain(kept); return [...new Set([path, `${OUTPUT}${path}`, kept])]; };
+
+/** The first of these icons that has the picture a row names `path`, and the path the database keeps it under. */
+export function keptPicture(ids: readonly string[], path: string): { id: string; path: string } | null {
+  for (const id of path === "" ? [] : ids) {
+    const kept = picturesKept.get(id)?.get(plain(path));
+    if (kept !== undefined) return { id, path: kept };
+  }
+  return null;
+}
+
+/** An icon and its styles may have one picture: it leaves the tree with the last of them. */
+const alsoIn = (id: string, path: string): boolean => {
+  const family = baseRowId(id);
+  for (const [other, paths] of pathsOf) if (other !== id && baseRowId(other) === family && paths.includes(path)) return true;
+  return false;
+};
 
 function addPictures(id: string, pictures: Pictures, into: Map<string, string>): void {
-  for (const [path, kept] of pictures) {
-    for (const at of [path, `${OUTPUT}${path}`]) {
+  picturesKept.set(id, pictures);
+  for (const kept of pictures.values()) {
+    for (const at of picturePaths(kept)) {
       addPictureFile(databaseRoot(), at, { size: 1, mtime: 0 }, () => pictureOf(id, kept));
       into.set(at, "picture");
     }
@@ -131,8 +158,8 @@ function addPictures(id: string, pictures: Pictures, into: Map<string, string>):
 
 function addFiles(icon: LibraryIconSummary, kept: Pick<Kept, "earlier" | "pictures">, into: Map<string, string>): void {
   const { earlier, pictures } = kept, tree = databaseRoot(), id = icon.id, old = pathsOf.get(id) ?? [];
-  const now = [icon.sourcePath, ...earlier.map((n) => earlierPath(icon.sourcePath, n)), ...picturePaths(pictures)];
-  for (const path of old) if (!now.includes(path)) { dropSourceFile(tree, path); into.delete(path); }
+  const now = [icon.sourcePath, ...earlier.map((n) => earlierPath(icon.sourcePath, n)), ...[...pictures.values()].flatMap(picturePaths)];
+  for (const path of old) if (!now.includes(path) && !alsoIn(id, path)) { dropSourceFile(tree, path); into.delete(path); }
   addSourceFile(tree, icon.sourcePath, sizeOf(icon.fingerprint), { read: () => currentOf(id), wrote: (text) => saveDrawing(id, text) });
   into.set(icon.sourcePath, icon.fingerprint);
   for (const n of earlier) {
@@ -152,11 +179,11 @@ function pairOf(kept: IconPair | undefined): PairMeta | null {
 function take(icons: readonly LibraryIconSummary[], pairs: Readonly<Record<string, IconPair>>, into: Map<string, string>): DatabaseIcons {
   const found: DatabaseIcons = { sources: [], metas: new Map(), stamp: "" }, stamps: string[] = [];
   for (const icon of icons) {
-    const earlier = pairs[icon.id]?.earlier ?? [], pictures = picturesIn(pairs[icon.id]), pair = pairOf(pairs[icon.id]), source = sourceOf(icon, pair);
+    const earlier = pairs[icon.id]?.earlier ?? [], pictures = picturesIn(pairs[icon.id]), pair = pairOf(pairs[icon.id]), source = sourceOf(icon, pair, pictures);
     found.sources.push(source);
     found.metas.set(icon.id, metaOf(icon, source, { pair, earlier, pictures }));
     addFiles(icon, { earlier, pictures }, into);
-    stamps.push(`${icon.id} pictures ${[...pictures.keys()].sort().join()}`);
+    stamps.push(`${icon.id} pictures ${pair?.imagePreferred ?? "original"} ${[...pictures.keys()].sort().join()}`);
     stamps.push(`${icon.id} ${icon.updatedAt} ${icon.groupId ?? 0} ${earlier.join()}`);
   }
   files = into;
@@ -171,7 +198,7 @@ export async function readDatabaseIcons(ids?: readonly string[], current: () => 
   if (!pairs.ok) return { ok: false, reason: pairs.reason };
   if (!current()) return { ok: true, found: { sources: [], metas: new Map(), stamp: "" } };
   if (ids === undefined) for (const path of files.keys()) dropSourceFile(databaseRoot(), path);
-  if (ids === undefined) pathsOf.clear();
+  if (ids === undefined) { pathsOf.clear(); picturesKept.clear(); }
   return { ok: true, found: take(icons.value.icons, pairs.value.pairs, ids === undefined ? new Map() : new Map(files)) };
 }
 

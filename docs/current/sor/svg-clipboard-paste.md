@@ -1,5 +1,8 @@
 # Clipboard paste over a row preview (2026-11-17)
 
+> On 📁 Folders. On 🗄 Database the same button [changes the database](library-db-icon-parts.md) (2026-12-30); what the clipboard must hold is
+> one rule for both (`src/svg/clipboardread.ts`).
+
 The user copies SVG code or a PNG image to the system clipboard — from anywhere:
 the row's Copy button puts the shown SVG source there, a PNG arrives from the OS
 or another app (the app adds no copy control of its own for previews) — and a

@@ -40,11 +40,13 @@ export interface SvgSource {
   suffix: string;
   sourcePath: string | null;
   sourceFingerprint: string | null;
-  /** The library database's own icon (🗄 Database, library/svgroot.ts, 2026-12-28): there is no folder, no AI picture and no pair file behind it. */
+  /** The library database's own icon (🗄 Database, library/svgroot.ts, 2026-12-28): there is no folder and no pair file behind it. */
   database?: true;
   /** Its group (library/groups.ts: 0 = Ungrouped) and the group's name when it was listed; only with `database`. No folder is said. */
   groupId?: number;
   group?: string;
+  /** A style icon whose base icon is not in the database: the base picture the database keeps with it (2026-12-30); only with `database`. */
+  basePath?: string;
 }
 
 /** One reason, tied to the pair it belongs to. */

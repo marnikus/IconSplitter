@@ -20,6 +20,7 @@ import { isReview } from "../lib/svgmodel";
 import { applySvgEdit } from "../svg/svgedit";
 import { applyPasteOverwrite } from "../svg/pasteoverwrite";
 import { applyVersionRemove } from "../svg/versionremove";
+import { applyIconParts } from "../svg/databaseparts";
 import { applyUploadSettingsPatch, toUploadSettingsPatch } from "../upload/uploadundo";
 import { applyRowBadgeState } from "../upload/rowbadgeundo";
 import { applyLibraryFiles } from "../library/filework";
@@ -37,7 +38,7 @@ export const ENTRY_TYPES = [
   "decisions", "checked", "batchChecked", "svgChecked", "uploadChecked", "stockUploadChecked",
   "view", "prefs", "sheets", "svgReview", "uploadSettings", "uploadRowBadges", "svgEdit",
   "builderChecked", "builderConfig", "builderSvgEdit", "builderArtboards", "builderRows", "svgVersionRemove",
-  "svgPasteOverwrite", "stockFactories", "libraryFiles", "libraryGroups",
+  "svgPasteOverwrite", "stockFactories", "libraryFiles", "libraryGroups", "iconParts",
 ] as const;
 
 /** Apply one side of an entry (`before` for undo, `after` for redo). */
@@ -47,23 +48,24 @@ export async function applyEntry(entry: HistoryEntry, value: unknown): Promise<b
   return applyDomainEntry(entry, value);
 }
 
-/** The SVG builder's own entries (2026-11-15), Generate SVG's removed versions (2026-11-16), Upload's factories (2026-12-22). */
-function applyBuilderEntry(entry: HistoryEntry, value: unknown): boolean | Promise<boolean> | null {
-  if (entry.type === "builderConfig") return applyBuilderConfig(value);
-  if (entry.type === "builderSvgEdit") return applyBuilderSvgEdit(value);
-  if (entry.type === "builderArtboards") return applyBuilderArtboards(value);
-  if (entry.type === "builderRows") return applyBuilderRows(value); // checks of its two lists (2026-12-27)
-  if (entry.type === "svgVersionRemove") return applyVersionRemove(value); // Generate SVG 🗑 (2026-11-16)
-  if (entry.type === "svgPasteOverwrite") return applyPasteOverwrite(value); // Paste over a preview (2026-11-17)
-  if (entry.type === "stockFactories") return applyFactoryEntry(value); // Upload 🏭 Factory: save, remove (2026-12-22)
-  if (entry.type === "libraryFiles") return applyLibraryFiles(value); // 🗑 finished files of declined icons (2026-12-26)
-  if (entry.type === "libraryGroups") return applyLibraryGroups(value); // a removed group, icons moved to a group (2026-12-30)
-  return null;
-}
+/** The SVG builder's own entries (2026-11-15), what Generate SVG's previews change, Upload's factories, the database's own steps. */
+type ApplySide = (value: unknown) => boolean | Promise<boolean>;
+const OWN_ENTRIES: ReadonlyMap<string, ApplySide> = new Map(Object.entries<ApplySide>({
+  builderConfig: (value) => applyBuilderConfig(value),
+  builderSvgEdit: (value) => applyBuilderSvgEdit(value),
+  builderArtboards: (value) => applyBuilderArtboards(value),
+  builderRows: (value) => applyBuilderRows(value), // checks of its two lists (2026-12-27)
+  svgVersionRemove: (value) => applyVersionRemove(value), // Generate SVG 🗑 (2026-11-16)
+  svgPasteOverwrite: (value) => applyPasteOverwrite(value), // Paste over a preview (2026-11-17)
+  iconParts: (value) => applyIconParts(value), // 🗑 and Paste on 🗄 Database (2026-12-30)
+  stockFactories: (value) => applyFactoryEntry(value), // Upload 🏭 Factory: save, remove (2026-12-22)
+  libraryFiles: (value) => applyLibraryFiles(value), // 🗑 finished files of declined icons (2026-12-26)
+  libraryGroups: (value) => applyLibraryGroups(value), // a removed group, icons moved to a group (2026-12-30)
+}));
 
 function applyDomainEntry(entry: HistoryEntry, value: unknown): boolean | Promise<boolean> {
-  const builder = applyBuilderEntry(entry, value);
-  if (builder !== null) return builder;
+  const own = OWN_ENTRIES.get(entry.type);
+  if (own !== undefined) return own(value);
   switch (entry.type) {
     case "decisions": return applyDecisions(entry.ids, value);
     case "view": return applyView(value);

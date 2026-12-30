@@ -7,7 +7,7 @@ import { refusedOnDatabase } from "./world";
 
 const FOLDER_ONLY = [
   "chooseRoot", "requestGenerate", "regenerateSelected", "confirmGenerate", "requestImageRegen", "confirmImageRegen", "retryImageUnknown",
-  "setImageVersion", "registerExisting", "registerImages", "registerStyles", "setStyle", "openLocation",
+  "registerExisting", "registerImages", "registerStyles", "setStyle", "openLocation",
 ] as const satisfies readonly (keyof SvgActions)[];
 type FolderWork = Pick<SvgActions, (typeof FOLDER_ONLY)[number]>;
 

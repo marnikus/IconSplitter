@@ -43,7 +43,7 @@ export interface SvgSideArgs {
 export function useSvgSide(a: SvgSideArgs): { slot: PreviewSlot; bar: ReactNode } {
   const { row, onPreferSvg } = a;
   const { live, target, review } = useLiveSvg(a);
-  const { svg, art, id } = live;
+  const { svg, art } = live;
   const frame = useMemo(() => previewFrame(a.bg), [a.bg]);
   const versions = useMemo(() => usableVersions(row), [row]);
   const grid = useVariantView() === "grid" && onPreferSvg !== undefined && versions.length > 1;
@@ -53,7 +53,7 @@ export function useSvgSide(a: SvgSideArgs): { slot: PreviewSlot; bar: ReactNode 
   );
   // zoomBoxRatio: the vector's own viewBox ratio at the zoom height, a square until the document parses
   const box = zoomBoxRatio(a.thumb, art !== null && art.ok ? art.ratio : 1);
-  const trash = row.source.database === true ? null : <Corner id={id} side="svg" trash={svgCorner(target, id)} />; // Paste and 🗑 change files of a folder
+  const trash = <Corner row={row} side="svg" trash={svgCorner(target, row)} />;
   const slot = grid
     ? tilesSlot(<SvgVersionTiles side={a} live={live} frame={frame} versions={versions} box={box} />, { live, box, frame, trash })
     : framedSlot({ live, box, frame, trash });

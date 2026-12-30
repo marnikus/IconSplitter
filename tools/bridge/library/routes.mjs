@@ -16,7 +16,11 @@
 //   POST /library/icons/pairs     { ids? }                    → { ok, pairs: { id: { pair: document without the AI pictures' history, earlier: [version…] } } }   (history.mjs)
 //   POST /library/icons/drawings  { ids }                     → { ok, drawings: { id: { version: svg } } }   (what the icon looked like before)
 //   POST /library/icons/import-files { ids }                → { ok, icons, notInDatabase, drawings, pictures, kept, missing }   (every SVG version and AI picture of these icons, from their folder: iconfiles.mjs)
-//   POST /library/icons/picture   { id, path }                → { ok, type, base64 }   (one AI picture of an icon, as imported)
+//   POST /library/icons/picture   { id, path, raw? }          → { ok, type, base64 }   (one AI picture of an icon, as imported; `raw`: the file itself)
+//   POST /library/icons/source    { id, version }             → { ok, id, seq }   (the AI picture it is made from: a regenerated one, null = the original; iconparts.mjs)
+//   POST /library/icons/part-out  { id, kind, name, show? }   → { ok, id, seq }   (one version ("svg") or AI picture ("picture") is taken out; `show`: the version in its place)
+//   POST /library/icons/picture-put { id, path, base64 }      → { ok, id, seq }   (another PNG in the place of an AI picture; seq null = the very same)
+//   POST /library/icons/part-step { seq, back }               → { ok, id }        (Undo / Redo of these three by their journal line)
 //   POST /library/icons/version   { id, version }             → { ok, saved: 0|1 }   (that earlier drawing is the current one again)
 //   POST /library/icons/index     { id, index }               → { ok, saved: 0|1 }   (its similarity index, made in the SVG builder)
 //   POST /library/icons/docs      { id }                      → { ok, docs }
@@ -89,7 +93,11 @@ const POSTS = {
   "/library/icons/version": (lib, b) => ({ saved: lib.showIconVersion(b) }),
   "/library/icons/index": (lib, b) => ({ saved: lib.putIconIndex(b) }),
   "/library/icons/import-files": (lib, b) => lib.importIconFiles(list(b.ids)),
-  "/library/icons/picture": (lib, b) => pictureAnswer(lib.iconPicture(b.id, b.path)),
+  "/library/icons/picture": (lib, b) => pictureAnswer(lib.iconPicture(b.id, b.path), b.raw),
+  "/library/icons/source": (lib, b) => lib.choosePicture({ id: b.id, version: b.version }),
+  "/library/icons/part-out": (lib, b) => lib.takeOutPart({ id: b.id, kind: b.kind, name: b.name, show: b.show }),
+  "/library/icons/picture-put": (lib, b) => lib.replacePicture({ id: b.id, path: b.path, base64: b.base64 }),
+  "/library/icons/part-step": (lib, b) => lib.stepPart({ seq: b.seq, back: b.back }),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/remove": (lib, b) => lib.takeOut({ ids: list(b.ids), declined: list(b.declined) }),
   "/library/icons/removed": (lib, b) => ({ removed: lib.iconsTakenOut(list(b.ids)) }),
@@ -129,10 +137,10 @@ const READY = {
   "/library/artboards/list": (lib) => lib.ready.artboards(),
 };
 
-/** A picture the database does not have is a refusal (404). */
-function pictureAnswer(got) {
+/** A picture the database does not have is a refusal (404). `raw`: the file itself (2026-12-30: converting many from text stopped the page for 2.5 s). */
+function pictureAnswer(got, raw) {
   if (got === null) throw Object.assign(new Error("the database does not have this picture"), { status: 404 });
-  return { type: got.type, base64: got.bytes.toString("base64") };
+  return raw === true ? { file: got } : { type: got.type, base64: got.bytes.toString("base64") };
 }
 
 /** A revert that names no kept entry is a refusal with its reason (400). */
@@ -185,8 +193,9 @@ async function handleCache(req, res, url, io) {
   }
 }
 
-/** A ready answer goes out as it is; any other is written as JSON. */
+/** A ready answer and a file go out as they are; any other is written as JSON. */
 function send(res, io, out) {
+  if (out.file !== undefined && io.bytes !== undefined && Buffer.isBuffer(out.file.bytes)) return io.bytes(res, 200, out.file.bytes, out.file.type);
   if (!Buffer.isBuffer(out)) return io.json(res, 200, out);
   return io.bytes === undefined ? io.json(res, 200, JSON.parse(String(out))) : io.bytes(res, 200, out);
 }

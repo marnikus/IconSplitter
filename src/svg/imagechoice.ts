@@ -7,6 +7,7 @@ import { mainImageOf } from "../lib/svgimgreg";
 import { log } from "../log/logstore";
 import { loadMetaAt, saveMetaAt } from "../selection/pairstore";
 import type { SvgCtx } from "./actions";
+import { chooseInDatabase } from "./databaseparts";
 import { readReferenceImage } from "./imgregfiles";
 import { reserveSources, SOURCE_BUSY } from "./jobstate";
 import { rebuiltRow } from "./styles";
@@ -16,6 +17,8 @@ export type ImageChoiceCtx = Pick<SvgCtx, "refs" | "rows" | "say" | "setRowsFn">
 
 /** Source lease and save-first semantics are shared by original and history chips. */
 export async function chooseMainImage(c: ImageChoiceCtx, id: string, version: number | null): Promise<void> {
+  const own = c.rows.find((r) => r.source.id === id);
+  if (own?.source.database === true) return chooseInDatabase(c, own, version); // 🗄 Database: no folder work to wait for
   const release = reserveSources(c, [id], "image");
   if (release === null) return c.say(SOURCE_BUSY, true);
   try { await saveMainImage(c, id, version); } finally { release(); }

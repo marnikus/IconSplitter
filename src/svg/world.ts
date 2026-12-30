@@ -50,7 +50,7 @@ export function useSvgWorld(refs: SvgRefs, setters: Setters): void {
   }, [refs, mode]);
 }
 
-const FOLDER_WORK = "This works on 📁 Folders only — the database keeps the finished drawings, not the pictures and files they are made from";
+const FOLDER_WORK = "This works on 📁 Folders only — new drawings and pictures are made and registered there";
 
 /** True = refused, and that was said: this needs a folder, and 🗄 Database has none. */
 export function refusedOnDatabase(refs: Pick<SvgRefs, "root">, say: (msg: string, err?: boolean) => void): boolean {

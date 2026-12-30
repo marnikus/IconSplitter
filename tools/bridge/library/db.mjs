@@ -13,7 +13,8 @@
 //
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
 // sheets.mjs, cells.mjs, counts.mjs, folders.mjs, aliases.mjs, links.mjs, filelinks.mjs and leaving.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs, iconfiles.mjs and pictures.mjs (every SVG version and AI
-// picture of an icon, taken from its files, schema 11), groups.mjs and groupsfirst.mjs (the icons' groups, schema 12).
+// picture of an icon, taken from its files, schema 11), groups.mjs and groupsfirst.mjs (the icons' groups, schema 12),
+// iconparts.mjs (one version or AI picture taken out, chosen, pasted over: schema 13).
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -27,6 +28,7 @@ import { createGroups, GROUP_TABLES } from "./groups.mjs";
 import { copyBeforeGroups, fillFirstGroups } from "./groupsfirst.mjs";
 import { createHistory } from "./history.mjs";
 import { createIconFiles, ICON_FILE_TABLES } from "./iconfiles.mjs";
+import { createIconParts, ICON_PART_TABLES } from "./iconparts.mjs";
 import { createIcons, ICON_TABLES } from "./icons.mjs";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
 import { createLeaving, LEAVING_COLUMNS, LEAVING_INDEX } from "./leaving.mjs";
@@ -38,7 +40,7 @@ import { createSettings, SETTINGS_TABLE } from "./settings.mjs";
 import { createSheets, SHEET_TABLES } from "./sheets.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
-export const LIBRARY_SCHEMA = 12;
+export const LIBRARY_SCHEMA = 13;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
 const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS, ...COUNT_COLUMNS, ...FOLDER_COLUMNS, ...LEAVING_COLUMNS];
@@ -76,6 +78,7 @@ const REVERTS = {
   artboard: (p, { items, remove }) => p.sheets.artboards.put({ items, remove }),
   group: (p, { e }) => p.groups.revertGroup(e),
   "group-move": (p, { e }) => p.groups.revertGroup(e),
+  "icon-part": (p, { e }) => p.iconParts.revertPart(e),
 };
 
 /** Puts a journal entry's "before" back through the ordinary writers — so the revert is journaled too (it can be reverted). */
@@ -99,7 +102,7 @@ function prepare(db, { files, pictures, file }) {
   const before = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value ?? 0);
   copyBeforeGroups(db, file, before); // a database from before is copied whole before anything of it changes (groupsfirst.mjs)
   clearOldLinks(db, before);
-  db.exec(ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + ALIAS_TABLE + LINK_TABLES + CELL_TABLES + FILE_LINK_TABLES + ICON_FILE_TABLES + GROUP_TABLES);
+  db.exec(ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + ALIAS_TABLE + LINK_TABLES + CELL_TABLES + FILE_LINK_TABLES + ICON_FILE_TABLES + ICON_PART_TABLES + GROUP_TABLES);
   for (const [table, column, type] of ADDED_COLUMNS) { // table_xinfo: generated columns too
     if (!db.prepare(`PRAGMA table_xinfo(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
@@ -122,7 +125,8 @@ function prepare(db, { files, pictures, file }) {
   catchUp();
   memory.onOthers(catchUp);
   const iconFiles = createIconFiles({ db, step, history: ctx.history, pictures });
-  return { ...ctx, icons, packages, sheets, state, log, iconFiles, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
+  const iconParts = createIconParts({ ...ctx, icons, pictures });
+  return { ...ctx, icons, packages, sheets, state, log, iconFiles, iconParts, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
 }
 
 /** The lists as ready bytes, whole answers of the helper: `ids` null = all. */
@@ -137,11 +141,12 @@ const readyLists = ({ icons, packages, sheets, links, history }) => ({
 const watched = (memory, functions) => Object.fromEntries(Object.entries(functions).map(([name, fn]) => [name, (...args) => { memory.fresh(); return fn(...args); }]));
 
 function libraryOf(parts, ready) {
-  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving, iconFiles, groups } = parts;
+  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving, iconFiles, iconParts, groups } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
     putIcons: (list) => { const saved = icons.putIcons(list); iconFiles.later(list.map((i) => i?.id).filter((id) => typeof id === "string")); return saved; },
     importIconFiles: (ids) => iconFiles.importFiles(idsOf(ids) ?? []), iconPicture: (id, rel) => iconFiles.pictureOf(id, rel), iconFileCounts: () => iconFiles.counts(),
+    takeOutPart: iconParts.takeOutPart, choosePicture: iconParts.choosePicture, replacePicture: iconParts.replacePicture, stepPart: iconParts.stepPart,
     redrawIcon: icons.redrawIcon, showIconVersion: icons.showIconVersion, putIconIndex: icons.putIconIndex, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
     packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks, ...leaving,
     listIcons: (ids = null) => read(ready.icons(ids), "icons"), iconIndexes: (ids = null) => read(ready.indexes(ids), "indexes"), iconSvgs: (ids) => read(ready.svgs(idsOf(ids)), "svgs"),
