@@ -123,7 +123,7 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
           <option value="path">{libraryMode() === "database" ? "Default order" : "Folder / path"}</option>
           <option value="name">Item name</option>
           <option value="selected">Selected first</option>
-          <option value={PROBLEMS_FIRST[0]} title="Rows with a warning on top: an empty cell or a declined icon, a missing file, no texts, not renamed, older files, declined by a stock">{PROBLEMS_FIRST[1]}</option>
+          <option value={PROBLEMS_FIRST[0]} title="Rows with a warning on top: an empty cell or a declined icon, a missing file, no texts, not renamed, older files, declined by a stock, a second attempt">{PROBLEMS_FIRST[1]}</option>
           {[...ICON_SORT_OPTIONS, ...CREATED_SORT_OPTIONS].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
         </select>
       </label>

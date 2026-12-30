@@ -23,6 +23,7 @@ import { newUploadRunHistory, recordUploadTaskResult, saveUploadRunHistory, type
 import { readFtpCredentials } from "./keystore";
 import type { StockModelAction, StockRefs, StockUploadModel } from "./model";
 import { executeStockUploadBatch, type UploadBatchSummary, type UploadProgressStep } from "./runupload";
+import { firstFor } from "./secondtrymarks";
 import { summarizeUploadRun } from "./uploadsummary";
 
 export interface OpsCtx {
@@ -172,7 +173,7 @@ export function performStartUpload(c: OpsCtx): void {
   });
   const full = withSkippedDeleted(withSkippedNotRenamed(withSkippedNoMetadata(planned, gate.skipped), named.skipped), whole.skipped);
   // "Limit": only N icons, drawn now so the confirmation shows the real run.
-  const plan = limitStockUploadPlan(full, c.model.prefs.uploadLimit);
+  const plan = limitStockUploadPlan(full, c.model.prefs.uploadLimit, Math.random, firstFor(...full.targets.map((t) => t.id)));
   if (plan.preflightErrors.length > 0) { c.say(plan.preflightErrors[0], true); return; }
   c.dispatch({ type: "patch", patch: { dialog: { kind: "confirmUpload", plan } } });
 }

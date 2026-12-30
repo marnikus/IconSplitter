@@ -17,6 +17,9 @@ const WORKING = /process queue|in (the |a )?queue|(still|being) process|ve front
  */
 export const inWork = (why) => WORKING.test(why) && !FAILED.test(why);
 
+/** A file of its list, as the tally knows it. */
+export const idOf = (name) => `ftp:${name}`;
+
 /** A name as both sides know it: 123RF shows it without the ending, a Random batch puts a number in front. */
 const stem = (name) => name.replace(/^\d{4}-/, "").replace(/\.(eps|jpe?g|svg|png|zip)$/i, "").toLowerCase();
 
@@ -115,8 +118,8 @@ async function proceed(page, screen, names, o) {
 }
 
 /**
- * Takes the files in from the FTP folder: `{ names, working, refused }`, those taken in now, those 123RF still works on, and those it
- * does not take. No names = there was nothing to take in, and nothing was agreed to.
+ * Takes the files in from the FTP folder: `{ names, working: [{ name, why }], refused }`, those taken in now, those 123RF still works on,
+ * and those it does not take. The last two stand under its "Upload unsuccessful"; the app marks them for a second attempt. No names = there was nothing to take in, and nothing was agreed to.
  */
 export async function takeIn(page, { sent, rest, again = false }, o) {
   await toUpload(page, o);
@@ -127,9 +130,10 @@ export async function takeIn(page, { sent, rest, again = false }, o) {
   const { screen, names, refused: bad, missing } = await fullList(page, { sent, rest, again }, o);
   o.tally.done("via-ftp");
   if (names.length + bad.length > 0) o.tally.done("queue");
-  const refused = bad.filter((file) => !inWork(file.why));
-  const left = [...refused.map(({ name, why }) => [name, refusedWords(why)]), ...missing.map((name) => [name, NOT_LISTED])];
-  for (const [name, reason] of left) o.tally.stuck({ id: `ftp:${name}`, name, reason, away: true });
+  const refused = bad.filter((file) => !inWork(file.why)), working = bad.filter((file) => inWork(file.why));
+  for (const name of [...names, ...working.map((file) => file.name)]) o.tally.freed(idOf(name)); // what an earlier look said is over
+  for (const { name, why } of refused) o.tally.stuck({ id: idOf(name), name, reason: refusedWords(why), away: true, unsuccessful: "refused" });
+  for (const name of missing) o.tally.stuck({ id: idOf(name), name, reason: NOT_LISTED, away: true });
   if (names.length > 0) await proceed(page, screen, names, o);
-  return { names, working: bad.filter((file) => inWork(file.why)).map((file) => file.name), refused: refused.map((file) => file.name) };
+  return { names, working, refused: refused.map((file) => file.name) };
 }

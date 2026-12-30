@@ -21,7 +21,8 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
 
 - **"Not on this stock yet" is built in**, for every line, never a setting. The
   row badge is the truth, as in the list's Badge filter (the stock's own badge
-  id, or a badge of its name). So the next run takes other icons.
+  id, or a badge of its name). So the next run takes other icons. Those that wait for a
+  [second attempt](stock-upload-second-attempt.md) are drawn before the others (`LinePlan.again`).
 - **Drawn from every listed package**, not from the filtered or ticked rows; the
   user's filters and ticks are not touched. Only icons that may be sent count:
   renamed for upload, accepted metadata, [every file the stock wants](stock-upload-complete-files.md)

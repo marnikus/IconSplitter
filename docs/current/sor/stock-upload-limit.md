@@ -25,6 +25,7 @@ Counted in icons (a JPEG and its matching EPS are one icon).
   a limit set; the Random batches chip shows ticked and disabled while a limit is
   set. The run's own batching (`planIconBatches`) then splits the drawn icons
   into 100s.
+- Icons that wait for a [second attempt](stock-upload-second-attempt.md) go before the others.
 - Stored as `uploadLimit` in `iconSplitter.stockUpload.prefs.v1`, validated on
   read (`parseUploadLimit`: whole number > 0, else 0).
 - Wired in `src/stockupload/uploadops.ts` (plan + randomize flag),

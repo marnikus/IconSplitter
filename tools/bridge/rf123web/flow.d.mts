@@ -16,8 +16,8 @@ export interface Rf123Progress {
 }
 export interface Rf123Done {
   submitted: number; taken: number; submits: number; tried: number | null; unsure: number;
-  /** `away`: the file is not in Draft: FTP did not give it, or it has not come yet. */
-  stuck: Array<{ id: string; name: string; reason: string; away?: true }>;
+  /** `away`: the file is not in Draft: FTP did not give it, or it has not come yet. `unsuccessful`: 123RF lists it so at the end. */
+  stuck: Array<{ id: string; name: string; reason: string; away?: true; unsuccessful?: "queue" | "refused" }>;
   trial: boolean; steps: string[]; inNew: number | null; asked: AskedDialog[];
   due: number | null; settled: Rf123Settled | null;
 }

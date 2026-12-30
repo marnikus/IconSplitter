@@ -83,7 +83,7 @@ User: *"add the option sort by warning / problematic items"*. `problems` in the 
 (`builder-artboard-sort`): the rows with a warning on top, the worst first; nothing is hidden, and equal rows keep the usual order.
 
 - **Upload** (`stockupload/problems.ts`): a declined or deleted icon, an empty cell or lines missing in the files → a file missing for a stock the app sends
-  to (`wantedfiles.ts`) → no accepted texts → not renamed for upload → files older than the drawing → declined by a stock.
+  to (`wantedfiles.ts`) → no accepted texts → not renamed for upload → files older than the drawing → declined by a stock → waits for a [second attempt](stock-upload-second-attempt.md).
 - **Final artboards** (`artboardProblem` in `lib/svgBuilder/artboardfilter.ts`): an empty cell of a deleted icon → texts that did not pass; templates by their first sheet.
 - SVG to upload has it as **Package status**: failed, cancelled, partial and stale before the rest. Tests: `problems_first`, `stockupload_database_mode`.
 

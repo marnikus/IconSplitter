@@ -10,6 +10,10 @@ Behavior: [123RF submit](../sor/stock-upload-123rf-web.md) · Main Upload contro
 - `stock-rf123-why` — why Start is off; `stock-rf123-problem` — why the run did not start; `stock-rf123-start`.
 - Bar, end window and warning are shared with Adobe: `stock-adobe-progress-*`, `stock-adobe-result*` (here also `-due`, and `-taken` unless FTP was left out), `stock-adobe-step-<step>`, `stock-attention*`, see [Adobe submit selectors](stock-upload-adobe-web.md).
 
+## Second attempt
+
+[Behavior](../sor/stock-upload-second-attempt.md). `stock-adobe-result-second` — the lines about it in the end window; `stock-second-try-<itemId>` (`.stock-second-try`) — the yellow label in the Upload list and its small preview; in a run of the history: `.stock-history-again` and the label without an id.
+
 ## 123RF's pages (`tools/bridge/rf123web/steps.mjs`)
 
 Address `/contributor/manage-content?tab=draft`. All names are ids; class names are hashed and not used. Some ids are there twice.

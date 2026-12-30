@@ -59,10 +59,11 @@ async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
   return afterUpload(doc, await g.autoUpload(planned.factory, planned.plan), Date.now());
 }
 
-/** Of the files that are not in the stock's tab, those it still works on are told apart: they come later. */
+/** Of the files that are not in the stock's tab, those it still works on are told apart: they come later. `again`: marked for a second attempt. */
 export function submitEndOf({ ok, code, reason, submitted, inNew, stuck, settled }: AdobeEnd): AutoSubmitEnd {
-  const gone = stuck.filter((file) => file.away === true).length, coming = Math.min(gone, Math.max(0, (settled?.left ?? 0) - (inNew ?? 0)));
-  return { ok, code, reason, submitted, left: inNew ?? stuck.length - gone, away: gone - coming, coming };
+  const gone = stuck.filter((file) => file.away === true).length, again = stuck.filter((file) => file.unsuccessful !== undefined).length;
+  const slow = Math.min(gone - again, Math.max(0, (settled?.left ?? 0) - (inNew ?? 0))), queued = stuck.filter((file) => file.unsuccessful === "queue").length;
+  return { ok, code, reason, submitted, left: inNew ?? stuck.length - gone, away: gone - again - slow, coming: slow + queued, again };
 }
 
 const submit = async (g: StockUploadApi, doc: AutoDoc): Promise<AutoState> => afterSubmit(doc, submitEndOf(await SIDES[doc.stock].submit(g)), Date.now());

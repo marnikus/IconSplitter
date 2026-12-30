@@ -6505,3 +6505,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - `upload/scan.ts` scan key includes the group on 🗄 Database; `StockUploadHistoryFiles` hides path + Location on 🗄 Database; `groupstore` asks the first list once for many rows. New test: a move in Generate SVG reaches SVG to upload, the icon mark unchanged.
 - tsc clean, lint 0 errors, quality:changed passed; focused tests 137/138 (docs_navigation budget, known).
 - 2026-12-30 — groups back (schema 12, `36bf6fc7` reverted) and no folder named on 🗄 Database: removal and move are Undo steps (`groups/step`), the builder’s category is the group, no Register / Import / File path / folder choice there, `bringSheets` keeps an icon that came back. Tried in Chrome on a copy of the user’s database: 2,320 icons moved, undone and redone in 1.3 s each. Tests: `database_no_folder_words`, `database_no_folders`, `group_filter`, `bridge_library_groups`, `stockupload_auto_database`.
+
+## 2026-12-30 — 123RF's "Upload unsuccessful": a second attempt, not an uploaded file
+
+- New `src/lib/stockupload/secondtry.ts` (96 lines), `src/stockupload/secondtrymarks.ts` (94 lines), `SecondTryBadge.tsx` (18 lines); `adoberun.ts` 265, `automodel.ts` 251 lines; every function ≤ 30 lines, ≤ 4 parameters, CC ≤ 10; quality gate PASS.
+- New tests `stockupload_second_try`, `stockupload_second_try_ui`; more cases in `rf123web_slow_vectors`, `stockupload_auto`, `stockupload_factory`, `stockupload_limit`, `stockupload_rf123_ui`, `problems_first`: written first, seen failing.
+- Tried in Chrome on a copy of the user's database with a stand-in for 123RF's answer: two icons marked, their run counts 16 instead of 20 files, and put back when the next submit found both. Not yet on 123RF's own page.
+- Whole suite: 7,661 passed; failed are the 17 of the baseline and `bridge_update_watch` (needs a built `dist`, run in the main folder).

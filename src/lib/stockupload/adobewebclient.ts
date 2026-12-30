@@ -26,8 +26,8 @@ export interface AdobeLive {
   /** It waits for the person (sign-in, human check), up to this time; null = it works. */
   waitUntil: number | null;
 }
-/** `away`: the file is not in the stock's tab at all (123RF: FTP did not give it, or it has not come yet). */
-export interface AdobeLeft { id: string; name: string; reason: string; away?: boolean }
+/** `away`: the file is not in the stock's tab at all (123RF: FTP did not give it, or it has not come yet). `unsuccessful`: 123RF lists it so; it still works on it, or not. */
+export interface AdobeLeft { id: string; name: string; reason: string; away?: boolean; unsuccessful?: "queue" | "refused" }
 export interface AdobeEnd {
   ok: boolean; code: string; reason: string; submitted: number; shortened: number; submits: number; tried: number | null; unsure: number; stuck: AdobeLeft[];
   /** A test run: everything but the last Submit. */
@@ -75,6 +75,7 @@ const OLD = `the local helper is older than this feature — restart it (${HELPE
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
+const unsuccessfulOf = (raw: unknown): Pick<AdobeLeft, "unsuccessful"> => (raw === "queue" || raw === "refused" ? { unsuccessful: raw } : {});
 const numOrNull = (value: unknown): number | null => (typeof value === "number" && Number.isFinite(value) ? num(value) : null);
 
 function liveOf(raw: unknown): AdobeLive | null {
@@ -115,7 +116,7 @@ function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "fil
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {
   if (!isRecord(raw)) return null;
   const stuck = (Array.isArray(raw.stuck) ? raw.stuck : []).filter(isRecord)
-    .map((s) => ({ id: text(s.id), name: text(s.name), reason: text(s.reason), ...(s.away === true ? { away: true } : {}) }));
+    .map((s) => ({ id: text(s.id), name: text(s.name), reason: text(s.reason), ...(s.away === true ? { away: true } : {}), ...unsuccessfulOf(s.unsuccessful) }));
   return {
     ok: raw.ok === true, code: text(raw.code), reason: text(raw.reason).slice(0, 300), submitted: num(raw.submitted), shortened: num(raw.shortened),
     submits: num(raw.submits), tried: numOrNull(raw.tried), unsure: num(raw.unsure), stuck,

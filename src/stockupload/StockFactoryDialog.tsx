@@ -15,6 +15,7 @@ import { removeUploadFactory, saveUploadFactory } from "./factoryactions";
 import { stockPool, type StockPool } from "./factorydraw";
 import { copyFactory, draftProblem, factoriesOf, newFactory, type FactoryState, type UploadFactory } from "./factorymodel";
 import { getStockFactories, loadStockFactories, STOCK_FACTORIES_KEY, subscribeStockFactories } from "./factorystore";
+import { firstFor } from "./secondtrymarks";
 import StockFactoryCard from "./StockFactoryCard";
 import StockFactoryEditor from "./StockFactoryEditor";
 import type { StockUploadApi } from "./useStockUpload";
@@ -88,7 +89,7 @@ export type FactoriesApi = ReturnType<typeof useFactories>;
 /** What the chosen stock can still take, worked out once for all its factories. */
 function usePool(g: StockUploadApi, stock: StockFtpPreset | undefined): StockPool | null {
   const { items, presetState, rowBadges } = g, combine = g.model.prefs.combineTitleDescription;
-  return useMemo(() => (stock === undefined ? null : stockPool(stock, { items, presetState, rowBadges, combine })), [stock, items, presetState, rowBadges, combine]);
+  return useMemo(() => (stock === undefined ? null : stockPool(stock, { items, presetState, rowBadges, combine, first: firstFor(stock.id) })), [stock, items, presetState, rowBadges, combine]);
 }
 
 function StockPicker({ g, api }: { g: StockUploadApi; api: FactoriesApi }) {

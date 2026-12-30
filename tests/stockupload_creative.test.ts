@@ -213,7 +213,7 @@ describe("sending", () => {
     const h = helper(() => ({ state: "draft" }));
     expect((await send(SHEETS.slice(0, 1))).summary).toMatchObject({ uploadedFiles: 0, lastError: expect.stringMatching(/generative AI/) });
     saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
-    adobeSlot.value = { runId: "x", job: "submit", auto: false, matched: null, live: null, end: null, cancelling: false, open: false };
+    adobeSlot.value = { runId: "x", job: "submit", auto: false, matched: null, live: null, again: null, end: null, cancelling: false, open: false };
     expect((await send(SHEETS.slice(0, 1))).summary.lastError).toMatch(/another run/);
     expect([h.files, h.starts]).toEqual([[], []]);
   });

@@ -23,6 +23,7 @@ import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
 import { saveRf123Mark } from "./rf123mark";
 import { siteOf, type RunSite } from "./runsites";
+import { applySecondTry, type SecondTryResult } from "./secondtrymarks";
 import {
   adobeFinishedSpec, adobeStartedSpec, creativeFinishedSpec, creativeStartedSpec, declinedFinishedSpec, declinedStartedSpec, rf123FinishedSpec, rf123StartedSpec, shutterFinishedSpec, shutterStartedSpec, type StockUploadLogSpec,
 } from "./stockuploadlog";
@@ -39,6 +40,8 @@ export interface AdobeProcess {
   auto: boolean;
   /** A finished check: what of it the upload history knows. */
   matched: DeclinedMatch | null;
+  /** A finished submit to 123RF: what it marked for a second attempt; null after a reload, the list shows it. */
+  again: SecondTryResult | null;
   live: AdobeLive | null;
   end: AdobeEnd | null;
   /** Cancel was pressed; the helper stops before its next click. */
@@ -79,10 +82,10 @@ const matchedOf = (end: AdobeEnd): DeclinedMatch | null => (end.check === undefi
 /** Each stock's own line in the log. */
 const FINISHED = { submit: adobeFinishedSpec, counts: adobeFinishedSpec, shutterstock: shutterFinishedSpec, "shutter-counts": shutterFinishedSpec, "123rf": rf123FinishedSpec, "rf123-counts": rf123FinishedSpec, creative: creativeFinishedSpec };
 
-function finishedSpec(end: AdobeEnd, matched: DeclinedMatch | null): StockUploadLogSpec {
+function finishedSpec({ end, matched, again }: { end: AdobeEnd; matched: DeclinedMatch | null; again: SecondTryResult | null }): StockUploadLogSpec {
   const job = shownJob();
   if (job !== "declined") {
-    return FINISHED[job]({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: job === "creative" ? creativeDetail(end) : endDetail(end, siteOf(job)) });
+    return FINISHED[job]({ ok: end.ok, submitted: end.submitted, left: end.stuck.length, detail: `${job === "creative" ? creativeDetail(end) : endDetail(end, siteOf(job))}${again !== null && again.marked > 0 ? ` · ${again.marked} marked for a second attempt` : ""}` });
   }
   return declinedFinishedSpec({ ok: end.ok, checked: end.check?.checked ?? 0, found: matched?.found ?? 0, detail: declinedDetail({ end, matched }) });
 }
@@ -92,11 +95,12 @@ function finish(end: AdobeEnd, live?: AdobeLive | null): void {
   const matched = matchedOf(end), run = adobeSlot.value;
   if (run === null) return;
   if (end.settled) saveRf123Mark(end.settled);
+  const again = run.job === "123rf" ? applySecondTry(end) : null;
   if (end.products) saveCreativeMade(end.products);
-  publish({ end, matched, open: !run.auto, ...(live ? { live } : {}) });
+  publish({ end, matched, again, open: !run.auto, ...(live ? { live } : {}) });
   if (isCount(run.job)) { dismissAdobeRun(); return; } // a short look: its answer stands in the line of ⏱ Auto upload
   storeRun({ runId: run.runId, ended: true, auto: run.auto, job: run.job });
-  log(finishedSpec(end, matched));
+  log(finishedSpec({ end, matched, again }));
 }
 
 /** The end of a run nobody can tell the result of any more. */
@@ -131,7 +135,7 @@ async function lookOnce(bridgeUrl: string, runId: string, missed: number): Promi
 
 function follow(bridgeUrl: string, runId: string, job: AdobeJob, auto = false): void {
   if (timer !== null) clearTimeout(timer);
-  publishProcess(adobeSlot, { runId, job, auto, matched: null, live: null, end: null, cancelling: false, open: false });
+  publishProcess(adobeSlot, { runId, job, auto, matched: null, again: null, live: null, end: null, cancelling: false, open: false });
   storeRun({ runId, ended: false, auto, job });
   const step = (missed: number) => {
     timer = setTimeout(() => { void lookOnce(bridgeUrl, runId, missed).then((next) => { if (next !== null) step(next); }); }, LOOK_MS);
@@ -218,7 +222,7 @@ export function makeCreativeProducts(bridgeUrl: string, want: CreativeWant): Pro
 
 /** A run that had ended before, as it is shown again. */
 const endedProcess = (run: AdobeRunView, end: AdobeEnd): AdobeProcess =>
-  ({ runId: run.runId, job: run.job, auto: false, matched: matchedOf(end), live: run.live, end, cancelling: false, open: false });
+  ({ runId: run.runId, job: run.job, auto: false, matched: matchedOf(end), again: null, live: run.live, end, cancelling: false, open: false });
 
 /** A run that had ended before the reload: its result again, or nothing once the helper forgot it. */
 async function showEnded(bridgeUrl: string, { runId, job }: StoredRun): Promise<void> {

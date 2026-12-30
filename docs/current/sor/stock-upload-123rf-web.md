@@ -36,8 +36,8 @@ Then from the first page again, until nothing in Draft can go.
   the user's to answer.
 - **"Upload unsuccessful" is not always a refusal** (user, 2026-12-30, with a picture: "Vector is in process queue now."): 123RF has it and
   still works on it (`inWork` reads its words; the Czech ones are a guess). It holds nothing back: ready files go first, then the list is asked
-  again: in Draft → sent; ready in the list → Proceed once more; refused → named with 123RF's own words. Not ready in time: named, and kept in
-  the note (`left`) for the next submit; Auto upload comes back by itself. A refused one is looked for once more (`maybe`): its words may be unknown.
+  again: in Draft → sent; ready in the list → Proceed once more. What is still under "unsuccessful" at the end is named with 123RF's words and
+  gets a [second attempt](stock-upload-second-attempt.md): not counted as uploaded, sent again next time.
 - **The user may press Proceed in the window themselves**: the run sees Manage Content and goes on from there.
 - **The window is the confirmation** ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)). It shows what "Proceed" agrees to in the
   user's name: 123RF's statements word for word, the link to its agreement, and its rule for vectors. Nothing is opened before
@@ -81,7 +81,6 @@ window are those of [Adobe submit](stock-upload-adobe-web.md). One robot at a ti
 - **2026-12-30, live**: 12 taken in, two not in Draft after 10 minutes, so nothing was sent; the next run called them refused. Repaired
   the same day; whether such a vector comes to Draft by itself or wants a second Proceed was not seen: both are built.
 - On 2026-12-26, by hand, 14 of 15 files went; one with a green tick stayed in Draft, without a word from 123RF.
-
 - A real run that stops while it selects the first files marks "Upload content …" as the failed step; its reason is right.
 
 ## Tests

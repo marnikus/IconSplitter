@@ -7,24 +7,26 @@
 import { failureOf } from "../webdriver/session.mjs";
 import { createTally } from "../webdriver/tally.mjs";
 import { bringIn, seen, sendAsTheyCome } from "./arrive.mjs";
+import { idOf } from "./folder.mjs";
 import { DEFAULTS, openDraft } from "./look.mjs";
 import { sendAll } from "./send.mjs";
 
 const LATE = "taken in from FTP, but not in tab Draft yet: start this again in a few minutes";
-const WORKS = "123RF has it and still works on it (“in process queue”): it comes to tab Draft by itself, and the next submit sends it";
+const worksOn = (why) => `123RF lists it under “Upload unsuccessful” and still works on it: “${why}”`;
 const NOWHERE = "uploaded from here, but neither in 123RF’s FTP folder nor in tab Draft: sent by hand before, or 123RF still works on it";
 
 /**
- * What should have gone and is nowhere may only be slow, so it is counted at the very end; answers `{ late, nowhere }`. What 123RF
- * works on will come (`late`); what it refused may have been a word the robot does not know, so the next run looks for it once more.
+ * What should have gone and is nowhere may only be slow, so it is counted at the very end; answers `{ late, nowhere }`. What stands
+ * under "Upload unsuccessful" now is not awaited: the app sends it a second time (user, 2026-12-30). It may still turn up in Draft
+ * (123RF works on it, or its words were ones the robot does not know), so the next run counts it as `nowhere`.
  */
 function noteMissing(o) {
   const { submitted, inNew, stuck } = o.tally.result(), here = submitted + (inNew ?? 0);
   const works = o.working.length, late = Math.max(0, o.known - here - works), named = stuck.filter((file) => file.away === true).length;
   const nowhere = Math.max(0, (o.due ?? 0) - Math.max(o.known, here) - named);
   for (let i = 0; i < late + nowhere; i += 1) o.tally.stuck({ id: `late:${i}`, name: "", reason: i < late ? LATE : NOWHERE, away: true });
-  for (const name of o.working) o.tally.stuck({ id: `ftp:${name}`, name, reason: WORKS, away: true });
-  return { late: late + works, nowhere: nowhere + o.refused.size };
+  for (const { name, why } of o.working) o.tally.stuck({ id: idOf(name), name, reason: worksOn(why), away: true, unsuccessful: "queue" });
+  return { late, nowhere: nowhere + works + o.refused.size };
 }
 
 /** Back from an empty FTP folder: 123RF may have taken the files out by itself and still work on them. */
@@ -50,7 +52,7 @@ async function work(page, want, trial, o) {
 function settledOf(want, o, missing) {
   const at = want.sent.reduce((last, file) => Math.max(last, file.at), 0), { submitted, inNew } = o.tally.result();
   if (missing !== null) return { at, left: (inNew ?? 0) + missing.late, maybe: missing.nowhere };
-  return o.due === null ? null : { at, left: Math.max(0, Math.max(o.due, o.known) - submitted), maybe: o.maybe };
+  return o.due === null ? null : { at, left: Math.max(0, Math.max(o.due - o.refused.size, o.known) - submitted), maybe: o.maybe + o.refused.size };
 }
 
 /**

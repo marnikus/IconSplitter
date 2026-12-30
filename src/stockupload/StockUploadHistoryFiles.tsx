@@ -3,13 +3,14 @@
 
 import { useEffect, useState } from "react";
 import type { DirHandleLike } from "../lib/fs";
-import type { StockUploadBatch, StockUploadHistoryFile } from "../lib/stockupload/batchhistory";
+import type { SecondTryFile, StockUploadBatch, StockUploadHistoryFile } from "../lib/stockupload/batchhistory";
 import HoverPreview, { HOVER_LARGE, useHoverPreview } from "../ui/HoverPreview";
 import LazyPreview, { withRowIndexes } from "../ui/LazyPreview";
 import { trackPreviewRead } from "../lib/previewload";
 import { DeclinedLabel } from "./DeclinedBadge";
 import { loadHistoryPreviewUrl } from "./historypreview";
 import { useLibraryMode } from "../state/librarymode";
+import { SecondTryLabel } from "./SecondTryBadge";
 
 interface PreviewRef { current: DirHandleLike | null }
 /** `.stock-history-thumb`, px. */
@@ -19,14 +20,15 @@ export default function StockUploadHistoryFiles({ batch, rootRef, rootToken, onC
   batch: StockUploadBatch; rootRef: PreviewRef; rootToken: number; onCopy: (path: string) => void;
 }) {
   const [preview, setPreview] = useState<StockUploadHistoryFile | null>(null);
+  const files: Array<StockUploadHistoryFile | SecondTryFile> = [...(batch.secondTry ?? []), ...batch.files]; // what is not there stands first
   return (
     <>
       <div className="stock-history-files" role="list" aria-label="Files uploaded in batch">
-        {withRowIndexes(batch.files.map((file, index) => (
+        {withRowIndexes(files.map((file, index) => (
           <HistoryFileRow key={`${file.itemId}-${file.fileName}-${index}`} file={file} batch={batch}
             rootRef={rootRef} rootToken={rootToken} onPreview={setPreview} onCopy={onCopy} index={index} />
         )))}
-        {batch.files.length === 0 && <p className="svg-empty">No files were successfully uploaded in this batch.</p>}
+        {files.length === 0 && <p className="svg-empty">No files were successfully uploaded in this batch.</p>}
       </div>
       {preview && <LargePreview batch={batch} file={preview} rootRef={rootRef} rootToken={rootToken} onClose={() => setPreview(null)} />}
     </>
@@ -49,7 +51,7 @@ function usePreviewUrl(batch: StockUploadBatch, file: StockUploadHistoryFile, ro
 }
 
 function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, index }: {
-  batch: StockUploadBatch; file: StockUploadHistoryFile; rootRef: PreviewRef; rootToken: number;
+  batch: StockUploadBatch; file: StockUploadHistoryFile | SecondTryFile; rootRef: PreviewRef; rootToken: number;
   onPreview: (file: StockUploadHistoryFile) => void; onCopy: (path: string) => void; index: number;
 }) {
   const location = file.fullPath ?? file.relPath ?? file.fileName, database = useLibraryMode() === "database"; // no folder path or Location there (2026-12-30)
@@ -60,6 +62,7 @@ function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, in
       </LazyPreview>
       <span className="stock-history-file-name" title={file.fileName}>
         {file.fileName}{file.declined && <DeclinedLabel stockName={batch.stockName} mark={file.declined} />}
+        {"why" in file && <SecondTryLabel text="Second attempt" title={`${file.why} (${new Date(file.at).toLocaleString()}). Not counted as uploaded.`} />}
       </span>
       {!database && <><span className="stock-history-file-path" title={location}>{location}</span>
         <button type="button" className="svg-btn tiny" data-testid={`stock-history-location-${batch.id}-${index}`}

@@ -32,13 +32,15 @@ export function parseUploadLimit(raw: unknown): number {
  * The plan reduced to `limit` icons drawn at random (`rng`, Math.random by
  * default). Only icons that have something to upload are drawn from; every
  * file and every site of a chosen icon stays. A limit of 0 returns the plan.
+ * Those in `first` go before the others (a second attempt, 2026-12-30).
  */
 export function limitStockUploadPlan(
-  plan: StockUploadPlan, limit: number, rng: () => number = Math.random,
+  plan: StockUploadPlan, limit: number, rng: () => number = Math.random, first: ReadonlySet<string> = new Set(),
 ): StockUploadPlan {
   if (limit <= 0) return plan;
   const candidates = [...new Set(plan.tasks.map((t) => t.itemId))];
-  const chosen = new Set(randomBatchOrder(candidates.length, rng).slice(0, limit).map((index) => candidates[index]));
+  const mixed = randomBatchOrder(candidates.length, rng).map((index) => candidates[index]);
+  const chosen = new Set([...mixed.filter((id) => first.has(id)), ...mixed.filter((id) => !first.has(id))].slice(0, limit));
   const tasks = plan.tasks.filter((t) => chosen.has(t.itemId));
   return {
     ...plan,

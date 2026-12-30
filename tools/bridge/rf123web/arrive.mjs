@@ -55,7 +55,7 @@ async function lookOnceMore(page, sent, at, o) {
 async function lookAtList(page, sent, { base, way, again }, o) {
   const rest = o.due === null ? null : Math.max(0, o.due - base);
   const { names, working, refused } = await takeIn(page, { sent, rest: again ? 0 : rest, again }, o);
-  for (const name of [...names, ...working]) way.add(name);
+  for (const name of [...names, ...working.map((file) => file.name)]) { way.add(name); o.refused.delete(name); }
   for (const name of refused) { way.delete(name); o.refused.add(name); }
   o.working = working;
   o.known = base + way.size;
@@ -63,7 +63,7 @@ async function lookAtList(page, sent, { base, way, again }, o) {
 
 /**
  * From the FTP folder to review; false = there was nothing on its way. It ends when all were seen, or when none has come for `draftMs`:
- * then `o.working` holds the names 123RF still works on.
+ * then `o.working` holds the files 123RF still works on.
  */
 export async function bringIn(page, sent, trial, o) {
   const base = seen(o), way = new Set();

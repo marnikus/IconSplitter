@@ -34,7 +34,7 @@ function Steps() {
       <li>Opens a browser window with your 123RF page <b>Manage Content</b>. Sign in there once; it is remembered. If 123RF refuses that window, sign in with <b>stock_login.bat</b> first.</li>
       <li>Sends what already waits in tab <b>Draft</b>. When all files uploaded from here are there already, it leaves out steps 3–5. A tutorial of 123RF that pops up is skipped.</li>
       <li>Presses <b>Upload content → Vectors → Commercial → Upload via FTP</b>, so that 123RF takes your files out of its FTP folder. When the FTP folder is empty, it looks once more and goes back to <b>Draft</b>.</li>
-      <li>Checks 123RF’s list against the files uploaded from here. A missing file is named at the end. Then it presses <b>Proceed</b>.</li>
+      <li>Checks 123RF’s list against the files uploaded from here. A missing file is named at the end. Then it presses <b>Proceed</b>. What 123RF still lists as <b>Upload unsuccessful</b> at the end is marked <b>↻ Second attempt</b>: not counted as uploaded, and the next upload takes it again.</li>
       <li>Loads tab <b>Draft</b> again until the files are there. This takes about 1–3 minutes.</li>
       <li><b>Selects all files</b> on the page and presses <b>Submit</b>, page by page.</li>
       <li>At the end a window tells how many files were sent, how many stayed, and why. Nothing is deleted.</li>

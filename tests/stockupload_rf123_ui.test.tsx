@@ -9,7 +9,7 @@ import type { StockUploadBatch } from "../src/lib/stockupload/batchhistory";
 import { RF123_STATEMENTS, rf123DueOf, rf123SentOf } from "../src/lib/stockupload/rf123submit";
 import { getLogState, resetLogStore } from "../src/log/logstore";
 import { ADOBE_RUN_KEY, adobeSlot, resetAdobeRun } from "../src/stockupload/adoberun";
-import { appendStockUploadBatch, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
+import { appendStockUploadBatch, getStockUploadBatches, resetStockUploadBatches } from "../src/stockupload/batchhistorystore";
 import { loadRf123Mark, RF123_MARK_KEY } from "../src/stockupload/rf123mark";
 import StockAdobeProgress from "../src/stockupload/StockAdobeProgress";
 import StockRf123Dialog from "../src/stockupload/StockRf123Dialog";
@@ -185,6 +185,29 @@ describe("the bar, the warning and the result", () => {
     await tick();
     expect(loadRf123Mark()).toEqual({ at: 5, left: 3, maybe: 0 });
     expect(byId("stock-adobe-result-due")).toBeNull();
+  });
+
+  it("a file 123RF calls unsuccessful is marked for a second attempt: said here, and not among the uploaded files (user, 2026-12-30)", async () => {
+    appendStockUploadBatch(batch("b", 5, ["apple.eps", "pear.eps"]));
+    await begin();
+    const queue = { id: "ftp:0001-pear", name: "0001-pear", reason: "123RF lists it under “Upload unsuccessful” and still works on it: “Vector is in process queue now.”", away: true, unsuccessful: "queue" };
+    answer = ended({ submitted: 1, taken: 2, due: 2, inNew: 0, stuck: [queue], settled: { at: NOW, left: 0, maybe: 1 } });
+    await tick();
+    expect(words("stock-adobe-result-reasons")).toMatch(/1 123RF lists it under “Upload unsuccessful”.*0001-pear/);
+    expect(words("stock-adobe-result-second")).toMatch(/↻ 1 icon is marked for a second attempt: .*not counted as uploaded to 123RF.*press ✔ 123RF submit once more/);
+    expect(getStockUploadBatches()[0]).toMatchObject({ uploadedCount: 1, files: [{ fileName: "apple.eps" }], secondTry: [{ fileName: "pear.eps" }] });
+    expect(getLogState().entries.find((e) => e.action === "123rf-run-finished")!.detail).toMatch(/1 marked for a second attempt/);
+    await press("stock-adobe-result-close");
+    answer = (path) => (path.endsWith("/start") ? { body: { ok: true, runId: "r2" } } : running({})());
+    await press("stock-rf123-start"); // the next submit does not wait for it as if it had been uploaded
+    expect(calls.filter((c) => c.path.endsWith("/start")).at(-1)!.body).toMatchObject({ sent: [{ name: "apple.eps" }], due: 0, maybe: 1 });
+  });
+
+  it("shows no such line when nothing was marked", async () => {
+    await begin();
+    answer = ended();
+    await tick();
+    expect(byId("stock-adobe-result-second")).toBeNull();
   });
 
   it("names files that FTP did not give, apart from those in Draft", async () => {

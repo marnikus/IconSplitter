@@ -46,7 +46,8 @@ function StepList({ steps }: { steps: readonly ResultStep[] | null }) {
   );
 }
 
-export default function StockAdobeResult({ end, site = ADOBE_SITE, onClose }: { end: AdobeEnd; site?: RunSite; onClose: () => void }) {
+/** `again`: what was marked for a second attempt (secondtrymarks.ts). */
+export default function StockAdobeResult({ end, site = ADOBE_SITE, again = null, onClose }: { end: AdobeEnd; site?: RunSite; again?: string | null; onClose: () => void }) {
   const view = resultOf(end, site);
   const box = useRef<HTMLElement>(null);
   useEffect(() => { box.current?.focus(); }, []); // the window, not a button: a key typed elsewhere must not close it
@@ -61,6 +62,7 @@ export default function StockAdobeResult({ end, site = ADOBE_SITE, onClose }: { 
           </div>
           {view.hint !== null && <p data-testid="stock-adobe-result-hint">{view.hint}</p>}
           <Reasons reasons={view.reasons} title={end.trial ? "Not ready or not tested" : "Why they stayed"} />
+          {again !== null && <p data-testid="stock-adobe-result-second">{again}</p>}
           <StepList steps={view.steps} />
         </div>
         <footer className="svg-modal-foot stock-adobe-foot">

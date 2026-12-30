@@ -20,6 +20,9 @@ export interface StockUploadHistoryFile {
   declined?: DeclinedMark;
 }
 
+/** A file its stock called "Upload unsuccessful" after it had arrived: it goes there a second time (secondtry.ts, 2026-12-30). */
+export interface SecondTryFile extends StockUploadHistoryFile { /** The stock's words. */ why: string; at: string }
+
 export interface StockUploadBatch {
   id: string;
   stockId: string;
@@ -32,6 +35,8 @@ export interface StockUploadBatch {
   note?: string;
   rootPath: string;
   files: StockUploadHistoryFile[];
+  /** Not among `files`, so nothing counts them as uploaded; absent = none. */
+  secondTry?: SecondTryFile[];
 }
 
 function safeRelativePath(path: unknown): path is string {
@@ -66,6 +71,15 @@ function parseFile(raw: unknown, rootPath: string): StockUploadHistoryFile | nul
   if (raw.fullPath !== null && raw.fullPath !== fullPath) return null;
   const declined = parseDeclinedMark(raw.declined);
   return { itemId: raw.itemId, fileName: raw.fileName, format: raw.format as UploadFormatKey, relPath, fullPath, ...(declined === undefined ? {} : { declined }) };
+}
+
+/** A damaged mark is dropped; the run it stands in stays. */
+function secondTryOf(raw: unknown, rootPath: string): SecondTryFile[] {
+  return (Array.isArray(raw) ? raw.slice(0, 3000) : []).flatMap((entry: unknown) => {
+    const file = parseFile(entry, rootPath);
+    if (file === null || !isRecord(entry) || typeof entry.why !== "string" || typeof entry.at !== "string" || !Number.isFinite(Date.parse(entry.at))) return [];
+    return [{ ...file, why: entry.why.slice(0, 300), at: entry.at }];
+  });
 }
 
 function validCount(value: unknown): value is number {
@@ -115,7 +129,8 @@ export function parseStockUploadBatch(raw: unknown): StockUploadBatch | null {
   if (rootPath === null || note === null || !validStoredFiles(raw)) return null;
   const files = raw.files.map((file) => parseFile(file, rootPath));
   if (files.some((file) => file === null)) return null;
+  const secondTry = secondTryOf(raw.secondTry, rootPath);
   return { id: raw.id, stockId: raw.stockId, stockName: raw.stockName, uploadedAt: raw.uploadedAt,
     uploadedCount: raw.uploadedCount, failedCount: raw.failedCount, cancelled: raw.cancelled,
-    ...(note === undefined ? {} : { note }), rootPath, files: files as StockUploadHistoryFile[] };
+    ...(note === undefined ? {} : { note }), rootPath, files: files as StockUploadHistoryFile[], ...(secondTry.length > 0 ? { secondTry } : {}) };
 }

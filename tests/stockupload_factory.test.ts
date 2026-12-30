@@ -40,6 +40,13 @@ describe("the lines of a factory draw what will be sent", () => {
     expect(p.lines.every((l) => l.plan.targets.map((t) => t.id).join() === "adobe-stock")).toBe(true);
   });
 
+  it("the icons of a second attempt go before the others, in the line they belong to (user, 2026-12-30: 'to upload next time')", () => {
+    const p = plan(DAILY, source({ first: new Set(["line-29", "line-7", "wiggle-3~colored_wiggle", "not-listed"]) }));
+    expect(idsOf(p).map((ids) => ids.filter((id) => ["line-29", "line-7", "wiggle-3~colored_wiggle"].includes(id)).sort())).toEqual([["line-29", "line-7"], ["wiggle-3~colored_wiggle"], []]);
+    expect(p.lines.map((l) => [l.icons, l.again])).toEqual([[15, 2], [10, 1], [40, 0]]);
+    expect(plan(factory([line(1, { kind: "single", style: "base" })]), source({ first: new Set(["line-7"]) })).lines[0].plan.selectedRows.map((r) => r.id)).toEqual(["line-7"]);
+  });
+
   it("draws at random, not the first ones of the list", () => {
     const first = idsOf(plan(DAILY, source(), ADOBE_STOCK_PRESET, () => 0))[0];
     const last = idsOf(plan(DAILY, source(), ADOBE_STOCK_PRESET, () => 0.999))[0];

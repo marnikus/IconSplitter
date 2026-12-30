@@ -20,6 +20,7 @@ import StockCreativeResult from "./StockCreativeResult";
 import StockDeclinedResult from "./StockDeclinedResult";
 import StockAdobeResult from "./StockAdobeResult";
 import { siteOf } from "./runsites";
+import { secondTryWords } from "./secondtrymarks";
 import type { StockUploadApi } from "./useStockUpload";
 
 const BARS = { submit: adobeBarOf, declined: declinedBarOf, counts: countsBarOf, shutterstock: adobeBarOf, "shutter-counts": countsBarOf, "123rf": adobeBarOf, "rf123-counts": countsBarOf, creative: creativeBarOf };
@@ -29,7 +30,7 @@ function ResultWindow({ p }: { p: AdobeProcess }) {
   const close = () => showAdobeResult(false);
   if (p.end === null || !p.open) return null;
   if (p.job === "creative") return <StockCreativeResult end={p.end} onClose={close} />;
-  return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} site={siteOf(p.job)} onClose={close} />;
+  return p.job === "declined" ? <StockDeclinedResult p={p} onClose={close} /> : <StockAdobeResult end={p.end} site={siteOf(p.job)} again={secondTryWords(p.again, siteOf(p.job).name)} onClose={close} />;
 }
 
 export default function StockAdobeProgress({ g }: { g: StockUploadApi }) {

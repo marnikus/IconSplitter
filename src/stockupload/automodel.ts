@@ -42,7 +42,7 @@ export interface AutoState {
 }
 export interface AutoDoc { stock: AutoStockId; settings: AutoSettings; state: AutoState }
 export type AutoCounts = { ok: true; inReview: number; inNew: number; blocked: string | null } | { ok: false; code: string; reason: string };
-export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number; /** And those it still works on: they come later. */ coming?: number }
+export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number; /** And those it still works on: they come later. */ coming?: number; /** Marked for a second attempt. */ again?: number }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const AGAIN_MS = 10 * MIN, GRACE_MS = MIN;
@@ -218,15 +218,17 @@ export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoSta
 }
 
 /** What was not sent: files that stayed in the tab, and uploaded ones the stock did not take in. */
-function leftWords({ left, away = 0, coming = 0 }: AutoSubmitEnd, { short, tab }: RunSite): string {
-  return `${left > 0 ? ` · ${left} stayed in ${tab}` : ""}${away > 0 ? ` · ${away} did not arrive in ${tab}` : ""}${coming > 0 ? ` · ${short} still works on ${coming}` : ""}`;
+function leftWords({ left, away = 0, coming = 0, again = 0 }: AutoSubmitEnd, { short, tab }: RunSite): string {
+  const told: Array<[number, string]> = [[left, `${left} stayed in ${tab}`], [away, `${away} did not arrive in ${tab}`], [coming, `${short} still works on ${coming}`], [again, `↻ ${again} marked for a second attempt`]];
+  return told.filter(([n]) => n > 0).map(([, words]) => ` · ${words}`).join("");
 }
 
 /** A run that went well and sent nothing, although there was something to send. */
-function sentNothing({ stock, state }: AutoDoc, { submitted, left, coming = 0 }: AutoSubmitEnd): string | null {
-  const { tab, takesIn } = autoSiteOf(stock);
-  if (submitted > 0 || coming > 0) return null;
+function sentNothing({ stock, state }: AutoDoc, { submitted, left, coming = 0, again = 0 }: AutoSubmitEnd): string | null {
+  const { tab, takesIn, short } = autoSiteOf(stock);
+  if (submitted > 0 || coming > 0 || (again > 0 && state.looks > 0)) return null; // a later look: the others had gone before
   if (left > 0) return `No file in ${tab} could be submitted · ${left} stayed in ${tab}`;
+  if (again > 0 && state.sent > 0) return `${short} took in none of the ${files(state.sent)} uploaded · ↻ ${again} marked for a second attempt`;
   return takesIn === true && state.sent > 0 ? `None of the ${files(state.sent)} uploaded came to ${tab}: not taken in, or already submitted by hand` : null;
 }
 

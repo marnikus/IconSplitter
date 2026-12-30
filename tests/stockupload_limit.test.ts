@@ -101,6 +101,14 @@ describe("limitStockUploadPlan", () => {
     expect(per(SHUTTERSTOCK_PRESET.id).size).toBe(4);
   });
 
+  it("takes the icons of a second attempt before the others (2026-12-30)", async () => {
+    const { plan } = await setup(20);
+    const again = new Set(plan.selectedRows.slice(17).map((r) => r.id));
+    const chosen = (limit: number) => limitStockUploadPlan(plan, limit, seeded(), again).selectedRows.map((r) => r.id);
+    expect(chosen(5).filter((id) => again.has(id))).toHaveLength(3);
+    expect(chosen(2).every((id) => again.has(id))).toBe(true);
+  });
+
   it("a limit at or above the selection keeps everything; 0 changes nothing", async () => {
     const { plan } = await setup(5);
     expect(limitStockUploadPlan(plan, 9, seeded()).tasks).toHaveLength(10);

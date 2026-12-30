@@ -18,6 +18,7 @@ import UploadNameField from "../ui/UploadNameField";
 import UploadRowBadges from "../upload/UploadRowBadges";
 import CreativeTitleField from "./CreativeTitleField";
 import DeclinedBadge from "./DeclinedBadge";
+import SecondTryBadge from "./SecondTryBadge";
 import type { WantedFiles } from "./wantedfiles";
 import { StockRowButtons, StockRowNotes } from "./StockRowActions";
 import StockUploadMetaFields from "./StockUploadMetaFields";
@@ -139,6 +140,7 @@ function FileIdentityCell({ item, a }: { item: ExportedItem; a: StockRowPresenta
       <UploadRowBadges pairId={item.id} state={a.rowBadges}
         onToggle={a.toggleRowBadge} onRemoveSelected={a.removeRowBadgeSelected} />
       <DeclinedBadge itemId={item.id} />
+      <SecondTryBadge itemId={item.id} state={a.rowBadges} />
     </div>
   );
 }

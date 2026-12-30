@@ -7,6 +7,7 @@ import type { AutoForecast } from "./autowords";
 import { planFactory, stockPool, type FactoryPlan } from "./factorydraw";
 import type { UploadFactory } from "./factorymodel";
 import { getStockFactories, subscribeStockFactories } from "./factorystore";
+import { firstFor } from "./secondtrymarks";
 import type { StockUploadApi } from "./useStockUpload";
 
 export interface AutoWish extends Pick<AutoSettings, "factoryId" | "times"> { stock: AutoStockId }
@@ -21,7 +22,7 @@ function planOf(src: Source, factories: readonly UploadFactory[], { stock: id, f
   const stock = src.presetState.presets.find((p) => p.id === id);
   if (factory === undefined) return { problem: "the chosen factory is not there any more — choose one in Settings" };
   if (stock === undefined) return { problem: `${autoSiteOf(id).name} was removed from the app’s stocks` };
-  const plan = planFactory({ lines: Array.from({ length: times }, () => factory.lines).flat() }, stockPool(stock, src));
+  const plan = planFactory({ lines: Array.from({ length: times }, () => factory.lines).flat() }, stockPool(stock, { ...src, first: firstFor(id) }));
   return plan.problem === null ? { factory, plan } : { problem: plan.problem };
 }
 

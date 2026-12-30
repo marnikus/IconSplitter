@@ -200,7 +200,7 @@ describe("were all images uploaded?", () => {
     const out = await runRf123Submit(page, want(files), FAST);
     expect(out).toMatchObject({ ok: true, taken: 3, submitted: 3, inNew: 0 });
     expect(out.stuck).toEqual([
-      { id: expect.any(String), name: files[0].name, away: true, reason: expect.stringMatching(/did not take it in from FTP/) },
+      { id: expect.any(String), name: files[0].name, away: true, unsuccessful: "refused", reason: expect.stringMatching(/did not take it in from FTP/) },
       { id: expect.any(String), name: `${files[4].name}.eps`, away: true, reason: expect.stringMatching(/not in 123RF’s list/) },
     ]);
   });

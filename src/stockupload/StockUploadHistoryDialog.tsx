@@ -70,12 +70,14 @@ function HistoryNumbers({ g, stockId }: { g: StockUploadApi; stockId: string }) 
   );
 }
 
-/** How a run ended; files the stock declined later are said first. */
+/** How a run ended; files the stock declined later are said first, then icons it called unsuccessful. */
 function BatchOutcome({ batch }: { batch: StockUploadBatch }) {
   const declined = batch.files.filter((file) => file.declined !== undefined).length;
+  const again = new Set(batch.secondTry?.map((file) => file.itemId)).size;
   return (
     <span className="stock-history-outcome">
       {declined > 0 && <b className="stock-history-declined">✕ {declined} declined · </b>}
+      {again > 0 && <b className="stock-history-again">↻ {again} for a second attempt · </b>}
       {batch.failedCount > 0 ? `${batch.failedCount} failed` : batch.cancelled ? "Cancelled" : "Complete"}
     </span>
   );

@@ -10,6 +10,7 @@ import SheetToolbar, { type ToolsPlace } from "../../ui/sheet/SheetToolbar";
 import ShowRowButton, { showRow } from "../../ui/sheet/ShowRowButton";
 import UploadRowBadges from "../../upload/UploadRowBadges";
 import DeclinedBadge from "../DeclinedBadge";
+import SecondTryBadge from "../SecondTryBadge";
 import { useWantedFiles } from "../wantedfiles";
 import { StockRowButtons, StockRowNotes } from "../StockRowActions";
 import { toRowPresentation } from "../StockUploadList";
@@ -60,6 +61,7 @@ function Tools({ item, place, a, onShow }: { item: ExportedItem; place: ToolsPla
         <span className="svg-sheet-tools-style">{metadata.tags.length} tags</span>
         <span className={`svg-badge ${state}`} title="Metadata">{state}</span>
         <DeclinedBadge itemId={item.id} />
+        <SecondTryBadge itemId={item.id} state={a.rowBadges} />
       </>}>
       <UploadRowBadges pairId={item.id} state={a.rowBadges} onToggle={a.toggleRowBadge} onRemoveSelected={a.removeRowBadgeSelected} ids={IDS} />
       <StockRowNotes item={item} a={a} />

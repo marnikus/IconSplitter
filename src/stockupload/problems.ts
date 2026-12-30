@@ -4,6 +4,7 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { showsDeletedIcon } from "../lib/stockupload/deletedgate";
 import type { DeclinedItem } from "../lib/stockupload/declined";
+import type { SecondTry } from "../lib/stockupload/secondtry";
 import { hasUploadMetadata } from "../lib/stockupload/metadatagate";
 import { isRenamedForUpload } from "../lib/stockupload/namegate";
 import type { ExportedItem, StockPresetState } from "../lib/stockupload/types";
@@ -11,9 +12,10 @@ import { losesParts } from "../lib/upload/damagedexports";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { subscribeStockUploadBatches } from "./batchhistorystore";
 import { declinedItems } from "./declinedmarks";
+import { openTry, secondTryItems } from "./secondtrymarks";
 import { lacksOf, useWantedFiles, type WantedFiles } from "./wantedfiles";
 
-export interface ProblemFacts { wanted: readonly WantedFiles[]; rowBadges: RowBadgeState; /** What a stock refused. */ declined: ReadonlyMap<string, DeclinedItem> }
+export interface ProblemFacts { wanted: readonly WantedFiles[]; rowBadges: RowBadgeState; /** What a stock refused. */ declined: ReadonlyMap<string, DeclinedItem>; /** What goes there once more. */ again: ReadonlyMap<string, SecondTry[]> }
 
 /** The worst first: the first one that is true of a row is its place. */
 const PROBLEMS: ReadonlyArray<(item: ExportedItem, facts: ProblemFacts) => boolean> = [
@@ -23,6 +25,7 @@ const PROBLEMS: ReadonlyArray<(item: ExportedItem, facts: ProblemFacts) => boole
   (item) => !isRenamedForUpload(item),
   (item) => item.olderThanDrawing === true,
   (item, { declined }) => declined.has(item.id),
+  (item, { again, rowBadges }) => openTry(again.get(item.id), rowBadges) !== null,
 ];
 
 /** 0 = the worst; a row without a problem has the largest number. */
@@ -43,5 +46,6 @@ export const problemTest = (rank: ((item: ExportedItem) => number) | null) => (r
 /** `on`: Problems first or ⚠ Problems only. null otherwise: the list is not sorted again for a badge or an answer of a stock. */
 export function useProblemRank(on: boolean, presets: StockPresetState, rowBadges: RowBadgeState): ((item: ExportedItem) => number) | null {
   const wanted = useWantedFiles(presets, rowBadges), declined = useSyncExternalStore(subscribeStockUploadBatches, declinedItems);
-  return useMemo(() => (on ? (item) => problemRank(item, { wanted, rowBadges, declined }) : null), [on, wanted, rowBadges, declined]);
+  const again = useSyncExternalStore(subscribeStockUploadBatches, secondTryItems);
+  return useMemo(() => (on ? (item) => problemRank(item, { wanted, rowBadges, declined, again }) : null), [on, wanted, rowBadges, declined, again]);
 }
