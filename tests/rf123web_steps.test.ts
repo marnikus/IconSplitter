@@ -96,6 +96,13 @@ describe("123RF's own pages", () => {
     expect(steps.pressProceed(kit())).toBe(false);
   });
 
+  it("reads its words without the page styles that stand inside the link (live, 2026-12-30: “… queue now. .ButtonTextLink--wrapper { &:hover …”)", () => {
+    show("queue_failed");
+    for (const link of document.querySelectorAll('[id="file-name"] ~ td a')) link.insertAdjacentHTML("beforeend", "<style>.ButtonTextLink--wrapper { &:hover { color: #595959 !important; } }</style>");
+    expect(read().queue.refused.map((file: { why: string }) => file.why)).toEqual(["Vector is in process queue now.", "Vector is in process queue now."]);
+    expect(document.querySelectorAll("#upload-progress-wrapper style")).toHaveLength(2);
+  });
+
   it.each([["100 %", true, false], ["Nahrávání 40 %", false, true], ["%40 yüklendi", false, true], ["Zakończono", false, false], ["Incomplete", false, false], ["Nedokončeno", false, false], ["Completed 99%", false, true]])(
     "reads the state “%s” in any language: done %s, still working %s", (status, done, working) => {
       show("queue_cs");

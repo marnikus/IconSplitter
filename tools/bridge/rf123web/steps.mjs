@@ -9,7 +9,12 @@
 export function pageKit() {
   const all = (sel, root = document) => [...root.querySelectorAll(sel)];
   const q = (sel, root = document) => root.querySelector(sel);
-  const textOf = (el) => (el?.textContent ?? "").replace(/\s+/g, " ").trim();
+  /** The words of an element. 123RF puts whole <style> elements inside its links: they are no words. */
+  const textOf = (el) => {
+    const styled = (el?.querySelector("style, script") ?? null) !== null, own = styled ? el.cloneNode(true) : el;
+    if (styled) for (const inside of all("style, script", own)) inside.remove();
+    return (own?.textContent ?? "").replace(/\s+/g, " ").trim();
+  };
   const usable = (el) => el !== null && el !== undefined && el.disabled !== true && el.getAttribute("aria-disabled") !== "true";
   /** The first number in a text, in any language: "Total: 14 files", "Celkem: 1 234 souborů"; null when there is none. */
   const numberIn = (el) => { const found = /\d+(?:[ .,]\d{3}(?!\d))*/.exec(textOf(el)); return found === null ? null : Number(found[0].replace(/\D/g, "")); };

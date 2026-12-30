@@ -6549,3 +6549,8 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - New in `src`: `src/lib/stockupload/creativeplugin.ts` (32 lines), `src/stockupload/StockCreativePlace.tsx` (81); every function ≤ 30 lines, ≤ 4 parameters, CC ≤ 10; quality gate PASS. New in the helper: `pluginfiles`, `pluginlink`, `pluginpage`, `pluginroutes`, `plugin/worker.js`, `plugin/page.js`; the run, the steps and the page object are the old ones.
 - Found by leaving the plugin alone beside a full test run: on a busy PC Chrome gave it no turn for 7 to 21 s, the helper called it gone after 3 s, and one failed question lost the answer it carried. Now 25 s, asked again at once, and the answer is kept. One step took up to 33 s there: Cancel no longer waits for it, and a press that waited for its turn is dropped.
 - Tests: `creativeweb_plugin` (21), `creativeweb_plugin_e2e` (7, a real hidden Chrome with the plugin and a played shop), `stockupload_creative_plugin` (8, seen failing first), one more in `creativeweb_steps` (a covered page) and in `bridge_update_gate` (the held question must not hold up an update: fails without the exception).
+
+## 2026-12-30 — 123RF: its words are read without the page styles inside them
+
+- Seen in the user's run of 16:34, still with the code from before the change above: "Vector is in process queue now. .ButtonTextLink--wrapper { &:hover …". `rf123web/steps.mjs` `textOf` leaves `<style>` and `<script>` out; the page itself is not changed. Test first, seen failing: one more in `rf123web_steps`.
+- That run ended the loop by itself: the page that had started it was still open, so its end was noted ("looks for them in 30 minutes"). The repair for a page loaded again is live since 16:48 and proven on stand-ins only.
