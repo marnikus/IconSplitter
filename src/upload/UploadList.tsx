@@ -10,6 +10,7 @@ import { useRowPresentation } from "../ui/rowpresentation";
 import UploadRowView, { type UploadRowActions } from "./UploadRow";
 import type { UploadApi } from "./useUpload";
 import { withRowIndexes } from "../ui/LazyPreview";
+import { picksChanged } from "./dbchanged";
 
 export interface UploadListProps {
   g: UploadApi;
@@ -38,12 +39,18 @@ export default function UploadList({ g, actions }: UploadListProps) {
         <Columns />
         <div className="svg-rows" role="listbox" aria-label="Approved SVGs to export" data-testid="upload-rows">
           {rows}
-          {g.visible.length === 0 && <p className="svg-empty" data-testid="upload-empty">No approved SVG matches these filters.</p>}
+          {g.visible.length === 0 && <p className="svg-empty" data-testid="upload-empty">{emptyText(g.filter.status)}</p>}
         </div>
       </div>
       <ListFooter g={g} />
     </div>
   );
+}
+
+/** Why nothing is listed; "Changed" (2026-12-30) says what it looks for. */
+function emptyText(status: UploadApi["filter"]["status"]): string {
+  return picksChanged(status) ? "No approved SVG matches these filters — “↻ Changed since saved to DB” lists the rows whose database note says ↻ Changed."
+    : "No approved SVG matches these filters.";
 }
 
 /** The head: the visible count and the attention counters. */

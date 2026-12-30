@@ -12,6 +12,7 @@ import {
 import { PROBLEMS_FIRST } from "../lib/statesort";
 import CreatedRangeFilter from "../ui/CreatedRangeFilter";
 import ProblemsOnlyBox from "../ui/ProblemsOnlyBox";
+import { ChangedOnlyBox } from "../ui/OnlyBox";
 import MultiSelect from "../ui/MultiSelect";
 import SearchField from "../ui/SearchField";
 import { listedIconCounts } from "./artboardview";
@@ -24,6 +25,15 @@ function SortField({ sort, onSort }: { sort: ArtboardSort; onSort: (sort: Artboa
       <option value={PROBLEMS_FIRST[0]} title="Sheets with an empty cell of a deleted icon, then sheets whose texts did not pass">{PROBLEMS_FIRST[1]}</option>
       {[...ICON_SORT_OPTIONS, ...CREATED_SORT_OPTIONS].map(([v, text]) => <option key={v} value={v}>{text}</option>)}
     </select></label>;
+}
+
+/** The boxes beside the Sort: ⚠ Problems only (2026-12-29) and ↻ Changed only (2026-12-30, artboardchanged.ts). */
+function OnlyBoxes({ f, set }: { f: ArtboardFilter; set: (patch: Partial<ArtboardFilter>) => void }) {
+  return <>
+    <ProblemsOnlyBox testid="builder-artboard-problems-only" checked={f.problemsOnly} onChange={(problemsOnly) => set({ problemsOnly })} />
+    <ChangedOnlyBox testid="builder-artboard-changed-only" checked={f.changedOnly} onChange={(changedOnly) => set({ changedOnly })}
+      title="Show only the artboards whose database note says ↻ Changed · save to DB — known on 🗄 Database only" />
+  </>;
 }
 
 export default function SvgBuilderArtboardFilters({ b, shown, listed, invalid }: { b: BuilderApi; shown: number; listed: number; invalid: number }) {
@@ -45,7 +55,7 @@ export default function SvgBuilderArtboardFilters({ b, shown, listed, invalid }:
     <SearchField testid="builder-artboard-search" value={f.search} placeholder="Name, title, id, upload name or tag…"
       onChange={(search) => set({ search })} />
     <SortField sort={f.sort} onSort={(sort) => set({ sort })} />
-    <ProblemsOnlyBox testid="builder-artboard-problems-only" checked={f.problemsOnly} onChange={(problemsOnly) => set({ problemsOnly })} />
+    <OnlyBoxes f={f} set={set} />
     {invalid > 0 && <button type="button" className="svg-btn bld-artboard-invalid" data-testid="builder-artboard-invalid"
       title="Metadata that did not pass validation — show only these artboards; each row says what is wrong"
       onClick={() => set({ metadata: "invalid" })}>⚠ {invalid} invalid</button>}

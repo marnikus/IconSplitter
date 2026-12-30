@@ -17,6 +17,7 @@ import { ICON_SORT_OPTIONS, iconCountOptions } from "../lib/iconcount";
 import { CREATED_SORT_OPTIONS } from "../lib/createdtime";
 import CreatedRangeFilter from "../ui/CreatedRangeFilter";
 import ProblemsOnlyBox from "../ui/ProblemsOnlyBox";
+import { ChangedOnlyBox } from "../ui/OnlyBox";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
 import { badgeFilterOptions } from "../upload/UploadRowBadgeFilter";
@@ -127,6 +128,8 @@ function SortAndResetControls({ g }: { g: StockUploadApi }) {
         </select>
       </label>
       <ProblemsOnlyBox testid="stock-problems-only" checked={g.model.filter.problemsOnly} onChange={(problemsOnly) => g.setFilter({ problemsOnly })} />
+      <ChangedOnlyBox testid="stock-changed-only" checked={g.model.filter.changedOnly} onChange={(changedOnly) => g.setFilter({ changedOnly })}
+        title="Show only the packages whose icon was changed after their files were saved to the database (↻ The icon was changed) — known on 🗄 Database only" />
       <button type="button" className="svg-btn" data-testid="stock-clear-filters" onClick={g.clearFilters}>
         Reset filters
       </button>

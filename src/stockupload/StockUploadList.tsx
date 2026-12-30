@@ -3,7 +3,7 @@
 import { cloneElement, useMemo } from "react";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
-import { useLibraryMode } from "../state/librarymode";
+import { libraryMode, useLibraryMode } from "../state/librarymode";
 import { useWantedFiles, type WantedFiles } from "./wantedfiles";
 import StockUploadRowView, { type StockRowPresentation } from "./StockUploadRow";
 import type { StockUploadApi } from "./useStockUpload";
@@ -48,10 +48,13 @@ function useRenderedRows(g: StockUploadApi) {
   }, [base, g.visible, g.activeId]);
 }
 
-/** Why nothing is listed, in plain words (⚠ Problems only: 2026-12-29). */
+/** Why nothing is listed, in plain words (⚠ Problems only: 2026-12-29; ↻ Changed only: 2026-12-30). */
 function emptyText(g: StockUploadApi): string {
+  const f = g.model.filter;
   if (g.items.length === 0) return "No exported items found in `export/` folders with a committed `export.json`.";
-  return g.model.filter.problemsOnly ? "No packages with problems match — untick ⚠ Problems only (or Reset filters) to see the rest."
+  if (f.changedOnly) return libraryMode() === "database" ? "No package whose icon was changed since its files were saved matches — untick ↻ Changed only (or Reset filters) to see the rest."
+    : "↻ Changed only finds packages on 🗄 Database only — untick it to see the packages of this folder.";
+  return f.problemsOnly ? "No packages with problems match — untick ⚠ Problems only (or Reset filters) to see the rest."
     : "No package matches the filters — Reset filters shows them all again.";
 }
 

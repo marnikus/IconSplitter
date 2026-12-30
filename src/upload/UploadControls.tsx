@@ -235,7 +235,7 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
   return (
     <div className="svg-filters">
       <MultiSelect label="Package" testid="upload-filter-status" value={p.filter.status}
-        options={[["all", "All packages"], ["processed", "Processed"], ["partial", "Partial"], ["failed", "Failed"], ["cancelled", "Cancelled"], ["stale", "Stale"], ["not-exported", "Not exported"]]}
+        options={[["all", "All packages"], ["processed", "Processed"], ["partial", "Partial"], ["failed", "Failed"], ["cancelled", "Cancelled"], ["stale", "Stale"], ["not-exported", "Not exported"], ["changed", "↻ Changed since saved to DB"]]}
         onChange={(v) => p.onFilter({ status: v as UploadListFilter["status"] })} />
       <MultiSelect label="Metadata" testid="upload-filter-metadata" value={p.filter.metadata}
         options={[["all", "All metadata"], ["empty", "Empty"], ["pending", "Generating"], ["generated", "Generated"], ["invalid", "Invalid"], ["accepted", "Accepted"], ["interrupted", "Interrupted"]]}

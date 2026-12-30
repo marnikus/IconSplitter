@@ -19,6 +19,7 @@ Generate SVG's own note ([library-db-note](library-db-note.md)) is about the **d
 
 The note is a button except on "In DB"; none while the database does not answer. SVG to upload: on 📁 Folders and 🗄 Database alike. SVG builder: on 🗄 Database
 only, once the icons are loaded — the database's artboards are [its own](library-db-sheets.md), and one of a folder with the same id would be saved over them. SVG to upload: `upload-db-{id}` in the Package cell. SVG builder: `builder-db-{id}` on the artboard row.
+Only the rows that say ↻ Changed: the [Changed filter](list-changed-filter.md) (2026-12-30).
 
 ## 🗄 Save to DB
 

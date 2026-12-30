@@ -27,6 +27,7 @@ An approved icon that is changed goes to the database by itself, and every artbo
 - `library/filelinks.ts` asks when the tab is shown and after each save. `lib/stockupload/oldfiles.ts` marks the list
   (`olderThanDrawing`, `iconDeclined`), beside the mark of a [deleted icon](svg-builder-deleted-icons.md).
 - Changed settings, words or places on a sheet are not this note's matter: the builder's row says "↻ Changed · save to DB".
+- **↻ Changed only** (`stock-changed-only`, 2026-12-30) lists just these rows: [Changed filter](list-changed-filter.md).
 
 ## Handles
 

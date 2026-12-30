@@ -13,7 +13,7 @@ import type { UploadListFilter, UploadMetaFilter, UploadSort, UploadStatusFilter
 
 export interface UploadListView { filter: UploadListFilter; sort: UploadSort }
 
-const STATUSES: UploadStatusFilter[] = ["all", "processed", "partial", "failed", "cancelled", "stale", "not-exported"];
+const STATUSES: UploadStatusFilter[] = ["all", "processed", "partial", "failed", "cancelled", "stale", "not-exported", "changed"];
 const METAS: UploadMetaFilter[] = ["all", "empty", "pending", "generated", "invalid", "accepted", "interrupted"];
 const SORTS: UploadSort[] = ["name", "status", "metadata", "selected", "unselected", "unapproved", "approved", ...CREATED_SORT_OPTIONS.map(([v]) => v)];
 

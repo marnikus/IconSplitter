@@ -29,6 +29,8 @@ export interface StockListFilter {
   created: CreatedRange;
   /** ⚠ Problems only (2026-12-29): the rows `problems.ts` finds a problem in. */
   problemsOnly: boolean;
+  /** ↻ Changed only (2026-12-30): the icon was changed after its files were saved (`olderThanDrawing`, 🗄 Database only). */
+  changedOnly: boolean;
 }
 
 export const ALL_STOCK_FILTER: StockListFilter = {
@@ -40,6 +42,7 @@ export const ALL_STOCK_FILTER: StockListFilter = {
   iconCount: "all",
   created: ANY_CREATED,
   problemsOnly: false,
+  changedOnly: false,
 };
 
 export const STOCK_FORMAT_OPTIONS: ReadonlyArray<readonly [string, string]> = [
@@ -94,15 +97,26 @@ function inSearch(item: ExportedItem, query: string): boolean {
 /** When a package was created: its source SVG's time (`createdAt`), else when the package itself was made. */
 export const itemCreatedAt = (item: ExportedItem): number | null => item.createdAt ?? timeOf(item.record.timestamps?.committedAt);
 
+/**
+ * ↻ Changed only (2026-12-30, docs/current/sor/list-changed-filter.md): the icon was changed after the package's files were
+ * saved to the database — the row's "↻ The icon was changed" (lib/stockupload/oldfiles.ts). Known on 🗄 Database only.
+ */
+const inChanged = (item: ExportedItem, filter: StockListFilter): boolean => !filter.changedOnly || item.olderThanDrawing === true;
+
+/** What the package is: Type, Styles, Number of icons. */
+function inStockShape(item: ExportedItem, filter: StockListFilter): boolean {
+  return inStockKind(item, filter.kind) && inStockStyle(item, filter.style)
+    && (isAllPicked(filter.iconCount, "all") || hasIconCount(itemIconCount(item), filter.iconCount));
+}
+
 /** One package against the whole Find & filter bar — the list, and a line of an upload factory (factorydraw.ts). */
 export function matchesStockFilter(item: ExportedItem, filter: StockListFilter, rowBadges: RowBadgeState): boolean {
   return inSearch(item, filter.search)
     && rowMatchesBadges(badgesOf(rowBadges, item.id), filter.badge)
     && anyOf(filter.format, "all", (w) => hasFormat(item, w as UploadFormatKey))
-    && inStockKind(item, filter.kind)
-    && inStockStyle(item, filter.style)
-    && (isAllPicked(filter.iconCount, "all") || hasIconCount(itemIconCount(item), filter.iconCount))
-    && inCreatedRange(itemCreatedAt(item), filter.created);
+    && inStockShape(item, filter)
+    && inCreatedRange(itemCreatedAt(item), filter.created)
+    && inChanged(item, filter);
 }
 
 type Order = (a: ExportedItem, b: ExportedItem) => number;

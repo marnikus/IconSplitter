@@ -97,6 +97,7 @@ follows the shown rows, × Clear filters / Reset filters unticks it, and it is r
 Not an undo entry: no filter change of these lists is. A factory line never keeps it. Nothing with a problem → the list says
 "No packages with problems match …" / "No artboards with problems match …". Upload's facts are read when either is on
 (`useProblemRank(on, …)`). Tests: `problems_first`, `stockupload_ui`, `svg_builder_artboard_filter_ui`.
+**↻ Changed** (2026-12-30) has its own page: [Changed filter](list-changed-filter.md).
 
 ## Source and test owners
 

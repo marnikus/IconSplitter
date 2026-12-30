@@ -41,7 +41,7 @@ describe("SVG to upload and Upload", () => {
   });
   it("Upload restores format, badges, search and sort", () => {
     put(LIST_VIEW_KEYS.stock, { filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat" }, sort: "name" });
-    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", kind: "all", style: "all", iconCount: "all", created: ANY, problemsOnly: false }, sort: "name" });
+    expect(loadStockListView()).toEqual({ filter: { format: ["svg", "eps"], badge: "adobe-stock", search: "cat", kind: "all", style: "all", iconCount: "all", created: ANY, problemsOnly: false, changedOnly: false }, sort: "name" });
     put(LIST_VIEW_KEYS.stock, { filter: { kind: "sheets", style: ["base", "colored_wiggle"] }, sort: "name" }); // Type (2026-12-08) + Styles (2026-12-04)
     expect(loadStockListView().filter).toMatchObject({ kind: "sheets", style: ["base", "colored_wiggle"] });
     put(LIST_VIEW_KEYS.stock, { filter: { style: [7] }, sort: "name" });

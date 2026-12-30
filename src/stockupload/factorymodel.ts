@@ -32,8 +32,8 @@ export function parseLineCount(raw: unknown): number {
   return typeof raw === "number" && Number.isFinite(raw) && raw >= 1 ? Math.min(MAX_COUNT, Math.floor(raw)) : 0;
 }
 
-/** A line is drawn from at every run: it never keeps the list's Created range nor ⚠ Problems only (2026-12-29) — unseen on the line, and a line only takes what can go. */
-const lineFilter = (filter: StockListFilter): StockListFilter => ({ ...filter, created: ANY_CREATED, problemsOnly: false });
+/** A line is drawn from at every run: it never keeps the list's Created range nor ⚠ Problems only (2026-12-29) nor ↻ Changed only (2026-12-30) — unseen on the line, and a line only takes what can go. */
+const lineFilter = (filter: StockListFilter): StockListFilter => ({ ...filter, created: ANY_CREATED, problemsOnly: false, changedOnly: false });
 
 export const newFactoryLine = (filter: StockListFilter = { ...ALL_STOCK_FILTER, kind: "single" }, count = DEFAULT_LINE_COUNT): FactoryLine =>
   ({ id: crypto.randomUUID(), filter: lineFilter(filter), count });

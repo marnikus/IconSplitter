@@ -26,6 +26,7 @@ import { bootTabRoot } from "../state/tabroot";
 import { loadUploadPrefs, saveUploadPrefs } from "./prefsstore";
 import { countsOf, type UploadCounts } from "./rowmodel";
 import { headerState, visibleRows } from "./rowlist";
+import { useDbChangedTest } from "./dbchanged";
 import { getRowBadgeState, subscribeRowBadges } from "./rowbadgestore";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { loadUploadSettings, saveUploadSettings } from "./settingsstore";
@@ -171,9 +172,10 @@ function useDerived(model: UploadModel, checked: string[]): {
 } {
   const rowBadges = useSyncExternalStore(subscribeRowBadges, getRowBadgeState, getRowBadgeState);
   const sortChecks = isSelectionSort(model.sort) ? checked : undefined;
+  const dbChanged = useDbChangedTest(model); // the Package filter's "Changed" (2026-12-30)
   const visible = useMemo(
-    () => visibleRows(model.rows, model.filter, model.sort, { assigned: rowBadges.assigned, checked: sortChecks }),
-    [model.rows, model.filter, model.sort, rowBadges.assigned, sortChecks],
+    () => visibleRows(model.rows, model.filter, model.sort, { assigned: rowBadges.assigned, checked: sortChecks, dbChanged }),
+    [model.rows, model.filter, model.sort, rowBadges.assigned, sortChecks, dbChanged],
   );
   const header = useMemo(() => headerState(visible, checked), [visible, checked]);
   const counts = useMemo(() => countsOf(model.rows), [model.rows]);

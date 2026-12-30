@@ -21,6 +21,8 @@ import type { BinDir } from "./helpers/binfakefs";
 import type { FakeDir } from "./helpers/fakefs";
 import { iconsBehind, packageDb, type PackageDb } from "./helpers/packagedb";
 import { settle, waitUntil } from "./helpers/quiet";
+import { pickOnly } from "./helpers/multiselect";
+import { LIST_VIEW_KEYS } from "../src/state/listviewstore";
 import { approvedUploadRoot, SAVED_SVG, uploadPairId } from "./helpers/uploadroot";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -226,5 +228,32 @@ describe("text that only the database has", () => {
     await says("↻ Changed · save to DB");
     await click(`upload-db-${FOG}`); await says("✓ In DB");
     expect(db.packages.get(FOG)!.record.metadata).toMatchObject({ state: "accepted", title: META.title });
+  });
+});
+
+// 2026-12-30 (user): "add filter by status - changed" — the Package filter's "Changed": the rows whose note says ↻ Changed.
+describe("the Package filter's ↻ Changed", () => {
+  const row = (id: string) => q(`upload-row-${id}`);
+  it("lists only the rows changed since their save, with the other statuses too; the selection follows; remembered; empty says so", async () => {
+    await open();
+    await says("Not in DB · save");
+    await click(`upload-db-${FOG}`); await says("✓ In DB");
+    await act(async () => { setUploadName(FOG, "Fog over a hill", "fog"); });
+    await says("↻ Changed · save to DB");
+    await click("upload-select-visible");
+    expect(text("upload-selected-count")).toBe("2 selected");
+    await pickOnly(host, "upload-filter-status", "changed");
+    await waitUntil(() => row(ARCH) === null, "only the changed row");
+    expect(row(FOG)).not.toBeNull();
+    expect(text("upload-selected-count")).toBe("1 selected");
+    await act(async () => { (q("upload-filter-status-opt-not-exported") as HTMLInputElement).click(); }); // any of the picked ones
+    await waitUntil(() => row(ARCH) !== null && row(FOG) !== null, "the row never exported comes back");
+    expect(JSON.parse(localStorage.getItem(LIST_VIEW_KEYS.upload) ?? "{}").filter.status).toEqual(["not-exported", "changed"]);
+    await pickOnly(host, "upload-filter-status", "changed");
+    await reopen();
+    await waitUntil(() => row(FOG) !== null && row(ARCH) === null, "remembered after a reload");
+    await click(`upload-db-${FOG}`);
+    await waitUntil(() => row(FOG) === null, "saved again: no longer changed");
+    expect(text("upload-empty")).toMatch(/↻ Changed/);
   });
 });

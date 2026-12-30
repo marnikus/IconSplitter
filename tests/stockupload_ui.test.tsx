@@ -424,6 +424,16 @@ describe("Upload (stockUpload) tab UI", () => {
     expect(q("stock-empty")?.textContent).toMatch(/No packages with problems/);
   });
 
+  // 2026-12-30 (user): "add filter by status - changed" — on 📁 Folders no package is known to be changed (stockupload_old_files: Database).
+  it("↻ Changed only on Folders finds none and says why", async () => {
+    stored.set("__stock_upload__", { source: makeWorkspace(true, 2, true) });
+    act(() => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
+    await waitUntil(() => q("stock-row-item-1") !== null, "stock rows loaded");
+    await clickEl(q("stock-changed-only")!);
+    await waitUntil(() => q("stock-row-item-1") === null, "nothing is known to be changed here");
+    expect(q("stock-empty")?.textContent).toMatch(/on 🗄 Database only/);
+  });
+
   // 2026-12-08 (user): "not renamed files can not be uploaded: give a warning and reject uploading it on any stock".
   it("a package still under its working name is marked, left out of the run, and a run of only such rows does not start", async () => {
     const ws = makeWorkspace(true, 2, true);

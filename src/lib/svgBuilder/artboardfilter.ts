@@ -11,6 +11,7 @@
 //   Search     name, banner title, id, template, upload file name, metadata text
 //   Created    From–to, its own `created` day (lib/createdrange, 2026-12-29); no real time = in no range
 //   Problems   ⚠ Problems only (2026-12-29): `artboardProblem` finds one (the rule of Problems first)
+//   Changed    ↻ Changed only (2026-12-30): its database note says ↻ Changed — a fact the caller hands in (`dbChanged`)
 // `sort` is the order of what is left, no filter: it hides nothing.
 // Pure (RULE 3/8). The list, its header checkbox and its gestures read the same
 // result through svgBuilder/artboardview.ts.
@@ -43,6 +44,8 @@ export interface ArtboardFilter {
   created: CreatedRange;
   /** ⚠ Problems only: the sheets `artboardProblem` finds a problem in. */
   problemsOnly: boolean;
+  /** ↻ Changed only: the sheets whose database note says ↻ Changed (`ArtboardFacts.dbChanged`). */
+  changedOnly: boolean;
   sort: ArtboardSort;
 }
 
@@ -54,9 +57,11 @@ export interface ArtboardFacts {
   known?: ReadonlySet<string> | null;
   uploadName: string | null;
   templateName: string;
+  /** Its database note says ↻ Changed (svgBuilder/artboardchanged.ts); absent = not known, so not changed. */
+  dbChanged?: boolean;
 }
 
-export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, problemsOnly: false, sort: "template" };
+export const DEFAULT_ARTBOARD_FILTER: ArtboardFilter = { metadata: "all", exported: "all", icons: "all", iconCount: "all", fileName: "all", search: "", created: ANY_CREATED, problemsOnly: false, changedOnly: false, sort: "template" };
 
 /** The dropdowns' options, "all" first (ui/MultiSelect). */
 export const ARTBOARD_META_OPTIONS: ReadonlyArray<readonly [ArtboardMetaPick, string]> = [
@@ -86,6 +91,7 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
     search: typeof raw.search === "string" ? raw.search.slice(0, 120) : "",
     created: parseCreatedRange(raw.created),
     problemsOnly: raw.problemsOnly === true,
+    changedOnly: raw.changedOnly === true,
     sort: raw.sort === "problems" || isIconSort(raw.sort) || isCreatedSort(raw.sort) ? raw.sort : "template",
   };
 }
@@ -93,7 +99,8 @@ export function parseArtboardFilter(raw: unknown): ArtboardFilter {
 /** True when anything narrows the list. */
 export function isFilteringArtboards(f: ArtboardFilter): boolean {
   return f.search.trim() !== "" || !isAllPicked(f.metadata, "all") || !isAllPicked(f.exported, "all")
-    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all") || !isAnyCreated(f.created) || f.problemsOnly;
+    || !isAllPicked(f.icons, "all") || !isAllPicked(f.iconCount, "all") || !isAllPicked(f.fileName, "all") || !isAnyCreated(f.created) || f.problemsOnly
+    || f.changedOnly;
 }
 
 /** No metadata yet and metadata still empty are one state to the user: nothing generated. */
@@ -131,6 +138,11 @@ function inIconFilters(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts
     && (isAllPicked(f.iconCount, "all") || hasIconCount(iconsShown(a, facts.cells, facts.known ?? null), f.iconCount));
 }
 
+/** The two boxes beside the Sort: ⚠ Problems only and ↻ Changed only. */
+function inOnlyBoxes(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
+  return (!f.problemsOnly || hasArtboardProblem(a, facts.cells)) && (!f.changedOnly || facts.dbChanged === true);
+}
+
 export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: ArtboardFacts): boolean {
   return anyOf(f.metadata, "all", (w) => metaPickOf(a) === w)
     && anyOf(f.exported, "all", (w) => (a.exportedAt !== null) === (w === "yes"))
@@ -138,5 +150,5 @@ export function matchesArtboard(a: FinalArtboard, f: ArtboardFilter, facts: Artb
     && anyOf(f.fileName, "all", (w) => (facts.uploadName !== null && facts.uploadName !== "") === (w === "custom"))
     && inSearch(a, f.search, facts)
     && inCreatedRange(timeOf(a.created), f.created)
-    && (!f.problemsOnly || hasArtboardProblem(a, facts.cells));
+    && inOnlyBoxes(a, f, facts);
 }

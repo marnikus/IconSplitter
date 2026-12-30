@@ -6460,3 +6460,15 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - Change: `artboardDataRows` added to `svgBuilder/getdatarows.ts` (pure; file names its upload name carries, path `<folder>/export/<name>` only once exported on Folders, none on Database; status metadata · exported · problem via `artboardProblem`), facts from new `svgBuilder/artboarddata.ts`; shared `GetDataButton` with testid `builder-artboards`, scope = the shown checks. No new dialog field (title/description/tags left out: the shared model is names, status, path).
 - Measured: getdata_rows 3 new cases, getdata_wired + Final artboards row, svg_builder_artboard_filter_ui Get data case (off at 0, hidden check left out, copy = preview), getdata_ui green (38/38 across the four files); tsc clean; lint 0 errors; quality:changed PASS.
 - Full `npm run verify`: Types/Lint/Quality/native perf/Build PASS; Tests+coverage 17/7568 failed — the 16 that fail on clean HEAD and docs_navigation (pre-existing pages over 9 KB, none added).
+
+## 2026-12-30 — ↻ Changed filter (SVG to upload, Final artboards, Upload (FTPS))
+
+- Scope: Package status value "Changed" in SVG to upload (`upload/dbchanged.ts`, `upload/rowlist.ts` `inStatus`); "↻ Changed only"
+  box in Final artboards (`svgBuilder/artboardchanged.ts`, `lib/svgBuilder/artboardfilter.ts` `inOnlyBoxes`) and Upload (FTPS)
+  (`stockupload/rowlist.ts` `inChanged`, `olderThanDrawing`); shared `ui/OnlyBox.tsx` (ProblemsOnlyBox now uses it).
+- RULE 16: quality:changed PASS. `SvgBuilderArtboardFilters` reached 31 lines and was split (`OnlyBoxes`); `matchesStockFilter`
+  kept under CC 10 by `inStockShape`. New files: dbchanged.ts 30 lines, artboardchanged.ts 21, OnlyBox.tsx 21.
+- Tests: changed_filter 8/8 new; the four new UI tests fail on HEAD's src and pass now; 16 related suites 273/273 green.
+- npm run verify: Types, Lint (0 errors), Quality, Perf, Build PASS; Tests+coverage 17/7580 failed, all known on HEAD
+  (verify_execution 4, upload_flag_viewport 10, getty_web_browser 1, fs_case_collisions 1, docs_navigation page budget 1);
+  1 unhandled rejection from svg_ui.test.tsx (library/dbnotes refreshSaved), the same on clean HEAD.

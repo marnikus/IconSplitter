@@ -136,6 +136,21 @@ describe("the Upload tab on Database", () => {
     expect(q("stock-row-star")).not.toBeNull();
   });
 
+  // 2026-12-30 (user): "add filter by status - changed" — ↻ Changed only: the icon was changed after its files were saved.
+  it("↻ Changed only lists the packages whose icon was changed; the selection follows; remembered; Reset filters unticks it", async () => {
+    await waitUntil(() => q("stock-old-files-star") !== null, "the row says so");
+    await click("stock-select-visible");
+    expect(q("stock-selected-count")?.textContent).toBe("3 selected");
+    await click("stock-changed-only");
+    await waitUntil(() => q("stock-row-moon") === null && q("stock-row-sun") === null, "only the changed one");
+    expect(q("stock-row-star")).not.toBeNull();
+    expect(q("stock-selected-count")?.textContent).toBe("1 selected");
+    expect(JSON.parse(localStorage.getItem("iconSplitter.stockUpload.listView.v1") ?? "{}").filter.changedOnly).toBe(true);
+    await click("stock-clear-filters");
+    await waitUntil(() => q("stock-row-moon") !== null, "the whole list again");
+    expect((q("stock-changed-only") as HTMLInputElement).checked).toBe(false);
+  });
+
   it("a row’s own Remove works here too, though the packages come without their pair files", async () => {
     expect((q("stock-remove-sun") as HTMLButtonElement).disabled).toBe(false);
   });

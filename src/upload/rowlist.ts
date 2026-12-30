@@ -46,8 +46,9 @@ export function uploadStyleOptions(rows: readonly { source: { id: string } }[], 
   return styleOptions(rows.map((r) => ({ id: r.source.id })), want);
 }
 
+/** "Changed" (2026-12-30) is the row's database note, beside its package status: any of the picked ones. */
 function inStatus(row: UploadListRow, want: UploadListFilter["status"]): boolean {
-  return anyOf(want, "all", (w) => row.status === w);
+  return anyOf(want, "all", (w) => (w === "changed" ? row.dbChanged === true : row.status === w));
 }
 
 function inMeta(row: UploadListRow, want: UploadListFilter["metadata"]): boolean {
@@ -84,7 +85,7 @@ const COMPARATORS: Record<Exclude<UploadSort, StateSort>, (a: UploadListRow, b: 
 };
 
 const STATUS_RANK: Record<UploadListRow["status"], number> = {
-  all: 0, failed: 1, cancelled: 2, partial: 3, stale: 4, "not-exported": 5, processed: 6,
+  all: 0, failed: 1, cancelled: 2, partial: 3, stale: 4, "not-exported": 5, processed: 6, changed: 7, // "changed" is no row's status
 };
 const META_RANK: Record<UploadListRow["metadata"], number> = {
   all: 0, invalid: 1, interrupted: 2, pending: 3, empty: 4, generated: 5, accepted: 6,
@@ -97,14 +98,19 @@ function rank(value: string): number {
 export interface UploadListView {
   assigned?: Record<string, string[]>;
   checked?: readonly string[];
+  /** Does the row's database note say ↻ Changed (upload/dbchanged.ts)? Absent = not known: no row is. */
+  dbChanged?: (row: UploadRow) => boolean;
 }
+
+const listRowOf = (row: UploadRow, view: UploadListView): UploadListRow =>
+  ({ ...toListRow(row, view.assigned), dbChanged: view.dbChanged?.(row) ?? false });
 
 /** Filter + sort a copy of the rows; the caller's array is never reordered. */
 export function visibleRows(
   rows: readonly UploadRow[], filter: UploadListFilter, sort: UploadSort, view: UploadListView = {},
 ): UploadRow[] {
   const byId = new Map(rows.map((r) => [r.source.id, r]));
-  return sortUploadRows(applyUploadFilters([...byId.values()].map((r) => toListRow(r, view.assigned)), filter), sort, view.checked)
+  return sortUploadRows(applyUploadFilters([...byId.values()].map((r) => listRowOf(r, view)), filter), sort, view.checked)
     .flatMap((l) => {
       const row = byId.get(l.id);
       return row ? [row] : [];

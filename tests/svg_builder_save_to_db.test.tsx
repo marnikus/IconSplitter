@@ -23,6 +23,7 @@ import { saveBuilderFormats } from "../src/svgBuilder/formatstore";
 import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
 import { packageDb, type PackageDb } from "./helpers/packagedb";
 import { settle, waitUntil } from "./helpers/quiet";
+import { LIST_VIEW_KEYS } from "../src/state/listviewstore";
 import { ICON_ASSET } from "./helpers/sheetpackage";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -232,5 +233,29 @@ describe("what makes an artboard's saved files old", () => {
   it("not: an export, the row's own name, empty cells at the end, another icon of the library, the picture's size", () => {
     const artboard = { ...BASE.artboard, name: "x", updated: "later", exportedAt: "later", countedIds: ["a"], folder: "f", placedIds: ["a", "~empty:1"] };
     expect(sheetStateOf({ ...BASE, artboard, assets: [ICON_ASSET, { ...ICON_ASSET, id: "b" }], formats: { ...ALL_ON, jpegMegapixels: 99, jpegQuality: 0.5, includeEps: !ALL_ON.includeEps } })).toBe(key);
+  });
+});
+
+// 2026-12-30 (user): "add filter by status - changed" — ↻ Changed only: the artboards whose note says ↻ Changed.
+describe("↻ Changed only in the Final artboards", () => {
+  const rows = () => ["art-1", "art-2", "art-3"].filter((id) => q(`builder-artboard-${id}`) !== null);
+  it("lists only the artboards changed since their save; N of M; the selection follows; remembered; empty says so", async () => {
+    await start();
+    await click("builder-db-art-1"); await says("art-1", "✓ In DB");
+    await act(async () => { setUploadName("art-1", "Food icons for menus", "x"); });
+    await says("art-1", "↻ Changed · save to DB");
+    await click("builder-artboards-check-all");
+    expect(text("builder-artboards-selected-count")).toBe("3 selected");
+    await click("builder-artboard-changed-only");
+    expect(rows()).toEqual(["art-1"]);
+    expect(text("builder-artboard-filter-count")).toBe("1 of 3 shown");
+    expect(text("builder-artboards-selected-count")).toBe("1 selected");
+    expect(JSON.parse(localStorage.getItem(LIST_VIEW_KEYS.builderArtboards)!)).toMatchObject({ changedOnly: true });
+    await click("builder-db-art-1");
+    await waitUntil(() => rows().length === 0, "saved again: no longer changed");
+    expect(text("builder-artboards-hint")).toMatch(/No artboard changed since it was saved/);
+    await click("builder-artboard-clear-filters");
+    expect((q("builder-artboard-changed-only") as HTMLInputElement).checked).toBe(false);
+    expect(rows()).toEqual(["art-1", "art-2", "art-3"]);
   });
 });

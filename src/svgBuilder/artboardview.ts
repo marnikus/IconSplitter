@@ -11,10 +11,11 @@ import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { getUploadNames } from "../upload/uploadnamestore";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import type { BuilderModel } from "./model";
+import { isArtboardChanged, type ChangedView } from "./artboardchanged";
 
 export interface ArtboardGroup { template: SheetTemplate; artboards: FinalArtboard[] }
 
-type View = Pick<BuilderModel, "templates" | "templateSel" | "artboards"> & Partial<Pick<BuilderModel, "artboardFilter" | "discovery">>;
+type View = Pick<BuilderModel, "templates" | "templateSel" | "artboards"> & Partial<Pick<BuilderModel, "artboardFilter" | "discovery" | "libraryRepo">>;
 
 export function shownTemplateIds(m: View): string[] {
   if (m.templateSel.checked.length > 0) return m.templates.filter((t) => m.templateSel.checked.includes(t.id)).map((t) => t.id);
@@ -40,6 +41,7 @@ export function invalidArtboardCount(m: View): number {
 }
 
 type Counted = Partial<Pick<BuilderModel, "discovery">>;
+type Passed = Counted & ChangedView;
 const knownIn = (m: Counted): ReadonlySet<string> | null => (m.discovery == null ? null : idsOf(m.discovery.assets));
 
 /** How many icons each artboard of the selected templates shows, whatever the filters (the Number of icons options). */
@@ -82,9 +84,10 @@ export function artboardGroups(m: View): ArtboardGroup[] {
 }
 
 /** Does an artboard of `template` pass the filters? One rule for the list and the stage strip. */
-function passerOf(filter: ArtboardFilter, m: Counted): (template: SheetTemplate, a: FinalArtboard) => boolean {
+function passerOf(filter: ArtboardFilter, m: Passed): (template: SheetTemplate, a: FinalArtboard) => boolean {
   const names = getUploadNames(), known = knownIn(m);
-  return (template, a) => matchesArtboard(a, filter, { cells: cellsOn(template, a), known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name });
+  return (template, a) => matchesArtboard(a, filter, { cells: cellsOn(template, a), known, uploadName: a.uploadName ?? names[a.id] ?? null, templateName: template.name,
+    dbChanged: filter.changedOnly && isArtboardChanged(m, a) }); // ↻ Changed only (2026-12-30): asked only while ticked
 }
 
 /** The visible order the gestures (Shift range, arrows, header checkbox) use. */
@@ -99,7 +102,7 @@ export function stageTemplateId(m: StageView): string | null {
   return m.editingTemplateId ?? m.artboards.find((a) => a.id === m.editingArtboardId)?.templateId ?? null;
 }
 
-export type StripView = StageView & Pick<BuilderModel, "templates"> & Partial<Pick<BuilderModel, "artboardFilter" | "prefs" | "discovery">>;
+export type StripView = StageView & Pick<BuilderModel, "templates"> & Partial<Pick<BuilderModel, "artboardFilter" | "prefs" | "discovery" | "libraryRepo">>;
 
 /** Every artboard of a template, whatever the filters ("2 of 6" beside the strip's checkbox). */
 export function templateArtboards(m: Pick<BuilderModel, "artboards">, templateId: string | null): FinalArtboard[] {

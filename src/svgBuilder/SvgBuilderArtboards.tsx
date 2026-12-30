@@ -27,6 +27,8 @@ import SvgBuilderRowMeta from "./SvgBuilderRowMeta";
 import { pictureReady, picturesOf, useTextSubset } from "./textsubset";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import ArtboardDbNote from "./ArtboardDbNote";
+import { knowsDbState } from "./artboardchanged";
+import { useSavedPackages } from "../library/packagenotes";
 import { DeletedIconNote } from "./SvgBuilderDeleted";
 import type { BuilderApi } from "./useSvgBuilder";
 import { addArtboardLabel } from "./SvgBuilderAddCount";
@@ -37,6 +39,7 @@ import { artboardFactsOf } from "./artboarddata";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   useUploadNames(); // the File name filter follows a rename at once
+  useSavedPackages(); // ↻ Changed only follows the database's answer
   const unsaved = useListSaveProblem();
   if (b.templates.length === 0) return null;
   const groups = artboardGroups(b);
@@ -50,7 +53,7 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
       <BuilderFilesFollow on={b.libraryRepo !== null} />
     </div>
     {groups.length === 0
-      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{emptyHint(listed, b.artboardFilter.problemsOnly)}</p>
+      ? <p className="bld-templates-empty" data-testid="builder-artboards-hint">{emptyHint(listed, b)}</p>
       : <div className="bld-artboard-list" tabIndex={0} data-testid="builder-artboard-list" onKeyDown={(e) => onListKeys(e, b, ids)}>
         {groups.map((g, k) => <ArtboardGroupView key={g.template.id} b={b} template={g.template} artboards={g.artboards}
           first={groups.slice(0, k).reduce((n, x) => n + x.artboards.length, 0)} />)}
@@ -58,10 +61,13 @@ export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   </section>;
 }
 
-/** Why the list is empty, in plain words (⚠ Problems only: 2026-12-29). */
-function emptyHint(listed: number, problemsOnly: boolean): string {
+/** Why the list is empty, in plain words (⚠ Problems only: 2026-12-29; ↻ Changed only: 2026-12-30). */
+function emptyHint(listed: number, b: BuilderApi): string {
+  const f = b.artboardFilter;
   if (listed === 0) return "Select one or more templates above to see their final artboards.";
-  return problemsOnly ? "No artboards with problems match — untick ⚠ Problems only (or × Clear filters) to see the rest."
+  if (f.changedOnly) return knowsDbState(b) ? "No artboard changed since it was saved to the database matches — untick ↻ Changed only (or × Clear filters) to see the rest."
+    : "↻ Changed only finds artboards on 🗄 Database only, once its icons are loaded — untick it to see the artboards here.";
+  return f.problemsOnly ? "No artboards with problems match — untick ⚠ Problems only (or × Clear filters) to see the rest."
     : "No artboard matches the filters — × Clear filters shows them all again.";
 }
 

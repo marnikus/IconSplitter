@@ -86,7 +86,8 @@ export interface UploadRow {
 
 // --- list filter / sort (rowmodel) ------------------------------------------
 
-export type UploadStatusFilter = "all" | "processed" | "partial" | "failed" | "cancelled" | "stale" | "not-exported";
+/** "changed" (2026-12-30): not a package status — its database note says ↻ Changed (upload/dbchanged.ts). */
+export type UploadStatusFilter = "all" | "processed" | "partial" | "failed" | "cancelled" | "stale" | "not-exported" | "changed";
 export type UploadMetaFilter = "all" | "empty" | "pending" | "generated" | "invalid" | "accepted" | "interrupted";
 export type UploadSort = StateSort | "name" | "status" | "metadata" | CreatedSort;
 
@@ -120,6 +121,8 @@ export interface UploadListRow {
   folder?: string;
   /** When its SVG was created (the source's `createdAt`, lib/createdtime); null = not known. */
   createdAt?: number | null;
+  /** Its database note says ↻ Changed (the Package filter's "Changed", upload/dbchanged.ts); absent = not known. */
+  dbChanged?: boolean;
 }
 
 // --- dialogs ------------------------------------------------------------------
