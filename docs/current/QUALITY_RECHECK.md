@@ -6542,3 +6542,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - User: "if possible to identify always … connect to the base icons". `pair_1~bold_geometric` names its base icon `pair_1`: `groups.mjs` `placeNew` puts a new one where that is (also when the database has it under another id), else into Ungrouped. An Undo still brings an icon back to where it was. Nothing else moves by itself.
 - Looked at in the user's database, read only: of 3,725 icons of a style 3,161 have their base icon there, all of them in its group already; 564 have none.
 - Tests first, seen failing: three more in `bridge_library_groups`. Quality gate PASS.
+
+## 2026-12-30 — Creative Market through a plugin in the user's own Chrome
+
+- User: "create also an option for Creative Market where it will do auto upload and factory and submit options via plugin in Chrome". A choice in the card (`CreativeSettings.by`), followed by ⇪ Upload, a factory and ⏱ Auto upload. [Its page](sor/stock-upload-creative-plugin.md).
+- New in `src`: `src/lib/stockupload/creativeplugin.ts` (32 lines), `src/stockupload/StockCreativePlace.tsx` (81); every function ≤ 30 lines, ≤ 4 parameters, CC ≤ 10; quality gate PASS. New in the helper: `pluginfiles`, `pluginlink`, `pluginpage`, `pluginroutes`, `plugin/worker.js`, `plugin/page.js`; the run, the steps and the page object are the old ones.
+- Found by leaving the plugin alone beside a full test run: on a busy PC Chrome gave it no turn for 7 to 21 s, the helper called it gone after 3 s, and one failed question lost the answer it carried. Now 25 s, asked again at once, and the answer is kept. One step took up to 33 s there: Cancel no longer waits for it, and a press that waited for its turn is dropped.
+- Tests: `creativeweb_plugin` (21), `creativeweb_plugin_e2e` (7, a real hidden Chrome with the plugin and a played shop), `stockupload_creative_plugin` (8, seen failing first), one more in `creativeweb_steps` (a covered page) and in `bridge_update_gate` (the held question must not hold up an update: fails without the exception).

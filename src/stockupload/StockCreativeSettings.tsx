@@ -4,6 +4,7 @@
 import { useId } from "react";
 import { CREATIVE_MOST_DPI, CREATIVE_SUBCATEGORIES, type CreativeSettings } from "../lib/stockupload/creativemarket";
 import { saveCreativeSettings, useCreativeSettings } from "./creativesettings";
+import StockCreativePlace from "./StockCreativePlace";
 import StockCreativePrices, { WholeField } from "./StockCreativePrices";
 
 interface FieldProps { s: CreativeSettings; set: (patch: Partial<CreativeSettings>) => void }
@@ -56,7 +57,8 @@ export default function StockCreativeSettings() {
       <ProductFields s={s} set={set} />
       <StockCreativePrices s={s} />
       <Finish s={s} set={set} group={group} />
-      <small className="up-hint">One icon or artboard = one product. Title, description, tags, ZIP and two previews (as it is, and on white) come from it; its price goes by its number of icons. No password is saved here: you sign in once, in the browser window that opens.</small>
+      <StockCreativePlace s={s} set={set} group={group} />
+      <small className="up-hint">One icon or artboard = one product. Title, description, tags, ZIP and two previews (as it is, and on white) come from it; its price goes by its number of icons. No password is saved here: you sign in once, in the window that opens.</small>
     </fieldset>
   );
 }

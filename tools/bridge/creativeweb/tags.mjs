@@ -4,7 +4,7 @@
 // added one by one, but probably can be added … as ready wrapped elements"). To be quick, a
 // tag the open list already shows is pressed at once, and the rest is searched inside the page
 // without a keyboard, several per call.
-/* global MouseEvent */
+/* global document, MouseEvent */
 
 /**
  * Adds these keywords; answers what became of each: added, unknown to the site, or left because no more go in.
@@ -41,7 +41,8 @@ export async function addTags(kit, { tags, ms, slowest = null, open = null }) {
   };
   /** The list answers after a moment, and may say "No results." before it does: how long to wait is learnt from the tags it had. */
   const search = async (tag) => {
-    const began = Date.now(), patience = out.slowest === null ? ms : Math.min(ms, Math.max(ms / 4, out.slowest * 2));
+    // A page behind another window (the plugin's may be) has clocks that tick once a second: what was learnt is not true there.
+    const began = Date.now(), patience = out.slowest === null || document.hidden ? ms : Math.min(ms, Math.max(ms / 4, out.slowest * 2));
     kit.type(field, tag);
     if (!await until(() => find(tag) !== undefined, patience)) return undefined;
     out.slowest = Math.max(out.slowest ?? 0, Date.now() - began);

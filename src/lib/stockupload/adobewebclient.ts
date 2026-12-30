@@ -73,8 +73,8 @@ export interface AdobeRunView { runId: string; job: AdobeJob; ended: boolean; li
 export type AdobeStart = { ok: true; runId: string } | { ok: false; reason: string; runId: string | null };
 export type AdobeLook = { ok: true; run: AdobeRunView | null } | { ok: false; reason: string };
 
-const DOWN = `the local helper does not answer — ${HELPER_FIX_HINT}`;
-const OLD = `the local helper is older than this feature — restart it (${HELPER_FIX_HINT})`;
+export const HELPER_DOWN = `the local helper does not answer — ${HELPER_FIX_HINT}`;
+export const HELPER_OLD = `the local helper is older than this feature — restart it (${HELPER_FIX_HINT})`;
 
 const num = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? Math.max(0, Math.floor(value)) : 0);
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
@@ -164,8 +164,8 @@ export const startRf123Counts = (bridgeUrl: string): Promise<AdobeStart> => star
 /** Starts a run. One already working (another tab started it) is named, so it can be followed. */
 async function start(bridgeUrl: string, path: string, want: unknown): Promise<AdobeStart> {
   const got = await ask(bridgeUrl, path, want);
-  if (got === null) return { ok: false, reason: DOWN, runId: null };
-  if (got.status === 404) return { ok: false, reason: OLD, runId: null };
+  if (got === null) return { ok: false, reason: HELPER_DOWN, runId: null };
+  if (got.status === 404) return { ok: false, reason: HELPER_OLD, runId: null };
   const runId = text(got.body.runId);
   if (got.status === 200 && runId !== "") return { ok: true, runId };
   return { ok: false, reason: text(got.body.reason) || `the local helper answered HTTP ${got.status}`, runId: runId || null };
@@ -181,16 +181,16 @@ export async function giveCreativeFile(bridgeUrl: string, name: string, bytes: U
     });
     const raw: unknown = await res.json().catch(() => null), body = isRecord(raw) ? raw : {};
     if (res.ok && text(body.file) !== "") return { ok: true, file: text(body.file) };
-    return { ok: false, reason: res.status === 404 ? OLD : text(body.reason) || `the local helper answered HTTP ${res.status}` };
+    return { ok: false, reason: res.status === 404 ? HELPER_OLD : text(body.reason) || `the local helper answered HTTP ${res.status}` };
   } catch {
-    return { ok: false, reason: signal?.aborted === true ? "cancelled" : DOWN };
+    return { ok: false, reason: signal?.aborted === true ? "cancelled" : HELPER_DOWN };
   }
 }
 
 /** The run by its name: null once the helper no longer knows it (it was restarted). */
 export async function lookAtAdobeRun(bridgeUrl: string, runId: string, of: AdobeJob = "submit"): Promise<AdobeLook> {
   const got = await ask(bridgeUrl, `${BASES[of]}/progress?runId=${encodeURIComponent(runId)}`);
-  if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? OLD : DOWN };
+  if (got === null || got.status !== 200) return { ok: false, reason: got?.status === 404 ? HELPER_OLD : HELPER_DOWN };
   const run = got.body.run;
   if (!isRecord(run)) return { ok: true, run: null };
   const job: AdobeJob = JOBS.find((known) => known === run.job) ?? "submit";

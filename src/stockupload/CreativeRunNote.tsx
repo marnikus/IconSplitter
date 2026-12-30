@@ -28,7 +28,7 @@ export default function CreativeRunNote({ plan }: { plan: StockUploadPlan }) {
     <p className="svg-warning" data-testid="stock-creative-note"><span>
       Creative Market: {products(n)}, one per item, {n === 1 ? "is" : "are"} made in your shop: {s.finish === "publish" ? <b>published, on sale at once</b> : <b>saved as draft, not on sale</b>}.
       {" "}Each has one ZIP with {listed(inside.map((format) => FILE_NAMES[format]))}, and two previews: as it is, and on white. Icons › {s.subcategory}. {pricesOf(s, rows)}. Generative AI used: {s.ai === "yes" ? "Yes" : "No"}.
-      {" "}A browser window opens: sign in there if it asks.
+      {" "}{s.by === "plugin" ? "The plugin opens a window in your own Chrome: leave it open until the end, and sign in there if it asks." : "A browser window opens: sign in there if it asks."}
     </span></p>
     <CreativeTitlesNote items={rows} />
   </>;

@@ -1,12 +1,14 @@
 # Selectors — Creative Market
 
-Behavior: [Creative Market](../sor/stock-upload-creative-market.md) · Main Upload controls: [Stock Upload selectors](stock-upload.md).
+Behavior: [Creative Market](../sor/stock-upload-creative-market.md), [the plugin](../sor/stock-upload-creative-plugin.md) · Main Upload controls: [Stock Upload selectors](stock-upload.md).
 
 ## The app
 
 - `stock-ftp-quick-creative-market` — shows it in the stock panel; its card stands in the place of connection and sign-in:
   `stock-creative-settings` with `stock-creative-subcategory`, `-ai` (empty = not answered), `-dpi`,
   `-finish-draft`, `-finish-publish`. It is in the window ⏱ Auto upload too. `stock-open-creative` — link to the products.
+- `stock-creative-by` — where products are made: `stock-creative-by-window`, `-by-plugin`. With the plugin: `stock-creative-plugin`, `data-state` =
+  `looking` / `here` / `old` / `away` (the three steps, `stock-creative-plugin-copy-page`, `-copy-place`) / `none` (no helper, or an older one).
 - `stock-creative-prices` — the table by number of icons: `stock-creative-personal`, `-commercial`, `-extended` (the price for all), and per row
   from N icons `stock-creative-from-<N>`, `-personal-<N>`, `-commercial-<N>`, `-extended-<N>`, `stock-creative-price-remove-<N>`;
   `stock-creative-price-add` — another row.

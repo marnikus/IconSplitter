@@ -33,11 +33,14 @@ const PROPERTIES = ["Layered", "Dimensions", "DPI", "Vector"];
 const SEO = { title: 55, description: 155 };
 const MAX_TAGS = 60;
 
+export type CreativeWay = "window" | "plugin";
 /** `ai`: the site asks whether generative AI was used; null = the user has not said it, and nobody says it for them. */
 export interface CreativeSettings extends PriceList {
   subcategory: string; dpi: number; ai: "yes" | "no" | null; finish: "draft" | "publish";
+  /** Where products are made: in the app's own Chrome window, or through the plugin in the user's Chrome. */
+  by: CreativeWay;
 }
-export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, priceRows: [], dpi: 72, ai: null, finish: "publish" };
+export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, priceRows: [], dpi: 72, ai: null, finish: "publish", by: "window" };
 
 export const CREATIVE_MOST_DPI = 2400;
 const whole = (raw: unknown, fallback: number, most: number): number => (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= most ? raw : fallback);
@@ -52,6 +55,7 @@ export function creativeSettingsOf(raw: unknown): CreativeSettings {
     subcategory: CREATIVE_SUBCATEGORIES.find((name) => name === saved.subcategory) ?? d.subcategory,
     personal: whole(saved.personal, d.personal, CREATIVE_MOST_DOLLARS), commercial: whole(saved.commercial, d.commercial, CREATIVE_MOST_DOLLARS), extended: whole(saved.extended, d.extended, CREATIVE_MOST_DOLLARS), priceRows: priceRowsOf(saved.priceRows),
     dpi: whole(saved.dpi, d.dpi, CREATIVE_MOST_DPI), ai: saved.ai === "yes" || saved.ai === "no" ? saved.ai : null, finish: saved.finish === "draft" && saved.v === 2 ? "draft" : "publish",
+    by: saved.by === "plugin" ? "plugin" : "window",
   };
 }
 
@@ -62,7 +66,7 @@ export interface CreativeProduct {
   files: { sale: string; previews: string[] };
 }
 export interface CreativeForm { category: string; subcategory: string; dpi: number; properties: string[]; ai: boolean }
-export interface CreativeWant { products: CreativeProduct[]; form: CreativeForm; publish: boolean }
+export interface CreativeWant { products: CreativeProduct[]; form: CreativeForm; publish: boolean; by: CreativeWay }
 
 /** The answers for all products of a run; null while the AI question has none. */
 export function creativeFormOf(s: CreativeSettings): CreativeForm | null {

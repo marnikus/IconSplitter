@@ -1,13 +1,12 @@
 # Upload — Creative Market: one product per icon or artboard (2026-12-26)
 
-[Upload owner](stock-upload.md) · **[prices by number of icons, Auto upload](stock-upload-creative-auto.md)** · handles: [selectors](../selectors/stock-upload-creative-market.md) · twins: [Adobe submit](stock-upload-adobe-web.md), [123RF submit](stock-upload-123rf-web.md) · [helper](bridge-helper.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · **[prices by number of icons, Auto upload](stock-upload-creative-auto.md)** · **[through a plugin in the user's Chrome](stock-upload-creative-plugin.md)** · handles: [selectors](../selectors/stock-upload-creative-market.md) · twins: [Adobe submit](stock-upload-adobe-web.md), [123RF submit](stock-upload-123rf-web.md) · [helper](bridge-helper.md) · [router](../README.md)
 
 User: "add market place uploading process … uploading by one work/artboard per upload (it will support several files in one
 sell pack but later) … in product page add all information from metadata … based on my file artboard … then finish."
 
-Creative Market has no file server: products are made on its page "Add Product". So it is a stock in the list like the
-others (tick it, ⇪ Upload, or a factory line), and its files go through the robot of the local helper, not over FTP. The gates,
-the confirmation, the badge, the history and "already there → skipped" are those of every stock.
+Creative Market has no file server: products are made on its page "Add Product". So it is a stock in the list like
+others; its files go through the helper, not over FTP. Gates, confirmation, badge and "already there → skipped" are those of every stock.
 
 ## The run
 
@@ -83,14 +82,14 @@ from how fast the site answers. Singular and plural count as the same. Keywords 
 - When nobody can tell whether a product was kept (no answer after the press, Cancel or a closed window right after it), it is "not
   known" and never tried again by itself: a second try could make it twice.
 - "Draft" and "Published" count as uploaded: status and badge are written when the run ends, also after a page reload in the
-  middle of it. (Upload history has no record of such a run; the end window has.)
+  middle of it.
 - At most 100 products in one upload. One run on a stock's website at a time.
 - The helper's log has neither titles nor file names; the app's log has counts only.
 
 ## Proven live, and not
 
-Live on 2026-12-26/27: opening, sign-in, category, texts, tags, prices, properties, both previews and the ZIP. Save draft
-works (address `/account/products/edit/<number>`). Not seen yet: what the page shows after Publish, whether it reviews a product first, its limit of tags.
+Live on 2026-12-26/27: opening, sign-in, category, texts, tags, prices, properties, both previews and the ZIP; Save draft
+(address `/account/products/edit/<number>`). On 2026-12-30: Publish (then `/<shop>/<number>-<title>`). Not seen yet: its tag limit.
 
 ## Code
 

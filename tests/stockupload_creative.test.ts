@@ -122,10 +122,10 @@ describe("what a product says", () => {
 
 describe("the saved answers", () => {
   it("come back as they were, and a damaged one is the default", () => {
-    const own = { subcategory: "Solid", personal: 20, commercial: 30, extended: 90, dpi: 300, ai: "yes", finish: "publish", priceRows: [{ from: 6, personal: 9, commercial: 12, extended: 40 }] } as const;
+    const own = { subcategory: "Solid", personal: 20, commercial: 30, extended: 90, dpi: 300, ai: "yes", finish: "publish", priceRows: [{ from: 6, personal: 9, commercial: 12, extended: 40 }], by: "plugin" } as const;
     saveCreativeSettings(own);
     expect(loadCreativeSettings()).toEqual(own);
-    expect(creativeSettingsOf({ subcategory: "Neon", personal: 0, commercial: "9", extended: 1.5, dpi: -1, ai: true, finish: "now" })).toEqual(CREATIVE_DEFAULTS);
+    expect(creativeSettingsOf({ subcategory: "Neon", personal: 0, commercial: "9", extended: 1.5, dpi: -1, ai: true, finish: "now", by: "robot" })).toEqual(CREATIVE_DEFAULTS);
     localStorage.setItem(CREATIVE_SETTINGS_KEY, "{broken");
     expect(loadCreativeSettings()).toEqual(CREATIVE_DEFAULTS);
   });

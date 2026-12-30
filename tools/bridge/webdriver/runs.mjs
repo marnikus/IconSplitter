@@ -4,6 +4,7 @@
 // `deps.open` supplies the page, `site` the jobs:
 //   site = { jobs: { <job>: { run(page, want, options), nothing(want) } }, first, waits, busy }
 //   first = the job of a request that names none · waits = the default deadlines
+// An opened page may say `fits(want)`: false = this run needs another one (Creative Market: the plugin or the robot's window).
 
 /* global AbortController */
 import { randomUUID } from "node:crypto";
@@ -35,15 +36,16 @@ export function createRuns(deps, site) {
     if (limit !== undefined && !same) void front();
   };
   const drop = () => { opened?.close(); opened = null; };
-  const pageOf = async () => {
+  const pageOf = async (want) => {
+    if (opened?.fits?.(want) === false) drop();
     if (opened !== null && opened.closed?.() !== true) return { ok: true, page: opened.page };
     opened = null;
-    const next = await deps.open();
+    const next = await deps.open(want);
     if (next.ok) opened = next;
     return next;
   };
   const drive = async (run, want) => {
-    const got = await pageOf().catch((err) => ({ ok: false, code: "browser", reason: String(err?.message ?? "").slice(0, 200) }));
+    const got = await pageOf(want).catch((err) => ({ ok: false, code: "browser", reason: String(err?.message ?? "").slice(0, 200) }));
     if (!got.ok) return { ok: false, code: got.code, reason: got.reason, ...nothing(want) };
     const result = await site.jobs[jobOf(want)].run(got.page, want, {
       ...deps.timing, signal: run.stop.signal, onProgress: note,

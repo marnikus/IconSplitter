@@ -1,16 +1,21 @@
 // routes.mjs — loopback routes of the Creative Market run (2026-12-26):
 //   POST /creative-web/file?name=…   the bytes of one file  → { file }: the word it is named by in the start
-//   POST /creative-web/start   { products, form, publish }  → { runId } at once
+//   POST /creative-web/start   { products, form, publish, by: "window" | "plugin" }  → { runId } at once
 //   GET  /creative-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /creative-web/cancel { runId } · /creative-web/show · /creative-web/close
+//   /creative-web/plugin/…   the plugin in the user's Chrome (pluginroutes.mjs)
 // The helper's log sees neither titles nor file names (../webdriver/runroutes.mjs; it cuts the address at "?").
 
 import { parsedBody, runRoutes } from "../webdriver/runroutes.mjs";
 import { openCreativeBrowser } from "./browser.mjs";
 import { createFileBox } from "./files.mjs";
+import { createPluginLink } from "./pluginlink.mjs";
+import { openPluginWindow } from "./pluginpage.mjs";
+import { isPluginRoute, pluginRoutes, siteOrigin } from "./pluginroutes.mjs";
 import { createCreativeRuns } from "./run.mjs";
 
 export { creativeWebHealth } from "./browser.mjs";
+export { isPluginAsk, isPluginCall } from "./pluginroutes.mjs";
 
 const MAX_BODY = 4 * 1024 * 1024;
 const MAX_PRODUCTS = 100;
@@ -20,7 +25,8 @@ const MAX_PREVIEWS = 10;
 const pollMs = Number(process.env.CREATIVE_WEB_POLL_MS);
 const timing = () => ({ pollMs, stepMs: pollMs * 100, pasteMs: pollMs * 15, saveMs: pollMs * 100, uploadMs: pollMs * 400, tagMs: pollMs * 15, arriveMs: pollMs * 40, pictureMs: pollMs * 200, againMs: pollMs * 10, firstMs: pollMs * 100, settleMs: pollMs * 10, lostMs: pollMs * 200, reopenMs: pollMs * 60 });
 const box = createFileBox();
-const runs = createCreativeRuns({ open: () => openCreativeBrowser(), done: box.clear, timing: pollMs > 0 ? timing() : {} });
+const link = createPluginLink();
+const runs = createCreativeRuns({ open: ({ by }) => (by === "plugin" ? openPluginWindow(link, siteOrigin()) : openCreativeBrowser()), done: box.clear, timing: pollMs > 0 ? timing() : {} });
 
 export const creativeWebBusy = () => runs.holds();
 
@@ -64,9 +70,10 @@ export function parseStart(body, pathOf = box.pathOf) {
   const products = raw.products.map((product) => productOf(product, pathOf, pricesOf(raw.form.prices)));
   const lacking = products.indexOf(null);
   if (lacking >= 0) return refuse(`product ${lacking + 1} has no title, description, keywords, prices or files`);
-  return { ok: true, want: { products, form, publish: raw.publish === true } };
+  return { ok: true, want: { products, form, publish: raw.publish === true, by: raw.by === "plugin" ? "plugin" : "window" } };
 }
 
+const plugin = pluginRoutes(link);
 const answer = runRoutes(runs, "/creative-web/", { start: parseStart }, MAX_BODY);
 
 async function takeFile(req, res, { readBinaryBody, json, maxFile }) {
@@ -79,5 +86,6 @@ async function takeFile(req, res, { readBinaryBody, json, maxFile }) {
 }
 
 export function handleCreativeWeb(req, res, url, tools) {
+  if (isPluginRoute(url)) return plugin(req, res, url, tools);
   return req.method === "POST" && url === "/creative-web/file" ? takeFile(req, res, tools) : answer(req, res, url, tools);
 }

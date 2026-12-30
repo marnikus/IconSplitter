@@ -12,6 +12,8 @@ export interface CreativeReading {
 export interface TagsWant { tags: string[]; ms: number; slowest?: number | null; open?: boolean | null }
 export interface TagsDone { added: string[]; unknown: string[]; left: string[]; slowest: number | null; open: boolean | null; field: boolean }
 export interface CreativePage {
+  /** After Cancel: what was not begun is not begun any more. Only a page that may be slow has it (pluginpage.mjs). */
+  stop?(): void;
   open(): Promise<void>; read(): Promise<CreativeReading | null>;
   pick: Press<[number, string]>; title: Press<[string]>; openSeo: Press; seo: Press<[{ title: string; description: string }]>; describe: Press<[string[]]>; typeDescription(paragraphs: string[]): Promise<boolean>;
   ai: Press<[boolean]>; prices(wanted: Record<string, number>): Promise<string[] | null>; properties(names: string[]): Promise<string[] | null>; values(values: Record<string, string>): Promise<string[] | null>;
@@ -21,6 +23,7 @@ export type StepRunner = (step: (kit: any, arg?: any) => unknown, arg?: unknown)
 export interface PageIo { open(): Promise<void>; attach(selector: string, paths: string[]): Promise<boolean>; write(text: string): Promise<void> }
 export const CREATIVE_ORIGIN: string;
 export const NEW_PATH: string;
+export const NEW_PAGE: string;
 export function pageOf(run: StepRunner, io: PageIo, origin: string): CreativePage;
 export function stepSource(fn: (...args: any[]) => unknown, arg?: unknown): string;
 export function cdpCreativePage(connection: CdpConnection, sessionId: string, origin?: string): CreativePage;

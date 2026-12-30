@@ -7,7 +7,7 @@ export interface CreativeProduct {
   /** Paths on this computer. */ files: { sale: string; previews: string[] };
 }
 export interface CreativeForm { category: string; subcategory: string; dpi: number; properties: string[]; ai: boolean }
-export interface CreativeWant { products: CreativeProduct[]; form: CreativeForm; publish: boolean }
+export interface CreativeWant { products: CreativeProduct[]; form: CreativeForm; publish: boolean; /** Through the plugin in the user's Chrome, or in the robot's window (also when it is not said). */ by?: "window" | "plugin" }
 /** `unknown` = nobody knows whether the site kept it. */
 export interface CreativeMade { id: string; title: string; state: "draft" | "published" | "failed" | "unknown"; path: string; note: string; unknownTags: string[]; leftTags: string[] }
 export interface CreativeProgress { phase: string; /** The how manieth product. */ round: number; total: number | null; submitted: number; stuck: number; name: string }

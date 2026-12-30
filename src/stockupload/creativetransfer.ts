@@ -4,6 +4,7 @@
 
 import { giveCreativeFile } from "../lib/stockupload/adobewebclient";
 import { CREATIVE_MOST, creativeFormOf, creativeProductOf, isMade, type CreativeForm, type CreativeMade, type CreativeOutcome, type CreativeProduct } from "../lib/stockupload/creativemarket";
+import { pluginRefusal } from "../lib/stockupload/creativeplugin";
 import { pricesFor, siteNames } from "../lib/stockupload/creativeprices";
 import { subscribeProcess } from "../lib/processslot";
 import { readTextAt } from "../lib/fs";
@@ -126,7 +127,7 @@ async function makeAll(run: CreativeRun, ready: readonly Ready[], form: Creative
   const { deps, counters, outcome } = run;
   for (const { product } of ready) markUploadInFlight(product.id, run.target.id);
   const leave = follow(run, ready[0].tasks.length);
-  const end = await makeCreativeProducts(deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish: outcome.publish }, deps.quiet).finally(leave);
+  const end = await makeCreativeProducts(deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish: outcome.publish, by: loadCreativeSettings().by }, deps.quiet).finally(leave);
   outcome.products.push(...end.products ?? []);
   if (!end.ok) outcome.broken = true;
   if (end.code === "cancelled") counters.cancelled = true;
@@ -140,8 +141,16 @@ async function makeAll(run: CreativeRun, ready: readonly Ready[], form: Creative
 const refusalOf = (stock: StockFtpPreset): string | null =>
   creativeRefusal([stock]) ?? (adobeRunning() ? "another run on a stock’s website is working — wait for it, then send again" : null);
 
+/** Asked before anything is prepared: a plugin that is not there is known at once. */
+async function noPlugin({ deps, counters, target }: CreativeRun): Promise<string | null> {
+  if (loadCreativeSettings().by !== "plugin") return null;
+  deps.onProgress?.({ done: counters.done, total: counters.total, phase: "uploading", label: `${target.name} · looking for the plugin in your Chrome` });
+  return pluginRefusal(deps.bridgeUrl, deps.signal);
+}
+
 async function sendAll(run: CreativeRun, groups: readonly PlannedTransfer[][]): Promise<void> {
-  const form = creativeFormOf(loadCreativeSettings()), why = refusalOf(run.target);
+  const form = creativeFormOf(loadCreativeSettings()), why = refusalOf(run.target) ?? await noPlugin(run);
+  if (run.deps.signal.aborted) return;
   if (form === null || why !== null) { for (const tasks of groups) record(run, tasks, no(why ?? "")); return; }
   const ready = await prepareAll(run, groups);
   if (ready.length > 0 && !run.deps.signal.aborted) await makeAll(run, ready, form);

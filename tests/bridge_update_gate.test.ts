@@ -15,6 +15,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import { computeSrcFingerprint } from "../tools/bridge/distfresh.mjs";
+import { PLUGIN_ORIGIN } from "../tools/bridge/creativeweb/pluginfiles.mjs";
 import { createSettle, gateDecision, uncommittedUnder } from "../tools/bridge/updategate.mjs";
 import { buildAppStaged } from "../tools/bridge/appbuild.mjs";
 import { RESTART_CODE } from "../tools/bridge/updatewatch.mjs";
@@ -162,7 +163,7 @@ function waitFor(log: string[], pattern: RegExp, limit = 60_000): Promise<void> 
 
 function startHelper(args: string[], log: string[]): ChildProcess {
   const child = spawn(process.execPath, [SERVER, "--port", "0", "--update-check-ms", "150", "--update-quiet-ms", "300", ...args], {
-    env: { ...process.env, BRIDGE_TMP: tempDir("gate-tmp-"), BRIDGE_NO_UPDATE_WATCH: "", BRIDGE_UPDATE_ON: "" },
+    env: { ...process.env, BRIDGE_TMP: tempDir("gate-tmp-"), BRIDGE_NO_UPDATE_WATCH: "", BRIDGE_UPDATE_ON: "", CREATIVE_PLUGIN_DIR: tempDir("gate-plugin-") },
     stdio: ["ignore", "pipe", "pipe"],
   });
   child.stdout?.on("data", (c) => log.push(c.toString()));
@@ -223,6 +224,21 @@ describe("the running helper", () => {
     const code = await new Promise((r) => child.once("exit", r));
     expect(code).toBe(RESTART_CODE);
   }, 120_000);
+
+  it("restarts for new code although the plugin in Chrome holds its question all day (2026-12-30)", async () => {
+    const box = repoBox(), log: string[] = [], child = startHelper(box.args, log);
+    await waitFor(log, /Update watch: ON/);
+    const base = /listening on (http:\/\/127\.0\.0\.1:\d+)/.exec(log.join(""))![1];
+    let on = true;
+    const { folder } = await (await fetch(`${base}/creative-web/plugin/status`)).json() as { folder: string };
+    const build = /"build":"(\w+)"/.exec(readFileSync(path.join(folder, "config.js"), "utf8"))![1]; // another one is told to renew itself, not held
+    void (async () => { while (on) await fetch(`${base}/creative-web/plugin/ask`, { method: "POST", headers: { origin: PLUGIN_ORIGIN }, body: JSON.stringify({ who: "chrome", build }) }).then((r) => r.json(), () => { on = false; }); })();
+    writeFileSync(path.join(box.helper, "routes.mjs"), "export const helper = 2;\n");
+    commitAll(box.root);
+    const code = await Promise.race([new Promise((r) => child.once("exit", r)), new Promise((r) => { setTimeout(r, 15_000, "still there"); })]); // less than one question is held
+    on = false;
+    expect(code).toBe(RESTART_CODE);
+  }, 60_000);
 
   it("does not build a stale bundle just because a page asked for it", async () => {
     const box = repoBox();

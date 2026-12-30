@@ -78,7 +78,8 @@ describe("the request", () => {
   });
 
   it("names the files it handed over, and gets their places on the disk", () => {
-    expect(parseStart(body(), pathOf)).toEqual({ ok: true, want: { products: [{ ...fakeProduct(), files: { sale: "C:/box/s", previews: ["C:/box/p", "C:/box/w"] } }], form: FORM, publish: true } });
+    expect(parseStart(body(), pathOf)).toEqual({ ok: true, want: { products: [{ ...fakeProduct(), files: { sale: "C:/box/s", previews: ["C:/box/p", "C:/box/w"] } }], form: FORM, publish: true, by: "window" } });
+    expect(["plugin", "robot", undefined].map((by) => (parseStart(body({ by }), pathOf) as { want: { by: string } }).want.by)).toEqual(["plugin", "window", "window"]);
     expect(parseStart(body({ publish: "yes" }), pathOf)).toMatchObject({ ok: true, want: { publish: false } });
   });
 

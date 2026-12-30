@@ -1,6 +1,6 @@
 # Upload — Creative Market: prices by number of icons, and ⏱ Auto upload (2026-12-30)
 
-[Creative Market](stock-upload-creative-market.md) · [Auto upload of the stocks with a review](stock-upload-auto.md) · [factory](stock-upload-factory.md) · handles: [Creative Market](../selectors/stock-upload-creative-market.md), [Auto upload](../selectors/stock-upload-auto.md) · [router](../README.md)
+[Creative Market](stock-upload-creative-market.md) · [through the plugin](stock-upload-creative-plugin.md) · [Auto upload of the stocks with a review](stock-upload-auto.md) · [factory](stock-upload-factory.md) · handles: [Creative Market](../selectors/stock-upload-creative-market.md), [Auto upload](../selectors/stock-upload-auto.md) · [router](../README.md)
 
 User: "add auto upload to the Creative Market. It also ask user set the min number of icons he prefer adding to the market.
 Also create setting to set up the price for each batch, so I can set for 6 icon batch a different price than for the 12 icons sheet."

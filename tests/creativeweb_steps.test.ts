@@ -3,7 +3,7 @@
 // (2026-12-26): every field is one the page really has, and what counts is what the page
 // remembers, not what its HTML shows.
 
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { stepSource } from "../tools/bridge/creativeweb/page.mjs";
 import * as steps from "../tools/bridge/creativeweb/steps.mjs";
 import { addTags } from "../tools/bridge/creativeweb/tags.mjs";
@@ -189,5 +189,12 @@ describe("tags", () => {
     const began = Date.now();
     await page.tags({ tags: ["nothing", "like", "this"], ms: 800, slowest: got.slowest });
     expect(Date.now() - began).toBeLessThan(1500);
+  });
+
+  it("waits its full time all the same when the window is covered: Chrome lets such a page's clocks tick once a second", async () => {
+    const { page, got } = await tagsOf({}, ["vector"], 400), covered = vi.spyOn(document, "hidden", "get").mockReturnValue(true), began = Date.now();
+    const { unknown } = (await page.tags({ tags: ["nothing"], ms: 400, slowest: got.slowest, open: false }))!;
+    covered.mockRestore();
+    expect([unknown, Date.now() - began >= 400]).toEqual([["nothing"], true]);
   });
 });

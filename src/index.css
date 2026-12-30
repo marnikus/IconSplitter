@@ -1867,6 +1867,10 @@
 .stock-creative-titles .svg-warning .svg-btn { flex: none; }
 .stock-creative-titles summary { padding: 6px 0; cursor: pointer; }
 .stock-creative-titles-list { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; padding-right: 6px; }
+.stock-creative-plugin { margin: 2px 0 4px 21px; padding: 8px 10px; border: 1px solid var(--v2-line, #2a3350); border-radius: 8px; }
+.stock-creative-plugin[data-state="here"] { padding: 0; border: 0; color: #7ee3b6; }
+.stock-creative-plugin ol { display: grid; gap: 6px; margin: 6px 0; padding-left: 18px; list-style: decimal; }
+.stock-creative-plugin code { overflow-wrap: anywhere; user-select: all; }
 .stock-creative-section .stock-shutter-how { gap: 4px; margin: 8px 0 6px; font-size: 11px; line-height: 1.45; }
 /* Prices by the number of icons: a table that fits the narrow stock panel too. */
 .stock-creative-prices { display: grid; justify-items: start; gap: 6px; margin: 10px 0; }

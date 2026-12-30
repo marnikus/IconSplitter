@@ -46,7 +46,7 @@ import {
 } from "./aichat/routes.mjs";
 import { adobeWebBusy, adobeWebHealth, handleAdobeWeb } from "./adobeweb/routes.mjs";
 import { handleRf123Web, rf123WebBusy, rf123WebHealth } from "./rf123web/routes.mjs";
-import { creativeWebBusy, creativeWebHealth, handleCreativeWeb } from "./creativeweb/routes.mjs";
+import { creativeWebBusy, creativeWebHealth, handleCreativeWeb, isPluginAsk, isPluginCall } from "./creativeweb/routes.mjs";
 import { handleShutterWeb, shutterWebBusy, shutterWebHealth } from "./shutterweb/routes.mjs";
 import { convertEps, findInkscape } from "./inkscape.mjs";
 import { handleFtpsClose, handleFtpsTest, handleFtpsUpload } from "./ftps/routes.mjs";
@@ -154,7 +154,7 @@ let queue = Promise.resolve(); // one conversion at a time; the batch is sequent
 function cors(req, res) {
   const origin = req.headers.origin;
   if (origin === undefined) return true;
-  if (!ALLOWED_ORIGIN.test(origin)) return false;
+  if (!ALLOWED_ORIGIN.test(origin) && !isPluginCall(origin, (req.url ?? "/").split("?")[0])) return false;
   res.setHeader("access-control-allow-origin", origin);
   res.setHeader("vary", "origin");
   res.setHeader("access-control-allow-methods", "GET, POST, OPTIONS");
@@ -303,7 +303,7 @@ async function route(req, res, port) {
   if (url.startsWith("/adobe-web/")) return handleAdobeWeb(req, res, url, { readBody, json });
   if (url.startsWith("/shutter-web/")) return handleShutterWeb(req, res, url, { readBody, json });
   if (url.startsWith("/rf123-web/")) return handleRf123Web(req, res, url, { readBody, json });
-  if (url.startsWith("/creative-web/")) return handleCreativeWeb(req, res, url, { readBody, readBinaryBody, json, maxFile: config.ftpMaxBytes });
+  if (url.startsWith("/creative-web/")) return handleCreativeWeb(req, res, url, { readBody, readBinaryBody, json, bytes, maxFile: config.ftpMaxBytes });
   if (url.startsWith("/folder/")) return handleFolder(req, res, url, { readBody, json });
   if (url.startsWith("/library/")) return handleLibrary(req, res, url, { readBody, json, bytes, databases });
   if (url.startsWith("/perf/")) return perf.handle(req, res, url, { readBody, json });
@@ -322,7 +322,7 @@ async function route(req, res, port) {
  */
 installCrashGuards(process, { log: (line) => console.error(`helper: ${line}`) });
 
-/** Requests being served right now: a restart waits for them. */
+/** Requests being served right now: a restart waits for them. Not for the plugin's question, which is held all day (creativeweb/pluginlink.mjs). */
 let inFlight = 0;
 
 /** True while an upload is moving, seen either as a request or as a live session. */
@@ -341,7 +341,7 @@ function startUpdateWatchers() {
 }
 
 function logLine(req, res, started, bytes) {
-  if ((req.url === "/perf/beat" || req.url === "/folder/read") && res.statusCode === 200) return; // every few seconds, and many in one scan: the window stays readable
+  if ((req.url === "/perf/beat" || req.url === "/folder/read" || isPluginAsk(req.url)) && res.statusCode === 200) return; // every few seconds, and many in one scan: the window stays readable
   const ms = Date.now() - started;
   console.log(`${new Date().toISOString()} ${req.method} ${(req.url ?? "/").split("?")[0]} → ${res.statusCode} · ${ms} ms · ${bytes} B`);
 }
@@ -349,15 +349,15 @@ function logLine(req, res, started, bytes) {
 // The Getty manifest now travels in the body; a generously raised header cap keeps
 // an older app working, and stops Node answering 431 before a route can explain.
 const server = createServer({ maxHeaderSize: 1024 * 1024 }, (req, res) => {
-  const started = Date.now();
-  inFlight += 1;
+  const started = Date.now(), work = isPluginAsk(req.url) ? 0 : 1;
+  inFlight += work;
   route(req, res, server.address()?.port ?? config.port)
     .then((bytes) => logLine(req, res, started, bytes ?? 0))
     .catch((error) => {
       if (!res.headersSent) json(res, 500, { reason: `helper error: ${error.message}` });
       logLine(req, res, started, 0);
     })
-    .finally(() => { inFlight -= 1; });
+    .finally(() => { inFlight -= work; });
 });
 
 let retriedReplace = false;

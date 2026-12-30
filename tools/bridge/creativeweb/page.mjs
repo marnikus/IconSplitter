@@ -11,7 +11,7 @@ import { addTags } from "./tags.mjs";
 export const CREATIVE_ORIGIN = "https://creativemarket.com";
 /** "Add a new product" of the shop menu. */
 export const NEW_PATH = "/account/products/new";
-const NEW_PAGE = `${NEW_PATH}?entry_point=shop_menu_add`;
+export const NEW_PAGE = `${NEW_PATH}?entry_point=shop_menu_add`;
 const FIELDS = { gallery: "#product-gallery-file-input-input", sale: '[data-testid="product-file-input"]' };
 
 /**
