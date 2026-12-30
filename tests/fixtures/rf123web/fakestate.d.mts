@@ -10,6 +10,11 @@ export interface Rf123Flags {
   deadOnce?: string[];
   /** So many files are taken out of the FTP folder at each look; the queue keeps this status for ever; these names go to its list of refused files. */
   takeAtOnce?: number; queueStatus?: string; refusedOnFtp?: string[];
+  /**
+   * Vectors 123RF works on for long (user, 2026-12-30): taken in like the others (`before`: by an earlier run), they stand in the list of
+   * unsuccessful files, with `words`, for so many `looks`. `then` they come to Draft, stand in the list of files to take in, or are refused.
+   */
+  inWork?: { names: string[]; looks: number; then: "draft" | "list" | "refuse"; before?: boolean; words?: string };
   /** Files that reach the FTP folder only when it is looked at again. */
   afterRefresh?: FakeFile[];
   /** What the site does with an empty FTP folder: an empty queue (default), one that says "Completed", or the page before it stays. */
@@ -32,7 +37,7 @@ export interface Rf123Flags {
   ask?: string; /** How fast the "person" of the browser test answers it. */ personMs?: number;
 }
 export interface Rf123State {
-  ftp: FakeFile[]; draft: FakeFile[]; listed: FakeFile[]; refused: FakeFile[]; pending: number; flags: Rf123Flags; loads: number; submits: string[][]; notes: string[];
+  ftp: FakeFile[]; draft: FakeFile[]; listed: FakeFile[]; refused: FakeFile[]; working: FakeFile[]; pending: number; flags: Rf123Flags; loads: number; submits: string[][]; notes: string[];
   /** How often 123RF's agreement was accepted. */
   terms: number; slowed: number; words: { completed: string; total: string; submit: string };
   load(n: number): any; take(): any; refresh(): void; proceed(): void; submit(ids: string[]): any;

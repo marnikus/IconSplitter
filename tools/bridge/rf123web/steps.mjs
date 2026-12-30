@@ -19,10 +19,17 @@ export function pageKit() {
   const boxes = () => all('#manage-content-gallery input[type="checkbox"]');
   /** 123RF gives several elements the same id: the list has a table for its head and one for its rows. */
   const taken = (cell) => cell.closest('[id="success-upload-table-list"]') !== null;
-  const names = (ok) => all('#upload-progress-wrapper [id="file-name"]').filter((cell) => taken(cell) === ok).map(textOf).filter((name) => name !== "");
+  const cells = (ok) => all('#upload-progress-wrapper [id="file-name"]').filter((cell) => taken(cell) === ok && textOf(cell) !== "");
+  const names = () => cells(true).map(textOf);
+  /** What stands beside a name in the list of unsuccessful files: 123RF's words, "Vector is in process queue now." */
+  const wordsBy = (cell) => {
+    const known = '[id="number"], [id="file-name"], [id="file-type"]';
+    return [...(cell.closest("tr") ?? cell.parentElement).children].filter((el) => !el.matches(known) && q(known, el) === null).map(textOf).join(" ").trim().slice(0, 200);
+  };
+  const refused = () => cells(false).map((cell) => ({ name: textOf(cell), why: wordsBy(cell) }));
   const press = (el) => { if (!usable(el)) return false; el.click(); return true; };
   const pressOn = (where, sel) => screen() === where && press(q(sel));
-  return { all, q, textOf, usable, numberIn, screen, boxes, names, press, pressOn };
+  return { all, q, textOf, usable, numberIn, screen, boxes, names, refused, press, pressOn };
 }
 
 /**
@@ -32,9 +39,9 @@ export function pageKit() {
  */
 function readQueue(kit) {
   if (kit.screen() !== "queue") return null;
-  const status = kit.textOf(kit.q("#uploading-percentage-status")).slice(0, 80), names = kit.names(true);
+  const status = kit.textOf(kit.q("#uploading-percentage-status")).slice(0, 80), names = kit.names();
   const percent = /(\d+)\s*%|%\s*(\d+)/.exec(status), working = percent !== null && Number(percent[1] ?? percent[2]) < 100;
-  return { status, done: !working && (percent !== null || /^\W*(completed?|dokon[cč]eno)(?!\p{L})/iu.test(status)), working, names, total: kit.numberIn(kit.q("#total-uploaded-file")) ?? names.length, refused: kit.names(false) };
+  return { status, done: !working && (percent !== null || /^\W*(completed?|dokon[cč]eno)(?!\p{L})/iu.test(status)), working, names, total: kit.numberIn(kit.q("#total-uploaded-file")) ?? names.length, refused: kit.refused() };
 }
 
 /**
@@ -108,7 +115,7 @@ export function pressFtp(kit) { return kit.pressOn("upload", "#goto-ftp-upload")
 export function pressRefresh(kit) { return kit.pressOn("queue", "#textlink-refresh-ftp"); }
 
 /** "Proceed" of the queue. It accepts 123RF's agreement: only with files in the list, and only when Start said so. */
-export function pressProceed(kit) { return kit.names(true).length > 0 && kit.pressOn("queue", "#goto-manage-content"); }
+export function pressProceed(kit) { return kit.names().length > 0 && kit.pressOn("queue", "#goto-manage-content"); }
 
 /** "Select all on this page". */
 export function pressSelectAll(kit) { return kit.pressOn("manage", "#selectAll"); }

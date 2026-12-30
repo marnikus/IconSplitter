@@ -86,6 +86,16 @@ describe("123RF's own pages", () => {
     expect(seen).toEqual(["goto-manage-content"]);
   });
 
+  it("reads what 123RF says about files in its list “Upload unsuccessful”, and presses no Proceed there (picture of 2026-12-30)", () => {
+    show("queue_failed");
+    const { queue } = read(), why = "Vector is in process queue now.";
+    expect(queue).toMatchObject({ done: true, names: [], total: 0 });
+    expect(queue.refused).toEqual([
+      { name: "0001-Friends_for_dinner_line_icon_collection_An_open_door_and_a_long_table", why }, { name: "0008-Click_here_line_icon_collection_One_tap_that_makes_things_happen", why },
+    ]);
+    expect(steps.pressProceed(kit())).toBe(false);
+  });
+
   it.each([["100 %", true, false], ["Nahrávání 40 %", false, true], ["%40 yüklendi", false, true], ["Zakończono", false, false], ["Incomplete", false, false], ["Nedokončeno", false, false], ["Completed 99%", false, true]])(
     "reads the state “%s” in any language: done %s, still working %s", (status, done, working) => {
       show("queue_cs");

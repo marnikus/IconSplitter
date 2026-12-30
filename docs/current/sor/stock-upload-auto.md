@@ -19,7 +19,7 @@ presets are here for each stock." 2026-12-26: "add also auto upload for 123RF."
 | `check` | reads how many files are in review (Adobe: **In review**, Shutterstock and 123RF: **Pending**) and not submitted yet (**New**, **Not submitted**, **Draft**) | fewer than N in review → `upload`; else again in X hours |
 | `upload`, `uploading` | the stock's chosen factory, its lines repeated as often as asked, as ONE plan | W hours later `arrive`; 123RF: `submit` |
 | `arrive` | are the uploaded files in **New** / **Not submitted**? | all there → `submit`; else again in 10 min; no more came since → `submit` with a warning |
-| `submit` | the whole submit run of that stock | `check` in X hours |
+| `submit` | the whole submit run of that stock | `check` in X hours; files 123RF still works on: `submit` again in 30 min, 4 times at most |
 
 **123RF has no `arrive`** (`takesIn`): what goes there over FTP is often in no tab until its submit run takes it in, and that run waits
 for the files itself. So W is a quarter of an hour there at first. An upload of which nothing came to Draft is a failure, else its FTP

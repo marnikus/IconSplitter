@@ -42,11 +42,13 @@ export interface AutoState {
 }
 export interface AutoDoc { stock: AutoStockId; settings: AutoSettings; state: AutoState }
 export type AutoCounts = { ok: true; inReview: number; inNew: number; blocked: string | null } | { ok: false; code: string; reason: string };
-export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number }
+export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number; /** And those it still works on: they come later. */ coming?: number }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const AGAIN_MS = 10 * MIN, GRACE_MS = MIN;
 const MAX_LOOKS = 6, MAX_FAILS = 3;
+/** 123RF works on some vectors for long (2026-12-30): the submit comes back for them, but not for ever. */
+const LATER_MS = 30 * MIN, MAX_LATER = 4;
 export const MAX_BELOW = 10_000, MAX_TIMES = 20;
 const MIN_HOURS = 0.25, MAX_HOURS = 168;
 
@@ -216,26 +218,32 @@ export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoSta
 }
 
 /** What was not sent: files that stayed in the tab, and uploaded ones the stock did not take in. */
-function leftWords({ left, away = 0 }: AutoSubmitEnd, tab: string): string {
-  return `${left > 0 ? ` · ${left} stayed in ${tab}` : ""}${away > 0 ? ` · ${away} did not arrive in ${tab}` : ""}`;
+function leftWords({ left, away = 0, coming = 0 }: AutoSubmitEnd, { short, tab }: RunSite): string {
+  return `${left > 0 ? ` · ${left} stayed in ${tab}` : ""}${away > 0 ? ` · ${away} did not arrive in ${tab}` : ""}${coming > 0 ? ` · ${short} still works on ${coming}` : ""}`;
 }
 
 /** A run that went well and sent nothing, although there was something to send. */
-function sentNothing({ stock, state }: AutoDoc, { submitted, left }: AutoSubmitEnd): string | null {
+function sentNothing({ stock, state }: AutoDoc, { submitted, left, coming = 0 }: AutoSubmitEnd): string | null {
   const { tab, takesIn } = autoSiteOf(stock);
-  if (submitted > 0) return null;
+  if (submitted > 0 || coming > 0) return null;
   if (left > 0) return `No file in ${tab} could be submitted · ${left} stayed in ${tab}`;
   return takesIn === true && state.sent > 0 ? `None of the ${files(state.sent)} uploaded came to ${tab}: not taken in, or already submitted by hand` : null;
 }
 
+/** Files the stock still works on: the submit comes back for them before anything is added; null = there are none, or it was often enough. */
+function comesBack({ state }: AutoDoc, { coming = 0 }: AutoSubmitEnd, text: string, now: number): AutoState | null {
+  if (coming === 0 || state.looks >= MAX_LATER) return null;
+  return { ...state, step: "submit", nextAt: now + LATER_MS, sent: coming, looks: state.looks + 1, fails: 0, last: { at: now, text: `${text} — looks for them in 30 minutes`, err: false } };
+}
+
 export function afterSubmit(doc: AutoDoc, end: AutoSubmitEnd, now: number): AutoState {
-  const { state, settings } = doc, { short, tab } = autoSiteOf(doc.stock);
+  const { state, settings } = doc, site = autoSiteOf(doc.stock), { short, tab } = site;
   if (end.code === "cancelled") return turnedOff(now, `${CANCELLED}. ${files(end.submitted)} had been sent to review`);
-  const stayed = leftWords(end, tab), nothing = sentNothing(doc, end);
+  const stayed = leftWords(end, site), nothing = sentNothing(doc, end);
   const later = { ...state, nextAt: now + settings.everyH * HOUR };
   if (!end.ok && end.code === "limit") return { ...later, last: { at: now, text: `${short}’s limit is reached: ${files(end.submitted)} sent to review${stayed} — tries again later`, err: false } };
   if (!end.ok) return failed({ ...doc, state: end.submitted > 0 ? { ...state, fails: 0, sent: 0 } : state }, "submit", `Not everything was submitted (${files(end.submitted)} sent): ${end.reason}`, now);
   if (nothing !== null) return failed(doc, "check", nothing, now);
-  const text = end.submitted === 0 ? `${upper(tab)} was empty — nothing to submit` : `${files(end.submitted)} sent to review${stayed}`;
-  return { ...later, step: "check", fails: 0, last: { at: now, text, err: stayed !== "" } };
+  const text = end.submitted === 0 && stayed === "" ? `${upper(tab)} was empty — nothing to submit` : `${files(end.submitted)} sent to review${stayed}`;
+  return comesBack(doc, end, text, now) ?? { ...later, step: "check", fails: 0, last: { at: now, text, err: stayed !== "" } };
 }

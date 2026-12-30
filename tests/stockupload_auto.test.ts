@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from "vitest";
 import { defaultsOf, afterCounts, afterSubmit, afterUpload, folderAway, AUTO_OFF, DEFAULT_AUTO, parseAuto, parseHours, parseWhole, resumed, turnedOn, withSettings, type AutoDoc } from "../src/stockupload/automodel";
+import { submitEndOf } from "../src/stockupload/autodriver";
 import { autoClock, autoLine } from "../src/stockupload/autowords";
 
 const HOUR = 3_600_000, MIN = 60_000, NOW = 1_800_000_000_000;
@@ -183,6 +184,23 @@ describe("123RF: what goes over FTP is in no tab until the submit takes it in", 
   it("goes on after the submit, and warns of icons that did not come", () => {
     expect(afterSubmit(rf123(uploaded), end({ submitted: 14, left: 0 }), NOW)).toMatchObject({ step: "check", nextAt: NOW + HOUR, last: { err: false, text: "14 files sent to review" } });
     expect(afterSubmit(rf123(uploaded), end({ submitted: 13, left: 0, away: 1 }), NOW)).toMatchObject({ step: "check", fails: 0, last: { err: true, text: "13 files sent to review · 1 did not arrive in tab Draft" } });
+  });
+
+  it("comes back in half an hour for files 123RF still works on, a few times, and adds nothing before (2026-12-30)", () => {
+    const first = afterSubmit(rf123(uploaded), end({ submitted: 10, coming: 2 }), NOW);
+    expect(first).toMatchObject({ step: "submit", nextAt: NOW + 30 * MIN, sent: 2, looks: 1, fails: 0, last: { err: false, text: "10 files sent to review · 123RF still works on 2 — looks for them in 30 minutes" } });
+    expect(autoLine(rf123({ ...first, nextAt: NOW + 90_000 }), null, NOW).then).toBe("123RF still works on 2 files; once they are in tab Draft, everything there is submitted");
+    expect(afterSubmit(rf123(first), end({ submitted: 0, coming: 2 }), NOW)).toMatchObject({ step: "submit", looks: 2, fails: 0 });
+    expect(afterSubmit(rf123({ ...first, looks: 4 }), end({ submitted: 0, coming: 2 }), NOW)).toMatchObject({ step: "check", fails: 0, last: { err: true, text: "0 files sent to review · 123RF still works on 2" } });
+    expect(afterSubmit(rf123(first), end({ submitted: 1, coming: 1, away: 1, left: 1 }), NOW).last?.text).toBe("1 file sent to review · 1 stayed in tab Draft · 1 did not arrive in tab Draft · 123RF still works on 1 — looks for them in 30 minutes");
+    expect(afterSubmit(rf123(first), end({ submitted: 2 }), NOW)).toMatchObject({ step: "check", last: { err: false, text: "2 files sent to review" } });
+  });
+
+  it("tells those files from the ones that did not arrive", () => {
+    const stuck = [{ id: "1", name: "a", reason: "", away: true }, { id: "2", name: "b", reason: "", away: true }, { id: "3", name: "", reason: "" }];
+    const run = { ok: true, code: "", reason: "", submitted: 5, shortened: 0, submits: 1, tried: null, unsure: 0, stuck, trial: false, steps: null, inNew: 1 };
+    expect(submitEndOf({ ...run, settled: { at: 1, left: 2, maybe: 0 } })).toEqual({ ok: true, code: "", reason: "", submitted: 5, left: 1, away: 1, coming: 1 });
+    expect(submitEndOf(run)).toMatchObject({ left: 1, away: 2, coming: 0 });
   });
 
   it("an upload of which nothing came is a failure: it must not go on filling the FTP folder", () => {

@@ -33,6 +33,7 @@ const uploadedWords = (n: number, tab: string): string => `${files(n)} ${n === 1
 function submitWords({ stock, state }: AutoDoc): string {
   const { short, tab, takesIn } = autoSiteOf(stock), n = state.sent;
   if (takesIn !== true || n === 0) return `everything in ${tab} is submitted; until then nothing is added`;
+  if (state.looks > 0) return `${short} still works on ${files(n)}; once they are in ${tab}, everything there is submitted`;
   return `${files(n)} ${n === 1 ? "was" : "were"} uploaded; ${short} takes them in, then everything in ${tab} is submitted`;
 }
 

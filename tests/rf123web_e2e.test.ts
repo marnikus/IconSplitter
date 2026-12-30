@@ -42,7 +42,7 @@ async function runToEnd(sent: FakeFile[], patch: Record<string, unknown> = {}): 
 }
 
 function reset(files: { ftp?: FakeFile[]; draft?: FakeFile[] }, flags: Rf123Flags = {}): void {
-  Object.assign(site, { ftp: files.ftp ?? [], draft: files.draft ?? [], listed: [], refused: [], pending: 0, loads: 0, submits: [], notes: [], terms: 0, slowed: 0 });
+  Object.assign(site, { ftp: files.ftp ?? [], draft: files.draft ?? [], listed: [], refused: [], working: [], pending: 0, loads: 0, submits: [], notes: [], terms: 0, slowed: 0 });
   for (const key of Object.keys(site.flags)) delete (site.flags as Record<string, unknown>)[key];
   Object.assign(site.flags, flags);
 }
@@ -90,6 +90,13 @@ describe.skipIf(!findBrowser(process.env, RF123_NAMING).found)("the 123RF run in
     Object.assign(site.words, { completed: "Dokončeno", total: "Celkem: # souborů", submit: "Odeslat (#) fotografií" });
     expect((await runToEnd(ftp)).result).toMatchObject({ ok: true, taken: 3, submitted: 3, stuck: [], inNew: 0, asked: [] });
     expect(new Set(site.notes)).toEqual(new Set(["tutorial: skip"]));
+  }, 60_000);
+
+  it("sends what is ready, and the vectors 123RF works on for long when they come (2026-12-30)", async () => {
+    const ftp = fakeFiles(4);
+    reset({ ftp }, { inWork: { names: [ftp[1].name], looks: 1, then: "draft" } });
+    expect((await runToEnd(ftp, { due: 4 })).result).toMatchObject({ ok: true, taken: 4, submitted: 4, stuck: [], inNew: 0, settled: { left: 0, maybe: 0 } });
+    expect([site.submits.map((s) => s.length), site.terms]).toEqual([[3, 1], 1]);
   }, 60_000);
 
   it("leaves the FTP folder out when all uploaded files are in Draft already, and comes back from an empty one", async () => {

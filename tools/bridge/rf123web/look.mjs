@@ -14,6 +14,9 @@ export const DEFAULTS = Object.freeze({
   // The files need 1 to 3 minutes to come to Draft (user, 2026-12-26): it is loaded again until none has come for ten: on that
   // day 123RF was still "Processing 1 of 1" when a shorter wait gave up. A load right after Proceed could cut off what its page sends.
   proceedMs: 20_000, reloadMs: 20_000, draftMs: 600_000,
+  // Some are there and no more came for a minute: those go now. None came for three: 123RF's list is asked what became of the others
+  // (2026-12-30: two of 12 vectors stood "in process queue" for more than 15 minutes, and the ten that were ready had waited for them).
+  partMs: 60_000, lookMs: 180_000,
   // The same when the FTP folder was empty: the files are there within the user's 3 minutes, or they were sent before.
   restMs: 180_000,
   fieldMs: 30_000, barMs: 4_000, againMs: 5_000, tickMs: 100, sendMs: 60_000, lagMs: 4_000, lagTries: 4, maxRounds: 200,

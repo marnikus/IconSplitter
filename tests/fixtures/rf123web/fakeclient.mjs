@@ -4,7 +4,7 @@
 // take, refresh, proceed, submit, note }; `pages` = the pasted pages by name.
 /* global setTimeout */
 
-export const PAGES = ["manage", "choose", "license", "upload", "queue", "selected", "tour"];
+export const PAGES = ["manage", "choose", "license", "upload", "queue", "queue_failed", "selected", "tour"];
 /** What a robot must never press. */
 const FORBIDDEN = ["delete-button", "ai-keyworder-btn-multiple-select", "icon-info-upload-csv", "save-draft-button", "select-existing-release-button", "select-multiple-files-button"];
 
@@ -20,7 +20,7 @@ export function fakeRf123(win, server) {
   };
   const part = (html, sel) => { const box = doc.createElement("div"); box.innerHTML = html; return box.querySelector(sel); };
   const card = part(pages.manage, "#manage-content-gallery input").parentElement.outerHTML;
-  const row = part(pages.queue, "#file-name").closest("tr").outerHTML;
+  const row = part(pages.queue, "#file-name").closest("tr").outerHTML, badRow = part(pages.queue_failed, "#file-name").closest("tr").outerHTML;
   const panel = part(pages.selected, "#delete-edit-button").parentElement.outerHTML;
   const byId = (id) => doc.querySelector(`[id="${id}"]`);
   const say = (id, text) => { byId(id).textContent = String(text); };
@@ -102,7 +102,9 @@ export function fakeRf123(win, server) {
     show(pages.queue);
     const table = doc.querySelectorAll('[id="success-upload-table-list"]')[1], rows = (list) => list.map((name) => { const el = part(`<table>${row}</table>`, "tr"); el.querySelector("#file-name").textContent = name; return el.outerHTML; }).join("");
     table.innerHTML = `<tbody>${rows(names)}</tbody>`;
-    if (refused.length > 0) table.parentElement.insertAdjacentHTML("beforeend", `<table id="failed-upload-table-list"><tbody>${rows(refused)}</tbody></table>`);
+    const badRows = refused.map(({ name, why }) => { const el = part(`<table>${badRow}</table>`, "tr"); el.querySelector("#file-name").textContent = name; el.querySelector("a").textContent = why; return el.outerHTML; });
+    if (refused.length > 0) table.parentElement.insertAdjacentHTML("beforeend", `<table id="failed-upload-table-list"><tbody>${badRows.join("")}</tbody></table>`);
+    for (const button of doc.querySelectorAll('[id="goto-manage-content"]')) button.disabled = names.length === 0;
     say("uploading-percentage-status", status);
     say("total-uploaded-file", words.total.replace("#", names.length));
     on("textlink-refresh-ftp", () => { void Promise.resolve(server.refresh()).then(queue); });

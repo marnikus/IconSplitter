@@ -1,4 +1,4 @@
-// send.mjs — sends the files of one page of Draft: selects them, presses Submit once, and
+// send.mjs — sends the files of tab Draft, page by page: selects them, presses Submit once, and
 // counts what has left the tab after a fresh load. Only that is called "sent".
 
 import { checkCancel, sleep, StopRun } from "../webdriver/waits.mjs";
@@ -53,7 +53,7 @@ async function answerTo(page, before, ids, o) {
 }
 
 /** `cards` = the files of page `at` that are meant; a trial stops before the press. */
-export async function sendPage(page, at, cards, trial, o) {
+async function sendPage(page, at, cards, trial, o) {
   const ids = cards.map((c) => c.id);
   const before = await choose(page, ids, o);
   if (trial) { o.tally.set({ tried: ids.length }); return; }
@@ -66,4 +66,21 @@ export async function sendPage(page, at, cards, trial, o) {
   await answerTo(page, before, ids, o);
   const left = await count(page, at, ids, o);
   for (const card of cards.filter((c) => left.includes(c.id))) o.tally.refused({ id: card.id, name: card.id, reason: card.complete ? NOT_TAKEN : INCOMPLETE });
+}
+
+/** Page by page. A page with nothing but files 123RF did not take is passed over. */
+export async function sendAll(page, first, trial, o) {
+  let shown = first;
+  const total = o.tally.result().submitted + first.counts.draft;
+  for (let round = 1, n = 1; round <= o.maxRounds && shown !== null && shown.cards.length > 0; round += 1) {
+    o.tally.set({ round, page: n, onPage: shown.cards.length, total });
+    const cards = shown.cards.filter((c) => !o.tally.isStuck(c.id));
+    if (cards.length > 0) {
+      await sendPage(page, n, cards, trial, o);
+      if (trial || o.waiting === 0) return;
+      n = 1;
+    } else if (n >= shown.page.of) return;
+    else n += 1;
+    shown = await openDraft(page, n, o);
+  }
 }

@@ -26,5 +26,5 @@ export function localRf123(files: { ftp?: FakeFile[]; draft?: FakeFile[] }, flag
 /** Real timing shrunk. What only ends a wait that failed stays long enough for a busy computer. */
 export const FAST = {
   pollMs: 1, tickMs: 1, calmReads: 2, loginMs: 1500, humanMs: 1500, loadMs: 1500, emptyMs: 15, reopenMs: 20, arriveMs: 40, stepMs: 900, queueMs: 500, settleMs: 400, idleMs: 150,
-  refreshMs: 5, proceedMs: 5, reloadMs: 2, draftMs: 900, restMs: 250, fieldMs: 1500, barMs: 900, againMs: 900, sendMs: 900, lagMs: 2,
+  refreshMs: 5, proceedMs: 5, reloadMs: 2, partMs: 120, lookMs: 250, draftMs: 900, restMs: 250, fieldMs: 1500, barMs: 900, againMs: 900, sendMs: 900, lagMs: 2,
 };

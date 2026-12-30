@@ -9,7 +9,7 @@ import { playWarningSound } from "../ui/completionSound";
 import { adobeRunning, countAdobeTabs, countRf123Tabs, countShutterTabs, submitAdobeQuietly, submitRf123Quietly, submitShutterQuietly } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
-import { afterCounts, afterSubmit, afterUpload, autoSiteOf, dueAt, folderAway, isOn, lookAgain, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId } from "./automodel";
+import { afterCounts, afterSubmit, afterUpload, autoSiteOf, dueAt, folderAway, isOn, lookAgain, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId, type AutoSubmitEnd } from "./automodel";
 import { autoDocs, getAuto, setAuto, setAutoState } from "./autostore";
 import { rf123WantOf } from "./rf123want";
 import { loadShutterSettings, shutterCombines } from "./shuttersettings";
@@ -59,10 +59,13 @@ async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
   return afterUpload(doc, await g.autoUpload(planned.factory, planned.plan), Date.now());
 }
 
-async function submit(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  const end = await SIDES[doc.stock].submit(g), away = end.stuck.filter((file) => file.away === true).length;
-  return afterSubmit(doc, { ok: end.ok, code: end.code, reason: end.reason, submitted: end.submitted, left: end.inNew ?? end.stuck.length - away, away }, Date.now());
+/** Of the files that are not in the stock's tab, those it still works on are told apart: they come later. */
+export function submitEndOf({ ok, code, reason, submitted, inNew, stuck, settled }: AdobeEnd): AutoSubmitEnd {
+  const gone = stuck.filter((file) => file.away === true).length, coming = Math.min(gone, Math.max(0, (settled?.left ?? 0) - (inNew ?? 0)));
+  return { ok, code, reason, submitted, left: inNew ?? stuck.length - gone, away: gone - coming, coming };
 }
+
+const submit = async (g: StockUploadApi, doc: AutoDoc): Promise<AutoState> => afterSubmit(doc, submitEndOf(await SIDES[doc.stock].submit(g)), Date.now());
 
 /** `uploading` is never started from: it means an upload was cut off, and it is not repeated. */
 const DO: Record<AutoStep, (g: StockUploadApi, doc: AutoDoc) => Promise<AutoState>> = {
