@@ -31,8 +31,12 @@ export async function refreshGroups(): Promise<string | null> {
   return null;
 }
 
+let first: Promise<string | null> | null = null;
+/** The first reading, asked once however many rows want it at the same time. */
+const readFirst = (): void => { first ??= refreshGroups().finally(() => { first = null; }); };
+
 /** Tests: as after a fresh start. */
-export function resetGroups(): void { asked += 1; set(EMPTY); }
+export function resetGroups(): void { asked += 1; first = null; set(EMPTY); }
 
 onLibraryChanged(() => { if (listeners.size > 0) void refreshGroups(); });
 
@@ -40,7 +44,7 @@ onLibraryChanged(() => { if (listeners.size > 0) void refreshGroups(); });
 export function useGroups(active = true): readonly LibraryGroup[] {
   const subscribe = useCallback((fn: () => void) => { if (!active) return () => undefined; listeners.add(fn); return () => { listeners.delete(fn); }; }, [active]);
   const now = useSyncExternalStore(subscribe, groupsNow, groupsNow);
-  useEffect(() => { if (active && groupsNow() === EMPTY) void refreshGroups(); }, [active]);
+  useEffect(() => { if (active && groupsNow() === EMPTY) readFirst(); }, [active]);
   return active ? now : EMPTY;
 }
 

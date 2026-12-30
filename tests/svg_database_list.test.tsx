@@ -102,6 +102,24 @@ describe("the list on the screen", () => {
     expect(q("svg-move-group")).not.toBeNull();
   });
 
+  it("Move to group… in Generate SVG: the row and SVG to upload follow, the icon's saved time stays", async () => {
+    const made = await db.post<{ group: { id: number } }>("/library/groups/create", { name: "Bakery" });
+    const before = (await db.post<{ icons: Record<string, unknown> }>("/library/icons/saved")).icons.apple;
+    await act(async () => { ui.render(<Workbench />); });
+    await click("tab-upload");
+    await waitUntil(() => q("upload-group-apple")?.textContent === "Ungrouped", "SVG to upload lists apple");
+    await click("tab-generate-svg");
+    await waitUntil(() => rows() === "apple,bread", "both icons");
+    await click("svg-check-apple");
+    await click("svg-move-group");
+    await click(`svg-move-group-to-${made.group.id}`);
+    await waitUntil(() => q("svg-persist-apple")?.textContent === "Bakery", "the row names its new group");
+    expect(q("svg-persist-bread")!.textContent).toBe("Ungrouped");
+    await click("tab-upload");
+    await waitUntil(() => q("upload-group-apple")?.textContent === "Bakery", "SVG to upload follows");
+    expect((await db.post<{ icons: Record<string, unknown> }>("/library/icons/saved")).icons.apple).toEqual(before);
+  });
+
   it("no answer: an empty list and the reason; ↻ Read again fills it", async () => {
     db.down = true;
     await open();

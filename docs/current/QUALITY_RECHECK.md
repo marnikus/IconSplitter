@@ -6491,3 +6491,8 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - New `src/lib/library/groups.ts` (52 lines), `src/library/groupstore.ts` (~95), `src/ui/GroupFilter.tsx` (28), `src/ui/GroupsDialog.tsx` (55), `src/ui/MoveToGroup.tsx` (47); every new function ≤ 30 lines, ≤ 4 params; `UploadRow.tsx` `FileCell` kept at CC ≤ 10 by `placeOf`. Removed `src/lib/folderlabel.ts`, `src/ui/FolderLabelFilter.tsx`.
 - `npx tsc --noEmit` clean; `npm run lint` 0 errors / 30 warnings (all pre-existing); `npm run quality:changed` GATE PASSED.
 - Full suite: 7,589 passed, 18 failed = the 17 known at HEAD + `shutterweb_flow` (timing under load; 36/36 alone).
+
+## 2026-12-30 — groups follow-up: cross-tab move, FTPS history, dry run from the schema-10 copy
+
+- `upload/scan.ts` scan key includes the group on 🗄 Database; `StockUploadHistoryFiles` hides path + Location on 🗄 Database; `groupstore` asks the first list once for many rows. New test: a move in Generate SVG reaches SVG to upload, the icon mark unchanged.
+- tsc clean, lint 0 errors, quality:changed passed; focused tests 137/138 (docs_navigation budget, known).

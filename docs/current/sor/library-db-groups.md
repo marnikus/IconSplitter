@@ -63,9 +63,10 @@ When a database from before schema 11 is opened:
 
 If it is interrupted, nothing of step 2 is kept and the next opening does it again. Running it twice changes nothing.
 
-**Dry run on a copy of the user's database (2026-12-30):** 4,591 icons became Picked 2,794 and test_process_6 1,797, with
-Ungrouped 0. The first opening took 2.0 s and the second 0.13 s with nothing changed. Rows added: `icon_groups` 2,
-`icon_group_members` 4,591, `changes` 2, `meta` 1. The copy was made once.
+**Dry run on a copy of the user's schema-10 file (2026-12-30, code `0f7c85a5`):** 4,591 icons → Picked 2,794,
+test_process_6 1,797, Ungrouped 0; first opening 2.3 s, second 0.2 s with nothing changed; rows added `icon_groups` 2,
+`icon_group_members` 4,591, `changes` 2, `meta` 1; the copy was made once. The user's own helper took the change on its
+commit (it updates itself, `autoupdate.mjs`) and migrated the real file the same way at 10:57, with its copy beside it.
 
 ## On screen
 
@@ -76,7 +77,7 @@ Only on 🗄 Database. On 📁 Folders the helper is never asked about groups, a
 | Generate SVG | **Group** filter (`svg-filter-group`), with ⚙ Groups beside it; each row's line under the name shows its group (`svg-persist-<id>`) and no path; **Move to group… (N)** in the bulk bar (`svg-move-group`) |
 | SVG to upload | **Group** filter (`upload-filter-group`); each row shows its group (`upload-group-<id>`) and no path or export folder |
 | SVG builder | icon library: **GROUP** filter (`builder-filter-group`), ⚙ Groups and **Move to group…** for the checked icons (`builder-move-group`), together in `builder-group-bar`. No 📂 Location; the Final-artboards search does not search the sheet's folder |
-| Upload (FTPS) | no path line and no export folder in the rows; the search does not search the export folder. Packages have no group filter (see below) |
+| Upload (FTPS) | no path line and no export folder in the rows, no path or Location in the upload history; the search does not search the export folder. Packages have no group filter (see below) |
 
 - **The filter** (`ui/GroupFilter.tsx`) uses the same MultiSelect as every other filter, with Invert. Its values are group ids,
   so a rename keeps the pick. It is saved in the tab's list view under `group`; folder picks saved before are no longer read.
@@ -91,14 +92,18 @@ Only on 🗄 Database. On 📁 Folders the helper is never asked about groups, a
   removal tells the tabs which icons changed (`announceLibraryChanged({ saved })`), and only those icons are read again.
 - The history window calls the lines "Group" and "Icons moved to group".
 
-**Left as they are on purpose:**
-- The icons' stored `sourcePath`, `relPath` and `dirPath` are still the keys of the in-memory trees and pair documents. They are
-  not shown.
-- The builder's category chips come from the icon's stored `category` (at import, the folder's name).
-- Get data still gives the stored file path.
-- The artboards' "Work name" comes from their sheet name.
-- FTPS's sort "Folder / path" and the Auto upload "from the folder" choice are unchanged.
-- Templates and artboards have no groups.
+**Left as they are, with the reason:**
+- Stored `sourcePath` / `relPath` / `dirPath` / `exportDir`: keys of the in-memory trees and pair documents; not shown.
+- Category chips: the icon's stored `category` (at import, a folder's name) — a word of the icon now; renaming categories is the user's call.
+- Get data: still gives the stored file path (a copy-out tool, not shown in rows).
+- Builder artboards' **Work name** is `sheetStem(artboard.folder)` (`artboardrename.ts`), shown in the rename panel and deciding
+  "upload →". Changing it changes upload names: **needs the user's decision**.
+- Builder: template Remove tooltips, the Export package title and the Format dialog note still mention `_artboard_sheets`
+  (wording only; those writes are refused on 🗄 Database). The Automatic register checkbox shows but does nothing there.
+- "Pick / Open a folder" screens of Generate SVG and the builder can flash before the first reading (no folder is opened).
+- FTPS: the audit line ("export folder(s)"), the sort "Folder / path" (orders by the stored record path) and the Auto upload
+  "from the folder" choice, which can make a job saved on 📁 Folders wait on 🗄 Database — behaviour, **needs a decision**.
+- Packages (FTPS) and templates / artboards have no groups (not asked for; say if wanted).
 
 ## Tests
 
