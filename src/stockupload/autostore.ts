@@ -10,6 +10,7 @@ export const AUTO_UPLOAD_KEYS: Record<AutoStockId, string> = {
   "adobe-stock": "iconSplitter.stockUpload.autoUpload.v1",
   shutterstock: "iconSplitter.stockUpload.autoUpload.shutterstock.v1",
   "123rf": "iconSplitter.stockUpload.autoUpload.123rf.v1",
+  "creative-market": "iconSplitter.stockUpload.autoUpload.creativeMarket.v1",
 };
 
 const stored = (stock: AutoStockId): AutoDoc => parseAuto(stock, readKey(AUTO_UPLOAD_KEYS[stock]));

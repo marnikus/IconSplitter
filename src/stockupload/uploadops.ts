@@ -112,6 +112,8 @@ export interface RunSetup {
   gettyMaxBytes?: number;
   /** Draw each 100-icon batch at random from what is left, and number the files. */
   randomize: boolean;
+  /** Sent by ⏱ Auto upload: no window opens at the end. */
+  quiet?: boolean;
   /** How a live step is shown when this run is only a part (factoryrun.ts); as it is by default. */
   shown?: (step: UploadProgressStep) => UploadProgressStep;
 }
@@ -122,7 +124,7 @@ export function depsFor(c: OpsCtx, root: DirHandleLike, run: RunSetup, history: 
   return {
     root,
     bridgeUrl: c.model.prefs.bridgeUrl,
-    signal: run.signal,
+    signal: run.signal, quiet: run.quiet,
     loadCreds: readFtpCredentials,
     // The batch bytes the running helper can take, so no request is sent blind.
     gettyWebMaxBytes: run.gettyMaxBytes,

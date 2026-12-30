@@ -1866,6 +1866,14 @@
 .stock-creative-titles summary { padding: 6px 0; cursor: pointer; }
 .stock-creative-titles-list { display: grid; gap: 4px; max-height: 260px; overflow-y: auto; padding-right: 6px; }
 .stock-creative-section .stock-shutter-how { gap: 4px; margin: 8px 0 6px; font-size: 11px; line-height: 1.45; }
+/* Prices by the number of icons: a table that fits the narrow stock panel too. */
+.stock-creative-prices { display: grid; justify-items: start; gap: 6px; margin: 10px 0; }
+.stock-creative-prices table { width: 100%; border-collapse: collapse; font-size: 11px; }
+.stock-creative-prices th { padding: 2px 5px 2px 0; text-align: left; font-weight: 600; white-space: nowrap; }
+.stock-creative-prices thead th { color: var(--v2-muted); font-size: 9px; }
+.stock-creative-prices td { padding: 2px 3px 2px 0; }
+.stock-creative-prices td .svg-input { width: 100%; min-width: 40px; padding-inline: 6px 2px; }
+.stock-creative-prices th .svg-input { width: 46px; padding-inline: 6px 2px; display: inline-block; }
 .stock-adobe-terms { padding: 10px 12px; border-radius: 8px; background: var(--v2-surface-2); font-size: 12px; }
 .stock-adobe-terms ul { margin: 6px 0 0; padding-left: 18px; list-style: disc; }
 .stock-adobe-terms ul + p { margin-top: 8px; }

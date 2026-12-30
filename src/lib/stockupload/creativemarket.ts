@@ -3,6 +3,7 @@
 // here from the accepted metadata and the files; what is the same for all products is the user's own answer. Pure.
 
 import { isRecord } from "../isrecord";
+import { CREATIVE_MOST_DOLLARS, priceRowsOf, type PriceList } from "./creativeprices";
 import { DEFAULT_TIMEOUT } from "./presetnorm";
 import type { StockFtpPreset, StockTargetOptions, UploadFormatKey } from "./types";
 
@@ -33,12 +34,11 @@ const SEO = { title: 55, description: 155 };
 const MAX_TAGS = 60;
 
 /** `ai`: the site asks whether generative AI was used; null = the user has not said it, and nobody says it for them. */
-export interface CreativeSettings {
-  subcategory: string; personal: number; commercial: number; extended: number; dpi: number; ai: "yes" | "no" | null; finish: "draft" | "publish";
+export interface CreativeSettings extends PriceList {
+  subcategory: string; dpi: number; ai: "yes" | "no" | null; finish: "draft" | "publish";
 }
-export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, dpi: 72, ai: null, finish: "publish" };
+export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, priceRows: [], dpi: 72, ai: null, finish: "publish" };
 
-export const CREATIVE_MOST_DOLLARS = 9999;
 export const CREATIVE_MOST_DPI = 2400;
 const whole = (raw: unknown, fallback: number, most: number): number => (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= most ? raw : fallback);
 
@@ -50,26 +50,24 @@ export function creativeSettingsOf(raw: unknown): CreativeSettings {
   const saved = isRecord(raw) ? raw : {}, d = CREATIVE_DEFAULTS;
   return {
     subcategory: CREATIVE_SUBCATEGORIES.find((name) => name === saved.subcategory) ?? d.subcategory,
-    personal: whole(saved.personal, d.personal, CREATIVE_MOST_DOLLARS), commercial: whole(saved.commercial, d.commercial, CREATIVE_MOST_DOLLARS), extended: whole(saved.extended, d.extended, CREATIVE_MOST_DOLLARS),
+    personal: whole(saved.personal, d.personal, CREATIVE_MOST_DOLLARS), commercial: whole(saved.commercial, d.commercial, CREATIVE_MOST_DOLLARS), extended: whole(saved.extended, d.extended, CREATIVE_MOST_DOLLARS), priceRows: priceRowsOf(saved.priceRows),
     dpi: whole(saved.dpi, d.dpi, CREATIVE_MOST_DPI), ai: saved.ai === "yes" || saved.ai === "no" ? saved.ai : null, finish: saved.finish === "draft" && saved.v === 2 ? "draft" : "publish",
   };
 }
 
 export interface CreativeProduct {
   id: string; title: string; paragraphs: string[]; tags: string[]; seo: { title: string; description: string }; size: string;
+  /** By the names of the page's fields (creativeprices.ts). */ prices: Record<string, number>;
   /** The words the helper named the files by; the first preview is the one buyers see first. */
   files: { sale: string; previews: string[] };
 }
-export interface CreativeForm { category: string; subcategory: string; prices: Record<string, number>; dpi: number; properties: string[]; ai: boolean }
+export interface CreativeForm { category: string; subcategory: string; dpi: number; properties: string[]; ai: boolean }
 export interface CreativeWant { products: CreativeProduct[]; form: CreativeForm; publish: boolean }
 
 /** The answers for all products of a run; null while the AI question has none. */
 export function creativeFormOf(s: CreativeSettings): CreativeForm | null {
   if (s.ai === null) return null;
-  return {
-    category: CATEGORY, subcategory: s.subcategory, dpi: s.dpi, properties: PROPERTIES, ai: s.ai === "yes",
-    prices: { Personal: s.personal, Commercial: s.commercial, "Extended Commercial": s.extended },
-  };
+  return { category: CATEGORY, subcategory: s.subcategory, dpi: s.dpi, properties: PROPERTIES, ai: s.ai === "yes" };
 }
 
 /** Cut at a word, never inside one. */
@@ -97,17 +95,17 @@ export interface ProductSource {
   id: string; /** Short enough for the site (shorttitle.ts). */ title: string; metadata: { title: string; description: string; tags: readonly string[] };
   /** Names of the files in the ZIP; none = the ZIP is a ready one. */
   packed: readonly string[];
-  size: Size; files: CreativeProduct["files"];
+  size: Size; prices: CreativeProduct["prices"]; files: CreativeProduct["files"];
 }
 
-export function creativeProductOf({ id, title, metadata, packed, size, files }: ProductSource): CreativeProduct {
+export function creativeProductOf({ id, title, metadata, packed, size, prices, files }: ProductSource): CreativeProduct {
   const full = metadata.title.trim(), shown = fittedSize(size), description = metadata.description.trim();
   const inside = packed.length === 0 ? "One ZIP file" : `Included files: ${listed(packed.map(kindOf))} in one ZIP file`;
   return {
     id, title, paragraphs: [description, `${inside}. Size of the artwork: ${size.width} × ${size.height} px.`].filter((p) => p !== ""),
     tags: [...new Set(metadata.tags.map((t) => t.trim()).filter((t) => t !== ""))].slice(0, MAX_TAGS),
     seo: { title: cutAtWord(full, SEO.title), description: cutAtWord(description === "" ? full : description, SEO.description) },
-    size: `${shown.width}x${shown.height}`, files,
+    size: `${shown.width}x${shown.height}`, prices, files,
   };
 }
 
@@ -123,6 +121,8 @@ function madeOf(raw: unknown): CreativeMade[] {
   return [{ id: raw.id, title: text(raw.title), state, path: /^\/[\w/-]*$/.test(text(raw.path)) ? text(raw.path) : "", note: text(raw.note), unknownTags: words(raw.unknownTags), leftTags: words(raw.leftTags) }];
 }
 export const creativeMadeOf = (raw: unknown): CreativeMade[] => (Array.isArray(raw) ? raw.flatMap(madeOf) : []);
+/** What became of an upload: products asked for, and those the robot began. `broken` = its run ended before its time: the next one would too. */
+export interface CreativeOutcome { publish: boolean; asked: number; products: CreativeMade[]; broken?: boolean }
 export const isMade = ({ state }: CreativeMade): boolean => state === "draft" || state === "published";
 
 interface SentFile { targetId: string; itemId: string; format: UploadFormatKey }

@@ -25,6 +25,7 @@ import { applyUploadSettingsPatch, toUploadSettingsPatch } from "../upload/uploa
 import { applyRowBadgeState } from "../upload/rowbadgeundo";
 import { applyLibraryFiles } from "../library/filework";
 import { applyLibraryGroups } from "../library/groupstore";
+import { applyCreativePrices } from "../stockupload/creativepriceactions";
 import { applyFactoryEntry } from "../stockupload/factoryactions";
 import { applyBuilderConfig } from "../svgBuilder/undoBinding";
 import { applyBuilderSvgEdit } from "../svgBuilder/iconedit";
@@ -38,7 +39,7 @@ export const ENTRY_TYPES = [
   "decisions", "checked", "batchChecked", "svgChecked", "uploadChecked", "stockUploadChecked",
   "view", "prefs", "sheets", "svgReview", "uploadSettings", "uploadRowBadges", "svgEdit",
   "builderChecked", "builderConfig", "builderSvgEdit", "builderArtboards", "builderRows", "svgVersionRemove",
-  "svgPasteOverwrite", "stockFactories", "libraryFiles", "libraryGroups", "iconParts",
+  "svgPasteOverwrite", "stockFactories", "libraryFiles", "libraryGroups", "iconParts", "creativePrices",
 ] as const;
 
 /** Apply one side of an entry (`before` for undo, `after` for redo). */
@@ -61,6 +62,7 @@ const OWN_ENTRIES: ReadonlyMap<string, ApplySide> = new Map(Object.entries<Apply
   stockFactories: (value) => applyFactoryEntry(value), // Upload 🏭 Factory: save, remove (2026-12-22)
   libraryFiles: (value) => applyLibraryFiles(value), // 🗑 finished files of declined icons (2026-12-26)
   libraryGroups: (value) => applyLibraryGroups(value), // a removed group, icons moved to a group (2026-12-30)
+  creativePrices: (value) => applyCreativePrices(value), // Creative Market: a price row added, moved, removed (2026-12-30)
 }));
 
 function applyDomainEntry(entry: HistoryEntry, value: unknown): boolean | Promise<boolean> {

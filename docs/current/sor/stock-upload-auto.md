@@ -1,12 +1,10 @@
 # Upload — ⏱ Auto upload: keeps enough files in review at Adobe Stock, Shutterstock and 123RF (2026-12-23)
 
-[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · [Shutterstock submit](stock-upload-shutterstock-web.md) · [123RF submit](stock-upload-123rf-web.md) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · [factory](stock-upload-factory.md) · [Adobe submit](stock-upload-adobe-web.md) · [Shutterstock submit](stock-upload-shutterstock-web.md) · [123RF submit](stock-upload-123rf-web.md) · **[Creative Market](stock-upload-creative-auto.md)** (no review: uploads every X hours) · handles: [selectors](../selectors/stock-upload-auto.md) · [router](../README.md)
 
 User: "connect automatically to Adobe Stock every x h and check the tab In review. If
 it is below x files (below 50) run the factory (Adobe v1) x times … after 1h check the
-tab New and confirm the recent upload … do Adobe submit of all images in New … then
-keep checking … popup setting, clock runs … information what number of files will be
-added soon, turn on of the feature in upload section. Full automation."
+tab New and confirm the recent upload … then keep checking … popup setting, clock runs … Full automation."
 
 User, 2026-12-24: "make automatic upload part for Shutterstock same as for Adobe. Make
 checkboxes for each stock on top of this dialog … as user clicks on the stock, the individual

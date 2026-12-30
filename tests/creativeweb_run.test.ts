@@ -68,7 +68,14 @@ describe("the files", () => {
 
 describe("the request", () => {
   const body = (patch: object = {}) => JSON.stringify({ products: [{ ...fakeProduct(), files: { sale: "s", previews: ["p", "w"] } }], form: FORM, publish: true, ...patch });
+  const priced = (prices: unknown, form: object = FORM) => JSON.stringify({ products: [{ ...fakeProduct(), files: { sale: "s", previews: ["p", "w"] }, prices }], form, publish: true });
   const pathOf = (token: unknown) => (typeof token === "string" ? `C:/box/${token}` : null);
+
+  it("has a price per product; a page of before 2026-12-30 sends one for all", () => {
+    const want = (text: string) => { const got = parseStart(text, pathOf); return got.ok ? [got.want.products[0].prices, got.want.form] : got.reason; };
+    expect(want(priced({ Personal: 9 }))).toEqual([{ Personal: 9 }, FORM]);
+    expect(want(priced(undefined, { ...FORM, prices: { Personal: 14 } }))).toEqual([{ Personal: 14 }, FORM]);
+  });
 
   it("names the files it handed over, and gets their places on the disk", () => {
     expect(parseStart(body(), pathOf)).toEqual({ ok: true, want: { products: [{ ...fakeProduct(), files: { sale: "C:/box/s", previews: ["C:/box/p", "C:/box/w"] } }], form: FORM, publish: true } });
@@ -78,7 +85,7 @@ describe("the request", () => {
   it.each([
     ["no JSON", "{", /not a JSON object/], ["no products", body({ products: [] }), /1 to 100 products/], ["a file nobody handed over", body({ products: [fakeProduct(1, { files: { sale: "s" } as never })] }), /product 1 has no/],
     ["a product without keywords", body({ products: [{ ...fakeProduct(), files: { sale: "s", previews: ["p", "w"] }, tags: [] }] }), /product 1 has no/],
-    ["no answer about AI", body({ form: { ...FORM, ai: undefined } }), /answer of the product form is missing/], ["a price of nothing", body({ form: { ...FORM, prices: { Personal: 0 } } }), /answer of the product form/],
+    ["no answer about AI", body({ form: { ...FORM, ai: undefined } }), /answer of the product form is missing/], ["a price of nothing", priced({ Personal: 0 }), /product 1 has no .*prices/], ["no price at all", priced(undefined), /product 1 has no .*prices/],
   ])("is refused with %s", (_what, text, reason) => {
     expect(parseStart(text, pathOf)).toEqual({ ok: false, reason: expect.stringMatching(reason) });
   });

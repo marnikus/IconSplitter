@@ -6517,3 +6517,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 
 - 2026-12-30 — `docs/current/sor/library-db-icon-parts.md`: a click chooses the AI source, 🗑 takes the shown version out, 📋 Paste writes over a preview, style rows have their Base · Stroke preview; all in the database, one Undo step each. The import finds the files of the 174 icons that had got nothing (other folders in front of the dated one; copies whose pictures lie where they were made) and the base picture of styles without a base icon.
 - Tried in Chrome on a copy of the user's database: ⇪ over all 4,588 icons (174 without pictures before, 0 after, 0 files missing), the rows follow without a reload; choose, 🗑, Undo, Paste. Pictures travel as files, not as base64: the page's standstill when the style rows appear went from 2.5 s to 0.2 s.
+
+## 2026-12-30 — Creative Market: prices by number of icons, and Auto upload
+
+- New `src/lib/stockupload/creativeprices.ts` (72 lines), `src/stockupload/creativepriceactions.ts` (41), `StockCreativePrices.tsx` (60), `creativeoutcome.ts` (27), `creativeopen.ts` (40); `automodel.ts` 276, `adoberun.ts` 275, `factoryrun.ts` 166 lines; every function ≤ 30 lines, ≤ 4 parameters, CC ≤ 10; quality gate PASS.
+- New tests `stockupload_creative_prices`, `stockupload_auto_creative`, `stockupload_auto_creative_ui`, `stockupload_creative_factory`; more cases in `creativeweb_run`, `creativeweb_flow`, `stockupload_creative`, `apply`: written first, seen failing.
+- Tried in Chrome on a copy of the user's database with a played shop: a factory of 22 sheets, at least 6 icons, two price rows; every product had the price of its number, no window at the end, no second upload. Not yet on the shop's own page.
+- Whole suite: 7,718 passed; failed are the 17 of the baseline and `bridge_update_watch` (needs a built `dist`, run in the main folder).

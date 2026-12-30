@@ -119,10 +119,10 @@ async function writeTexts(page, product, o) {
 async function writeAnswers(page, product, form, o) {
   checkCancel(o);
   await page.ai(form.ai);
-  const noPrice = await page.prices(form.prices) ?? [];
+  const noPrice = await page.prices(product.prices) ?? [];
   if (noPrice.length > 0) throw wrong(`the page has no price field for ${noPrice.join(", ")}`);
   await need(page, (r) => r.form.ai === form.ai, o.stepMs, o, "the question about AI tools could not be answered");
-  await need(page, (r) => Object.entries(form.prices).every(([name, price]) => Number(r.form.prices[name]) === price), o.stepMs, o, "the prices did not stay in their fields");
+  await need(page, (r) => Object.entries(product.prices).every(([name, price]) => Number(r.form.prices[name]) === price), o.stepMs, o, "the prices did not stay in their fields");
   await page.properties(form.properties);
   const values = { Dimensions: product.size, DPI: String(form.dpi) };
   const wanted = Object.entries(values).filter(([name]) => form.properties.includes(name));

@@ -26,11 +26,13 @@ export function createCreativeState(flags = {}) {
   return site;
 }
 
+export const PRICES = { Personal: 14, Commercial: 17, "Extended Commercial": 56 };
+
 /** One product as the app asks for it; `n` makes it another one. */
 export const fakeProduct = (n = 1, patch = {}) => ({
   id: `item-${n}`, title: `Healthy food icons ${n}`, paragraphs: ["Concepts of healthy natural nutrition. Basket apple banana pear & lemon", "Included files: SVG, EPS and JPG in one ZIP."],
-  tags: ["icon", "vector", "banana", "Harvest"], seo: { title: `Healthy food icons ${n}`, description: "Concepts of healthy natural nutrition." }, size: "5500x3000",
+  tags: ["icon", "vector", "banana", "Harvest"], seo: { title: `Healthy food icons ${n}`, description: "Concepts of healthy natural nutrition." }, size: "5500x3000", prices: PRICES,
   files: { sale: `C:/box/food-${n}.zip`, previews: [`C:/box/food-${n}.jpg`, `C:/box/food-${n}_white.jpg`] }, ...patch,
 });
 
-export const FORM = { category: "Icons", subcategory: "Outline", prices: { Personal: 14, Commercial: 17, "Extended Commercial": 56 }, dpi: 72, properties: ["Layered", "Dimensions", "DPI", "Vector"], ai: false };
+export const FORM = { category: "Icons", subcategory: "Outline", dpi: 72, properties: ["Layered", "Dimensions", "DPI", "Vector"], ai: false };

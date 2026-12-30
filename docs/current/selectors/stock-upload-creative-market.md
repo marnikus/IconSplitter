@@ -5,8 +5,11 @@ Behavior: [Creative Market](../sor/stock-upload-creative-market.md) · Main Uplo
 ## The app
 
 - `stock-ftp-quick-creative-market` — shows it in the stock panel; its card stands in the place of connection and sign-in:
-  `stock-creative-settings` with `stock-creative-subcategory`, `-ai` (empty = not answered), `-dpi`, `-personal`, `-commercial`, `-extended`,
-  `-finish-draft`, `-finish-publish`. `stock-open-creative` — link to the products.
+  `stock-creative-settings` with `stock-creative-subcategory`, `-ai` (empty = not answered), `-dpi`,
+  `-finish-draft`, `-finish-publish`. It is in the window ⏱ Auto upload too. `stock-open-creative` — link to the products.
+- `stock-creative-prices` — the table by number of icons: `stock-creative-personal`, `-commercial`, `-extended` (the price for all), and per row
+  from N icons `stock-creative-from-<N>`, `-personal-<N>`, `-commercial-<N>`, `-extended-<N>`, `stock-creative-price-remove-<N>`;
+  `stock-creative-price-add` — another row.
 - `stock-creative-note` — in the confirmation: how many products, draft or on sale, prices, AI answer.
 - `stock-creative-titles` — below it: `stock-creative-titles-missing` (while Gemini writes, by itself; when it could not, with
   `stock-creative-titles-write`, "✨ Write them"), `stock-creative-titles-said` (why not), and the list of titles.

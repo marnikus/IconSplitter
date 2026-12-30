@@ -1,6 +1,6 @@
 # Upload — Creative Market: one product per icon or artboard (2026-12-26)
 
-[Upload owner](stock-upload.md) · handles: [selectors](../selectors/stock-upload-creative-market.md) · twins: [Adobe submit](stock-upload-adobe-web.md), [123RF submit](stock-upload-123rf-web.md) · [helper](bridge-helper.md) · [router](../README.md)
+[Upload owner](stock-upload.md) · **[prices by number of icons, Auto upload](stock-upload-creative-auto.md)** · handles: [selectors](../selectors/stock-upload-creative-market.md) · twins: [Adobe submit](stock-upload-adobe-web.md), [123RF submit](stock-upload-123rf-web.md) · [helper](bridge-helper.md) · [router](../README.md)
 
 User: "add market place uploading process … uploading by one work/artboard per upload (it will support several files in one
 sell pack but later) … in product page add all information from metadata … based on my file artboard … then finish."
@@ -13,7 +13,7 @@ the confirmation, the badge, the history and "already there → skipped" are tho
 
 1. For each item of the plan the app makes three files and hands them to the helper: a **ZIP** with the formats chosen for this
    stock in Stocks preset (start: JPG, SVG, EPS; ZIP alone = the package's own ZIP), and **two previews** (below). They are kept
-   nowhere else; the helper deletes them when the run is over.
+   nowhere else; the helper deletes them at the end.
 2. ONE run makes all products, one after the other, in the browser window that stays open between runs:
 
 | On the page | Comes from |
@@ -22,8 +22,8 @@ the confirmation, the badge, the history and "already there → skipped" are tho
 | Title | the Creative Market title, at most 36 characters (below) |
 | Description, Tags | the accepted metadata; the description gets a line "Included files: … Size of the artwork: …" (the site wants 10 words) |
 | Page title and description for search engines | the metadata's title and description, cut at a word to 55 and 155 characters |
-| Preview Images, Product Upload | the preview as it is and the ZIP, then the one on white, both before the tags (user, 2026-12-27). Sent together, the smaller white one came first and became the main picture. An empty box is a picture on its way; each is waited for 30 s, then it goes on |
-| Prices Personal / Commercial / Extended Commercial | the card (14 / 17 / 56 at first, as in the user's picture) |
+| Preview Images, Product Upload | the preview as it is and the ZIP, then the one on white, both before the tags (user, 2026-12-27). Sent together, the smaller white one became the main picture. An empty box is a picture on its way; each is waited for 30 s, then it goes on |
+| Prices Personal / Commercial / Extended Commercial | the card, by the number of icons |
 | Properties | Layered, Dimensions (the picture's pixels, scaled down to fit 3,640 × 10,920; the description names the real size), DPI (the card), Vector |
 | "Was generative AI used?" | the user's own answer in the card. It has no default, and nothing starts without it |
 | Occasions | pressed only when a keyword is exactly that word |
@@ -52,7 +52,7 @@ white and icons are black … if it [is a] stroke lines sheet. If colored then c
 2026-12-27, with two pictures: "just add white bg on backwards" (first one) and "for stroke sheet remove also banners … keep only the icons part".
 
 Both are 1820 × 1214 JPG, drawn from the SVG.
-- **As it is**: the whole artboard in the middle, never cut, white around it.
+- **As it is**: the whole artboard, never cut, white around it.
 - **On white**, a sheet of line icons: only its icons, black, in the middle, as large as they fit with 5.5 % free at the sides. Page, banner,
   cards, words and rules go, and so does the small icon that stands inside a banner. What an icon cuts out in the page's colour is white.
 - **On white**, coloured: nothing is taken away, the icons keep their colours. The page (and a banner) is white, words too light for white

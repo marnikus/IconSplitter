@@ -85,11 +85,11 @@ describe("Creative Market in the stock list", () => {
 });
 
 describe("what a product says", () => {
-  const source = { id: "a", title: "Food Icons", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, files: { sale: "s", previews: ["p", "w"] } };
+  const source = { id: "a", title: "Food Icons", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, prices: { Personal: 9 }, files: { sale: "s", previews: ["p", "w"] } };
 
   it("comes from the metadata and the files", () => {
     expect(creativeProductOf(source)).toEqual({
-      id: "a", title: "Food Icons", tags: ["icon", "vector"], size: "3640x1985", files: { sale: "s", previews: ["p", "w"] }, seo: { title: "Healthy food icons", description: "Concepts of nutrition." },
+      id: "a", title: "Food Icons", tags: ["icon", "vector"], size: "3640x1985", prices: { Personal: 9 }, files: { sale: "s", previews: ["p", "w"] }, seo: { title: "Healthy food icons", description: "Concepts of nutrition." },
       paragraphs: ["Concepts of nutrition.", "Included files: JPG, SVG and EPS in one ZIP file. Size of the artwork: 5500 × 3000 px."],
     });
     expect(creativeProductOf({ ...source, packed: [] }).paragraphs[1]).toMatch(/^One ZIP file\. Size/);
@@ -107,10 +107,10 @@ describe("what a product says", () => {
     expect([long.seo.title.length <= 55, long.seo.description.length <= 155]).toEqual([true, true]);
   });
 
-  it("gets the user's prices and answers, and none without an answer about AI", () => {
+  it("gets the user's answers, and none without an answer about AI", () => {
     expect(creativeFormOf(CREATIVE_DEFAULTS)).toBeNull();
-    expect(creativeFormOf({ ...CREATIVE_DEFAULTS, ai: "yes", personal: 12 })).toEqual({
-      category: "Icons", subcategory: "Outline", dpi: 72, ai: true, properties: ["Layered", "Dimensions", "DPI", "Vector"], prices: { Personal: 12, Commercial: 17, "Extended Commercial": 56 },
+    expect(creativeFormOf({ ...CREATIVE_DEFAULTS, ai: "yes" })).toEqual({
+      category: "Icons", subcategory: "Outline", dpi: 72, ai: true, properties: ["Layered", "Dimensions", "DPI", "Vector"],
     });
   });
 
@@ -122,7 +122,7 @@ describe("what a product says", () => {
 
 describe("the saved answers", () => {
   it("come back as they were, and a damaged one is the default", () => {
-    const own = { subcategory: "Solid", personal: 20, commercial: 30, extended: 90, dpi: 300, ai: "yes", finish: "publish" } as const;
+    const own = { subcategory: "Solid", personal: 20, commercial: 30, extended: 90, dpi: 300, ai: "yes", finish: "publish", priceRows: [{ from: 6, personal: 9, commercial: 12, extended: 40 }] } as const;
     saveCreativeSettings(own);
     expect(loadCreativeSettings()).toEqual(own);
     expect(creativeSettingsOf({ subcategory: "Neon", personal: 0, commercial: "9", extended: 1.5, dpi: -1, ai: true, finish: "now" })).toEqual(CREATIVE_DEFAULTS);

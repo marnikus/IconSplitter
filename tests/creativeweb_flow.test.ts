@@ -31,6 +31,12 @@ describe("a product", () => {
     expect(seen.find((p) => p.phase === "tags")).toMatchObject({ round: 1, total: 1, name: "Healthy food icons 1" });
   });
 
+  it("has its own price: two sheets of one run cost differently", async () => {
+    const other = { Personal: 9, Commercial: 12, "Extended Commercial": 40 };
+    const { result, site } = await run({}, { products: [fakeProduct(1, { prices: other }), fakeProduct(2)], publish: true });
+    expect([result.submitted, site.published.map((p) => p.prices)]).toEqual([2, [{ Personal: "9", Commercial: "12", "Extended Commercial": "40" }, LISTED.prices]]);
+  });
+
   it("waits for a picture that is still an empty box, also a slow one, before it saves", async () => {
     const { result, site } = await run({ pictureTakes: 200 }, { publish: true });
     expect(result.products).toMatchObject([{ state: "published", note: "" }]);

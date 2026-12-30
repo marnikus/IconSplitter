@@ -11,6 +11,7 @@ import { draftOf, savedDoc, settingsOf, type AutoDraft } from "./autodraft";
 import { openFolder } from "./autodriver";
 import { AUTO_STOCKS, autoSiteOf, isOn, type AutoStockId } from "./automodel";
 import { factoriesOf } from "./autoplan";
+import { useCreativeSettings } from "./creativesettings";
 import { autoDocs, autoUploadIsOn, getAuto, setAuto } from "./autostore";
 import { getStockFactories, subscribeStockFactories } from "./factorystore";
 import StockAutoSettings from "./StockAutoSettings";
@@ -28,7 +29,8 @@ function useAutoWindow(g: StockUploadApi, wanted: AutoStockId | undefined) {
   const edit = (stock: AutoStockId, patch: Partial<AutoDraft>) => setDrafts((now) => ({ ...now, [stock]: { ...now[stock], ...patch } }));
   const settings = (stock: AutoStockId) => settingsOf(stock, drafts[stock], factoriesOf(all, stock));
   const running = autoUploadIsOn(), ticked = AUTO_STOCKS.filter((stock) => drafts[stock].on);
-  const wrong = ticked.map(settings).find((got) => typeof got === "string") ?? null;
+  const noAnswer = useCreativeSettings().ai === null && drafts["creative-market"].on ? "Creative Market: answer “Generative AI used?” first." : null;
+  const wrong = ticked.map(settings).find((got) => typeof got === "string") ?? noAnswer;
   const why = ticked.length === 0 && !running ? "Tick a stock on top to turn it on." : wrong;
   const save = () => {
     if (why !== null) return;

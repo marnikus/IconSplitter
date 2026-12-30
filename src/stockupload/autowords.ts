@@ -6,7 +6,8 @@ import { libraryMode } from "../state/librarymode";
 import type { AdobeProcess } from "./adoberun";
 import { files, type AdobeBar } from "./adobewords";
 import { siteOf } from "./runsites";
-import { autoSiteOf, dueAt, outsideTimes, type AutoDoc, type AutoSettings } from "./automodel";
+import { products } from "./creativewords";
+import { autoSiteOf, dueAt, isDirect, outsideTimes, type AutoDoc, type AutoSettings, type AutoStockId } from "./automodel";
 import { timesWords } from "./autotimes";
 
 /** What the factory would send now. */
@@ -21,9 +22,10 @@ export function autoClock(ms: number): string {
 
 export const icons = (n: number): string => `${n} ${n === 1 ? "icon" : "icons"}`;
 
-function addWords(below: number, forecast: AutoForecast | null): string {
+function addWords({ stock, settings: { below } }: AutoDoc, forecast: AutoForecast | null): string {
   if (forecast === null) return "";
   if (forecast.problem !== null) return `cannot add anything now: ${forecast.problem}`;
+  if (isDirect(stock)) return `makes ${products(forecast.icons)} with “${forecast.name}”`;
   return `fewer than ${files(below)} in review: adds ${files(forecast.files)} (${icons(forecast.icons)}) with “${forecast.name}”`;
 }
 
@@ -56,20 +58,25 @@ function heldLine({ folder }: AutoSettings, hold: Exclude<AutoHold, null>): Auto
   return { clock: "", ...awayWords(folder, libraryMode() === "database") };
 }
 
-/** Outside its times: what they are, and the clock to the look when they begin. */
+/** What its clock runs to when nothing is on its way: a look at the stock, or the upload itself. */
+const nextWords = (stock: AutoStockId): string => `Next ${isDirect(stock) ? "upload to" : "look at"} ${autoSiteOf(stock).name}`;
+
+/** Outside its times: what they are, and the clock to that. */
 function closedLine(doc: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
   const { stock, settings } = doc, times = settings.window === null ? "" : `Uploads only ${timesWords(settings.window)}. `;
-  return { clock: autoClock(dueAt(doc, now) - now), what: `${times}Next look at ${autoSiteOf(stock).name}`, then: addWords(settings.below, forecast) };
+  return { clock: autoClock(dueAt(doc, now) - now), what: `${times}${nextWords(stock)}`, then: addWords(doc, forecast) };
 }
+
+const UPLOADS = "Uploads as soon as nothing else runs";
 
 function nextLine(doc: AutoDoc, forecast: AutoForecast | null, now: number): AutoLine {
   if (outsideTimes(doc, now)) return closedLine(doc, forecast, now);
-  const { stock, state, settings } = doc, due = dueAt(doc, now);
+  const { stock, state } = doc, due = dueAt(doc, now);
   const clock = due > now ? autoClock(due - now) : "", { name, short, tab } = autoSiteOf(stock);
   const at = (later: string, today: string, then: string): AutoLine => ({ clock, what: clock === "" ? today : later, then });
   switch (state.step) {
-    case "check": return at(`Next look at ${name}`, `Looking at ${name} now`, addWords(settings.below, forecast));
-    case "upload": return { clock: "", what: "Uploads as soon as nothing else runs", then: addWords(settings.below, forecast) };
+    case "check": return at(nextWords(stock), `Looking at ${name} now`, addWords(doc, forecast));
+    case "upload": return { ...at(nextWords(stock), UPLOADS, addWords(doc, forecast)), ...(isDirect(stock) ? {} : { clock: "", what: UPLOADS }) };
     case "uploading": return { clock: "", what: "Uploading now", then: "see the bar at the top" };
     case "arrive": return at(`Next: ${short} submit`, `${short} submit now`, uploadedWords(state.sent, tab));
     case "submit": return at(`Next: ${short} submit`, `${short} submit now`, submitWords(doc));

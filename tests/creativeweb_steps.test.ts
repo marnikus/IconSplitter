@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { stepSource } from "../tools/bridge/creativeweb/page.mjs";
 import * as steps from "../tools/bridge/creativeweb/steps.mjs";
 import { addTags } from "../tools/bridge/creativeweb/tags.mjs";
-import { FORM } from "./fixtures/creativeweb/fakestate.mjs";
+import { FORM, PRICES } from "./fixtures/creativeweb/fakestate.mjs";
 import { editorHtml, localCreative } from "./fixtures/creativeweb/localpage";
 
 const pause = (ms = 12) => new Promise((resolve) => { setTimeout(resolve, ms); });
@@ -117,7 +117,7 @@ describe("one field at a time", () => {
   it("writes title, search texts, prices and values so that the page hears them", async () => {
     const local = await start(), { page } = local;
     expect([await page.title("Food & <icons>"), await page.openSeo(), await page.seo({ title: "Food", description: "Fresh food" })]).toEqual([true, true, true]);
-    expect(await page.prices({ ...FORM.prices, Enterprise: 99 })).toEqual(["Enterprise"]);
+    expect(await page.prices({ ...PRICES, Enterprise: 99 })).toEqual(["Enterprise"]);
     expect(await page.properties([...FORM.properties, "Animated"])).toEqual(["Animated"]);
     await pause();
     expect(await page.values({ Dimensions: "5500x3000", DPI: "72", Weight: "1" })).toEqual(["Weight"]);

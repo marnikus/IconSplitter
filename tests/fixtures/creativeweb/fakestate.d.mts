@@ -20,5 +20,6 @@ export interface CreativeState {
 }
 export const KNOWN_TAGS: string[];
 export const FORM: CreativeForm;
+export const PRICES: Record<string, number>;
 export function createCreativeState(flags?: CreativeFlags): CreativeState;
 export function fakeProduct(n?: number, patch?: Partial<CreativeProduct>): CreativeProduct;

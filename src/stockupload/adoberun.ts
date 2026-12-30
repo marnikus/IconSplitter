@@ -18,6 +18,7 @@ import { readKey, removeKey, writeKey } from "../state/safestorage";
 
 import { endDetail } from "./adobewords";
 import { saveCreativeMade } from "./creativemade";
+import { beginCreative, settleCreative } from "./creativeopen";
 import { creativeDetail } from "./creativewords";
 import { applyDeclined } from "./declinedmarks";
 import { declinedDetail } from "./declinedwords";
@@ -214,10 +215,18 @@ export function submitShutterQuietly(bridgeUrl: string, want: ShutterWant): Prom
   return quietly(bridgeUrl, "shutterstock", () => startShutterRun(bridgeUrl, want));
 }
 
-/** The products of an upload to Creative Market (creativetransfer.ts), to the end; its window opens then. */
-export function makeCreativeProducts(bridgeUrl: string, want: CreativeWant): Promise<AdobeEnd> {
+/** Noted before the shop is touched: until the run tells its end, nobody makes these products once more by itself. */
+async function startCreative(bridgeUrl: string, want: CreativeWant): Promise<AdobeStart> {
+  beginCreative(want.products.map((p) => p.id));
+  const got = await startCreativeRun(bridgeUrl, want);
+  if (!got.ok) settleCreative([]);
+  return got;
+}
+
+/** The products of an upload to Creative Market (creativetransfer.ts), to the end; its window opens then, unless ⏱ Auto upload (`auto`) sent them. */
+export function makeCreativeProducts(bridgeUrl: string, want: CreativeWant, auto = false): Promise<AdobeEnd> {
   log(creativeStartedSpec({ count: want.products.length, publish: want.publish }));
-  return quietly(bridgeUrl, "creative", () => startCreativeRun(bridgeUrl, want), false);
+  return quietly(bridgeUrl, "creative", () => startCreative(bridgeUrl, want), auto);
 }
 
 /** A run that had ended before, as it is shown again. */

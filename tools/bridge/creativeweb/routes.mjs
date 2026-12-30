@@ -29,21 +29,25 @@ const texts = (raw, count, max) => (Array.isArray(raw) && raw.length > 0 && raw.
 const price = (raw) => (Number.isInteger(raw) && raw > 0 && raw < 100_000 ? raw : null);
 const complete = (fields) => (Object.values(fields).includes(null) ? null : fields);
 
-function productOf(raw, pathOf) {
+function pricesOf(raw) {
+  const found = raw !== null && typeof raw === "object" ? Object.entries(raw).map(([name, value]) => [text(name, 60), price(value)]) : [];
+  return found.length > 0 && !found.flat().includes(null) ? Object.fromEntries(found) : null;
+}
+
+/** `shared` = the prices of a page of before 2026-12-30: one for all. */
+function productOf(raw, pathOf, shared) {
   const seo = complete({ title: text(raw?.seo?.title, 200), description: text(raw?.seo?.description, 1000) });
   const shown = Array.isArray(raw?.files?.previews) ? raw.files.previews.map((word) => pathOf(word)) : [];
   const files = complete({ sale: pathOf(raw?.files?.sale), previews: shown.length > 0 && shown.length <= MAX_PREVIEWS && !shown.includes(null) ? shown : null });
   return complete({
     id: text(raw?.id, 400), title: text(raw?.title, 300), paragraphs: texts(raw?.paragraphs, 20, 5000), tags: texts(raw?.tags, MAX_TAGS, 100),
-    seo, size: text(raw?.size, 40), files,
+    seo, size: text(raw?.size, 40), prices: raw?.prices === undefined ? shared : pricesOf(raw.prices), files,
   });
 }
 
 function formOf(raw) {
-  const prices = raw?.prices !== null && typeof raw?.prices === "object" ? Object.entries(raw.prices).map(([name, value]) => [text(name, 60), price(value)]) : [];
   return complete({
     category: text(raw?.category, 60), subcategory: text(raw?.subcategory, 60), dpi: price(raw?.dpi), properties: texts(raw?.properties, 20, 60),
-    prices: prices.length > 0 && !prices.flat().includes(null) ? Object.fromEntries(prices) : null,
     // The site wants an answer, and it is the seller's to give: never one of our own.
     ai: typeof raw?.ai === "boolean" ? raw.ai : null,
   });
@@ -57,9 +61,9 @@ export function parseStart(body, pathOf = box.pathOf) {
   if (!Array.isArray(raw.products) || raw.products.length === 0 || raw.products.length > MAX_PRODUCTS) return refuse(`a run makes 1 to ${MAX_PRODUCTS} products`);
   const form = formOf(raw.form);
   if (form === null) return refuse("an answer of the product form is missing");
-  const products = raw.products.map((product) => productOf(product, pathOf));
+  const products = raw.products.map((product) => productOf(product, pathOf, pricesOf(raw.form.prices)));
   const lacking = products.indexOf(null);
-  if (lacking >= 0) return refuse(`product ${lacking + 1} has no title, description, keywords or files`);
+  if (lacking >= 0) return refuse(`product ${lacking + 1} has no title, description, keywords, prices or files`);
   return { ok: true, want: { products, form, publish: raw.publish === true } };
 }
 

@@ -25,6 +25,8 @@ export const openFolder = ({ model }: StockUploadApi): string => (model.discover
 
 /** What is asked of each stock's website. */
 interface AutoSide { count: (g: StockUploadApi) => Promise<AdobeEnd>; submit: (g: StockUploadApi) => Promise<AdobeEnd> }
+/** Creative Market has no review; its circle has no such step (automodel.ts). */
+const noReview = (): Promise<AdobeEnd> => Promise.reject(new Error("Creative Market has no review"));
 const SIDES: Record<AutoStockId, AutoSide> = {
   "adobe-stock": {
     count: (g) => countAdobeTabs(g.model.prefs.bridgeUrl),
@@ -38,6 +40,7 @@ const SIDES: Record<AutoStockId, AutoSide> = {
     submit: (g) => submitShutterQuietly(g.model.prefs.bridgeUrl, { ...loadShutterSettings(), files: shutterFilesOf(g.items, shutterCombines(g)), stopBeforeSubmit: false }),
   },
   "123rf": { count: (g) => countRf123Tabs(g.model.prefs.bridgeUrl), submit: (g) => submitRf123Quietly(g.model.prefs.bridgeUrl, rf123WantOf(g, false)) },
+  "creative-market": { count: noReview, submit: noReview },
 };
 
 function countsOf(end: AdobeEnd, stock: AutoStockId): AutoCounts {

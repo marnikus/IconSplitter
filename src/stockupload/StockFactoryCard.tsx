@@ -16,11 +16,11 @@ const FORMAT_NAMES: Record<UploadFormatKey, string> = { raster: "JPG/PNG", svg: 
 /** "15 of 320 ready", or how far a line falls short; then what was left out and why. */
 export function LineReady({ line, testid }: { line: LinePlan; testid?: string }) {
   const short = line.icons < line.line.count;
-  const left = [
-    line.again > 0 ? `↻ ${line.again} for a second attempt` : "",
-    line.taken > 0 ? `${line.taken} taken by a line above` : "", line.deletedIcon > 0 ? `${line.deletedIcon} with a deleted or declined icon` : "", line.notRenamed > 0 ? `${line.notRenamed} not renamed for upload` : "",
-    line.noMetadata > 0 ? `${line.noMetadata} without accepted metadata` : "", line.noFile > 0 ? `${line.noFile} without ${fileNames(line.lacks)}` : "",
-  ].filter((t) => t !== "");
+  const told: ReadonlyArray<readonly [number, string]> = [
+    [line.taken, "taken by a line above"], [line.notKnown, "the shop may have already: look there"], [line.deletedIcon, "with a deleted or declined icon"],
+    [line.notRenamed, "not renamed for upload"], [line.noMetadata, "without accepted metadata"], [line.noFile, `without ${fileNames(line.lacks)}`],
+  ];
+  const left = [...(line.again > 0 ? [`↻ ${line.again} for a second attempt`] : []), ...told.filter(([n]) => n > 0).map(([n, words]) => `${n} ${words}`)];
   return (
     <span className="stock-factory-ready" data-testid={testid}>
       <b className={short ? "is-short" : ""}>{short ? `only ${line.icons} of the ${line.line.count} are ready` : `${line.icons} of ${line.ready} ready`}</b>

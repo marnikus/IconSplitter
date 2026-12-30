@@ -4,6 +4,7 @@
 import type { DirHandleLike } from "../lib/fs";
 import type { LogSpec } from "../lib/log";
 import type { BridgeUploadInput, BridgeUploadResult } from "../lib/stockupload/bridgeclient";
+import type { CreativeOutcome } from "../lib/stockupload/creativemarket";
 import type { FtpCredentials } from "../lib/stockupload/credvault";
 import type { PlannedTransfer, StockUploadPlan } from "../lib/stockupload/plan";
 import type { GettyWait, GettyWebProgress } from "../lib/stockupload/gettyprogress";
@@ -77,6 +78,8 @@ export interface UploadBatchDeps {
   gettyWebProgressFn?: (bridgeUrl: string, sessionKey: string) => Promise<GettyWebProgress | null>;
   /** "Retry now": skips the helper's running retry timer; the real route unless a test injects one. */
   gettyWebSkipWaitFn?: (bridgeUrl: string, sessionKey: string) => Promise<boolean>;
+  /** Sent by ⏱ Auto upload: nobody watches, so no window opens at the end. */
+  quiet?: boolean;
   /** Every terminal task result, so UI-owned history can keep only successful files. */
   onTaskResult?: (task: PlannedTransfer, result: { ok: true } | { ok: false; reason: string }) => void;
 }
@@ -89,6 +92,8 @@ export interface UploadBatchSummary {
   stagedDir?: string | null;
   /** Icons that need a re-upload — what the user has to run again later. */
   reuploadIcons?: number;
+  /** Creative Market: what became of the products. */
+  creative?: CreativeOutcome;
 }
 
 export interface ItemTracker {
@@ -106,6 +111,9 @@ export interface RunCounters {
   reuploadIcons: number;
   lastError: string | null;
   stagedDir: string | null;
+  creative?: CreativeOutcome;
+  /** Cancel was pressed in the robot's own bar or warning, not in the upload's. */
+  cancelled?: boolean;
 }
 
 /** Everything one target's run needs; shared by every transfer loop. */

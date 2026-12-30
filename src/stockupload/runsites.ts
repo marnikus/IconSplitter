@@ -19,6 +19,8 @@ export interface RunSite {
   quotes?: true;
   /** What goes there over FTP is in no tab before its submit run has taken it in: there is nothing to look for. */
   takesIn?: true;
+  /** A shop without a review: its robot puts the upload on sale at once, so there is nothing to look at or to submit. */
+  direct?: true;
 }
 
 export const ADOBE_SITE: RunSite = {
@@ -123,7 +125,7 @@ export const RF123_SITE: RunSite = {
 
 /** Products, not files: its bar and its end window have words of their own (creativewords.ts). */
 export const CREATIVE_SITE: RunSite = {
-  name: "Creative Market", short: "Creative Market", tab: "Products", review: "Products", onePage: "one product", quotes: true,
+  name: "Creative Market", short: "Creative Market", tab: "Products", review: "Products", onePage: "one product", quotes: true, direct: true,
   phases: {
     opening: "Opening the browser",
     "sign-in": "Waiting for your sign-in",

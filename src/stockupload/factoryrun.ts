@@ -10,6 +10,7 @@
 import { notReadYet } from "../ui/databasewords";
 import type { DirHandleLike } from "../lib/fs";
 import { boundRootPathInfo } from "../lib/knownroots";
+import type { CreativeOutcome } from "../lib/stockupload/creativemarket";
 import { rf123AfterRun } from "../lib/stockupload/rf123";
 import { creativeRefusal } from "./creativesettings";
 import type { FactoryPlan, LinePlan } from "./factorydraw";
@@ -31,12 +32,12 @@ interface FactoryRun {
   quiet: boolean;
 }
 
-/** What became of one line; `broken` = it ended by an error of the app, not of a file. */
-interface LineResult { icons: number; files: number; failed: number; lastError: string | null; broken: boolean }
+/** What became of one line; `broken` = it ended by an error of the app, not of a file; `cancelled` = Cancel, also in the robot's own bar. */
+interface LineResult { icons: number; files: number; failed: number; lastError: string | null; broken: boolean; cancelled: boolean; creative?: CreativeOutcome }
 type LineOutcome = LineResult | "nothing ready" | "not started";
 
 /** The whole run in numbers, for ⏱ Auto upload; `reason` = what went wrong, if anything did. */
-export interface FactoryEnd { files: number; failed: number; cancelled: boolean; reason: string | null }
+export interface FactoryEnd { files: number; failed: number; cancelled: boolean; reason: string | null; /** Creative Market: its products, of all lines. */ creative?: CreativeOutcome }
 
 /** This many files refused and none taken: it is the connection or the sign-in, not the files. */
 const HOPELESS = 3;
@@ -56,15 +57,15 @@ async function runLine(run: FactoryRun, k: number, before: number): Promise<Line
   const history = newUploadRunHistory(boundRootPathInfo(run.root).path);
   const where = `line ${k + 1} of ${plan.lines.length}`, runId = run.runId;
   const deps = depsFor(c, run.root, {
-    runId, signal: run.controller.signal, gettyMaxBytes: run.gettyMaxBytes, randomize: c.model.prefs.randomBatches,
+    runId, signal: run.controller.signal, gettyMaxBytes: run.gettyMaxBytes, randomize: c.model.prefs.randomBatches, quiet: run.quiet,
     shown: (step) => ({ ...step, done: before + step.done, total: plan.files, label: `${factory.name} · ${where} · ${step.label}` }),
   }, history);
-  let lastError: string | null, broken = false;
-  try { lastError = (await executeStockUploadBatch(line.plan, deps)).lastError; }
-  catch (error) { lastError = error instanceof Error ? error.message : String(error); broken = true; }
+  const got = await executeStockUploadBatch(line.plan, deps)
+    .catch((error) => ({ lastError: error instanceof Error ? error.message : String(error), cancelled: false, creative: undefined, broken: true }));
+  const { lastError, creative } = got, cancelled = got.cancelled || run.controller.signal.aborted, broken = "broken" in got || creative?.broken === true;
   const note = `Factory “${factory.name}” · ${where} · ${lineText(line.line, c.rowBadges.catalog)} · ${line.line.count} random`;
-  saveUploadRunHistory(line.plan, history, { runId: `${runId}-${k + 1}`, cancelled: run.controller.signal.aborted }, note);
-  return { ...countsOf(history, plan.stock.id), lastError, broken };
+  saveUploadRunHistory(line.plan, history, { runId: `${runId}-${k + 1}`, cancelled }, note);
+  return { ...countsOf(history, plan.stock.id), lastError, broken, cancelled, creative };
 }
 
 async function runLines(run: FactoryRun): Promise<LineOutcome[]> {
@@ -76,8 +77,8 @@ async function runLines(run: FactoryRun): Promise<LineOutcome[]> {
     const result = await runLine(run, k, before);
     before += line.plan.tasks.length;
     arrived += result.files;
-    refused += result.failed;
-    stopped = result.broken || (arrived === 0 && refused >= HOPELESS);
+    refused += result.creative === undefined ? result.failed : 0; // products fail one by one: the robot itself says when it is hopeless
+    stopped = result.broken || result.cancelled || (arrived === 0 && refused >= HOPELESS);
     outcomes.push(result);
   }
   return outcomes;
@@ -93,20 +94,29 @@ function outcomeText(outcome: LineOutcome, line: LinePlan): string {
   return `${outcome.icons} of ${line.line.count}${notes.length === 0 ? "" : ` (${notes.join("; ")})`}`;
 }
 
+/** The products of all lines together; undefined = another stock. */
+function productsOf(done: readonly LineResult[]): CreativeOutcome | undefined {
+  const all = done.flatMap((r) => r.creative ?? []);
+  return all.length === 0 ? undefined : { publish: all[0].publish, asked: all.reduce((n, c) => n + c.asked, 0), products: all.flatMap((c) => c.products) };
+}
+
+const troubleOf = (done: readonly LineResult[]): string | null => done.find((r) => r.lastError !== null)?.lastError ?? null;
+
 /** The bar stays with what every line sent, until it is closed. */
 function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   const { c, plan, factory } = run;
   const done = outcomes.filter((o): o is LineResult => typeof o === "object");
   const sum = (of: (r: LineResult) => number) => done.reduce((n, r) => n + of(r), 0);
-  const failed = sum((r) => r.failed), stopped = outcomes.includes("not started") || run.controller.signal.aborted;
+  const cancelled = run.controller.signal.aborted || done.some((r) => r.cancelled), creative = productsOf(done);
+  const failed = sum((r) => r.failed), stopped = outcomes.includes("not started") || cancelled;
   const lines = outcomes.map((o, k) => `line ${k + 1}: ${outcomeText(o, plan.lines[k])}`).join(" · ");
-  const files = sum((r) => r.files), trouble = failed > 0 || done.some((r) => r.lastError !== null);
+  const files = sum((r) => r.files), reason = troubleOf(done), trouble = failed > 0 || reason !== null;
   const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}${run.quiet ? "" : rf123AfterRun(plan.stock, files)}`;
   c.dispatch({ type: "patch", patch: { uploading: false, progress: {
-    runId: run.runId, done: files, total: plan.files, label, complete: true, failed, stopped: run.controller.signal.aborted,
+    runId: run.runId, done: files, total: plan.files, label, complete: true, failed, stopped: cancelled,
   } } });
   c.say(trouble && files > 0 ? `⚠ ${label}` : label, trouble && files === 0);
-  return { files, failed, cancelled: run.controller.signal.aborted, reason: done.find((r) => r.lastError !== null)?.lastError ?? null };
+  return { files, failed, cancelled, reason, ...(creative === undefined ? {} : { creative }) };
 }
 
 /** Why the stock cannot be reached now; checked once, before the first line. */

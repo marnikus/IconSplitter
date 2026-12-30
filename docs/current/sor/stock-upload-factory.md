@@ -26,7 +26,8 @@ list's own filter (Type, Styles, Badge, Format present, Search) and a count:
 - **Drawn from every listed package**, not from the filtered or ticked rows; the
   user's filters and ticks are not touched. Only icons that may be sent count:
   renamed for upload, accepted metadata, [every file the stock wants](stock-upload-complete-files.md)
-  (Stocks preset). What is left out is said beside the line, with the reason.
+  (Stocks preset). What is left out is said beside the line, with the reason
+  (also a product [Creative Market may have already](stock-upload-creative-auto.md#never-twice-in-the-shop)).
 - **Lines draw in order and never share an icon.** Fewer ready than asked: the
   line sends those and says so. A count of 0 or an empty one is refused on Save,
   never read as "everything".

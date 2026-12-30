@@ -3,10 +3,11 @@
 // local helper, then ONE run of its robot makes the products; its live state is shown on the upload's own bar.
 
 import { giveCreativeFile } from "../lib/stockupload/adobewebclient";
-import { CREATIVE_MOST, creativeFormOf, creativeProductOf, isMade, type CreativeForm, type CreativeMade, type CreativeProduct } from "../lib/stockupload/creativemarket";
+import { CREATIVE_MOST, creativeFormOf, creativeProductOf, isMade, type CreativeForm, type CreativeMade, type CreativeOutcome, type CreativeProduct } from "../lib/stockupload/creativemarket";
+import { pricesFor, siteNames } from "../lib/stockupload/creativeprices";
 import { subscribeProcess } from "../lib/processslot";
 import { readTextAt } from "../lib/fs";
-import { isSheetItem } from "../lib/stockupload/itemstyle";
+import { isSheetItem, itemIconCount } from "../lib/stockupload/itemstyle";
 import type { PlannedTransfer, StockUploadPlan } from "../lib/stockupload/plan";
 import { CREATIVE_TITLE_MOST } from "../lib/stockupload/shorttitle";
 import type { ExportedItem, StockFtpPreset } from "../lib/stockupload/types";
@@ -27,6 +28,7 @@ import { resolveTransferBytes, type TransferPayload } from "./transferpayload";
 
 interface CreativeRun {
   plan: StockUploadPlan; target: StockFtpPreset; deps: UploadBatchDeps; counters: RunCounters; trackers: Map<string, ItemTracker>;
+  outcome: CreativeOutcome;
   /** Why Gemini wrote no title for some; null = it did, or was not asked. */ noTitle: string | null;
 }
 interface Ready { tasks: PlannedTransfer[]; product: CreativeProduct }
@@ -68,8 +70,8 @@ async function prepare(run: CreativeRun, item: ExportedItem, tasks: readonly Pla
   if (!zip.ok) return zip;
   const given = await handOver(run, [[`${item.stem}.zip`, zip.bytes], ...previews.map((jpg, k): [string, Uint8Array] => [`${item.stem}${k === 0 ? "" : "_white"}.jpg`, jpg])]);
   if (!given.ok) return given;
-  const { width, height } = withDrawnPicture(item.record, svg, item.stem).jpeg;
-  return { ok: true, product: creativeProductOf({ id: item.id, title, metadata, packed: files.map((t) => t.fileName), size: { width, height }, files: { sale: given.words[0], previews: given.words.slice(1) } }) };
+  const { width, height } = withDrawnPicture(item.record, svg, item.stem).jpeg, prices = siteNames(pricesFor(loadCreativeSettings(), itemIconCount(item)));
+  return { ok: true, product: creativeProductOf({ id: item.id, title, metadata, packed: files.map((t) => t.fileName), size: { width, height }, prices, files: { sale: given.words[0], previews: given.words.slice(1) } }) };
 }
 
 function record({ target, trackers, counters, deps }: CreativeRun, tasks: readonly PlannedTransfer[], res: { ok: true } | { ok: false; reason: string }): void {
@@ -120,10 +122,14 @@ const answerOf = (made: CreativeMade | undefined, otherwise: string): { ok: true
   (made === undefined ? no(otherwise) : isMade(made) ? { ok: true } : no(made.note));
 
 /** The robot's run for all prepared products, and what became of each on its rows. */
-async function makeAll(run: CreativeRun, ready: readonly Ready[], form: CreativeForm, publish: boolean): Promise<void> {
+async function makeAll(run: CreativeRun, ready: readonly Ready[], form: CreativeForm): Promise<void> {
+  const { deps, counters, outcome } = run;
   for (const { product } of ready) markUploadInFlight(product.id, run.target.id);
   const leave = follow(run, ready[0].tasks.length);
-  const end = await makeCreativeProducts(run.deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish }).finally(leave);
+  const end = await makeCreativeProducts(deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish: outcome.publish }, deps.quiet).finally(leave);
+  outcome.products.push(...end.products ?? []);
+  if (!end.ok) outcome.broken = true;
+  if (end.code === "cancelled") counters.cancelled = true;
   for (const { tasks, product } of ready) {
     const made = end.products?.find((p) => p.id === product.id);
     if (made === undefined && end.code === "cancelled") continue; // not begun: neither sent nor failed
@@ -135,17 +141,19 @@ const refusalOf = (stock: StockFtpPreset): string | null =>
   creativeRefusal([stock]) ?? (adobeRunning() ? "another run on a stock’s website is working — wait for it, then send again" : null);
 
 async function sendAll(run: CreativeRun, groups: readonly PlannedTransfer[][]): Promise<void> {
-  const settings = loadCreativeSettings(), form = creativeFormOf(settings), why = refusalOf(run.target);
+  const form = creativeFormOf(loadCreativeSettings()), why = refusalOf(run.target);
   if (form === null || why !== null) { for (const tasks of groups) record(run, tasks, no(why ?? "")); return; }
   const ready = await prepareAll(run, groups);
-  if (ready.length > 0 && !run.deps.signal.aborted) await makeAll(run, ready, form, settings.finish === "publish");
+  if (ready.length > 0 && !run.deps.signal.aborted) await makeAll(run, ready, form);
 }
 
 /** One target of an upload run: no saved sign-in is needed, the user signs in in the robot's window. */
 export async function runCreativeTarget(plan: StockUploadPlan, target: StockFtpPreset, deps: UploadBatchDeps, counters: RunCounters): Promise<void> {
   const mine = plan.tasks.filter((t) => t.targetId === target.id);
   if (mine.length === 0) return;
-  const run: CreativeRun = { plan, target, deps, counters, trackers: buildTrackers(mine), noTitle: null };
-  try { await sendAll(run, groupEspTasks(mine)); }
+  const groups = groupEspTasks(mine), outcome: CreativeOutcome = { publish: loadCreativeSettings().finish === "publish", asked: groups.length, products: [] };
+  const run: CreativeRun = { plan, target, deps, counters, trackers: buildTrackers(mine), outcome, noTitle: null };
+  counters.creative = outcome;
+  try { await sendAll(run, groups); }
   finally { flushTargetStatuses(target.id, run.trackers); }
 }

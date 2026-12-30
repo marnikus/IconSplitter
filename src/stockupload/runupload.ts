@@ -203,16 +203,7 @@ export async function executeStockUploadBatch(
     if (deps.signal.aborted) break;
     await runTargetGroup(plan, target, deps, counters);
   }
-  deps.logFn?.(runFinishedSpec({
-    uploaded: counters.uploadedFiles, failed: counters.failedFiles,
-    cancelled: deps.signal.aborted, lastError: counters.lastError,
-  }));
-  return {
-    uploadedFiles: counters.uploadedFiles,
-    failedFiles: counters.failedFiles,
-    cancelled: deps.signal.aborted,
-    lastError: counters.lastError,
-    stagedDir: counters.stagedDir,
-    reuploadIcons: counters.reuploadIcons,
-  };
+  const { uploadedFiles, failedFiles, lastError, stagedDir, reuploadIcons, creative } = counters, cancelled = deps.signal.aborted || counters.cancelled === true;
+  deps.logFn?.(runFinishedSpec({ uploaded: uploadedFiles, failed: failedFiles, cancelled, lastError }));
+  return { uploadedFiles, failedFiles, cancelled, lastError, stagedDir, reuploadIcons, ...(creative === undefined ? {} : { creative }) };
 }

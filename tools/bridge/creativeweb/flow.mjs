@@ -56,8 +56,8 @@ async function makeAll(page, want, products, o) {
 }
 
 /**
- * Makes all products. `want` = { products: [{ id, title, paragraphs, tags, seo, size, files: { sale, previews } }],
- * form: { category, subcategory, prices, dpi, properties, ai }, publish }. Always answers with what became of every
+ * Makes all products. `want` = { products: [{ id, title, paragraphs, tags, seo, size, prices, files: { sale, previews } }],
+ * form: { category, subcategory, dpi, properties, ai }, publish }. Always answers with what became of every
  * product it began, also when it stopped; `asked` holds the pop-ups the person had to answer.
  */
 export async function runCreative(page, want, options = {}) {

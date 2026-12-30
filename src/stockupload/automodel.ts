@@ -1,26 +1,31 @@
-// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock, Shutterstock (2026-12-24) and 123RF (2026-12-26; docs/current/sor/
-// stock-upload-auto.md; user: "check every x h the tab In review; below x files run
+// automodel.ts — ⏱ AUTO UPLOAD to Adobe Stock, Shutterstock (2026-12-24), 123RF (2026-12-26) and, without a review,
+// Creative Market (2026-12-30, stock-upload-creative-auto.md; the others: docs/current/sor/stock-upload-auto.md; user: "check every x h the tab In review; below x files run
 // the factory … after 1h check the tab New … submit all … then keep checking").
 // What comes next, and when, after each look, upload and submit. Pure; the doing is
 // in autodriver.ts. Every stock has its own settings and its own circle. Two rules keep it safe: nothing is uploaded on a number that was
 // not read, and nothing more is uploaded before the last upload was submitted.
 
 import { isRecord } from "../lib/isrecord";
+import { MOST_ICONS } from "../lib/stockupload/creativeprices";
 import { files } from "./adobewords";
 import { isOpen, opensAt, parseTimes, type AutoTimes } from "./autotimes";
+import { madeWords, outcomeWords } from "./creativeoutcome";
 import type { FactoryEnd } from "./factoryrun";
-import { ADOBE_SITE, RF123_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
+import { ADOBE_SITE, CREATIVE_SITE, RF123_SITE, SHUTTER_SITE, upper, type RunSite } from "./runsites";
 
 /** The stocks it works for, by their id in the app's list of stocks. */
-export type AutoStockId = "adobe-stock" | "shutterstock" | "123rf";
-const AUTO_SITES: Readonly<Record<AutoStockId, RunSite>> = { "adobe-stock": ADOBE_SITE, shutterstock: SHUTTER_SITE, "123rf": RF123_SITE };
+export type AutoStockId = "adobe-stock" | "shutterstock" | "123rf" | "creative-market";
+const AUTO_SITES: Readonly<Record<AutoStockId, RunSite>> = { "adobe-stock": ADOBE_SITE, shutterstock: SHUTTER_SITE, "123rf": RF123_SITE, "creative-market": CREATIVE_SITE };
 export const AUTO_STOCKS = Object.keys(AUTO_SITES) as readonly AutoStockId[];
 export const autoSiteOf = (stock: AutoStockId): RunSite => AUTO_SITES[stock];
+/** It has no review: the only step is the upload, every X hours. */
+export const isDirect = (stock: AutoStockId): boolean => autoSiteOf(stock).direct === true;
 
 export interface AutoSettings {
   /** The only folder its icons and texts come from; "" = whichever is open. */
   folder: string;
-   factoryId: string; /** Runs of the factory per upload. */ times: number; /** Upload when fewer files are in review. */ below: number; everyH: number; waitH: number;
+  factoryId: string; /** Runs of the factory per upload. */ times: number; /** Upload when fewer files are in review. */ below: number; everyH: number; waitH: number;
+  /** The fewest icons of a sheet it takes (Creative Market); 0 = the user did not say. */ minIcons: number;
   /** The only time it may upload; null = any time. */
   window: AutoTimes | null;
 }
@@ -52,13 +57,16 @@ const LATER_MS = 30 * MIN, MAX_LATER = 4;
 export const MAX_BELOW = 10_000, MAX_TIMES = 20;
 const MIN_HOURS = 0.25, MAX_HOURS = 168;
 
-export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1, window: null };
+export const DEFAULT_AUTO: AutoSettings = { folder: "", factoryId: "", times: 1, below: 50, everyH: 1, waitH: 1, minIcons: 0, window: null };
 export const AUTO_OFF: AutoState = { since: 0, step: "check", nextAt: 0, before: 0, sent: 0, looks: 0, seen: 0, fails: 0, last: null };
-/** 123RF's own robot waits for the files itself, so there it may start soon. */
-export const defaultsOf = (stock: AutoStockId): AutoSettings => (autoSiteOf(stock).takesIn === true ? { ...DEFAULT_AUTO, waitH: MIN_HOURS } : DEFAULT_AUTO);
+/** 123RF's own robot waits for the files itself, so there it may start soon; a shop gets new products once a day. */
+export function defaultsOf(stock: AutoStockId): AutoSettings {
+  if (isDirect(stock)) return { ...DEFAULT_AUTO, everyH: 24 };
+  return autoSiteOf(stock).takesIn === true ? { ...DEFAULT_AUTO, waitH: MIN_HOURS } : DEFAULT_AUTO;
+}
 /** What follows an upload: a look for the files, or the submit that takes them in. */
 const afterFiles = (stock: AutoStockId): AutoStep => (autoSiteOf(stock).takesIn === true ? "submit" : "arrive");
-const STEPS: readonly AutoStep[] = ["check", "upload", "uploading", "arrive", "submit"];
+const STEPS: readonly AutoStep[] = ["check", "upload", "uploading", "arrive", "submit"], DIRECT_STEPS: readonly AutoStep[] = ["upload", "uploading"];
 
 const whole = (n: unknown, max: number): n is number => typeof n === "number" && Number.isInteger(n) && n >= 1 && n <= max;
 const hours = (n: unknown): n is number => typeof n === "number" && n >= MIN_HOURS && n <= MAX_HOURS;
@@ -79,7 +87,8 @@ function parseSettings(raw: unknown, base: AutoSettings): AutoSettings {
     folder: typeof raw.folder === "string" ? raw.folder : "",
     factoryId: typeof raw.factoryId === "string" ? raw.factoryId : "",
     times: whole(raw.times, MAX_TIMES) ? raw.times : base.times, below: whole(raw.below, MAX_BELOW) ? raw.below : base.below,
-    everyH: hours(raw.everyH) ? raw.everyH : base.everyH, waitH: hours(raw.waitH) ? raw.waitH : base.waitH, window: parseTimes(raw.window),
+    everyH: hours(raw.everyH) ? raw.everyH : base.everyH, waitH: hours(raw.waitH) ? raw.waitH : base.waitH,
+    minIcons: whole(raw.minIcons, MOST_ICONS) ? raw.minIcons : base.minIcons, window: parseTimes(raw.window),
   };
 }
 
@@ -90,9 +99,9 @@ function parseNote(raw: unknown): AutoNote | null {
 const COUNTERS = ["since", "nextAt", "before", "sent", "looks", "fails"] as const;
 
 /** A state that is not whole is "off": it must never send by accident. */
-function parseState(raw: unknown): AutoState {
+function parseState(raw: unknown, steps: readonly AutoStep[]): AutoState {
   if (!isRecord(raw) || !COUNTERS.every((k) => typeof raw[k] === "number" && Number.isFinite(raw[k]) && (raw[k] as number) >= 0)) return AUTO_OFF;
-  const step = STEPS.find((s) => s === raw.step);
+  const step = steps.find((s) => s === raw.step);
   if (step === undefined) return AUTO_OFF;
   const n = raw as Record<(typeof COUNTERS)[number], number>;
   return { since: n.since, step, nextAt: n.nextAt, before: n.before, sent: n.sent, looks: n.looks, seen: typeof raw.seen === "number" ? raw.seen : 0, fails: n.fails, last: parseNote(raw.last) };
@@ -102,7 +111,7 @@ export function parseAuto(stock: AutoStockId, stored: string | null): AutoDoc {
   let raw: unknown;
   try { raw = JSON.parse(stored ?? "null"); } catch { raw = null; }
   const base = defaultsOf(stock);
-  return isRecord(raw) && raw.v === 1 ? { stock, settings: parseSettings(raw.settings, base), state: parseState(raw.state) } : { stock, settings: base, state: AUTO_OFF };
+  return isRecord(raw) && raw.v === 1 ? { stock, settings: parseSettings(raw.settings, base), state: parseState(raw.state, isDirect(stock) ? DIRECT_STEPS : STEPS) } : { stock, settings: base, state: AUTO_OFF };
 }
 
 export const isOn = ({ state }: AutoDoc): boolean => state.since > 0;
@@ -122,19 +131,19 @@ export function dueAt(doc: AutoDoc, now: number): number {
 
 const STALE_MS = HOUR;
 /** The number in review was read before a long wait (its times ended, another stock was at work): it is read again first. */
-export function lookAgain({ state }: AutoDoc, now: number): AutoState | null {
-  if (state.last === null || now - state.last.at < STALE_MS) return null;
+export function lookAgain({ stock, state }: AutoDoc, now: number): AutoState | null {
+  if (isDirect(stock) || state.last === null || now - state.last.at < STALE_MS) return null;
   return { ...state, step: "check", nextAt: now, last: { at: now, text: "Waited since the last look — looking again before it uploads", err: false } };
 }
 
-export const turnedOn = (now: number): AutoState => ({ ...AUTO_OFF, since: now, nextAt: now });
+export const turnedOn = (now: number, stock?: AutoStockId): AutoState => ({ ...AUTO_OFF, since: now, nextAt: now, step: stock !== undefined && isDirect(stock) ? "upload" : "check" });
 export const turnedOff = (now: number, text: string, err = false): AutoState => ({ ...AUTO_OFF, last: { at: now, text, err } });
 
 const sameSettings = (a: AutoSettings, b: AutoSettings): boolean => (Object.keys(DEFAULT_AUTO) as Array<keyof AutoSettings>).every((key) => JSON.stringify(a[key]) === JSON.stringify(b[key]));
 
 /** The wait that runs now, in hours; null = none that a setting names. A submit that failed waits for its next try. */
 function waitOf({ stock, state: { step, sent, fails } }: AutoDoc, { everyH, waitH }: AutoSettings): number | null {
-  if (step === "check") return everyH;
+  if (step === "check" || (step === "upload" && isDirect(stock))) return everyH;
   return step === "arrive" || (step === afterFiles(stock) && sent > 0 && fails === 0) ? waitH : null;
 }
 
@@ -150,6 +159,10 @@ export function withSettings(doc: AutoDoc, settings: AutoSettings, now: number):
 export function resumed(doc: AutoDoc, now: number): AutoState {
   const { state, settings } = doc;
   if (state.since === 0) return state;
+  if (state.step === "uploading" && isDirect(doc.stock)) {
+    const last = { at: now, text: "The page was closed during the upload. What is not known to be there is not sent again: look at your products there", err: true };
+    return { ...state, step: "upload", nextAt: now + settings.everyH * HOUR, last };
+  }
   if (state.step === "uploading") {
     const last = { at: now, text: "The page was closed during the upload — what arrived will be submitted", err: true };
     return { ...state, step: afterFiles(doc.stock), nextAt: now + settings.waitH * HOUR, sent: 0, looks: 0, seen: 0, last };
@@ -210,7 +223,18 @@ export function afterCounts(doc: AutoDoc, got: AutoCounts, now: number): AutoSta
   return doc.state.step === "arrive" ? afterArrival(doc, got, now) : afterReview(doc, got, now);
 }
 
+/** A shop without a review: what was uploaded is there. The next products follow in X hours. */
+function afterProducts(doc: AutoDoc, end: FactoryEnd, now: number): AutoState {
+  const { creative } = end, made = creative === undefined ? "" : madeWords(creative);
+  if (end.cancelled) return turnedOff(now, `${CANCELLED}. ${made === "" ? "Nothing was made" : made}`);
+  if (creative === undefined) return failed(doc, "upload", `Nothing was uploaded: ${end.reason ?? "no reason given"}`, now);
+  const told = outcomeWords(creative, end);
+  if (told.failed) return failed(doc, "upload", told.text, now);
+  return { ...doc.state, step: "upload", nextAt: now + doc.settings.everyH * HOUR, fails: 0, last: { at: now, text: told.text, err: told.err } };
+}
+
 export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoState {
+  if (isDirect(doc.stock)) return afterProducts(doc, end, now);
   if (end.cancelled) return turnedOff(now, `${CANCELLED}. ${files(end.files)} had been uploaded`);
   if (end.files === 0) return failed(doc, "check", `Nothing was uploaded: ${end.reason ?? "no reason given"}`, now);
   const bad = end.failed > 0 ? ` · ${end.failed} could not be uploaded: ${end.reason ?? "no reason given"}` : "";

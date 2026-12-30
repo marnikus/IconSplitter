@@ -25,9 +25,11 @@ export interface FactorySource {
   combine: boolean;
   /** Icons that go before the others: this stock called their upload unsuccessful (secondtrymarks.ts, 2026-12-30). */
   first?: ReadonlySet<string>;
+  /** Icons it does not draw: nobody knows whether the stock has them already (creativeopen.ts, 2026-12-30). */
+  leaveOut?: ReadonlySet<string>;
 }
 
-type Fate = "ready" | "deletedIcon" | "notRenamed" | "noMetadata" | "noFile";
+type Fate = "ready" | "notKnown" | "deletedIcon" | "notRenamed" | "noMetadata" | "noFile";
 
 export interface StockPool {
   stock: StockFtpPreset;
@@ -48,6 +50,8 @@ export interface LinePlan {
   taken: number;
   /** Sheets that show a deleted icon (2026-12-26). */
   deletedIcon: number;
+  /** The stock may have them already. */
+  notKnown: number;
   notRenamed: number;
   noMetadata: number;
   /** Left out because a file is missing, and which ones. */
@@ -79,7 +83,8 @@ function planFor(stock: StockFtpPreset, items: readonly ExportedItem[], src: Fac
   });
 }
 
-function fateOf(item: ExportedItem, sendable: ReadonlySet<string>): Fate {
+function fateOf(item: ExportedItem, sendable: ReadonlySet<string>, leaveOut?: ReadonlySet<string>): Fate {
+  if (leaveOut?.has(item.id) === true) return "notKnown";
   if (showsDeletedIcon(item)) return "deletedIcon";
   if (!isRenamedForUpload(item)) return "notRenamed";
   if (!hasUploadMetadata(item)) return "noMetadata";
@@ -104,7 +109,7 @@ export function stockPool(stock: StockFtpPreset, src: FactorySource): StockPool 
   const sendable = new Set(plan.tasks.map((t) => t.itemId));
   const lacks = new Map<string, UploadFormatKey[]>();
   for (const s of plan.skippedMissing) lacks.set(s.itemId, [...(lacks.get(s.itemId) ?? []), s.format]);
-  return { stock, src, open, lacks, fate: new Map(open.map((i) => [i.id, fateOf(i, sendable)])), problem: poolProblem(stock, src, open, plan) };
+  return { stock, src, open, lacks, fate: new Map(open.map((i) => [i.id, fateOf(i, sendable, src.leaveOut)])), problem: poolProblem(stock, src, open, plan) };
 }
 
 function planLine(line: FactoryLine, pool: StockPool, taken: Set<string>, rng: () => number): LinePlan {
@@ -117,7 +122,7 @@ function planLine(line: FactoryLine, pool: StockPool, taken: Set<string>, rng: (
   for (const item of drawn) taken.add(item.id);
   return {
     line, ready: free.length, taken: ready.length - free.length, icons: drawn.length, again: drawn.filter(isAgain).length,
-    deletedIcon: of("deletedIcon").length, notRenamed: of("notRenamed").length, noMetadata: of("noMetadata").length,
+    notKnown: of("notKnown").length, deletedIcon: of("deletedIcon").length, notRenamed: of("notRenamed").length, noMetadata: of("noMetadata").length,
     noFile: noFile.length, lacks: FORMAT_ORDER.filter((f) => noFile.some((i) => pool.lacks.get(i.id)?.includes(f))),
     plan: planFor(pool.stock, drawn, pool.src),
   };
