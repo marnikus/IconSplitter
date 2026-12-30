@@ -1,6 +1,7 @@
 // tools/bridge/library/aliases.mjs — one icon, several ids (schema 8, 2026-12-26, docs/current/sor/library-db-sheets.md). An
 // icon's id is made from its place under the opened folder: the same icon has another id when the folder above it was opened.
 // Sheets, finished files and use that name it so are linked to the ONE icon the database has. `icon_aliases`: other id → icon.
+// Another copy of an icon is known by where it was made, and gets its alias by itself (twins.mjs, 2026-12-30).
 
 export const ALIAS_TABLE = `
 CREATE TABLE IF NOT EXISTS icon_aliases (alias TEXT PRIMARY KEY, icon_id TEXT NOT NULL) WITHOUT ROWID;
@@ -24,7 +25,7 @@ DELETE FROM package_icons WHERE icon_id IN (SELECT alias FROM icon_aliases);
 export function createAliases({ db, memory, step }) {
   const all = () => memory.get("icon aliases", () => new Map(db.prepare("SELECT alias, icon_id FROM icon_aliases").all().map((r) => [r.alias, r.icon_id])));
   const put = db.prepare("INSERT INTO icon_aliases (alias, icon_id) VALUES (?, ?) ON CONFLICT (alias) DO UPDATE SET icon_id = excluded.icon_id");
-  const own = db.prepare("SELECT 1 FROM icons WHERE id = ?");
+  const own = db.prepare("SELECT 1 FROM icons WHERE id = ?"), iconOf = (id) => all().get(id) ?? id;
   /** A sheet's document with its icons under the database's ids; the same object when it names none by another one. */
   const onSheet = (json) => {
     const known = all(), to = (id) => known.get(id) ?? id;
@@ -37,19 +38,18 @@ export function createAliases({ db, memory, step }) {
   const check = ([alias, id]) => {
     if (typeof id !== "string" || id === "" || alias === "" || own.get(alias) !== undefined) throw new Error(`${alias} is an icon of its own`);
   };
-  return {
-    onSheet,
-    has: (id) => all().has(id),
-    /** `map`: other id → the database's id. `sheets`: the artboards' writer, so every sheet that names one is saved again (journaled, its use counted anew). */
-    putAliases(map, sheets) {
-      const pairs = Object.entries(map);
-      pairs.forEach(check);
-      step(() => { for (const [alias, id] of pairs) put.run(alias, id); db.exec(RELINK); memory.forget(); });
-      const items = JSON.parse(String(sheets.list())).artboards.filter((a) => namesAny(a.json, all()));
-      if (items.length > 0) sheets.put({ items });
-      return { aliases: pairs.length, artboards: items.length };
-    },
+  /** `map`: other id → the database's id. `sheets`: the artboards' writer, so every sheet that names one is saved again (journaled, its use counted anew). Within the step of a caller. */
+  const link = (map, sheets) => {
+    const pairs = Object.entries(map);
+    pairs.forEach(check);
+    for (const [alias, id] of pairs) put.run(alias, id);
+    db.exec(RELINK);
+    memory.forget();
+    const items = JSON.parse(String(sheets.list())).artboards.filter((a) => namesAny(a.json, all()));
+    if (items.length > 0) sheets.write({ items });
+    return { aliases: pairs.length, artboards: items.length };
   };
+  return { onSheet, link, iconOf, has: (id) => all().has(id), putAliases: (map, sheets) => step(() => link(map, sheets)) };
 }
 
 function namesAny(json, known) {

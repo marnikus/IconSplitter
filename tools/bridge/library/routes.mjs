@@ -26,6 +26,7 @@
 //   POST /library/icons/docs      { id }                      → { ok, docs }
 //   POST /library/icons/indexes   { ids? }                    → { ok, indexes: { id: index document } }
 //   POST /library/icons/remove    { ids }                     → { ok, removed }
+//   POST /library/icons/twins     { merge? }                  → { ok, twins: [{ keep, gone, same, sheets }], left }, with merge: true { ok, merged, redrawn, artboards, left }   (one icon under two ids: twins.mjs)
 //   POST /library/icons/removed   { ids }                     → { ok, removed: { id: { at, declined } } }   (which were taken out, and when; an alias answers for its icon)
 //   POST /library/changes/list    { limit? }                  → { ok, changes: [{ seq, at, kind, id, op }] }   (newest first)
 //   POST /library/changes/revert  { seq }                     → { ok, kind, id }   (puts that entry's "before" back)
@@ -101,6 +102,7 @@ const POSTS = {
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/remove": (lib, b) => lib.takeOut({ ids: list(b.ids), declined: list(b.declined) }),
   "/library/icons/removed": (lib, b) => ({ removed: lib.iconsTakenOut(list(b.ids)) }),
+  "/library/icons/twins": (lib, b) => (b.merge === true ? lib.mergeTwins() : lib.listTwins()),
   "/library/changes/list": (lib, b) => ({ changes: lib.listChanges({ limit: Number.isInteger(b.limit) ? b.limit : 200 }) }),
   "/library/changes/revert": (lib, b) => reverted(lib.revertChange(b.seq)),
   "/library/restore": (lib, b) => lib.restoreRemoved({ icons: list(b.icons), packages: list(b.packages) }),

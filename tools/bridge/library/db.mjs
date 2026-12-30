@@ -14,7 +14,7 @@
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
 // sheets.mjs, cells.mjs, counts.mjs, folders.mjs, aliases.mjs, links.mjs, filelinks.mjs and leaving.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs, iconfiles.mjs and pictures.mjs (every SVG version and AI
 // picture of an icon, taken from its files, schema 11), groups.mjs and groupsfirst.mjs (the icons' groups, schema 12),
-// iconparts.mjs (one version or AI picture taken out, chosen, pasted over: schema 13).
+// iconparts.mjs (one version or AI picture taken out, chosen, pasted over: schema 13), twins.mjs (one icon that came twice).
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -39,6 +39,7 @@ import { openPictures } from "./pictures.mjs";
 import { createSettings, SETTINGS_TABLE } from "./settings.mjs";
 import { createSheets, SHEET_TABLES } from "./sheets.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
+import { createPlaces, createTwins } from "./twins.mjs";
 
 export const LIBRARY_SCHEMA = 13;
 
@@ -109,7 +110,7 @@ function prepare(db, { files, pictures, file }) {
   db.exec(SHEET_VIEWS + COUNT_TRIGGERS + LEAVING_INDEX);
   const memory = createMemory(db), settings = createSettings(db), journal = createJournal(db);
   const log = foldLater(db, journal), step = inOneStep(db, { wrote: log.wrote, forget: () => { memory.forget(); settings.forget(); } });
-  const ctx = { db, memory, settings, journal, step, folders: createFolders(db, files), history: createHistory({ db, memory }), aliases: createAliases({ db, memory, step }), groups: createGroups({ db, memory, journal, step }) };
+  const ctx = { db, memory, settings, journal, step, folders: createFolders(db, files), history: createHistory({ db, memory }), aliases: createAliases({ db, memory, step }), groups: createGroups({ db, memory, journal, step }), places: createPlaces({ db, memory }) };
   const icons = createIcons(ctx), packages = createPackages(ctx), sheets = createSheets(ctx, icons.texts.usageChanged), state = createState(db, journal, step);
   const catchUp = () => step(() => { icons.catchUp(); packages.catchUp(); });
   step(() => {
@@ -126,7 +127,7 @@ function prepare(db, { files, pictures, file }) {
   memory.onOthers(catchUp);
   const iconFiles = createIconFiles({ db, step, history: ctx.history, pictures });
   const iconParts = createIconParts({ ...ctx, icons, pictures });
-  return { ...ctx, icons, packages, sheets, state, log, iconFiles, iconParts, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
+  return { ...ctx, icons, packages, sheets, state, log, iconFiles, iconParts, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }), twins: createTwins({ ...ctx, icons, artboards: sheets.artboards }) };
 }
 
 /** The lists as ready bytes, whole answers of the helper: `ids` null = all. */
@@ -140,11 +141,20 @@ const readyLists = ({ icons, packages, sheets, links, history }) => ({
 /** Every function looks first whether another program wrote to the file. */
 const watched = (memory, functions) => Object.fromEntries(Object.entries(functions).map(([name, fn]) => [name, (...args) => { memory.fresh(); return fn(...args); }]));
 
+/** Icons are saved: another copy of one that is there is known as that one first (twins.mjs), and their files follow. */
+function saveIcons({ icons, places, aliases, sheets, iconFiles }, list) {
+  const copies = places.copiesIn(list, aliases.has);
+  if (Object.keys(copies).length > 0) aliases.putAliases(copies, sheets.artboards);
+  const saved = icons.putIcons(list);
+  iconFiles.later(list.map((i) => i?.id).filter((id) => typeof id === "string").map(aliases.iconOf));
+  return saved;
+}
+
 function libraryOf(parts, ready) {
-  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving, iconFiles, iconParts, groups } = parts;
+  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving, iconFiles, iconParts, groups, twins } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
-    putIcons: (list) => { const saved = icons.putIcons(list); iconFiles.later(list.map((i) => i?.id).filter((id) => typeof id === "string")); return saved; },
+    putIcons: (list) => saveIcons(parts, list), listTwins: twins.listTwins, mergeTwins: twins.mergeTwins,
     importIconFiles: (ids) => iconFiles.importFiles(idsOf(ids) ?? []), iconPicture: (id, rel) => iconFiles.pictureOf(id, rel), iconFileCounts: () => iconFiles.counts(),
     takeOutPart: iconParts.takeOutPart, choosePicture: iconParts.choosePicture, replacePicture: iconParts.replacePicture, stepPart: iconParts.stepPart,
     redrawIcon: icons.redrawIcon, showIconVersion: icons.showIconVersion, putIconIndex: icons.putIconIndex, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,

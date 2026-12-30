@@ -13,7 +13,7 @@ import { pullLibraryDocs } from "../library/docsync";
 import { listChanges, revertChange, type LibraryChange } from "../lib/library/client";
 import { loadBridgeConfig } from "../upload/configstore";
 
-const KIND: Record<string, string> = { icon: "Icon", template: "Template", artboard: "Artboard", package: "Exported package", document: "Upload records", group: "Group", "group-move": "Icons moved to group", "icon-part": "Icon version or picture" };
+const KIND: Record<string, string> = { icon: "Icon", template: "Template", artboard: "Artboard", package: "Exported package", document: "Upload records", group: "Group", "group-move": "Icons moved to group", "icon-part": "Icon version or picture", "icon-twins": "Double icons" };
 const DOCS: Record<string, string> = { "iconSplitter.stockUpload.batches.v1": "Upload history", "iconSplitter.stockUpload.history.v1": "Site statuses" };
 
 const nameOf = (c: LibraryChange): string => DOCS[c.id] ?? (c.name === "" ? c.id : c.name);

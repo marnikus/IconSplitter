@@ -18,9 +18,11 @@ const SHEETS_OF = `SELECT a.id, a.name, NOT EXISTS (SELECT 1 FROM artboard_cells
     AND o.icon_id NOT IN (SELECT icon_id FROM removed_icons WHERE declined = 1)) AS empty
   FROM artboards a WHERE a.id IN (SELECT artboard_id FROM artboard_cells WHERE icon_id = ? AND cell >= 0) ORDER BY a.rowid`;
 
-export function createLeaving({ db, journal, step, icons, packages, sheets }) {
+export function createLeaving({ db, journal, step, icons, packages, sheets, aliases }) {
   const decline = db.prepare("UPDATE removed_icons SET declined = 1 WHERE icon_id = ?"), sheetsOf = db.prepare(SHEETS_OF);
   const wentAlong = db.prepare("SELECT DISTINCT id FROM changes WHERE kind = 'artboard' AND cause = 'icon'");
+  /** A decision on another copy of an icon is one on the icon (aliases.mjs). */
+  const iconsOf = (ids) => [...new Set((idsOf(ids) ?? []).map(aliases.iconOf))];
   const hasTemplate = db.prepare("SELECT 1 FROM templates WHERE id = ?"), hasIcon = db.prepare("SELECT 1 FROM icons WHERE id = ?");
 
   /** The sheets these icons were on: the empty ones and the others, each once. */
@@ -45,12 +47,12 @@ export function createLeaving({ db, journal, step, icons, packages, sheets }) {
   return {
     /** Icons leave (an approval taken back); `declined`: those of them the user refused. Answers how many were there and what went along. */
     takeOut({ ids, declined = [] }) {
-      const no = new Set(idsOf(declined) ?? []), all = [...new Set(idsOf(ids) ?? [])];
+      const no = new Set(iconsOf(declined)), all = iconsOf(ids);
       return step(() => leave(all, all.filter((id) => no.has(id))));
     },
     /** Icons and packages whose last change was their removal come back as they were, and the sheets that left with these icons; journaled like any write. */
     restoreRemoved({ icons: iconIds = [], packages: packageIds = [] }) {
-      const own = idsOf(iconIds) ?? [], files = idsOf(packageIds) ?? [], backIcons = journal.removed("icon", own);
+      const own = iconsOf(iconIds), files = iconsOf(packageIds), backIcons = journal.removed("icon", own);
       if (backIcons.length > 0) icons.putIcons(backIcons);
       const backSheets = sheetsWith([...own, ...files]), went = backSheets.map((a) => a.id);
       if (went.length > 0) sheets.artboards.put({ items: backSheets });

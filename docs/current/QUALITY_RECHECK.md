@@ -6554,3 +6554,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 
 - Seen in the user's run of 16:34, still with the code from before the change above: "Vector is in process queue now. .ButtonTextLink--wrapper { &:hover …". `rf123web/steps.mjs` `textOf` leaves `<style>` and `<script>` out; the page itself is not changed. Test first, seen failing: one more in `rf123web_steps`.
 - That run ended the loop by itself: the page that had started it was still open, so its end was noted ("looks for them in 30 minutes"). The repair for a page loaded again is live since 16:48 and proven on stand-ins only.
+
+## 2026-12-30 — 🗄 Database: one icon that came twice is one again, and stays one
+
+- User: "I have duplicates now in DB, can you remove them? find all of them". 1,191 of 5,969 icons were there under two ids: the same icon, opened from two copies of its folder. An icon is now known by where it was made (dated folder, name, style). [Its page](sor/library-db-twins.md).
+- Helper only: new `library/twins.mjs`; `putIcons` takes a later copy as the icon that is there (a newer version redraws it), ✕ and Undo on a copy are the icon's; `POST /library/icons/twins` finds the double rows and makes them one in one step. In `src` one word: the history window calls its line "Double icons".
+- Tried on a copy of the user's database, every table compared before and after: 1,191 merged in 1.1 s, 237 sheets follow, no cell lost, the same badges, upload history, finished files and groups, every version of both kept. All 4,787 different icons were also drawn and compared with each other: no two are the same picture.
+- Tests first, seen failing: `bridge_library_twins` (15).

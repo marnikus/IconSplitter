@@ -43,7 +43,7 @@ Asked when needed, stored nowhere: `artboard_icons` (icon ↔ sheet), `icon_coun
 (a line per sheet: words, dates, icons, missing, finished), `item_badges` and `item_uploads` (the stocks an item went to, from the app's own stores).
 
 **Aliases**: an artboard saved with another id of an icon is kept with the icon's own; use and finished files follow; an icon that comes under an alias is no second
-icon (`icons/put` answers how many it took). An id that is an icon of the database itself can never be an alias.
+icon (`icons/put` answers how many it took). [Another copy of an icon gets its alias by itself](library-db-twins.md) (2026-12-30). An id that is an icon of the database itself can never be an alias.
 
 ## The number of icons (2026-12-27)
 

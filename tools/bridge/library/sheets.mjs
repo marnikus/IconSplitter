@@ -59,20 +59,21 @@ function createList({ db, memory, journal, step }, shape, { linked = (item) => i
     journal.add(shape.kind, id, { before: shape.text(old), name: null, cause });
     changed();
   };
+  /** Within the step of a caller. */
+  const write = ({ items = [], remove = [] }) => {
+    const now = new Date().toISOString();
+    for (const item of items.map((t) => linked(checkItem(t, shape.what)))) putOne({ item, row: shape.row(item, now) });
+    for (const id of idsOf(remove) ?? []) removeOne(id);
+    changed();
+    return items.length;
+  };
   return {
     /** One of them, within the step of a caller that takes out more (leaving.mjs). */
     removeOne,
+    write,
     /** `more`: further members of the answer, as text. */
     list: (more = () => "") => memory.get(`${shape.kind} list`, () => answer(shape.table, "list", all.all().map(shape.text), more())),
-    put({ items = [], remove = [] }) {
-      const now = new Date().toISOString(), list = items.map((t) => linked(checkItem(t, shape.what))).map((item) => ({ item, row: shape.row(item, now) }));
-      return step(() => {
-        for (const one of list) putOne(one);
-        for (const id of idsOf(remove) ?? []) removeOne(id);
-        changed();
-        return list.length;
-      });
-    },
+    put: (o) => step(() => write(o)),
   };
 }
 

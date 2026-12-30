@@ -152,11 +152,22 @@ function withDrawing(old, had) {
   };
 }
 
+/** An icon with the drawing of another copy of it (`other`, a row) as the current one: with it go its number, file, record and place; the words, the finished files' record and the names the user gave stay. */
+function withOther(old, other) {
+  const asset = undoc(old.asset_json), theirs = undoc(other.asset_json);
+  return {
+    ...Object.fromEntries(COLUMNS.map((c) => [c, other[c]])), ...Object.fromEntries(["id", "label", "style", "category", "export_json"].map((c) => [c, old[c]])),
+    ...Object.fromEntries([["title", ""], ["description", ""], ["tags", "[]"]].map(([c, none]) => [c, old[c] === none ? other[c] : old[c]])),
+    index_json: other.index_json ?? old.index_json, updated_at: new Date().toISOString(),
+    asset_json: theirs === null ? old.asset_json : doc({ ...theirs, id: old.id, ...(asset === null ? {} : { label: asset.label, category: asset.category, tags: asset.tags }) }),
+  };
+}
+
 /** An earlier drawing of this number: the database's own newest, else the one taken from its file (iconfiles.mjs). */
 const DRAWN_AT = `SELECT version, fingerprint, svg FROM (SELECT version, fingerprint, svg, seq FROM icon_versions WHERE icon_id = ?1 AND version = ?2
   UNION ALL SELECT version, size || ':' || CAST(mtime AS INTEGER), svg, -1 FROM icon_drawings WHERE icon_id = ?1 AND version = ?2) ORDER BY seq DESC LIMIT 1`;
 
-export function createIcons({ db, memory, settings, folders, history, journal, step, aliases, groups }) {
+export function createIcons({ db, memory, settings, folders, history, journal, step, aliases, groups, places }) {
   const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
   const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
   const putLine = db.prepare("INSERT OR REPLACE INTO icon_rows (id, place, at, json, mark, index_json) VALUES (?, ?, ?, ?, ?, ?)");
@@ -176,23 +187,49 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
     put.run(now);
     const mark = line(now);
     if (!usageStays) { unuse.run(now.id); for (const u of usage) use.run(now.id, u.artboardId, u.at); }
-    if (old === undefined) groups.placeNew(now.id, given.groupId); // a style icon joins its base icon; one brought back is in its group again
+    if (old === undefined) { groups.placeNew(now.id, given.groupId); places.came(now); } // a style icon joins its base icon; one brought back is in its group again
     journal.add("icon", now.id, { before: old === undefined ? null : wholeOf(old, had, groups.of(now.id)), name: now.label });
     texts.changed(now.id, now, mark);
     history.changed(now.id);
     if (!usageStays || old === undefined) texts.usageChanged([now.id]);
     if (old === undefined) texts.cameOrLeft();
   };
+  const dropRow = (id) => {
+    drop.run(id);
+    texts.changed(id, null);
+    history.changed(id);
+    texts.cameOrLeft();
+  };
   const removeOne = (id) => {
     const old = get.get(id);
     if (old === undefined) return gone.run(id, id).changes > 0 ? leftFiles() : 0;
     const had = texts.usageOf(id), group = groups.of(id);
-    drop.run(id);
+    dropRow(id);
     unuse.run(id);
     journal.add("icon", id, { before: wholeOf(old, had, group), name: null });
-    texts.changed(id, null);
-    history.changed(id);
-    texts.cameOrLeft();
+    return 1;
+  };
+  const takeOver = (old, other) => putOne({ now: withOther(old, other), usage: null, given: {} });
+
+  /**
+   * One icon of a save. Under another id of one the database has (aliases.mjs) it is no second icon: a newer version of it
+   * redraws that one, any other is left out; one that was taken out comes back as itself. Answers whether it was taken.
+   */
+  const putGiven = (item, now) => {
+    const { given } = item, id = aliases.iconOf(given.id), kept = id === given.id ? null : get.get(id);
+    if (kept === null) { putOne(item); return true; }
+    if (kept === undefined) { putOne({ ...item, now: { ...item.now, id, asset_json: doc(given.asset === undefined ? null : { ...given.asset, id }), updated_at: now } }); return true; }
+    if (item.now.svg === kept.svg || item.now.version <= kept.version) return false;
+    takeOver(kept, item.now);
+    return true;
+  };
+
+  /** Within the step of a caller. Answers 0 when it is not there. */
+  const indexOne = ({ id, index }) => {
+    const json = doc(index), known = indexIcon.run(json, String(id)).changes;
+    if (known === 0) return 0;
+    indexLine.run(json, String(id));
+    texts.indexChanged(String(id), json);
     return 1;
   };
 
@@ -209,17 +246,22 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
     /** One icon, within the step of a caller that takes out more than icons (leaving.mjs). */
     removeOne,
     showOne,
+    /** For icons that are there twice (twins.mjs), within its step: the whole row; its drawing given to another row; the row gone, without a word that it was taken out. */
+    rowOf: (id) => get.get(id),
+    takeOver,
+    dropTwin: dropRow,
+    indexOne,
     /** Icons got their folder's name: their lines say it. */
     relabelled(ids) { for (const id of ids) line(get.get(id)); },
     catchUp() {
       for (const { id } of db.prepare("SELECT i.id FROM icons i LEFT JOIN icon_rows r ON r.id = i.id WHERE r.at IS NOT i.updated_at").all()) line(get.get(id));
       db.exec("DELETE FROM icon_rows WHERE id NOT IN (SELECT id FROM icons)");
     },
-    /** An icon that comes under another id of one the database has (aliases.mjs) is no second icon: left out, and not in the count answered. */
+    /** Answers how many were taken (`putGiven`). */
     putIcons(list) {
       const now = new Date().toISOString();
-      const items = list.map(checkIcon).filter((i) => !aliases.has(i.id)).map((i) => ({ given: i, now: columnsOf(i, now, { settings, folders }), usage: usageGiven(i.usage, now) }));
-      return step(() => { for (const item of items) putOne(item); return items.length; });
+      const items = list.map(checkIcon).map((i) => ({ given: i, now: columnsOf(i, now, { settings, folders }), usage: usageGiven(i.usage, now) }));
+      return step(() => items.filter((item) => putGiven(item, now)).length);
     },
     /** Another drawing of an icon it has (an edit on a sheet, 2026-12-27): its words, documents and usage stay. Answers 0 when it is not there. */
     redrawIcon({ id, svg, fingerprint }) {
@@ -235,13 +277,7 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
      * An icon's similarity index (2026-12-28; "Icons indexing" in the SVG builder has no folder to write it into). It is made
      * from the icon and can be made again: the icon stays "saved at" as it was, and the journal has no line of it.
      */
-    putIconIndex: ({ id, index }) => step(() => {
-      const json = doc(index), known = indexIcon.run(json, String(id)).changes;
-      if (known === 0) return 0;
-      indexLine.run(json, String(id));
-      texts.indexChanged(String(id), json);
-      return 1;
-    }),
+    putIconIndex: (o) => step(() => indexOne(o)),
     /** Icons leave with their usage (an approval taken back); answers how many were there. */
     removeIcons: (ids) => step(() => (idsOf(ids) ?? []).reduce((n, id) => n + removeOne(id), 0)),
     iconDocs(id) {
