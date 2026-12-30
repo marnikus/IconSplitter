@@ -12,8 +12,10 @@ database. It has no folder, no path and no link to one. 📁 Folders mode does n
 
 - Every icon is in **exactly one** group. "**Ungrouped**" holds the icons that are in no group. It always exists, has id `0`
   and cannot be renamed or removed. No group can be named "Ungrouped".
-- A new icon goes to **Ungrouped**. That includes an icon approved on 📁 Folders that the database did not have before. No
-  group follows a folder.
+- A new icon goes to **Ungrouped**, but **one of a style goes into the group of its base icon** (user, 2026-12-30: "if possible to
+  identify always … connect to the base icons"): `pair_1~bold_geometric` comes from `pair_1`, also if the database has that
+  under another id. Without its base icon in the database it is Ungrouped. This happens once, when it is new: moving the base
+  icon later moves no other icon. No group follows a folder.
 - An icon that is taken out and brought back by Undo returns to its group, if that group still exists.
 - **Removing a group moves its icons to Ungrouped.** It never removes an icon.
 - Names are trimmed, 1–80 characters, and unique ignoring case.
@@ -65,8 +67,7 @@ When a database from before schema 12 that has no groups yet is opened:
 
 If it is interrupted, nothing of step 2 is kept and the next opening does it again. Running it twice changes nothing.
 
-The user's file was migrated on 2026-12-30 at 10:57 (4,591 icons: Picked 2,794, test_process_6 1,797; copy beside it). The groups
-were then taken out of the app for an hour and put back with schema 12; the file kept them, so nothing was made again.
+The user's file was migrated on 2026-12-30 at 10:57 (4,591 icons: Picked 2,794, test_process_6 1,797; copy beside it).
 
 ## On screen
 
@@ -113,7 +114,7 @@ Packages, templates and artboards have no groups.
 
 ## Tests
 
-`bridge_library_groups` (migration, copy, run twice, same-name folders, new icons, create/rename/move/remove, journal and
+`bridge_library_groups` (migration, copy, run twice, same-name folders, new icons and their base icon, create/rename/move/remove, journal and
 revert, Undo and Redo, routes). `group_filter` (filter, ⚙ Groups, Move to group, Undo, the builder's pick, against the real database),
 `database_no_folder_words`, `database_no_folders`, `stockupload_auto_database`,
 `svg_database_list`, `upload_only_database`, `svg_builder_database_mode` (each tab on 🗄 Database: groups, no folder).

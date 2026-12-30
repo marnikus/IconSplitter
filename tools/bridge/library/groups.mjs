@@ -4,6 +4,7 @@
 // "Ungrouped" (id 0 in answers). A group is a name and nothing else: no folder, no path. Deleting a group moves its icons to
 // Ungrouped, never deletes one. Every change is one compact journal line (`group`, `group-move`) that can be reverted.
 // The membership is a table of its own: an icon's row in `icons` is ~100 KB, moving thousands of icons must not rewrite them.
+import { ICON_OF } from "./aliases.mjs";
 import { q } from "./memory.mjs";
 
 export const UNGROUPED = "Ungrouped";
@@ -37,7 +38,7 @@ function statementsOf(db) {
     rename: p("UPDATE icon_groups SET name = ?, updated_at = ? WHERE id = ?"), drop: p("DELETE FROM icon_groups WHERE id = ?"),
     inGroup: p("SELECT icon_id FROM icon_group_members WHERE group_id = ? ORDER BY icon_id"), empty: p("DELETE FROM icon_group_members WHERE group_id = ?"),
     put: p("INSERT OR REPLACE INTO icon_group_members (icon_id, group_id) VALUES (?, ?)"), out: p("DELETE FROM icon_group_members WHERE icon_id = ?"),
-    has: p("SELECT 1 FROM icons WHERE id = ?"),
+    has: p("SELECT 1 FROM icons WHERE id = ?"), baseGroup: p(`SELECT group_id FROM icon_group_members WHERE icon_id = ${ICON_OF("?1")}`),
     counts: p("SELECT g.id, g.name, g.created_at, g.updated_at, (SELECT count(*) FROM icon_group_members m WHERE m.group_id = g.id AND m.icon_id IN (SELECT id FROM icons)) AS n FROM icon_groups g ORDER BY g.name COLLATE NOCASE, g.id"),
     total: p("SELECT count(*) AS n FROM icons"),
   };
@@ -65,6 +66,12 @@ function moveIcons(s, kept, ids, group) {
   }
   kept.changed("icon groups");
   return from;
+}
+
+/** The group of a style icon's base icon: `pair_1~bold_geometric` is drawn from `pair_1`. Null: no style icon, no such base icon, or it is Ungrouped. */
+function baseGroupOf(s, iconId) {
+  const at = iconId.indexOf("~");
+  return at < 1 ? null : s.baseGroup.get(iconId.slice(0, at))?.group_id ?? null;
 }
 
 const now = () => new Date().toISOString();
@@ -166,9 +173,13 @@ export function createGroups(ctx) {
     },
     /** The group of an icon as its whole document says it (null = Ungrouped). */
     of: g.groupOf,
-    /** A new icon is Ungrouped — or, when it comes back (an Undo), in the group it was in, if that is still there. */
+    /**
+     * A new icon of a style goes where its base icon is (user, 2026-12-30), any other is Ungrouped — or, when it comes back (an Undo
+     * says its group, 0 = Ungrouped), in the group it was in, if that is still there.
+     */
     placeNew(iconId, groupId) {
-      const to = Number.isInteger(groupId) && groupId > 0 && s.one.get(groupId) !== undefined ? groupId : null;
+      const want = Number.isInteger(groupId) ? groupId : baseGroupOf(s, iconId);
+      const to = want !== null && want > 0 && s.one.get(want) !== undefined ? want : null;
       if (to === null) s.out.run(iconId); else s.put.run(iconId, to);
       kept.changed("icon groups");
     },

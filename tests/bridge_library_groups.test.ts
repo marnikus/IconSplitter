@@ -98,6 +98,41 @@ describe("groups after that", () => {
     expect(groupOf(l).a).toBe("Picked");
   });
 
+  it("a new icon of a style goes into the group of its base icon (user, 2026-12-30: “if possible to identify always … connect to the base icons”)", async () => {
+    const l = await lib(tempFile());
+    l.putIcons([icon("pair_1"), icon("pair_2")]);
+    const picked = l.createGroup({ name: "Picked" }).id;
+    l.moveToGroup({ ids: ["pair_1"], group: picked });
+    l.putIcons([icon("pair_1~bold_geometric", { style: "bold_geometric" }), icon("pair_1~colored_wiggle", { style: "colored_wiggle" }), icon("pair_2~colored_wiggle"), icon("pair_9~colored_wiggle")]);
+    expect(groupOf(l)).toEqual({ pair_1: "Picked", "pair_1~bold_geometric": "Picked", "pair_1~colored_wiggle": "Picked", pair_2: "Ungrouped", "pair_2~colored_wiggle": "Ungrouped", "pair_9~colored_wiggle": "Ungrouped" });
+    expect(counts(l)).toEqual({ Ungrouped: 3, Picked: 3 });
+  });
+
+  it("only when it is new: one the user moved elsewhere stays there, also after a removal and its Undo", async () => {
+    const l = await lib(tempFile()), bold = icon("pair_1~bold_geometric");
+    l.putIcons([icon("pair_1")]);
+    const picked = l.createGroup({ name: "Picked" }).id, food = l.createGroup({ name: "Food" }).id;
+    l.moveToGroup({ ids: ["pair_1"], group: picked });
+    l.putIcons([bold]);
+    l.moveToGroup({ ids: [bold.id], group: food });
+    l.putIcons([{ ...bold, label: "Changed" }]);
+    expect(groupOf(l)[bold.id]).toBe("Food");
+    l.moveToGroup({ ids: [bold.id], group: 0 });
+    l.putIcons([{ ...bold, label: "Changed again" }]);
+    l.removeIcons([bold.id]);
+    l.putIcons([{ ...bold, groupId: 0 }]); // as an Undo gives it back
+    expect(groupOf(l)[bold.id]).toBe("Ungrouped");
+  });
+
+  it("the base icon is found under another id of it too", async () => {
+    const l = await lib(tempFile());
+    l.putIcons([icon("pair_1")]);
+    l.moveToGroup({ ids: ["pair_1"], group: l.createGroup({ name: "Picked" }).id });
+    l.putAliases({ pair_other: "pair_1" });
+    l.putIcons([icon("pair_other~colored_wiggle")]);
+    expect(groupOf(l)["pair_other~colored_wiggle"]).toBe("Picked");
+  });
+
   it("create, rename, move, delete: deleting a group moves its icons to Ungrouped and keeps them", async () => {
     const l = await lib(tempFile());
     l.putIcons([icon("a"), icon("b"), icon("c")]);

@@ -6536,3 +6536,9 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - User: "it did upload all files and all is in pending … but it still reloading page and can not finish". Read from the helper: 48 files taken in, 48 submitted, then 18 minutes of loading Draft again for two vectors of that morning that 123RF still listed, until Chrome gave no answer in 60 s and the run ended as a failure. The app page had been loaded again meanwhile, so Auto upload never heard of the end and began the submit anew, again and again.
 - Helper: new `rf123web/leftover.mjs` (what the list names from before is taken out before anything counts or waits), a page without an answer is read once more and Draft loaded again (`look`, `arrive`, `webdriver/waits` `noAnswer`), Draft is not waited for files the list names. App: `since` goes with the request, `leftover` comes back and gets its second attempt once, `takeFoundRun` tells Auto upload the end of the run it had started.
 - Tests first, seen failing: `rf123web_leftovers`, `stockupload_auto_found_run`; more cases in `stockupload_second_try`, `stockupload_auto`, `stockupload_auto_ui`, `stockupload_rf123_ui`, `rf123web_run`. Quality gate PASS. Not yet seen on 123RF's own page.
+
+## 2026-12-30 — 🗄 Database: a new icon of a style goes into the group of its base icon
+
+- User: "if possible to identify always … connect to the base icons". `pair_1~bold_geometric` names its base icon `pair_1`: `groups.mjs` `placeNew` puts a new one where that is (also when the database has it under another id), else into Ungrouped. An Undo still brings an icon back to where it was. Nothing else moves by itself.
+- Looked at in the user's database, read only: of 3,725 icons of a style 3,161 have their base icon there, all of them in its group already; 564 have none.
+- Tests first, seen failing: three more in `bridge_library_groups`. Quality gate PASS.

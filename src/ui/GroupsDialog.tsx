@@ -42,7 +42,7 @@ export default function GroupsDialog({ onClose }: { onClose: () => void }) {
     <section className="svg-modal library-history" role="dialog" aria-modal="true" aria-label="Groups" onClick={(e) => e.stopPropagation()}>
       <header className="svg-modal-head"><h2>Groups</h2>
         <button type="button" className="svg-btn tiny" data-testid="groups-close" onClick={onClose}>Close</button></header>
-      <p className="library-history-help">Every icon of the database is in one group. A group is only a name in the database. Removing a group moves its icons to <b>Ungrouped</b>; Undo brings it back.</p>
+      <p className="library-history-help">Every icon of the database is in one group. A group is only a name in the database. A new icon of a style joins the group of its base icon; other new icons are Ungrouped. Removing a group moves its icons to <b>Ungrouped</b>; Undo brings it back.</p>
       <NewGroup say={say} />
       {note !== null && <p className={`library-mode-note library-history-note${note.ok ? "" : " is-error"}`} data-testid="groups-note" role="status">{note.text}</p>}
       {groups.length === 0 ? <p className="svg-empty">Reading the groups…</p>

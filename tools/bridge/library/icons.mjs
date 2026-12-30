@@ -176,7 +176,7 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
     put.run(now);
     const mark = line(now);
     if (!usageStays) { unuse.run(now.id); for (const u of usage) use.run(now.id, u.artboardId, u.at); }
-    if (old === undefined) groups.placeNew(now.id, given.groupId); // a new icon is Ungrouped; one brought back is in its group again
+    if (old === undefined) groups.placeNew(now.id, given.groupId); // a style icon joins its base icon; one brought back is in its group again
     journal.add("icon", now.id, { before: old === undefined ? null : wholeOf(old, had, groups.of(now.id)), name: now.label });
     texts.changed(now.id, now, mark);
     history.changed(now.id);
