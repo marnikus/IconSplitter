@@ -116,7 +116,8 @@ export async function loadFromLibrary(get: Get): Promise<void> {
     const discovery = discoveryFromLibrary(icons.value.icons, indexes.ok ? indexes.value.indexes : {});
     adopt(get, lists, discovery, base);
     const n = discovery.assets.length;
-    get().say(n === 0 ? "The database has no icons yet — open their folder in Generate SVG and press ✓ Approve on the approved ones" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
+    // 2026-12-30: no more "approve them again by hand" — an approval goes to the database by itself (library/approvalretry.ts)
+    get().say(n === 0 ? "The database has no icons yet — no folder is read on 🗄 Database" : `Database: ${n} approved icon${n === 1 ? "" : "s"} loaded — no folder is read`, n === 0);
   } finally {
     get().setBusy(null);
   }

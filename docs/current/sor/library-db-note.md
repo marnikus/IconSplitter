@@ -34,6 +34,26 @@ shown — is saved again after a short pause (1.2 s; several changes are one sav
 - Refused: "↻ Changed · not saved — reason", a button; tried again by itself every 30 s.
 - A change taken back before the save sends nothing. Each save is one entry of the database's history.
 
+## A ✓ Approve the database did not take
+
+User (2026-12-30): *"it should never happened!!!!"* — approved icons were missing from the SVG builder. Before, an approval on
+📁 Folders that the database refused (helper down, no database, a refusal, its SVG not found) was only logged; the row showed
+"approved", the builder (database only) did not have it, and nothing tried again. `src/library/approvalretry.ts`:
+
+- The click **waits**: "Not in DB · not saved — reason · trying again" (red, also while no database answers). Tried again every
+  30 s, 10 times; then "Not in DB · not saved — reason" stays. A click on it saves now.
+- **Only the user's own click** waits. Nothing is ever taken from a folder by itself (user: *"never reapprove anything from the
+  folders anymore automatically"*): an approved `.svg.json` with "Not in DB" keeps its button.
+- **The database's word stands.** A newer decision on the icon ends the wait. Before each try the helper is asked which icons it
+  has (`icons/saved`: one it has meanwhile is never written over by the folder's file — the wait ends) and which it took out
+  (`POST /library/icons/removed { ids }` → `{ removed: { id: { at, declined } } }`, an alias answers for its icon); one declined or
+  removed **after** the click stays out and the row says so. An older helper without the route: no try, the reason stays.
+  Another database, an import or a revert: no try either, a click saves.
+- **Where it was written decides** (`SvgReviewRec.database`, set by `reviewundo.ts` for a decision written into the database): a
+  batch of ✓ written into pair files that ends after the switch went to 🗄 Database is followed too — it was dropped in silence.
+- The wait lives in memory: after a reload the row shows "Not in DB · save" again. Not covered: a refused ✕ Decline on
+  📁 Folders leaves the icon in the database (its row says "✓ In DB").
+
 ## How it knows
 
 `POST /library/icons/saved` → `{ icons: { id: [version, "size:time", saved at] } }`: brief, no SVG code. "size:time" is the SVG file's stamp when it
@@ -70,5 +90,5 @@ Approving many at once read an icon's folder again for every icon (40 icons in o
 ## Owners and tests
 
 `src/library/dbnotes.ts` (answers, one per row), `src/svg/svgstamps.ts` (file stamps), `src/svg/useDbNotes.ts` (when), `src/svg/DbNoteLine.tsx` (the note),
-`src/library/approvalsync.ts` `saveApprovedIcon`, `src/library/autosave.ts` (the save by itself). Tests: `library_db_notes.test.ts`, `svg_db_note.test.tsx`, `svg_builder_icon_edit.test.ts`, `library_approval_sync.test.ts`, `bridge_library_db.test.ts`; who asks again: `svg_builder_database_mode.test.tsx`,
+`src/library/approvalsync.ts` `saveApprovedIcon` / `followDecisions`, `src/library/autosave.ts` (the save by itself), `src/library/approvalretry.ts` (a refused approval waits). Tests: `library_db_notes.test.ts`, `svg_db_note.test.tsx`, `svg_builder_icon_edit.test.ts`, `library_approval_sync.test.ts`, `library_approval_retry.test.ts`, `bridge_library_removed_icons.test.ts`, `bridge_library_db.test.ts`; who asks again: `svg_builder_database_mode.test.tsx`,
 `stockupload_database_mode.test.tsx`, `library_package_notes.test.ts`.

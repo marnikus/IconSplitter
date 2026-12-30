@@ -39,6 +39,8 @@ export interface SvgReviewRec {
   noFile?: boolean;
   /** Removed from Generate SVG's list on 🗄 Database: its row goes too; a plain ✕ leaves it there as declined (2026-12-28). */
   offList?: boolean;
+  /** Announced only (2026-12-30): written into the database itself, not into a pair file — nothing has to follow it there. */
+  database?: boolean;
 }
 
 /**
@@ -65,10 +67,14 @@ export function onSvgReviewsWritten(fn: ReviewListener): () => void {
   return () => { listeners.delete(fn); };
 }
 
-/** Tells every list which item decisions just reached their files. */
+/** Decisions just written into the database, until they are announced: said by where they were written, not by the switch now (2026-12-30). */
+const inDatabase = new Set<string>();
+
+/** Tells every list which item decisions just reached their files (or the database: `database`). */
 export function announceSvgReviews(recs: readonly SvgReviewRec[]): void {
   if (recs.length === 0) return;
-  for (const fn of [...listeners]) fn(recs);
+  const told = recs.map((rec) => (inDatabase.delete(rec.id) ? { ...rec, database: true } : rec));
+  for (const fn of [...listeners]) fn(told);
 }
 
 export interface SvgReviewPatch {
@@ -116,6 +122,7 @@ export const writeReviews = (recs: readonly SvgReviewRec[], results: ReviewResul
 async function writeReviewsToDatabase(recs: readonly SvgReviewRec[], results: ReviewResults): Promise<boolean> {
   const { done, reason } = await decideInDatabase(recs);
   for (const rec of recs) results.set(rec.id, done.has(rec.id) ? "written" : "failed");
+  for (const id of done) inDatabase.add(id);
   if (done.size < recs.length) throw new Error(`${recs.length - done.size} decision(s) could not be saved — ${reason ?? "the database refused"}`);
   return done.size > 0;
 }

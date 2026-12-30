@@ -4,6 +4,7 @@
 // ✓ Approve does, and the note only says so. What went wrong is said in the note itself. The note is about files, so it
 // is there on 📁 Folders (2026-12-28), and only while a database answers; on 🗄 Database see DatabaseRowNote.tsx.
 import { memo, useState } from "react";
+import { useApprovalWait, type ApprovalWait } from "../library/approvalretry";
 import { saveApprovedIcon } from "../library/approvalsync";
 import { useAutoSave, type AutoSave } from "../library/autosave";
 import { DB_WORDS as WORDS, useDbNote, type DbNote, type DbState } from "../library/dbnotes";
@@ -45,11 +46,26 @@ function savedWords(note: DbNote, auto: AutoSave | null): { words: string; title
   return onItsWay ? { words: `${WORDS.changed} · saving to DB…`, title: `${WHAT.changed(note)} It is saved by itself in a moment.` } : null;
 }
 
+/**
+ * A ✓ Approve the database did not take (2026-12-30, library/approvalretry.ts): said on the row also while no database
+ * answers, tried again by itself; after the last try a click saves it.
+ */
+function WaitNote({ id, note, wait, save }: { id: string; note: DbNote | null; wait: ApprovalWait; save: () => void }) {
+  const again = wait.state === "retrying";
+  const title = `Your ✓ Approve is not in the database yet: ${wait.reason}. ${again ? "It is tried again by itself every 30 s — or click to save it now." : "Click to save it now."}`;
+  return (
+    <button type="button" className="svg-db-note out failed" data-testid={`svg-db-${id}`} title={title} onClick={save}>
+      {`${note === null ? WORDS.out : WORDS[note.state]} · not saved — ${wait.reason}${again ? " · trying again" : ""}`}
+    </button>
+  );
+}
+
 function DbNoteLineView({ row }: { row: SvgRow }) {
-  const note = useDbNote(row.source.id), auto = useAutoSave(row.source.id);
+  const note = useDbNote(row.source.id), auto = useAutoSave(row.source.id), wait = useApprovalWait(row.source.id);
   const { busy, failed, save } = useSave(row);
-  if (note === null) return null;
   const approved = row.review === "approved", testid = `svg-db-${row.source.id}`;
+  if (approved && wait !== null && !busy && failed === null) return <WaitNote id={row.source.id} note={note} wait={wait} save={() => { void save(); }} />;
+  if (note === null) return null;
   const said = savedWords(note, approved ? auto : null);
   if (said !== null) return <small className={`svg-db-note ${note.state}`} data-testid={testid} title={said.title}>{said.words}</small>;
   const title = WHAT[note.state](note) + howTo(approved);

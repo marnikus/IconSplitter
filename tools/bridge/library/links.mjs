@@ -8,6 +8,9 @@
 // The database keeps them true itself (triggers), whatever writes to it. In a trigger the rule for a double row is the one
 // of the statement that fired it, not the trigger's own: nothing here may rely on OR REPLACE when icons / artboards are put.
 
+import { ICON_OF } from "./aliases.mjs";
+import { idsOf } from "./memory.mjs";
+
 export const LINK_TABLES = `
 CREATE TABLE IF NOT EXISTS icon_versions (
   seq INTEGER PRIMARY KEY, icon_id TEXT NOT NULL, version INTEGER NOT NULL, saved_at TEXT NOT NULL, fingerprint TEXT NOT NULL, svg TEXT NOT NULL);
@@ -39,9 +42,16 @@ export function createLinks(db) {
   const versions = db.prepare("SELECT version, saved_at, fingerprint, svg FROM icon_versions WHERE icon_id = ? ORDER BY seq DESC");
   const sheetsOf = db.prepare("SELECT DISTINCT artboard_id FROM artboard_cells WHERE icon_id = ? ORDER BY artboard_id");
   const named = (rows) => Object.fromEntries(rows.map((r) => [r.icon_id, r.label]));
+  // an id that stands for another icon (aliases.mjs) answers for it; the id is given twice
+  const takenOut = db.prepare(`SELECT at, declined FROM removed_icons WHERE icon_id = ${ICON_OF("?")}`);
   return {
     /** id → label of the icons that were taken out. */
     removedIcons: () => named(removed.all()),
+    /** Which of these icons were taken out: id → when, and whether the user declined it (2026-12-30, src/library/approvalretry.ts). */
+    iconsTakenOut: (ids) => Object.fromEntries((idsOf(ids) ?? []).flatMap((id) => {
+      const r = takenOut.get(id, id);
+      return r === undefined ? [] : [[id, { at: r.at, declined: r.declined === 1 }]];
+    })),
     /** The same, only those an artboard still has. */
     removedOnSheets: () => named(onSheets.all()),
     /** The drawings an icon had before its current one, newest first. */

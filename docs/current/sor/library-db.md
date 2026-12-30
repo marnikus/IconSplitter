@@ -91,7 +91,7 @@ decision (a click in any tab, an Undo, a Redo) made on 📁 Folders is followed 
 **approved**: the item's icon is found by a scan of its own folder only
 (`lib/narrowroot.ts`, the same rules as a full scan; [many together](folder-saving.md)) and saved whole;
 **anything else**: `POST /library/icons/remove`; `declined` also takes out its finished files, an Undo brings them back ([remove without a file](remove-without-file.md)). Then `onLibraryChanged` says which icons changed; [who asks again](library-db-note.md#who-asks-again).
-A refusal is logged with its reason; each row says [if it is in the database](library-db-note.md). Test: `library_approval_sync.test.ts`.
+A refused ✓ Approve [waits on its row and is tried again](library-db-note.md#a--approve-the-database-did-not-take) (2026-12-30); nothing is ever taken from a folder by itself. Tests: `library_approval_sync.test.ts`, `library_approval_retry.test.ts`.
 
 ## Stages
 

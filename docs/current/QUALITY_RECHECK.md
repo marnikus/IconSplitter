@@ -6472,3 +6472,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - npm run verify: Types, Lint (0 errors), Quality, Perf, Build PASS; Tests+coverage 17/7580 failed, all known on HEAD
   (verify_execution 4, upload_flag_viewport 10, getty_web_browser 1, fs_case_collisions 1, docs_navigation page budget 1);
   1 unhandled rejection from svg_ui.test.tsx (library/dbnotes refreshSaved), the same on clean HEAD.
+
+## 2026-12-30 — a refused ✓ Approve is not lost (library/approvalretry.ts)
+
+- New `src/library/approvalretry.ts` (128 lines, 39 fns); `approvalsync.ts` 219 lines, `reviewundo.ts` 233, `DbNoteLine.tsx` 77, `client.ts` 159 (`ask` split: `answerOf`, CC back under 10). `npm run quality:changed`: GATE PASSED.
+- Helper route `POST /library/icons/removed` (links.mjs `iconsTakenOut`, alias-aware). Tests: `library_approval_retry` (10), `bridge_library_removed_icons` (3), `svg_db_note` (13), `svg_builder_database_mode` (15) green; related suites 239 files / 1,870 tests green.
+- Fixed with it: the unhandled rejection in `svg_ui.test.tsx` (`ask` read `res.json` of an undefined stand-in response outside any catch).
+- `npm run verify`: Types, Lint, Quality, Perf, Build PASS; Tests 21 failed = the 17 baseline failures (verify_execution 4, upload_flag_viewport 10, getty_web_browser 1, fs_case_collisions 1, docs_navigation budget 1) + 4 timing failures from a machine sleep during the run (23,261 s tests); those 4 files rerun alone: 69/69 green.

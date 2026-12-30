@@ -6,6 +6,7 @@ import { act } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { styleRowId } from "../src/lib/svgstyles";
 import { parsePairMeta, serializePairMeta, withVersion } from "../src/lib/pairmeta";
+import { resetApprovalRetry } from "../src/library/approvalretry";
 import { autoSaveTiming, resetAutoSave } from "../src/library/autosave";
 import { resetDbNotes } from "../src/library/dbnotes";
 import { setLibraryMode } from "../src/state/librarymode";
@@ -26,7 +27,7 @@ installSvgPanelHooks();
 interface Kept { version: number; fingerprint: string; svg: string }
 let db: Map<string, Kept>, refuse: string | null, missing: boolean, puts: number;
 beforeEach(() => {
-  db = new Map(); refuse = null; missing = false; puts = 0; autoSaveTiming.quietMs = 40; resetAutoSave(); resetDbNotes(); resetStylePrefs(); setLibraryMode("folder");
+  db = new Map(); refuse = null; missing = false; puts = 0; autoSaveTiming.quietMs = 40; resetAutoSave(); resetApprovalRetry(); resetDbNotes(); resetStylePrefs(); setLibraryMode("folder");
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const at = new URL(url, "http://localhost").pathname, body = JSON.parse(String(init?.body ?? "{}")) as { icons?: (Kept & { id: string })[]; ids?: string[] };
     if (at === "/library/status") return new Response(JSON.stringify({ ok: true, available: !missing, path: "library.sqlite", counts: { icons: db.size, templates: 0, artboards: 0, usage: 0 } }), { status: 200 });
@@ -54,9 +55,11 @@ async function approvedBefore(): Promise<FakeDir> {
   await withFollower(); await mount(root);
   await click(q(`[data-testid="svg-approve-${FOG}"]`)!);
   await waitUntil(() => /approved/i.test(text(`[data-testid="svg-review-${FOG}"]`)), "approved");
-  expect([note(), puts]).toEqual([null, 0]);
+  // 2026-12-30: the click that did not reach the database is not lost in silence — the row says so, and it is tried again
+  await waitUntil(() => note()?.textContent === "Not in DB · not saved — the helper has no library database · trying again", `the row says the approval waits (it says “${note()?.textContent}”)`);
+  expect([note()!.tagName, puts]).toEqual(["BUTTON", 0]);
   await unmountPanel();
-  missing = false; resetDbNotes(); resetAutoSave();
+  missing = false; resetDbNotes(); resetAutoSave(); resetApprovalRetry();
   return root;
 }
 const arch = (root: FakeDir) => root.children.get("architecture") as FakeDir;

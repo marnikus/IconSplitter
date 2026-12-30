@@ -33,6 +33,7 @@ import { libraryMode } from "../state/librarymode";
 import { createReviewPlaces, onSvgReviewsWritten, type SvgReviewRec } from "../svg/reviewundo";
 import { discoverBuilderAssets, type BuilderDiscovery } from "../svgBuilder/discovery";
 import { loadBridgeConfig } from "../upload/configstore";
+import { forgetApprovals, waitForApprovals } from "./approvalretry";
 import { removeGone, restore, type Back } from "./decide";
 import { newsWithSheets } from "./iconleaves";
 import { announceLibraryChanged, onLibraryChanged } from "./news";
@@ -176,13 +177,33 @@ export async function saveApprovedIcon(rec: SvgReviewRec, io?: SyncIo): Promise<
   return out.saved > 0 ? null : out.failed ?? "its approved SVG was not found in the folder";
 }
 
-/** Several approved icons saved now from the folder they were changed in (library/autosave.ts), also when the app went to 🗄 Database meanwhile: which of them are, and why the database refused the others. */
-export async function saveApprovedIcons(recs: readonly SvgReviewRec[], io: SyncIo): Promise<{ saved: ReadonlySet<string>; failed: string | null }> {
+/** `run`'s result, with the icons it saved (or brought back): they are told of, not counted. */
+async function tracked(run: () => Promise<SyncResult>): Promise<{ out: SyncResult; saved: ReadonlySet<string> }> {
   const saved = new Set<string>();
   const stop = onLibraryChanged((news) => { if (news !== "all") for (const id of news.saved) saved.add(id); });
-  const out = await follow(recs, io).finally(stop);
+  const out = await run().finally(stop);
   report(out);
+  return { out, saved };
+}
+
+/** Several approved icons saved now from the folder they were changed in (library/autosave.ts), also when the app went to 🗄 Database meanwhile: which of them are, and why the database refused the others. */
+export async function saveApprovedIcons(recs: readonly SvgReviewRec[], io: SyncIo = { placeOf: createReviewPlaces() }): Promise<{ saved: ReadonlySet<string>; failed: string | null }> {
+  const { out, saved } = await tracked(() => follow(recs, io));
   return { saved, failed: out.failed };
+}
+
+/**
+ * Decisions just written (2026-12-30) into pair files are followed into the database — by where they were written, so also a
+ * batch of 📁 Folders that ended after the switch went to 🗄 Database (it was dropped in silence). One written into the
+ * database itself (`database`) needs nothing. A newer decision ends what waited for its icon; an approval the database did not
+ * take waits and is tried again (approvalretry.ts) — never lost in silence. Never throws.
+ */
+export async function followDecisions(recs: readonly SvgReviewRec[], io?: SyncIo): Promise<void> {
+  forgetApprovals(recs.map((r) => r.id));
+  const written = recs.filter((r) => r.database !== true), own = io ?? { placeOf: createReviewPlaces() };
+  if (written.length === 0) return;
+  const { out, saved } = await tracked(() => follow(written, own));
+  waitForApprovals(written.filter((r) => r.review === "approved" && !saved.has(r.id)), out.failed, (again) => saveApprovedIcons(again, own));
 }
 
 function report(out: SyncResult): void {
@@ -193,5 +214,5 @@ function report(out: SyncResult): void {
 
 /** Mounted once in the shell: every decision written on 📁 Folders is followed. */
 export function useLibraryApprovalSync(): void {
-  useEffect(() => onSvgReviewsWritten((recs) => { void syncReviewsToLibrary(recs).then(report); }), []);
+  useEffect(() => onSvgReviewsWritten((recs) => { void followDecisions(recs); }), []);
 }

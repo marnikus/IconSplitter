@@ -105,6 +105,14 @@ describe("the SVG builder on Database", () => {
     expect(text("builder-toast")).toMatch(/Database: 3 approved icons loaded/);
   });
 
+  it("an empty database says so, and never asks to approve icons again by hand (2026-12-30)", async () => {
+    setLibraryMode("database");
+    dbIds = [];
+    await start();
+    await waitUntil(() => /The database has no icons yet/.test(text("builder-toast")), `the empty database is said (“${text("builder-toast")}”)`);
+    expect(text("builder-toast")).not.toMatch(/Approve|open their folder/i);
+  });
+
   it("a saved template goes to the database at once", async () => {
     setLibraryMode("database");
     await start();

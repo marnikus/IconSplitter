@@ -41,6 +41,8 @@ export type LibraryAnswer<T> = { ok: true; value: T } | { ok: false; reason: str
 
 const DOWN = `the helper is not running — ${HELPER_FIX_HINT}`;
 const OLD = "this helper is an older one without the library database — restart it (run_ftp_bridge.bat)";
+/** The answer of a helper that predates a route. */
+export const OLD_HELPER = OLD;
 
 /** One request to the helper (also library/databases.ts). `keepalive`: it is sent even when the page closes now. */
 export async function ask<T>(route: string, body: unknown, base?: string, keepalive = false): Promise<LibraryAnswer<T>> {
@@ -51,6 +53,12 @@ export async function ask<T>(route: string, body: unknown, base?: string, keepal
   } catch {
     return { ok: false, reason: DOWN };
   }
+  return answerOf<T>(res);
+}
+
+/** The helper's answer; a stand-in fetch that answers nothing (tests) is no helper either (2026-12-30: it threw outside any catch). */
+async function answerOf<T>(res: Response | undefined): Promise<LibraryAnswer<T>> {
+  if (typeof res?.json !== "function") return { ok: false, reason: DOWN };
   const out: unknown = await res.json().catch(() => null);
   if (res.status === 404) return { ok: false, reason: OLD };
   if (!res.ok || !isRecord(out)) return { ok: false, reason: isRecord(out) && typeof out.reason === "string" ? out.reason : `the helper answered HTTP ${res.status}` };
@@ -89,6 +97,15 @@ export interface LeftWithIcons { removed: number; packages?: string[]; artboards
 export const removeIcons = (ids: readonly string[], declined: readonly string[], base?: string) => ask<LeftWithIcons>("/library/icons/remove", { ids, declined }, base);
 /** Undo of a removal (2026-12-26): what was removed last under these ids comes back as it was, and the sheets that left with these icons. Answers the ids that did. */
 export const restoreRemoved = (icons: readonly string[], packages: readonly string[], base?: string) => ask<{ icons: string[]; packages: string[]; artboards?: string[] }>("/library/restore", { icons, packages }, base);
+export interface TakenOut { at: string; declined: boolean }
+/** Which of these icons the database took out, when, and whether the user declined it (2026-12-30); an older helper answers `OLD_HELPER`. */
+export async function takenOutIcons(ids: readonly string[], base?: string): Promise<LibraryAnswer<ReadonlyMap<string, TakenOut>>> {
+  const got = await ask<{ removed: unknown }>("/library/icons/removed", { ids }, base);
+  if (!got.ok) return got;
+  if (!isRecord(got.value.removed)) return { ok: false, reason: OLD };
+  const one = (v: unknown): TakenOut | null => (isRecord(v) && typeof v.at === "string" ? { at: v.at, declined: v.declined === true } : null);
+  return { ok: true, value: new Map(Object.entries(got.value.removed).flatMap(([id, v]) => { const t = one(v); return t === null ? [] : [[id, t] as const]; })) };
+}
 export const iconIndexes = (base?: string, ids?: readonly string[]) => ask<{ indexes: Record<string, unknown> }>("/library/icons/indexes", ids === undefined ? {} : { ids }, base);
 export const iconSvgs = (ids: readonly string[], base?: string) => ask<{ svgs: Record<string, string> }>("/library/icons/svg", { ids }, base);
 /** One line of the database's journal: which item, what happened, when. */
