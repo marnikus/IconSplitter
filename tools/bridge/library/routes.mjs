@@ -42,6 +42,11 @@
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
 //   POST /library/artboards/list  {}                          → { ok, artboards }
+//   POST /library/groups/list     {}                          → { ok, groups: [{ id, name, count, createdAt, updatedAt }] }   (groups.mjs; id 0 = Ungrouped, first)
+//   POST /library/groups/create   { name }                    → { ok, group: { id, name } }
+//   POST /library/groups/rename   { id, name }                → { ok, group: { id, name } }
+//   POST /library/groups/remove   { id }                      → { ok, moved }   (its icons are Ungrouped; no icon is deleted)
+//   POST /library/groups/move     { ids, group }              → { ok, moved }   (group 0 = Ungrouped)
 
 import os from "node:os";
 import path from "node:path";
@@ -96,6 +101,11 @@ const POSTS = {
   "/library/packages/records": (lib, b) => ({ records: lib.packageRecords(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
+  "/library/groups/list": (lib) => ({ groups: lib.listGroups() }),
+  "/library/groups/create": (lib, b) => ({ group: lib.createGroup({ name: b.name }) }),
+  "/library/groups/rename": (lib, b) => ({ group: lib.renameGroup({ id: b.id, name: b.name }) }),
+  "/library/groups/remove": (lib, b) => ({ moved: lib.removeGroup({ id: b.id }) }),
+  "/library/groups/move": (lib, b) => ({ moved: lib.moveToGroup({ ids: list(b.ids), group: b.group }) }),
 };
 
 /** Lists that are kept ready as bytes (memory.mjs). `ids`: only those; without it all. */

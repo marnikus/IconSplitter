@@ -59,17 +59,17 @@ const lineOf = (r) => `{"id":${q(r.id)},"name":${q(r.name)},"label":${q(r.label)
 /** In short: its version, its file's "size:time", when it was saved, and what the drawing is (sha256, 16 signs: finished files name the drawing they were made from by it). */
 const markOf = (r) => `${q(r.id)}:[${r.version},${q(r.fingerprint)},${q(r.updated_at)},${q(createHash("sha256").update(r.svg).digest("hex").slice(0, 16))}]`;
 
-/** An icon as `putIcons` takes it, as text: what the journal keeps. */
-const wholeOf = (r, usage) => `{"id":${q(r.id)},"name":${q(r.name)},"label":${q(r.label)},"style":${q(r.style)},"category":${q(r.category)},"svg":${q(r.svg)},`
+/** An icon as `putIcons` takes it, as text: what the journal keeps; `group`: its group's id (null = Ungrouped, groups.mjs). */
+const wholeOf = (r, usage, group) => `{"id":${q(r.id)},"name":${q(r.name)},"label":${q(r.label)},"style":${q(r.style)},"category":${q(r.category)},"svg":${q(r.svg)},`
   + `"fingerprint":${q(r.fingerprint)},"version":${r.version},"title":${q(r.title)},"description":${q(r.description)},"tags":${r.tags},"pair":${r.pair_json ?? "null"},`
   + `"exportRecord":${r.export_json ?? "null"},"index":${r.index_json ?? "null"},"usage":${q(usage)},"sourceRoot":${q(r.source_root)},"folder":${q(r.folder)},"sourcePath":${q(r.source_path)},`
-  + `"approvedAt":${q(r.approved_at)},"asset":${r.asset_json ?? "null"}}`;
+  + `"approvedAt":${q(r.approved_at)},"asset":${r.asset_json ?? "null"},"groupId":${group ?? 0}}`;
 
 /** SVG texts kept ready, at most this many characters. */
 const SVG_KEPT = 64 * 1024 * 1024;
 
 /** What is read again and again, kept in memory and changed with every write. */
-function createIconTexts(db, memory) {
+function createIconTexts(db, memory, groups) {
   const usageOne = db.prepare("SELECT artboard_id, at FROM icon_usage WHERE icon_id = ? ORDER BY at, artboard_id");
   const svgOne = db.prepare("SELECT svg FROM icons WHERE id = ?");
   const lines = () => memory.get("icon lines", () => new Map(db.prepare("SELECT id, place, json, index_json FROM icon_rows").all().map((r) => [r.id, { id: r.id, place: r.place, json: r.json, index: r.index_json }])));
@@ -103,7 +103,7 @@ function createIconTexts(db, memory) {
     kept.size += line.length;
     return [line];
   };
-  const listed = (rows) => answer("icons", "list", rows.map((r) => r.json + used(r.id)));
+  const listed = (rows) => answer("icons", "list", rows.map((r) => r.json + groups.textOf(r.id) + used(r.id)));
   const indexed = (rows) => answer("indexes", "map", rows.filter((r) => r.index !== null).map((r) => `${q(r.id)}:${r.index}`));
   return {
     usageOf,
@@ -152,7 +152,7 @@ function withDrawing(old, had) {
   };
 }
 
-export function createIcons({ db, memory, settings, folders, history, journal, step, aliases }) {
+export function createIcons({ db, memory, settings, folders, history, journal, step, aliases, groups }) {
   const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
   const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
   const putLine = db.prepare("INSERT OR REPLACE INTO icon_rows (id, place, at, json, mark, index_json) VALUES (?, ?, ?, ?, ?, ?)");
@@ -160,7 +160,7 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
   // an icon the database never had, but its finished files (2026-12-26, filelinks.mjs): that it was taken out is noted all the same
   const gone = db.prepare("INSERT OR IGNORE INTO removed_icons (icon_id, label, at) SELECT id, stem, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM packages WHERE id = ? AND EXISTS (SELECT 1 FROM package_icons WHERE icon_id = ?)");
   const leftFiles = () => { memory.drop("file links", "artboard list"); return 0; };
-  const texts = createIconTexts(db, memory), drawn = db.prepare("SELECT version, fingerprint, svg FROM icon_versions WHERE icon_id = ? AND version = ? ORDER BY seq DESC LIMIT 1");
+  const texts = createIconTexts(db, memory, groups), drawn = db.prepare("SELECT version, fingerprint, svg FROM icon_versions WHERE icon_id = ? AND version = ? ORDER BY seq DESC LIMIT 1");
   const line = (r) => { const mark = markOf(r); putLine.run(r.id, r.source_path, r.updated_at, lineOf(r), mark, r.index_json); return mark; };
   /** The same drawing, words, documents and usage: nothing is written, and "saved at" stays what it was. */
   const same = (old, now, given) => COLUMNS.every((c) => old[c] === now[c] || c === "updated_at" || (c === "approved_at" && !given.approvedAt));
@@ -172,7 +172,8 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
     put.run(now);
     const mark = line(now);
     if (!usageStays) { unuse.run(now.id); for (const u of usage) use.run(now.id, u.artboardId, u.at); }
-    journal.add("icon", now.id, { before: old === undefined ? null : wholeOf(old, had), name: now.label });
+    if (old === undefined) groups.placeNew(now.id, given.groupId); // a new icon is Ungrouped; one brought back is in its group again
+    journal.add("icon", now.id, { before: old === undefined ? null : wholeOf(old, had, groups.of(now.id)), name: now.label });
     texts.changed(now.id, now, mark);
     history.changed(now.id);
     if (!usageStays || old === undefined) texts.usageChanged([now.id]);
@@ -181,10 +182,10 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
   const removeOne = (id) => {
     const old = get.get(id);
     if (old === undefined) return gone.run(id, id).changes > 0 ? leftFiles() : 0;
-    const had = texts.usageOf(id);
+    const had = texts.usageOf(id), group = groups.of(id);
     drop.run(id);
     unuse.run(id);
-    journal.add("icon", id, { before: wholeOf(old, had), name: null });
+    journal.add("icon", id, { before: wholeOf(old, had, group), name: null });
     texts.changed(id, null);
     history.changed(id);
     texts.cameOrLeft();

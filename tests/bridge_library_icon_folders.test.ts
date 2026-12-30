@@ -88,8 +88,8 @@ describe("a database from before", () => {
     const rest = () => ask(file, "SELECT id, svg, asset_json, updated_at FROM icons UNION ALL SELECT kind, id, at, '' FROM changes");
     const before = rest();
     const again = await lib(file);
-    expect(LIBRARY_SCHEMA).toBe(10);
-    expect((again.status() as { schema: number }).schema).toBe(10);
+    expect(LIBRARY_SCHEMA).toBeGreaterThanOrEqual(10);
+    expect((again.status() as { schema: number }).schema).toBe(LIBRARY_SCHEMA);
     expect(labels(again)).toEqual({ a: TEST6, b: PICKED, c: "" });
     expect(rest()).toEqual(before);
   });

@@ -1,6 +1,6 @@
 # 🗄 Database works without any folder (2026-12-28)
 
-[Library database](library-db.md) · [Generate SVG from it](svg-from-database.md) · [SVG to upload](upload-only-database.md) · [folder label](library-db-folder-label.md) · [folders at start](folder-restore.md)
+[Library database](library-db.md) · [groups](library-db-groups.md) · [Generate SVG from it](svg-from-database.md) · [SVG to upload](upload-only-database.md) · [folder label](library-db-folder-label.md) · [folders at start](folder-restore.md)
 
 User: *"In DB mode it does not use any folder any more. It uses folders only in folders mode."* and *"The goal is to completely
 work without any folder and cut the folders and JSON files in future. … before it we do this migration step, so I can test it."*

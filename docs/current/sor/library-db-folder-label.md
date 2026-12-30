@@ -1,6 +1,6 @@
 # The folder an icon came from is a label (2026-12-28)
 
-[Library database](library-db.md) · [without folders](database-without-folders.md) · [filters](list-selection-filters.md)
+[Library database](library-db.md) · [without folders](database-without-folders.md) · [groups](library-db-groups.md) · [filters](list-selection-filters.md)
 
 User: *"now it can keep it as a label from the folder it was taken from and added to the DB."*
 
