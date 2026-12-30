@@ -81,6 +81,13 @@ describe("did they come after all? Draft shows no names, so it goes by exact num
     expect(came({ submitted: 6, due: 5, stuck: left(1) })).toEqual(["id-star", "id-sun"]); // one of the five new ones is late
   });
 
+  it("those of an earlier upload the list still names did not come, and are no loss of this one", () => {
+    const back = (run: Partial<Parameters<typeof cameLater>[0]>, ...older: string[]) => cameLater({ submitted: 0, inNew: 0, due: 0, stuck: [], ...run }, marked, new Set(), new Set(older)).map((t) => t.itemId);
+    expect(back({ submitted: 6, due: 5 }, "id-sun")).toEqual(["id-star"]);
+    expect(back({ submitted: 5, due: 5, stuck: left(1) }, "id-sun")).toEqual(["id-star"]);
+    expect(back({ submitted: 5, due: 5 }, "id-star", "id-sun")).toEqual([]);
+  });
+
   it("not, when the numbers do not say so", () => {
     expect(came({})).toEqual([]);
     expect(came({ submitted: 1 })).toEqual([]); // which of the two?
@@ -118,6 +125,17 @@ describe("after a submit run", () => {
     expect([getStockHistory()["id-star"]["123rf"].status, getStockHistory()["id-moon"]["123rf"].status]).toEqual(["failed", "uploaded"]);
     expect([[...firstFor("123rf")], [...firstFor("adobe-stock")]]).toEqual([["id-star", "id-sun"], []]);
     expect(secondTryOf("id-star", getRowBadgeState())).toMatchObject({ stockName: "123RF", times: 1 });
+  });
+
+  it("a file of an earlier upload that nobody told of is marked now; one that was marked and went there again is not", () => {
+    const old = (name: string) => ({ name, why: `123RF: “${WHY}”`, unsuccessful: "queue" as const });
+    expect(applySecondTry(end({ submitted: 48, due: 48, leftover: [old("0001-star"), old("by-hand")] }))).toEqual({ marked: 1, back: 0, missing: [], queued: 1 });
+    expect([badges("id-star"), names(getStockUploadBatches()[0])]).toEqual([["adobe-stock"], ["id-sun", "id-moon"]]);
+    expect(applySecondTry(end({ submitted: 3, due: 3, leftover: [old("0001-star")] }))).toBeNull(); // known already
+    replaceStockUploadBatches([...getStockUploadBatches(), batch("c", 12, ["star"])]);
+    setRowBadgeState(assignNamedBadge(getRowBadgeState(), "id-star", "123RF", "123rf"));
+    expect(applySecondTry(end({ submitted: 1, due: 1, leftover: [old("0001-star")] }))).toBeNull(); // its first copy: the second one was sent to review
+    expect([badges("id-star").includes("123rf"), names(getStockUploadBatches()[1])]).toEqual([true, ["id-star"]]);
   });
 
   it("the badge put back on by hand ends it: the user knows better", () => {

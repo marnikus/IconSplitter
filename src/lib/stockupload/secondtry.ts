@@ -53,6 +53,16 @@ export function setAside(
   return { batches: next.some((b, i) => b !== batches[i]) ? next : batches, items: [...items.values()], missing };
 }
 
+/**
+ * Files of earlier uploads that the stock's list still names: `named` = their icons, `untold` = those that were never set aside. One that
+ * was, and went there again since, is the first copy of a file whose second one counts: nothing is said of it.
+ */
+export function leftoversOf(batches: readonly StockUploadBatch[], stockIds: ReadonlySet<string>, files: readonly UnsuccessfulFile[]): { named: string[]; untold: UnsuccessfulFile[] } {
+  const told = new Set(batches.filter((b) => stockIds.has(b.stockId)).flatMap((b) => (b.secondTry ?? []).map((f) => f.itemId)));
+  const known = files.flatMap((file) => { const hit = lastUpload(batches, stockIds, file.name); return hit === null ? [] : [{ file, itemId: hit.itemId }]; });
+  return { named: known.map((k) => k.itemId), untold: known.filter((k) => !told.has(k.itemId)).map((k) => k.file) };
+}
+
 const plain = ({ why: _why, at: _at, ...file }: SecondTryFile): StockUploadHistoryFile => file;
 
 /** They came after all: uploaded files again, in the last run that has them aside. */
@@ -86,11 +96,12 @@ export interface CountedRun { submitted: number; inNew: number | null; due?: num
 
 /**
  * Which of the marked icons (`before` the run) 123RF finished by itself. Its tab Draft shows no names, so it goes by numbers: those the
- * list does not name again (`named`) came when exactly so many more files were there than the new uploads explain. Else nobody can tell.
+ * list does not name again (`named` among the `stuck` ones, `older` apart from them) came when exactly so many more files were there than
+ * the new uploads explain. Else nobody can tell.
  */
-export function cameLater({ submitted, inNew, due, stuck }: CountedRun, before: readonly SecondTry[], named: ReadonlySet<string>): SecondTry[] {
+export function cameLater({ submitted, inNew, due, stuck }: CountedRun, before: readonly SecondTry[], named: ReadonlySet<string>, older: ReadonlySet<string> = new Set()): SecondTry[] {
   if (due === null || due === undefined || inNew === null) return [];
-  const back = before.filter((t) => !named.has(t.itemId));
-  const newAway = stuck.filter((file) => file.away === true).length - (before.length - back.length);
+  const back = before.filter((t) => !named.has(t.itemId) && !older.has(t.itemId));
+  const newAway = stuck.filter((file) => file.away === true).length - before.filter((t) => named.has(t.itemId)).length;
   return back.length > 0 && submitted + inNew + newAway === due + back.length ? back : [];
 }

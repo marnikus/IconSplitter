@@ -6,7 +6,7 @@
 import { failureOf } from "../webdriver/session.mjs";
 import { createTally } from "../webdriver/tally.mjs";
 import { sleep, StopRun } from "../webdriver/waits.mjs";
-import { DEFAULTS, look, openDraft } from "./look.mjs";
+import { DEFAULTS, look, openDraft, patient } from "./look.mjs";
 
 /** Looks before two in a row must have agreed. */
 const LOOKS = 5;
@@ -24,7 +24,8 @@ async function certain(page, first, o) {
   throw new StopRun("page", "the numbers of 123RF’s tabs could not be read for certain");
 }
 
-export async function runRf123Counts(page, _want, options = {}) {
+export async function runRf123Counts(tab, _want, options = {}) {
+  const page = patient(tab);
   const tally = createTally(options.onProgress, {});
   const o = { ...DEFAULTS, ...options, tally, phase: tally.phase, asked: [], waiting: null };
   const steps = () => tally.result().steps;

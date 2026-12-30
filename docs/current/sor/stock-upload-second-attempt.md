@@ -13,6 +13,8 @@ upload next time and do not include them to the uploaded files."
 - **What the mark does**, for the whole icon (an EPS and its JPG are one): its files leave the uploaded ones of their run
   (`secondTry` beside `files`, so every count follows), the row loses the badge 123RF, the saved status of the stock is "failed"
   with 123RF's words.
+- **A file of an earlier upload** that is still listed (`leftover`) is marked too if nobody ever told of it. One that was marked and has
+  gone there again since is left alone: the list may only name its first copy.
 - **Next time.** Without the badge the icon is "not on this stock yet": a factory, Auto upload and **Limit** take it before the
   others. Only once: a file that was unsuccessful twice goes with the rest, or a broken one would stand first for ever.
 - **The mark ends** when the icon is uploaded to 123RF again, when it came after all, or when the user puts the badge 123RF on
@@ -28,7 +30,7 @@ upload next time and do not include them to the uploaded files."
 
 ## Owners
 
-`lib/stockupload/secondtry.ts` (pure: aside, back, who waits), `stockupload/secondtrymarks.ts` (history, badge and status together;
+`lib/stockupload/secondtry.ts` (pure: aside, back, who waits, what is left from before), `stockupload/secondtrymarks.ts` (history, badge and status together;
 `firstFor`, `secondTryOf`), `SecondTryBadge.tsx`; called from `adoberun.ts` at the end of a run. The robot tells `unsuccessful`
 per file (`rf123web/folder.mjs`, `flow.mjs`). Draws: `factorydraw.ts` (`first`), `uploadlimit.ts`. Saved in the
 [upload history](STORAGE.md#stock-upload), each file with `why` and `at`.

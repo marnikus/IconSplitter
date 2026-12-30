@@ -7,8 +7,7 @@ it is below x files (below 50) run the factory (Adobe v1) x times … after 1h c
 tab New and confirm the recent upload … then keep checking … popup setting, clock runs … Full automation."
 
 User, 2026-12-24: "make automatic upload part for Shutterstock same as for Adobe. Make
-checkboxes for each stock on top of this dialog … as user clicks on the stock, the individual
-presets are here for each stock." 2026-12-26: "add also auto upload for 123RF."
+checkboxes for each stock on top of this dialog …" 2026-12-26: "add also auto upload for 123RF."
 
 ## The circle (each stock has its own)
 
@@ -55,6 +54,8 @@ folder would be filled again and again; a few icons that did not come are a warn
 - **Never twice after a reload**: `uploading` is stored before the first file goes. A page
   closed meanwhile does not repeat the upload; what arrived is submitted. Overdue steps
   wait one minute after a reload, so there is time to turn it off.
+- **A run at work when the page is loaded again stays its own** (`takeFoundRun`): its end is noted, the step
+  is not done again (live, 2026-12-30: a submit that had sent all began again and again).
 - **While a stock is on, its line is pinned on top of the app, on every tab** (user, 2026-12-23), above
   the bars of runs; Settings opens over the tab that is shown. With none on, one line stands in
   the Upload tab. Turned off by itself, it stays on top with the reason until ✕.
@@ -97,8 +98,7 @@ folder would be filled again and again; a few icons that did not come are a warn
   warning come all the same, and its button tries again. The sound needs one click in the
   page after a reload (the browser's rule) and is off with the app's sounds.
 - When Chrome asks again for the folder after a restart, uploads fail until the user allows it.
-- The whole circle is proven on local stand-ins. Live (2026-12-24): the submits of both stocks
-  and the counting at Adobe are; the counting at Shutterstock, anything of 123RF's circle and a circle of hours are **not yet**.
+- Proven live: Shutterstock's whole circle (2026-12-24), Adobe's counting and submit, 123RF's upload and submit (2026-12-30).
 - 123RF shows the last 30 days on that page; whether its number of Pending leaves older files out is not known.
 - A folder is known by its name: two folders of the same name are one.
 - The terms note of [Adobe submit](stock-upload-adobe-web.md#known-limits) weighs more here.
@@ -107,5 +107,5 @@ folder would be filled again and again; a few icons that did not come are a warn
 
 `adobeweb_counts`, `shutterweb_counts`, `rf123web_counts`, `rf123web_e2e`, `adobeweb_e2e`, `shutterweb_e2e`, `shutterweb_sight_e2e` (the
 look, also in a real browser), `stockupload_auto` (what follows what, storage, words), `stockupload_auto_times`, `stockupload_auto_lease`,
-`stockupload_auto_draft` (typed settings, Save), `stockupload_auto_ui` (window, lines, all circles,
+`stockupload_auto_draft` (typed settings, Save), `stockupload_auto_found_run`, `stockupload_auto_ui` (window, lines, all circles,
 one at a time, folder, failures, reload), `stockupload_auto_pinned` (on top, every tab), `stockupload_factory_run` (its end), `workbench_lazy_svg_tab` (mounted at the start).

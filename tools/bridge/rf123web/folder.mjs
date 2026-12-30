@@ -3,11 +3,13 @@
 // (user, 2026-12-26: without it "it not show up in drafts"). The wait in Draft: arrive.mjs.
 
 import { checkCancel, sleep, StopRun } from "../webdriver/waits.mjs";
+import { ownQueue, stem } from "./leftover.mjs";
 import { look, lookCalm } from "./look.mjs";
 
 const TRIES = 2;
 const NOT_LISTED = "not in 123RF’s list of files taken in from FTP: look there, or upload it again";
 const EMPTY = "nothing there so far, looking a little longer";
+const worksOn = (why) => `123RF lists it under “Upload unsuccessful” and still works on it: “${why}”`;
 const refusedWords = (why) => `123RF did not take it in from FTP${why === "" ? "" : `: “${why}”`}`;
 
 const WORKING = /process queue|in (the |a )?queue|(still|being) process|ve frontě|se zpracováv/i, FAILED = /fail|error|invalid|unable|cannot|could ?n[o’']t|could not|chyb|nelze|nepoda|nezda/i;
@@ -20,8 +22,14 @@ export const inWork = (why) => WORKING.test(why) && !FAILED.test(why);
 /** A file of its list, as the tally knows it. */
 export const idOf = (name) => `ftp:${name}`;
 
-/** A name as both sides know it: 123RF shows it without the ending, a Random batch puts a number in front. */
-const stem = (name) => name.replace(/^\d{4}-/, "").replace(/\.(eps|jpe?g|svg|png|zip)$/i, "").toLowerCase();
+/** An unsuccessful file as the app is told of it: 123RF's words, and whether it still works on it. */
+export const unsuccessful = ({ name, why }) => (inWork(why) ? { name, why: worksOn(why), unsuccessful: "queue" } : { name, why: refusedWords(why), unsuccessful: "refused" });
+
+/** … as a file that is not in Draft. */
+export function noteUnsuccessful(o, file) {
+  const told = unsuccessful(file);
+  o.tally.stuck({ id: idOf(file.name), name: file.name, reason: told.why, away: true, unsuccessful: told.unsuccessful });
+}
 
 /**
  * The files the app sent that are not in 123RF's list. The history does not say what was taken in
@@ -71,13 +79,17 @@ function through(queue, quiet, o) {
   return queue.done || (!queue.working && quiet >= o.settleMs && queue.names.length + queue.refused.length >= queue.total);
 }
 
+/** The page as this run means it: without the files of earlier uploads. */
+const own = (seen, o) => ({ ...seen, queue: ownQueue(seen.queue, o) });
+
 /**
  * Waits while the list grows: `{ screen, names, refused: [{ name, why }] }`, without names when 123RF has nothing to take in. When the person
  * pressed Proceed in the window themselves, Manage Content is there and the names are those last seen.
  */
 async function readList(page, o) {
   let last = "", since = Date.now(), list = null, ended = false;
-  const seen = await lookCalm(page, (r) => {
+  const seen = own(await lookCalm(page, (raw) => {
+    const r = own(raw, o);
     const now = JSON.stringify([r.screen, r.queue]);
     if (now !== last) { last = now; since = Date.now(); }
     if (some(r.queue)) { list = r.queue; o.tally.set({ taken: new Set([...o.taken, ...list.names]).size, name: "" }); }
@@ -85,7 +97,7 @@ async function readList(page, o) {
     const quiet = Date.now() - since;
     ended = through(r.queue, quiet, o);
     return ended || quiet >= (some(r.queue) ? o.queueMs : o.idleMs);
-  }, 24 * 3_600_000, o);
+  }, 24 * 3_600_000, o), o);
   if (listOf(seen).length > 0 && !ended) throw new StopRun("page", `123RF’s upload queue did not finish: it still says “${seen.queue.status}”`);
   const shown = seen.screen === "manage" ? list : seen.queue;
   return { screen: seen.screen, names: shown?.names ?? [], refused: shown?.refused ?? [] };
@@ -132,7 +144,7 @@ export async function takeIn(page, { sent, rest, again = false }, o) {
   if (names.length + bad.length > 0) o.tally.done("queue");
   const refused = bad.filter((file) => !inWork(file.why)), working = bad.filter((file) => inWork(file.why));
   for (const name of [...names, ...working.map((file) => file.name)]) o.tally.freed(idOf(name)); // what an earlier look said is over
-  for (const { name, why } of refused) o.tally.stuck({ id: idOf(name), name, reason: refusedWords(why), away: true, unsuccessful: "refused" });
+  for (const file of refused) noteUnsuccessful(o, file);
   for (const name of missing) o.tally.stuck({ id: idOf(name), name, reason: NOT_LISTED, away: true });
   if (names.length > 0) await proceed(page, screen, names, o);
   return { names, working, refused: refused.map((file) => file.name) };

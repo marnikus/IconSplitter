@@ -13,6 +13,9 @@ export class StopRun extends Error {
   }
 }
 
+/** Chrome gave no answer in its time, but the tab is still there (cdp.mjs). To load the page again and look once more is safe. */
+export const noAnswer = (err) => !(err instanceof StopRun) && /timed out/i.test(String(err?.message));
+
 export function sleep(ms, signal) {
   return new Promise((resolve) => {
     if (signal?.aborted) { resolve(); return; }

@@ -7,8 +7,11 @@ import type { StockUploadBatch } from "./batchhistory";
 
 /** One uploaded file, and when. */
 export interface Rf123Sent { name: string; at: number }
-/** `due`: icons uploaded and not submitted yet, null = not known; `maybe`: so many more may turn up in Draft from before. */
-export interface Rf123Want { sent: Rf123Sent[]; due: number | null; maybe: number; stopBeforeSubmit: boolean }
+/**
+ * `due`: icons uploaded and not submitted yet, null = not known; `maybe`: so many more may turn up in Draft from before; `since`: the
+ * newest upload the submit before knew, null = none. What was sent up to then and never got ready holds no run any more.
+ */
+export interface Rf123Want { sent: Rf123Sent[]; due: number | null; maybe: number; since: number | null; stopBeforeSubmit: boolean }
 
 /** How far the last submit got: the newest upload it knew, files left of all up to it, and files that were nowhere then. */
 export interface Rf123Mark { at: number; left: number; maybe: number }

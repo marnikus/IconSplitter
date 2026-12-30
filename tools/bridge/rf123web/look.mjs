@@ -2,7 +2,7 @@
 
 import { createLook } from "../webdriver/looking.mjs";
 import { waitSignedIn } from "../webdriver/session.mjs";
-import { checkCancel, PERSON_MS, StopRun } from "../webdriver/waits.mjs";
+import { checkCancel, noAnswer, PERSON_MS, StopRun } from "../webdriver/waits.mjs";
 
 export const DEFAULTS = Object.freeze({
   pollMs: 400, calmReads: 3, loginMs: PERSON_MS, humanMs: PERSON_MS, loadMs: 60_000, emptyMs: 6_000, reopenMs: 8_000, arriveMs: 15_000,
@@ -46,8 +46,20 @@ function notReady(last) {
   return `123RF’s tab Draft did not finish loading: it ${n === null ? "shows no number of files" : `says ${n} ${n === 1 ? "file" : "files"}, but shows none`}`;
 }
 
-/** Loads tab Draft once. `shown` = its calm reading; null when it did not get ready, and `why`. */
-export async function loadDraft(page, o, phase) {
+/** The page, read once more when Chrome gave no answer in its time: a look changes nothing. A press is never repeated by this. */
+export const patient = (page) => ({
+  ...page,
+  read: async () => {
+    try {
+      return await page.read();
+    } catch (err) {
+      if (!noAnswer(err)) throw err;
+      return page.read();
+    }
+  },
+});
+
+async function loadOnce(page, o, phase) {
   await page.open();
   await waitSignedIn(page, o, SITE);
   o.tally.done("signed-in");
@@ -60,6 +72,19 @@ export async function loadDraft(page, o, phase) {
   o.tally.inNew(shown.counts.draft);
   o.waiting = shown.counts.draft;
   return { shown, why: "" };
+}
+
+/**
+ * Loads tab Draft once. `shown` = its calm reading; null when it did not get ready, and `why`. A page that gives no answer is one
+ * that is not ready: once in a hundred loads must not end a run whose files are all sent (live, 2026-12-30).
+ */
+export async function loadDraft(page, o, phase) {
+  try {
+    return await loadOnce(page, o, phase);
+  } catch (err) {
+    if (!noAnswer(err)) throw err;
+    return { shown: null, why: `123RF’s tab Draft did not answer: ${err.message}` };
+  }
 }
 
 /** Loads tab Draft, again when it does not get ready, and goes to page `n`; null when that page did not open. */

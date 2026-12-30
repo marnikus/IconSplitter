@@ -28,6 +28,8 @@ export interface AdobeLive {
 }
 /** `away`: the file is not in the stock's tab at all (123RF: FTP did not give it, or it has not come yet). `unsuccessful`: 123RF lists it so; it still works on it, or not. */
 export interface AdobeLeft { id: string; name: string; reason: string; away?: boolean; unsuccessful?: "queue" | "refused" }
+/** 123RF: a file of an earlier upload that it still lists as unsuccessful. It is no part of what the run had to send. */
+export interface Leftover { name: string; why: string; unsuccessful: "queue" | "refused" }
 export interface AdobeEnd {
   ok: boolean; code: string; reason: string; submitted: number; shortened: number; submits: number; tried: number | null; unsure: number; stuck: AdobeLeft[];
   /** A test run: everything but the last Submit. */
@@ -44,6 +46,7 @@ export interface AdobeEnd {
   /** 123RF: icons uploaded from here that waited to be submitted, null = not known; and what the next run must know. */
   due?: number | null;
   settled?: Rf123Mark | null;
+  leftover?: Leftover[];
   /** Creative Market: what became of each product, and whether they were to be published. */
   products?: CreativeMade[];
   publish?: boolean;
@@ -103,14 +106,17 @@ function checkOf(raw: Record<string, unknown>): DeclinedCheck {
 const countsOf = (raw: Record<string, unknown>): AdobeCounts =>
   ({ inReview: numOrNull(raw.inReview), inNew: numOrNull(raw.inNew), blocked: text(raw.blocked) || null });
 
+const leftoverOf = (raw: unknown): Leftover[] => (Array.isArray(raw) ? raw : []).filter(isRecord)
+  .map((f) => ({ name: text(f.name).slice(0, 255), why: text(f.why).slice(0, 300), unsuccessful: unsuccessfulOf(f.unsuccessful).unsuccessful ?? "refused" as const })).filter((f) => f.name !== "");
+
 /** What only some results have: files filled in or taken in, products made, and what the stock's pop-ups said (with their buttons). */
-function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked" | "due" | "settled" | "products" | "publish"> {
+function ownOf(raw: Record<string, unknown>, job: AdobeJob): Pick<AdobeEnd, "filled" | "taken" | "asked" | "due" | "settled" | "leftover" | "products" | "publish"> {
   if (job !== "shutterstock" && job !== "123rf" && job !== "creative") return {};
   const pressable = (a: Record<string, unknown>) => (Array.isArray(a.buttons) ? a.buttons : []).filter(isRecord).map((b) => text(b.text)).filter((name) => name !== "");
   const asked = (Array.isArray(raw.asked) ? raw.asked : []).filter(isRecord)
     .map((a) => [text(a.text).slice(0, 400), ...pressable(a).map((name) => `[${name}]`)].filter((part) => part !== "").join(" ")).filter((words) => words !== "");
   if (job === "creative") return { asked, products: creativeMadeOf(raw.products), publish: raw.publish === true };
-  return job === "123rf" ? { taken: num(raw.taken), asked, due: numOrNull(raw.due), settled: rf123MarkOf(raw.settled) } : { filled: num(raw.filled), asked };
+  return job === "123rf" ? { taken: num(raw.taken), asked, due: numOrNull(raw.due), settled: rf123MarkOf(raw.settled), leftover: leftoverOf(raw.leftover) } : { filled: num(raw.filled), asked };
 }
 
 function endOf(raw: unknown, job: AdobeJob): AdobeEnd | null {

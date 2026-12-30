@@ -2,7 +2,7 @@
 // of an hour and more (user, 2026-12-30: "Vector is in process queue now."): those hold nothing back. What is ready goes at once,
 // and 123RF's list of files is asked again what became of the others.
 
-import { checkCancel, sleep, StopRun } from "../webdriver/waits.mjs";
+import { checkCancel, noAnswer, sleep, StopRun } from "../webdriver/waits.mjs";
 import { takeIn } from "./folder.mjs";
 import { loadDraft } from "./look.mjs";
 import { sendAll } from "./send.mjs";
@@ -47,7 +47,7 @@ async function lookOnceMore(page, sent, at, o) {
   try {
     await lookAtList(page, sent, at, o);
   } catch (err) {
-    if (!at.again || err?.code !== "page") throw err;
+    if (!at.again || !(err?.code === "page" || noAnswer(err))) throw err;
   }
 }
 

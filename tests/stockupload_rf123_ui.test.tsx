@@ -110,7 +110,7 @@ describe("the window", () => {
     for (const line of RF123_STATEMENTS) expect(words("stock-rf123-terms")).toContain(line);
     expect(words("stock-rf123-terms")).toMatch(/only original, manually created vector artwork/);
     await press("stock-rf123-start");
-    expect(calls[0]).toEqual({ path: "/rf123-web/start", body: { sent: [{ name: "apple.eps", at: NOW - 5 * HOUR }, { name: "apple.jpg", at: NOW - 5 * HOUR }], due: null, maybe: 0, stopBeforeSubmit: false } });
+    expect(calls[0]).toEqual({ path: "/rf123-web/start", body: { sent: [{ name: "apple.eps", at: NOW - 5 * HOUR }, { name: "apple.jpg", at: NOW - 5 * HOUR }], due: null, maybe: 0, since: null, stopBeforeSubmit: false } });
     expect(g.closeDialog).toHaveBeenCalledTimes(1);
   });
 
@@ -121,7 +121,7 @@ describe("the window", () => {
     await show();
     expect(words("stock-rf123-dialog")).toMatch(/all files uploaded from here are there already.*leaves out steps 3–5.*FTP folder is empty.*back to.*Draft/s);
     await press("stock-rf123-start");
-    expect(calls[0].body).toMatchObject({ due: 3, maybe: 2 });
+    expect(calls[0].body).toMatchObject({ due: 3, maybe: 2, since: NOW - 6 * HOUR });
   });
 
   it("makes a test run when it is ticked", async () => {
@@ -129,7 +129,7 @@ describe("the window", () => {
     await press("stock-rf123-trial");
     expect(words("stock-rf123-start")).toMatch(/test run/);
     await press("stock-rf123-start");
-    expect(calls[0].body).toEqual({ sent: [], due: null, maybe: 0, stopBeforeSubmit: true });
+    expect(calls[0].body).toEqual({ sent: [], due: null, maybe: 0, since: null, stopBeforeSubmit: true });
     expect(getLogState().entries[0]).toMatchObject({ action: "123rf-run-started", detail: expect.stringMatching(/test run/) });
   });
 
@@ -201,6 +201,15 @@ describe("the bar, the warning and the result", () => {
     answer = (path) => (path.endsWith("/start") ? { body: { ok: true, runId: "r2" } } : running({})());
     await press("stock-rf123-start"); // the next submit does not wait for it as if it had been uploaded
     expect(calls.filter((c) => c.path.endsWith("/start")).at(-1)!.body).toMatchObject({ sent: [{ name: "apple.eps" }], due: 0, maybe: 1 });
+  });
+
+  it("all of this upload was sent: that is what it says, whatever 123RF still lists of an earlier one (user, 2026-12-30)", async () => {
+    appendStockUploadBatch(batch("b", 5, ["apple.eps"]));
+    await begin();
+    answer = ended({ submitted: 48, taken: 48, due: 48, inNew: 0, stuck: [], leftover: [{ name: "0050-fig", why: "in work", unsuccessful: "queue" }, { name: "", why: "x" }, 5], settled: { at: NOW, left: 0, maybe: 1 } });
+    await tick();
+    expect(words("stock-adobe-result")).toMatch(/48 sent to review.*All 48 files uploaded from here are submitted/);
+    expect([byId("stock-adobe-result-reasons"), byId("stock-adobe-result-second")]).toEqual([null, null]);
   });
 
   it("shows no such line when nothing was marked", async () => {

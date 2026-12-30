@@ -206,13 +206,21 @@ describe("123RF: what goes over FTP is in no tab until the submit takes it in", 
     expect(later).toMatchObject({ step: "check", fails: 0, last: { err: true, text: "0 files sent to review · ↻ 2 marked for a second attempt" } });
   });
 
+  it("files of an earlier upload that 123RF never finished are no reason to come back; those it came back for are (2026-12-30)", () => {
+    expect(afterSubmit(rf123(uploaded), end({ submitted: 48, older: 2 }), NOW)).toMatchObject({ step: "check", nextAt: NOW + HOUR, fails: 0, last: { err: false, text: "48 files sent to review" } });
+    const back = rf123({ ...uploaded, step: "submit", sent: 2, looks: 1 });
+    expect(afterSubmit(back, end({ submitted: 0, older: 2 }), NOW)).toMatchObject({ step: "submit", looks: 2, fails: 0, last: { text: "0 files sent to review · 123RF still works on 2 — looks for them in 30 minutes" } });
+    expect(afterSubmit(rf123({ ...back.state, looks: 4 }), end({ submitted: 0, older: 2 }), NOW)).toMatchObject({ step: "check", fails: 0 });
+  });
+
   it("tells those files from the ones that did not arrive", () => {
     const stuck = [{ id: "1", name: "a", reason: "", away: true }, { id: "2", name: "b", reason: "", away: true }, { id: "3", name: "", reason: "" }];
     const queue = { id: "4", name: "c", reason: "", away: true, unsuccessful: "queue" as const }, refused = { ...queue, id: "5", name: "d", unsuccessful: "refused" as const };
     const run = { ok: true, code: "", reason: "", submitted: 5, shortened: 0, submits: 1, tried: null, unsure: 0, stuck, trial: false, steps: null, inNew: 1 };
-    expect(submitEndOf({ ...run, settled: { at: 1, left: 2, maybe: 0 } })).toEqual({ ok: true, code: "", reason: "", submitted: 5, left: 1, away: 1, coming: 1, again: 0 });
+    expect(submitEndOf({ ...run, settled: { at: 1, left: 2, maybe: 0 } })).toEqual({ ok: true, code: "", reason: "", submitted: 5, left: 1, away: 1, coming: 1, again: 0, older: 0 });
     expect(submitEndOf({ ...run, stuck: [...stuck, queue, refused], settled: { at: 1, left: 2, maybe: 2 } })).toMatchObject({ left: 1, away: 1, coming: 2, again: 2 });
     expect(submitEndOf(run)).toMatchObject({ left: 1, away: 2, coming: 0, again: 0 });
+    expect(submitEndOf({ ...run, leftover: [{ name: "x", why: "", unsuccessful: "queue" }, { name: "y", why: "", unsuccessful: "refused" }] })).toMatchObject({ coming: 0, again: 0, older: 1 });
   });
 
   it("an upload of which nothing came is a failure: it must not go on filling the FTP folder", () => {

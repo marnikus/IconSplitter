@@ -9,5 +9,5 @@ import type { StockUploadApi } from "./useStockUpload";
 export function rf123WantOf({ presetState }: StockUploadApi, stopBeforeSubmit: boolean): Rf123Want {
   const stocks = new Set(presetState.presets.filter((p) => p.template === "123rf").map((p) => p.id));
   const sent = rf123SentOf(getStockUploadBatches(), stocks, Date.now()), mark = loadRf123Mark();
-  return { sent, due: rf123DueOf(sent, mark), maybe: mark?.maybe ?? 0, stopBeforeSubmit };
+  return { sent, due: rf123DueOf(sent, mark), maybe: mark?.maybe ?? 0, since: mark?.at ?? null, stopBeforeSubmit };
 }

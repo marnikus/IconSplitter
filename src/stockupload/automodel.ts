@@ -47,7 +47,7 @@ export interface AutoState {
 }
 export interface AutoDoc { stock: AutoStockId; settings: AutoSettings; state: AutoState }
 export type AutoCounts = { ok: true; inReview: number; inNew: number; blocked: string | null } | { ok: false; code: string; reason: string };
-export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number; /** And those it still works on: they come later. */ coming?: number; /** Marked for a second attempt. */ again?: number }
+export interface AutoSubmitEnd { ok: boolean; code: string; reason: string; submitted: number; /** Files that stayed. */ left: number; /** Uploaded ones that never came to its tab. */ away?: number; /** And those it still works on: they come later. */ coming?: number; /** Marked for a second attempt. */ again?: number; /** Those it still works on since an earlier upload. */ older?: number }
 
 const MIN = 60_000, HOUR = 60 * MIN;
 const AGAIN_MS = 10 * MIN, GRACE_MS = MIN;
@@ -241,6 +241,9 @@ export function afterUpload(doc: AutoDoc, end: FactoryEnd, now: number): AutoSta
   return { ...doc.state, step: afterFiles(doc.stock), nextAt: now + doc.settings.waitH * HOUR, sent: end.files, looks: 0, seen: 0, last: { at: now, text: `${files(end.files)} uploaded${bad}`, err: end.failed > 0 } };
 }
 
+/** Of files left from an earlier upload only those are awaited that the submit came back for. */
+const awaited = (looks: number, end: AutoSubmitEnd): AutoSubmitEnd => (looks > 0 ? { ...end, coming: (end.coming ?? 0) + (end.older ?? 0) } : end);
+
 /** What was not sent: files that stayed in the tab, and uploaded ones the stock did not take in. */
 function leftWords({ left, away = 0, coming = 0, again = 0 }: AutoSubmitEnd, { short, tab }: RunSite): string {
   const told: Array<[number, string]> = [[left, `${left} stayed in ${tab}`], [away, `${away} did not arrive in ${tab}`], [coming, `${short} still works on ${coming}`], [again, `↻ ${again} marked for a second attempt`]];
@@ -262,8 +265,8 @@ function comesBack({ state }: AutoDoc, { coming = 0 }: AutoSubmitEnd, text: stri
   return { ...state, step: "submit", nextAt: now + LATER_MS, sent: coming, looks: state.looks + 1, fails: 0, last: { at: now, text: `${text} — looks for them in 30 minutes`, err: false } };
 }
 
-export function afterSubmit(doc: AutoDoc, end: AutoSubmitEnd, now: number): AutoState {
-  const { state, settings } = doc, site = autoSiteOf(doc.stock), { short, tab } = site;
+export function afterSubmit(doc: AutoDoc, told: AutoSubmitEnd, now: number): AutoState {
+  const { state, settings } = doc, end = awaited(state.looks, told), site = autoSiteOf(doc.stock), { short, tab } = site;
   if (end.code === "cancelled") return turnedOff(now, `${CANCELLED}. ${files(end.submitted)} had been sent to review`);
   const stayed = leftWords(end, site), nothing = sentNothing(doc, end);
   const later = { ...state, nextAt: now + settings.everyH * HOUR };

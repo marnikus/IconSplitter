@@ -6,7 +6,7 @@ import { useSyncExternalStore } from "react";
 import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
 import type { StockUploadBatch } from "../lib/stockupload/batchhistory";
 import { RF123_PRESET } from "../lib/stockupload/rf123";
-import { cameLater, lastRun, putBack, secondTries, setAside, type AsideItem, type SecondTry } from "../lib/stockupload/secondtry";
+import { cameLater, lastRun, leftoversOf, putBack, secondTries, setAside, type AsideItem, type SecondTry } from "../lib/stockupload/secondtry";
 import { assignNamedBadge, badgesOf, ensureHardcodedBadges, findNamedBadge, removeBadgeFromIds, type RowBadgeState } from "../lib/upload/rowbadge";
 import { getRowBadgeState, setRowBadgeState } from "../upload/rowbadgestore";
 import { getStockUploadBatches, replaceStockUploadBatches, subscribeStockUploadBatches } from "./batchhistorystore";
@@ -38,11 +38,12 @@ function tellRows(aside: readonly AsideItem[], back: readonly SecondTry[], batch
 
 /** After a real submit run; null when it had nothing to mark or to take back. A test run marks nothing: it waits for no slow file. */
 export function applySecondTry(end: AdobeEnd): SecondTryResult | null {
-  const bad = end.stuck.filter((file) => file.unsuccessful !== undefined), ids = rf123Ids(), was = getStockUploadBatches();
   if (end.trial) return null;
+  const ids = rf123Ids(), was = getStockUploadBatches(), older = end.leftover ?? [], { named, untold } = leftoversOf(was, ids, older);
+  const now = end.stuck.filter((file) => file.unsuccessful !== undefined), bad = [...now.map((file) => ({ ...file, why: file.reason })), ...older.filter((file) => untold.includes(file))];
   const before = secondTries(was).filter((t) => ids.has(t.stockId));
-  const aside = setAside(was, ids, bad.map((file) => ({ name: file.name, why: file.reason })), new Date().toISOString());
-  const back = end.ok ? cameLater(end, before, new Set(aside.items.map((t) => t.itemId))) : [];
+  const aside = setAside(was, ids, bad, new Date().toISOString());
+  const back = end.ok ? cameLater(end, before, new Set(leftoversOf(was, ids, bad.slice(0, now.length)).named), new Set(named)) : [];
   if (bad.length === 0 && back.length === 0) return null;
   const batches = putBack(aside.batches, back);
   replaceStockUploadBatches(batches);

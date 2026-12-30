@@ -244,12 +244,26 @@ async function showEnded(bridgeUrl: string, { runId, job }: StoredRun): Promise<
 
 export const showAdobeResult = (open: boolean): void => { publish({ open }); };
 
+/** A run of ⏱ Auto upload that was at work when the page was loaded again: its end is still to be told to it. */
+export interface FoundRun { job: AdobeJob; end: Promise<AdobeEnd> }
+let found: FoundRun | null = null;
+
+/** Told once, to autodriver.ts: without it the step would be done again as soon as that run is over (live, 2026-12-30). */
+export function takeFoundRun(): FoundRun | null {
+  const run = found;
+  found = null;
+  return run;
+}
+
 /** After a page reload: the run of before, if there is one. */
 export function resumeAdobeRun(bridgeUrl: string): void {
   const stored = storedRun();
   if (stored === null || adobeSlot.value !== null) return;
   if (stored.ended) void showEnded(bridgeUrl, stored);
-  else follow(bridgeUrl, stored.runId, stored.job, stored.auto);
+  else {
+    follow(bridgeUrl, stored.runId, stored.job, stored.auto);
+    if (stored.auto) found = { job: stored.job, end: shownEnd(stored.runId) };
+  }
 }
 
 export function stopAdobeRun(bridgeUrl: string): void {
@@ -269,6 +283,7 @@ export function dismissAdobeRun(): void {
 
 /** Forgets the shown run without touching the helper (a page reload, for tests). */
 export function resetAdobeRun(): void {
+  found = null;
   if (timer !== null) { clearTimeout(timer); timer = null; }
   publishProcess(adobeSlot, null);
 }

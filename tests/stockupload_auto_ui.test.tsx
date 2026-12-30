@@ -397,7 +397,7 @@ describe("123RF's circle", () => {
     expect(lineOf("123rf")).toContain("2 files were uploaded; 123RF takes them in, then everything in tab Draft is submitted");
     expect(started("start", "rf123")).toBe(0);
     await wait(15 * MIN + 5000);
-    expect(calls.find((c) => c.path === "/rf123-web/start")?.body).toEqual({ sent: [{ name: "apple.eps", at }], due: null, maybe: 0, stopBeforeSubmit: false });
+    expect(calls.find((c) => c.path === "/rf123-web/start")?.body).toEqual({ sent: [{ name: "apple.eps", at }], due: null, maybe: 0, since: null, stopBeforeSubmit: false });
     expect(started("counts", "rf123")).toBe(1); // no look for files that are in no tab yet
     expect(lineOf("123rf")).toContain("2 files sent to review");
     expect(byId("stock-adobe-result")).toBeNull();

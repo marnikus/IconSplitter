@@ -2,11 +2,11 @@
 // look at its website, run its factory, or submit what arrived. One step at a time for all
 // stocks together, never beside an upload or a run of the user. What follows is decided by automodel.ts.
 
-import type { AdobeEnd } from "../lib/stockupload/adobewebclient";
+import type { AdobeEnd, AdobeJob } from "../lib/stockupload/adobewebclient";
 import { shutterFilesOf } from "../lib/stockupload/shutterstock";
 import { log } from "../log/logstore";
 import { playWarningSound } from "../ui/completionSound";
-import { adobeRunning, countAdobeTabs, countRf123Tabs, countShutterTabs, submitAdobeQuietly, submitRf123Quietly, submitShutterQuietly } from "./adoberun";
+import { adobeRunning, countAdobeTabs, countRf123Tabs, countShutterTabs, submitAdobeQuietly, submitRf123Quietly, submitShutterQuietly, takeFoundRun } from "./adoberun";
 import { loadAdobeSettings } from "./adobesettings";
 import { planAutoUpload } from "./autoplan";
 import { afterCounts, afterSubmit, afterUpload, autoSiteOf, dueAt, folderAway, isOn, lookAgain, resumed, type AutoCounts, type AutoDoc, type AutoState, type AutoStep, type AutoStockId, type AutoSubmitEnd } from "./automodel";
@@ -49,9 +49,8 @@ function countsOf(end: AdobeEnd, stock: AutoStockId): AutoCounts {
   return { ok: true, inReview, inNew, blocked };
 }
 
-async function look(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
-  return afterCounts(doc, countsOf(await SIDES[doc.stock].count(g), doc.stock), Date.now());
-}
+const looked = (doc: AutoDoc, end: AdobeEnd): AutoState => afterCounts(doc, countsOf(end, doc.stock), Date.now());
+const look = async (g: StockUploadApi, doc: AutoDoc): Promise<AutoState> => looked(doc, await SIDES[doc.stock].count(g));
 
 async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
   const again = lookAgain(doc, Date.now());
@@ -63,13 +62,14 @@ async function upload(g: StockUploadApi, doc: AutoDoc): Promise<AutoState> {
 }
 
 /** Of the files that are not in the stock's tab, those it still works on are told apart: they come later. `again`: marked for a second attempt. */
-export function submitEndOf({ ok, code, reason, submitted, inNew, stuck, settled }: AdobeEnd): AutoSubmitEnd {
+export function submitEndOf({ ok, code, reason, submitted, inNew, stuck, settled, leftover = [] }: AdobeEnd): AutoSubmitEnd {
   const gone = stuck.filter((file) => file.away === true).length, again = stuck.filter((file) => file.unsuccessful !== undefined).length;
   const slow = Math.min(gone - again, Math.max(0, (settled?.left ?? 0) - (inNew ?? 0))), queued = stuck.filter((file) => file.unsuccessful === "queue").length;
-  return { ok, code, reason, submitted, left: inNew ?? stuck.length - gone, away: gone - again - slow, coming: slow + queued, again };
+  return { ok, code, reason, submitted, left: inNew ?? stuck.length - gone, away: gone - again - slow, coming: slow + queued, again, older: leftover.filter((file) => file.unsuccessful === "queue").length };
 }
 
-const submit = async (g: StockUploadApi, doc: AutoDoc): Promise<AutoState> => afterSubmit(doc, submitEndOf(await SIDES[doc.stock].submit(g)), Date.now());
+const submitted = (doc: AutoDoc, end: AdobeEnd): AutoState => afterSubmit(doc, submitEndOf(end), Date.now());
+const submit = async (g: StockUploadApi, doc: AutoDoc): Promise<AutoState> => submitted(doc, await SIDES[doc.stock].submit(g));
 
 /** `uploading` is never started from: it means an upload was cut off, and it is not repeated. */
 const DO: Record<AutoStep, (g: StockUploadApi, doc: AutoDoc) => Promise<AutoState>> = {
@@ -102,13 +102,35 @@ function nextDue(g: StockUploadApi): AutoDoc | undefined {
   return autoDocs().filter((doc) => isOn(doc) && dueAt(doc, now) <= now && !folderAway(doc, open)).sort((a, b) => a.state.nextAt - b.state.nextAt)[0];
 }
 
+/** Whose step each run is. */
+const STEP_OF: Partial<Record<AdobeJob, { stock: AutoStockId; steps: readonly AutoStep[]; told: (doc: AutoDoc, end: AdobeEnd) => AutoState }>> = {
+  submit: { stock: "adobe-stock", steps: ["submit"], told: submitted }, counts: { stock: "adobe-stock", steps: ["check", "arrive"], told: looked },
+  shutterstock: { stock: "shutterstock", steps: ["submit"], told: submitted }, "shutter-counts": { stock: "shutterstock", steps: ["check", "arrive"], told: looked },
+  "123rf": { stock: "123rf", steps: ["submit"], told: submitted }, "rf123-counts": { stock: "123rf", steps: ["check"], told: looked },
+};
+
+interface Work { doc: AutoDoc; done: () => Promise<AutoState> }
+
+/** The step that was at work when the page was loaded again: its run goes on in the helper, only its end is awaited. */
+function foundWork(): Work | null {
+  const run = takeFoundRun(), step = run === null ? undefined : STEP_OF[run.job];
+  if (run === null || step === undefined) return null;
+  const doc = getAuto(step.stock);
+  return isOn(doc) && step.steps.includes(doc.state.step) ? { doc, done: async () => step.told(doc, await run.end) } : null;
+}
+
+function nextWork(g: StockUploadApi): Work | null {
+  const doc = busy(g) ? undefined : nextDue(g);
+  return doc === undefined ? null : { doc, done: () => DO[doc.state.step](g, doc) };
+}
+
 export async function autoTick(g: StockUploadApi): Promise<void> {
-  if (working !== null || busy(g)) return;
-  const doc = nextDue(g);
-  if (doc === undefined) return;
+  const work = working === null ? foundWork() ?? nextWork(g) : null;
+  if (work === null) return;
+  const { doc } = work;
   working = doc.stock;
   try {
-    keep(doc, await DO[doc.state.step](g, doc));
+    keep(doc, await work.done());
   } catch (error) {
     keep(doc, broken(doc, error instanceof Error ? error.message : String(error)));
   } finally {

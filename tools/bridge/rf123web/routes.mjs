@@ -1,10 +1,10 @@
 // routes.mjs — loopback routes of the 123RF run (2026-12-26):
-//   POST /rf123-web/start   { sent: [{ name, at }], due, maybe, stopBeforeSubmit }  → { runId } at once
+//   POST /rf123-web/start   { sent: [{ name, at }], due, maybe, since, stopBeforeSubmit }  → { runId } at once
 //   POST /rf123-web/counts   {}  → { runId }: files in Pending and in Draft (looks only)
 //   GET  /rf123-web/progress?runId=…   the live progress and, at the end, the result
 //   POST /rf123-web/cancel { runId } · /rf123-web/show · /rf123-web/close
 // `sent` = the files the app uploaded to 123RF, to check 123RF's own list against; `due` = how many
-// icons of them are not submitted yet (null = not known), see flow.mjs. The log of the helper never sees a name of it (../webdriver/runroutes.mjs).
+// icons of them are not submitted yet, `since` = the newest upload the last submit knew (null = not known), see flow.mjs. The log of the helper never sees a name of it (../webdriver/runroutes.mjs).
 
 import { parsedBody, runRoutes } from "../webdriver/runroutes.mjs";
 import { openRf123Browser } from "./browser.mjs";
@@ -37,7 +37,7 @@ export function parseStart(text) {
   if (!Array.isArray(raw.sent) || raw.sent.length > MAX_FILES) return { ok: false, reason: "the list of the uploaded files is missing" };
   const sent = raw.sent.map(fileOf);
   if (sent.includes(null)) return { ok: false, reason: "an uploaded file has no name or no time" };
-  return { ok: true, want: { sent, due: whole(raw.due), maybe: whole(raw.maybe) ?? 0, stopBeforeSubmit: raw.stopBeforeSubmit === true } };
+  return { ok: true, want: { sent, due: whole(raw.due), maybe: whole(raw.maybe) ?? 0, since: whole(raw.since), stopBeforeSubmit: raw.stopBeforeSubmit === true } };
 }
 
 export const handleRf123Web = runRoutes(runs, "/rf123-web/", { start: parseStart, counts: parseCounts }, MAX_BODY);
