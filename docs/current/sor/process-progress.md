@@ -26,22 +26,21 @@ screens; the track is `role=progressbar` 0–100 with a textual processed fracti
 - Counts are processed attempts, **not all-successful outputs**; item failures
   stay visible in the rows. Aborted items are not completed, and cancellation
   keeps the real percentage and remaining count.
+- A stock upload counts files; before them stands how many real icons that is ("8 of 48 icons"; `itemcount.ts`,
+  user, 2026-12-30). An icon is through with its last file; at several stocks it is the count of the one at work.
 - In-memory presentation only, never a job journal or undo record; existing
   restart/interruption rules stay authoritative.
 
 ## Upload lifecycle
 
 Metadata generation/regeneration, package export and Download each own a slot.
-They start at zero, advance only when the real runner settles a non-aborted
-item, and keep a complete/cancelled/error summary until dismissed or replaced.
+They start at zero, advance when the runner settles a non-aborted item, and keep their summary until dismissed or replaced.
 Each header shows filenames, processed/remaining, percentage and Cancel while
 running; terminal headers have Review results and Dismiss. Review opens SVG to
 upload without restarting it; Cancel uses the abort path and keeps done work.
 
-`src/upload/processprogress.ts` adapts the reporter to the reducer. Run
-identity/terminal guards reject stale publications and dismissals; finishing
-metadata cannot clear an active export, or vice versa. The toolbar counter is
-derived from the running slots, never a second counter.
+`src/upload/processprogress.ts` adapts the reporter to the reducer; stale publications and dismissals are
+rejected by run id. The toolbar counter is derived from the running slots.
 `metabatch.ts` owns bounded metadata workers and terminal cleanup; export uses
 `exportactions.ts`; download uses `downloadactions.ts`. Workers publish progress independently of React rerenders.
 A failed/cancelled metadata phase never launches a chained Export selected.
@@ -70,7 +69,7 @@ when the next batch starts, so the bar carries its total instead of restarting.
 - Shell: `upload-progress-mount`, `builder-progress-mount`, `upload-shell`, `builder-shell` (`hidden` when inactive).
 - Prefixes: `upload-{metadata,export,download}-progress-*`, `builder-export-progress-*`,
   `register-{svg,images}-progress-*`, `stock-upload-progress-*`.
-- Suffixes: `header`, `title`, `file`, `track`, `completed`, `remaining`,
+- Suffixes: `header`, `title`, `file`, `track`, `items` (stock upload), `completed`, `remaining`,
   `note`, `percent`, `cancel` (running), `review` and `dismiss` (terminal).
 - Existing `batch[-preview]-progress-*`, `svg-progress-*` and Upload toolbar
   `upload-estimate`, `upload-progress`, `upload-cancel-run` remain compatible.
@@ -141,8 +140,5 @@ slot status directly. An SVG run ended before its first request gets
 `cancelBuilderExport`). Suffixes: `cancel`, `review`, `dismiss`, `icon`
 (`process_bar_lifecycle.test.tsx`).
 
-Sound regressions: `completion_sound.test.ts`, `process_completion_sound.test.tsx`,
-`sheets_completion_sound.test.tsx`, plus actual Upload phase-chain/hidden-tab/
-cancellation/download, Batch warm-cache auto-review, Selection bulk persistence
-and shell gesture tests in their existing UI suites. Real processing algorithms
-run against browser I/O shims; no live providers.
+Sound tests: `completion_sound.test.ts`, `process_completion_sound.test.tsx`,
+`sheets_completion_sound.test.tsx`, and cases in the UI suites of the tabs; no live providers.

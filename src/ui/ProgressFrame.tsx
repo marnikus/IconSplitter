@@ -16,6 +16,8 @@ export interface ProgressFrameProps {
   done: number;
   total: number;
   remaining: number;
+  /** What the counted files really are, e.g. 8 of 48 icons (two files each): shown before the files, which are then named so. */
+  items?: { done: number; total: number; name: string };
   /** null = no count known yet: an animated, indeterminate track. */
   percent: number | null;
   leading: ReactNode;
@@ -34,7 +36,8 @@ function KnownStats({ p }: { p: ProgressFrameProps }) {
   const cls = `${p.theme}-progress`;
   return (
     <>
-      <span data-testid={`${p.prefix}-progress-completed`}>{p.done} completed / {p.total}</span>
+      {p.items === undefined ? null : <span className={`${cls}-items`} data-testid={`${p.prefix}-progress-items`}>{p.items.done} of {p.items.total} {p.items.name}</span>}
+      <span data-testid={`${p.prefix}-progress-completed`}>{p.done} completed / {p.total}{p.items === undefined ? "" : " files"}</span>
       <span data-testid={`${p.prefix}-progress-remaining`}>{p.remaining} remaining</span>
       {p.note ? <span className={`${cls}-note`} data-testid={`${p.prefix}-progress-note`}>{p.note}</span> : null}
     </>

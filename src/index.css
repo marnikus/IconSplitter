@@ -1139,6 +1139,8 @@
 .svg-progress-header.warning .svg-progress-percent, .svg-progress-header.warning strong { color: #ffc45c; }
 .svg-progress-header.warning .svg-progress-check { background: #3a2f17; color: #ffc45c; }
 .svg-progress-stats { display: flex; gap: 12px; color: var(--v2-muted); font-size: 10px; }
+/* "8 of 48 icons" before the files of an upload: the number the user thinks in. */
+.svg-progress-stats .svg-progress-items { color: var(--v2-text); white-space: nowrap; }
 /* "N new files registered": what the run produced, not only what is left. */
 .svg-progress-stats .svg-progress-note { color: #7ee3b6; white-space: nowrap; }
 .svg-progress-right { display: flex; align-items: center; gap: 10px; justify-content: flex-end; }

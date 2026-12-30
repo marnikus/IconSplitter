@@ -6,7 +6,7 @@ Behaviour: [sor/stock-upload](../sor/stock-upload.md).
 - `tab-stock-upload` — top navigation button (`"Upload"`).
 - `stock-upload-shell`, `stock-upload-panel`, `stock-upload-unsupported`, `stock-pick-root` — panel containers.
 - `stock-upload-progress-mount` — cross-tab portal mount for the upload bar
-  (`stock-upload-progress-{header,title,file,track,completed,remaining,percent}`),
+  (`stock-upload-progress-{header,title,file,track,items,completed,remaining,percent}`),
   ([lifecycle](../sor/process-progress.md)): `-cancel` while running, `-review`
   and `-dismiss` once finished; `complete`, or `failed` (red).
 - `stock-open-folder`, `stock-rescan`, `stock-folder-path`, `stock-scope-copy`, `stock-audit` — folder picker, rescan, and full root path bar.

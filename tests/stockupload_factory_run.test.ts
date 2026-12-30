@@ -88,6 +88,9 @@ describe("▶ Run", () => {
     const p = panel();
     await runFactory(p.c, DAILY, p.plan());
     const live = p.steps.filter((s) => s !== null && s.complete !== true) as UploadProgressStep[];
+    // The real icons run on over the lines, as the files do; from the first moment to the end.
+    expect(live.map((s) => s.items?.done)).toEqual(live.map((s) => s.done));
+    expect([live[0].items, p.last()?.items]).toEqual([{ done: 0, total: 8, name: "icons and sheets" }, { done: 8, total: 8, name: "icons and sheets" }]);
     expect(live.every((s) => s.total === 8)).toBe(true);
     expect(live.slice(1).map((s) => s.done)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
     expect(live[4].label).toMatch(/^Adobe daily · line 2 of 3 · /);

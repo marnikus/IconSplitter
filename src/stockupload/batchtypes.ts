@@ -12,6 +12,7 @@ import type {
   GettyWebFinishInput, GettyWebResult, GettyWebUploadInput,
 } from "../lib/stockupload/gettywebclient";
 import type { ExportedItem, StockFtpPreset, UploadFormatKey } from "../lib/stockupload/types";
+import type { ItemCount } from "./itemcount";
 
 /** Which half of a run the bar is showing: bytes in, or chips validated. */
 export type UploadProgressPhase = "uploading" | "verifying";
@@ -24,6 +25,8 @@ export interface StepWait extends GettyWait {
 export interface UploadProgressStep {
   done: number;
   total: number;
+  /** The real icons these files are; with several stocks, those of the stock it is at. */
+  items?: ItemCount;
   label: string;
   /**
    * The stage the counts belong to. `uploading` counts files Getty received;

@@ -16,6 +16,7 @@ import { creativeRefusal } from "./creativesettings";
 import type { FactoryPlan, LinePlan } from "./factorydraw";
 import { lineText, type UploadFactory } from "./factorymodel";
 import { newUploadRunHistory, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
+import { plannedItems, type ItemCount } from "./itemcount";
 import { readFtpCredentials } from "./keystore";
 import { executeStockUploadBatch } from "./runupload";
 import { abortStart, budgetFor, depsFor, needsSavedSignIn, startProgress, type OpsCtx } from "./uploadops";
@@ -51,14 +52,17 @@ function countsOf(history: UploadRunHistoryDrafts, stockId: string): Pick<LineRe
   return { icons: new Set(files.map((f) => f.itemId)).size, files: files.length, failed: draft?.failedCount ?? 0 };
 }
 
-/** One line as one upload run; `before` = the files of the lines above it, for the shared bar. */
-async function runLine(run: FactoryRun, k: number, before: number): Promise<LineResult> {
+/** The real icons of all lines, `done` of them through. */
+const iconsOf = (plan: FactoryPlan, done: number): ItemCount => ({ ...plannedItems(plan.lines.map((l) => l.plan)), done });
+
+/** One line as one upload run; `before` = the files and icons of the lines above it, for the shared bar. */
+async function runLine(run: FactoryRun, k: number, before: { files: number; icons: number }): Promise<LineResult> {
   const { c, factory, plan } = run, line = plan.lines[k];
   const history = newUploadRunHistory(boundRootPathInfo(run.root).path);
   const where = `line ${k + 1} of ${plan.lines.length}`, runId = run.runId;
   const deps = depsFor(c, run.root, {
     runId, signal: run.controller.signal, gettyMaxBytes: run.gettyMaxBytes, randomize: c.model.prefs.randomBatches, quiet: run.quiet,
-    shown: (step) => ({ ...step, done: before + step.done, total: plan.files, label: `${factory.name} · ${where} · ${step.label}` }),
+    shown: (step) => ({ ...step, done: before.files + step.done, total: plan.files, items: iconsOf(plan, before.icons + (step.items?.done ?? 0)), label: `${factory.name} · ${where} · ${step.label}` }),
   }, history);
   const got = await executeStockUploadBatch(line.plan, deps)
     .catch((error) => ({ lastError: error instanceof Error ? error.message : String(error), cancelled: false, creative: undefined, broken: true }));
@@ -70,12 +74,14 @@ async function runLine(run: FactoryRun, k: number, before: number): Promise<Line
 
 async function runLines(run: FactoryRun): Promise<LineOutcome[]> {
   const outcomes: LineOutcome[] = [];
-  let before = 0, arrived = 0, refused = 0, stopped = false;
+  const before = { files: 0, icons: 0 };
+  let arrived = 0, refused = 0, stopped = false;
   for (const [k, line] of run.plan.lines.entries()) {
     if (stopped || run.controller.signal.aborted) { outcomes.push("not started"); continue; }
     if (line.plan.tasks.length === 0) { outcomes.push("nothing ready"); continue; }
-    const result = await runLine(run, k, before);
-    before += line.plan.tasks.length;
+    const result = await runLine(run, k, { ...before });
+    before.files += line.plan.tasks.length;
+    before.icons += line.icons;
     arrived += result.files;
     refused += result.creative === undefined ? result.failed : 0; // products fail one by one: the robot itself says when it is hopeless
     stopped = result.broken || result.cancelled || (arrived === 0 && refused >= HOPELESS);
@@ -113,7 +119,7 @@ function finish(run: FactoryRun, outcomes: readonly LineOutcome[]): FactoryEnd {
   const files = sum((r) => r.files), reason = troubleOf(done), trouble = failed > 0 || reason !== null;
   const label = `Factory “${factory.name}”${stopped ? " stopped" : ""}: ${plural(sum((r) => r.icons), "icon")} uploaded to ${plan.stock.name} — ${lines}${run.quiet ? "" : rf123AfterRun(plan.stock, files)}`;
   c.dispatch({ type: "patch", patch: { uploading: false, progress: {
-    runId: run.runId, done: files, total: plan.files, label, complete: true, failed, stopped: cancelled,
+    runId: run.runId, done: files, total: plan.files, items: iconsOf(plan, sum((r) => r.icons)), label, complete: true, failed, stopped: cancelled,
   } } });
   c.say(trouble && files > 0 ? `⚠ ${label}` : label, trouble && files === 0);
   return { files, failed, cancelled, reason, ...(creative === undefined ? {} : { creative }) };
@@ -150,7 +156,7 @@ export async function runFactory(c: OpsCtx, factory: UploadFactory, plan: Factor
   if (no !== null || root === null) { c.say(no ?? "", true); return nothingSent(no ?? ""); }
   const run: FactoryRun = { c, factory, plan, root, runId: crypto.randomUUID(), controller: new AbortController(), quiet };
   c.r.abort.current = run.controller; // before anything is asked: a second click finds it, and Cancel reaches it
-  c.dispatch(startProgress(run.runId, plan.files, quiet));
+  c.dispatch(startProgress(run.runId, plan.files, iconsOf(plan, 0), quiet));
   try {
     return await runNow(run);
   } catch (error) {

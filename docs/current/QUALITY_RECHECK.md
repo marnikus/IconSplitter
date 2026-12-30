@@ -6524,3 +6524,9 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - New tests `stockupload_creative_prices`, `stockupload_auto_creative`, `stockupload_auto_creative_ui`, `stockupload_creative_factory`; more cases in `creativeweb_run`, `creativeweb_flow`, `stockupload_creative`, `apply`: written first, seen failing.
 - Tried in Chrome on a copy of the user's database with a played shop: a factory of 22 sheets, at least 6 icons, two price rows; every product had the price of its number, no window at the end, no second upload. Not yet on the shop's own page.
 - Whole suite: 7,718 passed; failed are the 17 of the baseline and `bridge_update_watch` (needs a built `dist`, run in the main folder).
+
+## 2026-12-30 — the upload bar says how many real icons its files are
+
+- User: "when uploading the bar shows files but also show the number of real icons it does, if it is 2 files per icon". The bar reads "8 of 48 icons · 16 completed / 96 files", for every stock, a factory over all its lines, and Auto upload.
+- New `src/stockupload/itemcount.ts` (47 lines, pure), counted in one place (`runupload.ts`, `countingItems`). Found with it: Getty as the second stock of a run started its count at 0 again; the bar now runs on.
+- Tests first, seen failing: `stockupload_real_icons` (6), one more in `stockupload_progress_ui`, one line in `stockupload_factory_run`. All stock upload and progress tests: 741 passed. Quality gate PASS.

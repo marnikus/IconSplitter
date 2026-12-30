@@ -255,7 +255,7 @@ function StockProgressPortal({ g }: { g: StockUploadApi }) {
   const bar = uploadBar(p);
   const content = (
     <ProcessProgressBar prefix="stock-upload" theme="svg" title={bar.title} detail={bar.detail}
-      done={bar.done} total={bar.total} remaining={bar.remaining} percent={bar.percent}
+      done={bar.done} total={bar.total} remaining={bar.remaining} items={p.items} percent={bar.percent}
       status={stockStatusOf(p)} runId={p.runId ?? ""}
       note={p.wait !== undefined || p.activity !== undefined ? <GettyWaitNote step={p} /> : undefined}
       runningExtra={<GettyWaitSkip step={p} />}

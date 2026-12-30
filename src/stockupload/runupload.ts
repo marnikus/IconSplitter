@@ -20,6 +20,7 @@ import {
 import {
   uploadGettyWebRun, type GettyWebIconInput, type GettyWebRunOutcome,
 } from "./gettywebtransfer";
+import { itemCounter, plannedItems } from "./itemcount";
 import { markUploadInFlight } from "./journal";
 import { flushTargetStatuses, recordMissingCreds, recordTaskResult } from "./statusflush";
 import {
@@ -64,7 +65,7 @@ function waitStepOf(ctx: NetworkCtx, progress: GettyWebProgress): Partial<Upload
 /** Getty's live counts in the panel: every card that turns moves the bar at once,
  *  across the whole run — the total carries from batch to batch. */
 function liveGettyProgress(ctx: NetworkCtx): { stop: () => void; onBatch: (label: string) => void } {
-  const bound: ProgressBound = { base: 0, seen: 0, batchNo: 0, batch: "", reloads: 0 };
+  const bound: ProgressBound = { base: ctx.counters.done, seen: 0, batchNo: 0, batch: "", reloads: 0 };
   const stop = watchGettyProgress(
     { bridgeUrl: ctx.deps.bridgeUrl, sessionKey: ctx.sessionKey, targetName: ctx.target.name },
     (progress) => {
@@ -190,6 +191,12 @@ async function runTargetGroup(
   await (isCreative(target) ? runCreativeTarget : runNetworkTargetGroup)(plan, target, deps, counters);
 }
 
+/** Every step of this stock's upload also says how many icons its files are, whoever reports it. */
+function countingItems(plan: StockUploadPlan, target: StockFtpPreset, deps: UploadBatchDeps, before: number): UploadBatchDeps {
+  const count = itemCounter(plan.tasks.filter((t) => t.targetId === target.id), plannedItems([plan]).name);
+  return { ...deps, onProgress: (step) => deps.onProgress?.({ ...step, items: count(step.done - before) }) };
+}
+
 export async function executeStockUploadBatch(
   plan: StockUploadPlan,
   deps: UploadBatchDeps,
@@ -201,7 +208,7 @@ export async function executeStockUploadBatch(
   deps.logFn?.(runStartedSpec({ targets: plan.targets.map((t) => t.name), files: plan.tasks.length }));
   for (const target of plan.targets) {
     if (deps.signal.aborted) break;
-    await runTargetGroup(plan, target, deps, counters);
+    await runTargetGroup(plan, target, countingItems(plan, target, deps, counters.done), counters);
   }
   const { uploadedFiles, failedFiles, lastError, stagedDir, reuploadIcons, creative } = counters, cancelled = deps.signal.aborted || counters.cancelled === true;
   deps.logFn?.(runFinishedSpec({ uploaded: uploadedFiles, failed: failedFiles, cancelled, lastError }));

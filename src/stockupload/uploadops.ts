@@ -19,6 +19,7 @@ import { limitStockUploadPlan, uploadIsRandomized } from "../lib/stockupload/upl
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { log } from "../log/logstore";
 import { creativeRefusal } from "./creativesettings";
+import { plannedItems, settledItems, type ItemCount } from "./itemcount";
 import { newUploadRunHistory, recordUploadTaskResult, saveUploadRunHistory, type UploadRunHistoryDrafts } from "./historyrecord";
 import { readFtpCredentials } from "./keystore";
 import type { StockModelAction, StockRefs, StockUploadModel } from "./model";
@@ -80,7 +81,7 @@ export async function performConfirmUpload(
   if (root === null || uploadPlan.tasks.length === 0) return;
   const runId = crypto.randomUUID();
   const history = newUploadRunHistory(boundRootPathInfo(root).path);
-  c.dispatch(startProgress(runId, uploadPlan.tasks.length));
+  c.dispatch(startProgress(runId, uploadPlan.tasks.length, plannedItems([uploadPlan])));
   const budget = await budgetFor(c, uploadPlan.targets);
   if (budget.failure !== null) return abortStart(c, budget.failure);
   const controller = new AbortController();
@@ -94,7 +95,8 @@ export async function performConfirmUpload(
   const ended = summarizeUploadRun(summary, uploadPlan.targets.length);
   const next = uploadPlan.targets.map((t) => rf123AfterRun(t, history.byTarget.get(t.id)?.files.length ?? 0)).join("");
   const msg = { ...ended, text: ended.text + next };
-  const done = finishedProgress(uploadPlan, summary, msg.text, { runId, stopped: controller.signal.aborted });
+  const items = settledItems(uploadPlan, [...history.byTarget.values()].flatMap((target) => target.files));
+  const done = finishedProgress(uploadPlan, summary, msg.text, { runId, stopped: controller.signal.aborted, items });
   c.dispatch({ type: "patch", patch: { uploading: false, progress: done } });
   c.say(msg.text, msg.err);
 }
@@ -139,8 +141,8 @@ export function depsFor(c: OpsCtx, root: DirHandleLike, run: RunSetup, history: 
 }
 
 /** The bar appears at once, carrying the run id its completion cue is keyed by. `quiet` = an open window stays: nobody pressed anything. */
-export function startProgress(runId: string, total: number, quiet = false) {
-  return { type: "patch" as const, patch: { ...(quiet ? {} : { dialog: null }), uploading: true, progress: { runId, done: 0, total, label: "Preparing upload batch…" } } };
+export function startProgress(runId: string, total: number, items: ItemCount, quiet = false) {
+  return { type: "patch" as const, patch: { ...(quiet ? {} : { dialog: null }), uploading: true, progress: { runId, done: 0, total, items, label: "Preparing upload batch…" } } };
 }
 
 /**
@@ -148,7 +150,7 @@ export function startProgress(runId: string, total: number, quiet = false) {
  * sitting at 100% offering a Cancel that no longer does anything.
  */
 function finishedProgress(
-  plan: StockUploadPlan, summary: UploadBatchSummary, label: string, run: Pick<UploadProgressStep, "runId" | "stopped">,
+  plan: StockUploadPlan, summary: UploadBatchSummary, label: string, run: Pick<UploadProgressStep, "runId" | "stopped" | "items">,
 ): UploadProgressStep {
   return {
     // The bar counts files that really uploaded: a run where everything failed

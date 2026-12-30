@@ -67,6 +67,16 @@ describe("stock upload progress bar", () => {
     expect(g.dismissProgress).toHaveBeenCalledTimes(1);
   });
 
+  it("says how many real icons the files are, before the files", async () => {
+    const at = (id: string) => mount.querySelector(`[data-testid="stock-upload-progress-${id}"]`)?.textContent ?? null;
+    const showing = (progress: object) => render(api({ model: { dialog: null, uploading: true, progress } } as Partial<StockUploadApi>));
+    await showing({ done: 16, total: 96, label: "123RF · A_simple_outline.eps", items: { done: 8, total: 48, name: "icons" } });
+    expect([at("items"), at("completed"), at("remaining")]).toEqual(["8 of 48 icons", "16 completed / 96 files", "80 remaining"]);
+    expect(mount.querySelector('[data-testid="stock-upload-progress-items"]')!.nextElementSibling).toBe(mount.querySelector('[data-testid="stock-upload-progress-completed"]'));
+    await showing({ done: 16, total: 96, label: "" });
+    expect([at("items"), at("completed")]).toEqual([null, "16 completed / 96"]);
+  });
+
   it("does not call a bar finished while its files are only uploaded", async () => {
     // What the user saw on a real batch: every file arrived, two cards still showed
     // not_ready_to_submit, and the bar already said "100 % · Upload complete".
