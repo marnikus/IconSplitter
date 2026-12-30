@@ -15,6 +15,8 @@
 //   POST /library/icons/svg       { ids: [...] }              → { ok, svgs: { id: svg } }
 //   POST /library/icons/pairs     { ids? }                    → { ok, pairs: { id: { pair: document without the AI pictures' history, earlier: [version…] } } }   (history.mjs)
 //   POST /library/icons/drawings  { ids }                     → { ok, drawings: { id: { version: svg } } }   (what the icon looked like before)
+//   POST /library/icons/import-files { ids }                → { ok, icons, notInDatabase, drawings, pictures, kept, missing }   (every SVG version and AI picture of these icons, from their folder: iconfiles.mjs)
+//   POST /library/icons/picture   { id, path }                → { ok, type, base64 }   (one AI picture of an icon, as imported)
 //   POST /library/icons/version   { id, version }             → { ok, saved: 0|1 }   (that earlier drawing is the current one again)
 //   POST /library/icons/index     { id, index }               → { ok, saved: 0|1 }   (its similarity index, made in the SVG builder)
 //   POST /library/icons/docs      { id }                      → { ok, docs }
@@ -80,6 +82,8 @@ const POSTS = {
   "/library/icons/redraw": (lib, b) => ({ saved: lib.redrawIcon(b) }),
   "/library/icons/version": (lib, b) => ({ saved: lib.showIconVersion(b) }),
   "/library/icons/index": (lib, b) => ({ saved: lib.putIconIndex(b) }),
+  "/library/icons/import-files": (lib, b) => lib.importIconFiles(list(b.ids)),
+  "/library/icons/picture": (lib, b) => pictureAnswer(lib.iconPicture(b.id, b.path)),
   "/library/icons/docs": (lib, b) => ({ docs: lib.iconDocs(typeof b.id === "string" ? b.id : "") }),
   "/library/icons/remove": (lib, b) => lib.takeOut({ ids: list(b.ids), declined: list(b.declined) }),
   "/library/icons/removed": (lib, b) => ({ removed: lib.iconsTakenOut(list(b.ids)) }),
@@ -112,6 +116,12 @@ const READY = {
   "/library/templates/list": (lib) => lib.ready.templates(),
   "/library/artboards/list": (lib) => lib.ready.artboards(),
 };
+
+/** A picture the database does not have is a refusal (404). */
+function pictureAnswer(got) {
+  if (got === null) throw Object.assign(new Error("the database does not have this picture"), { status: 404 });
+  return { type: got.type, base64: got.bytes.toString("base64") };
+}
 
 /** A revert that names no kept entry is a refusal with its reason (400). */
 function reverted(out) {
@@ -188,7 +198,7 @@ export async function handleLibrary(req, res, url, io) {
   if (current() !== file) return io.json(res, 409, { reason: "the database was switched meanwhile — try again" });
   let sent;
   try {
-    sent = send(res, io, READY[url]?.(got.lib, body.value) ?? { ok: true, ...POSTS[url](got.lib, body.value) });
+    sent = send(res, io, READY[url]?.(got.lib, body.value) ?? { ok: true, ...(await POSTS[url](got.lib, body.value)) }); // an import reads files: it is awaited
   } catch (err) {
     return io.json(res, err?.status ?? 400, { reason: err instanceof Error ? err.message : "the library refused the request" });
   }

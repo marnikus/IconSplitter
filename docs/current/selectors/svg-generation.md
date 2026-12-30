@@ -18,6 +18,7 @@ and stay distinct):
 | `svg-open-folder` | green `Open folder` button | the same shared control as the Selection tabs (I-44), offered whether or not a root is loaded (I-30); `svg-root-empty`'s button is `svg-open-folder-empty` |
 | `svg-folder-path` | read-only path row | the picked folder's **complete path**, full-width below the bar, whole value in its `title`, text only — captured from the clipboard when picked (I-35) and bound to that folder's handle (`lib/rootstore`, IndexedDB `iconSplitter/rootpaths`, identity via `isSameEntry`, I-63); the old name-keyed `iconSplitter.rootpaths.v1` is never read. When no path was captured, the row shows the folder name and *full path not captured* (I-46/I-59) |
 | `svg-rescan` | `↻ Rescan` | re-walks the root, keeps rows and the prompt |
+| `svg-import-files` | `⇪ Import versions + AI sources` | 🗄 Database only: [every version and AI picture](../sor/library-db-icon-files.md) of the listed icons into the database; its bar's prefix is `svg-import-files` |
 | `svg-scope-copy` | text | "recursively, both files present, decision = approved" |
 | `svg-audit` | text | the whole picture the list was checked against, one line (I-33): "Audit — 30 files · 13 AI sources · 14 references excluded · 2 missing files · 2 duplicates removed → 13 rows". The same line is the scan log's detail |
 | `svg-count-{eligible,generated,approved,failed}` | counter chips | live counts |

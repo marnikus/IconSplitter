@@ -114,7 +114,7 @@ describe("a finished file and its icon", () => {
     db.exec("DROP VIEW package_links; DROP TRIGGER package_linked; DROP TRIGGER package_relinked; DROP TRIGGER package_unlinked; DROP TABLE package_icons; UPDATE meta SET value = '6' WHERE key = 'schema'");
     db.close();
     const l = await lib(file);
-    expect(LIBRARY_SCHEMA).toBe(10);
+    expect(LIBRARY_SCHEMA).toBeGreaterThanOrEqual(10);
     expect(states(l)).toEqual({ cat: "older", dog: "current", s: "older" });
   });
 });

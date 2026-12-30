@@ -31,7 +31,7 @@ import { useSvgSide } from "./SvgSide";
 import type { SvgRow } from "./types";
 import { useVariantView } from "../ui/variantview";
 import VariantGrid from "./VariantGrid";
-import { selectedVariantKey, variantsOf } from "./aivariants";
+import { selectedVariantKey, showsAiSource, variantsOf } from "./aivariants";
 
 export interface SvgThumbsProps {
   rootRef: { current: DirHandleLike | null };
@@ -53,14 +53,14 @@ interface Dims {
 
 function SvgThumbsView({ rootRef, rootToken, row, thumb, bg, aiActions, onPreferSvg }: SvgThumbsProps) {
   // The AI side shows the MAIN image — the same file the SVG generation reads (RC8).
-  const ai = useImageUrl(rootRef, row.source.database === true ? "" : mainImageOf(row.meta, row.source.relPath)); // the database has no picture
+  const hasAi = showsAiSource(row), ai = useImageUrl(rootRef, hasAi ? mainImageOf(row.meta, row.source.relPath) : ""); // the database may have no picture
   const baseAi = useImageUrl(rootRef, row.baseAiPath ?? "");
   const id = row.source.id;
   const [aiNat, setAiNat] = useState<Dims | null>(null);
   const aiBox = zoomBox(thumb, aiNat);
   const { aiBar, media } = useAiMedia({ rootRef, row, aiActions, box: aiBox, onDims: setAiNat });
   const svgSide = useSvgSide({ rootRef, rootToken, row, thumb, bg, onPreferSvg });
-  const sides: PreviewSide[] = row.source.database === true ? [svgSide] : [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
+  const sides: PreviewSide[] = !hasAi ? [svgSide] : [...(row.baseAiPath ? [baseSide(row, id, aiBox, baseAi)] : []),
     aiSide({ row, id, box: aiBox, url: ai, onDims: setAiNat, bar: aiBar, media }),
     svgSide];
   return (
@@ -121,7 +121,7 @@ function aiSide({ row, id, box, url, onDims, bar, media }: AiSideArgs): PreviewS
   return {
     slot: { tag: "AI source", testid: `svg-ai-${id}`, width: box.width, height: box.height,
       children: <>{media ?? <Thumb url={url} alt={row.source.name} testid={`svg-ai-img-${id}`} onDims={onDims} />}
-        {url !== null && <Corner id={id} side="ai" trash={aiCorner(row.meta, id)} />}</> },
+        {url !== null && row.source.database !== true && <Corner id={id} side="ai" trash={aiCorner(row.meta, id)} />}</> }, // Paste and 🗑 change files of a folder
     bar,
   };
 }

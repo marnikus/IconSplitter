@@ -7,6 +7,7 @@
 import type { DirHandleLike } from "../../lib/fs";
 import { mainImageOf } from "../../lib/svgimgreg";
 import { DOWNLOAD_KINDS, type DownloadItem, type DownloadKind } from "../../lib/svgdownload";
+import { showsAiSource } from "../aivariants";
 import { previewTargetOf } from "../rowmodel";
 import type { SvgRow } from "../types";
 
@@ -15,7 +16,7 @@ export function svgDownloadItems(rows: readonly SvgRow[], checked: readonly stri
   return rows.filter((r) => on.has(r.source.id)).map((r) => ({
     id: r.source.id,
     svg: previewTargetOf(r)?.svgPath ?? null,
-    ai: r.source.database === true ? null : mainImageOf(r.meta, r.source.relPath),
+    ai: showsAiSource(r) ? mainImageOf(r.meta, r.source.relPath) : null, // on 🗄 Database only when the database has the picture
   }));
 }
 

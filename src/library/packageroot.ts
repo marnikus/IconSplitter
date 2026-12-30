@@ -70,9 +70,21 @@ class MemFile implements FileHandleLike {
   forget(): void { this.written = null; }
 }
 
+/** A picture: a real file, so a preview can show it; its bytes are asked for when it is opened (Generate SVG on 🗄 Database). */
+class PictureFile implements FileHandleLike {
+  readonly kind = "file" as const;
+  constructor(readonly name: string, private readonly at: { size: number; mtime: number }, private readonly read: () => Promise<Blob | null>) {}
+  async getFile(): Promise<File> {
+    const blob = await this.read();
+    if (blob === null) throw new DOMException(`"${this.name}" is not in the library database`, "NotFoundError");
+    return new File([blob], this.name, { type: blob.type, lastModified: this.at.mtime });
+  }
+  async createWritable(): Promise<WritableLike> { throw new DOMException("a picture of the library database is not written here", "NotAllowedError"); }
+}
+
 class MemDir implements DirHandleLike {
   readonly kind = "directory" as const;
-  readonly children = new Map<string, MemDir | MemFile>();
+  readonly children = new Map<string, MemDir | MemFile | PictureFile>();
   constructor(readonly name: string) {}
 
   async getDirectoryHandle(name: string, opts?: { create?: boolean }): Promise<DirHandleLike> {
@@ -84,7 +96,7 @@ class MemDir implements DirHandleLike {
 
   async getFileHandle(name: string, opts?: { create?: boolean }): Promise<FileHandleLike> {
     const hit = this.children.get(name);
-    if (hit instanceof MemFile) return hit;
+    if (hit instanceof MemFile || hit instanceof PictureFile) return hit;
     if (opts?.create !== true) throw new DOMException(`"${name}" is not in the library database`, "NotFoundError");
     const made = new MemFile(name, { size: 0, mtime: Date.now() }, null); // a working file (a .tmp): this session only
     this.children.set(name, made);
@@ -232,6 +244,13 @@ export function addSourceFile(root: DirHandleLike, path: string, at: { size: num
     if (text === null) throw new DOMException(`"${name}" is not in the library database`, "NotFoundError");
     return new Blob([text]);
   }, wrote === undefined ? null : async (blob) => wrote(await blob.text())));
+}
+
+/** An AI picture of an icon at its own path in the tree. */
+export function addPictureFile(root: DirHandleLike, path: string, at: { size: number; mtime: number }, read: () => Promise<Blob | null>): void {
+  if (!(root instanceof MemDir)) return;
+  const name = baseOf(path, path);
+  root.at(parentOf(path)).children.set(name, new PictureFile(name, { ...at }, read));
 }
 
 /** Takes a file out of the tree again. */

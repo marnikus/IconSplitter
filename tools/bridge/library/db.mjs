@@ -12,7 +12,8 @@
 // it gets a reason, never a crash. Nothing here logs a document's content.
 //
 // This file opens the database and joins its modules: icons.mjs, packages.mjs,
-// sheets.mjs, cells.mjs, counts.mjs, folders.mjs, aliases.mjs, links.mjs, filelinks.mjs and leaving.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs.
+// sheets.mjs, cells.mjs, counts.mjs, folders.mjs, aliases.mjs, links.mjs, filelinks.mjs and leaving.mjs (what belongs to what), state.mjs, files.mjs, journal.mjs, iconfiles.mjs and pictures.mjs (every SVG version and AI
+// picture of an icon, taken from its files, schema 11).
 
 import { mkdirSync } from "node:fs";
 import path from "node:path";
@@ -23,17 +24,19 @@ import { openFiles } from "./files.mjs";
 import { createFileLinks, FILE_LINK_TABLES, linkFilesFirst } from "./filelinks.mjs";
 import { createFolders, FOLDER_COLUMNS } from "./folders.mjs";
 import { createHistory } from "./history.mjs";
+import { createIconFiles, ICON_FILE_TABLES } from "./iconfiles.mjs";
 import { createIcons, ICON_TABLES } from "./icons.mjs";
 import { createJournal, JOURNAL_TABLE } from "./journal.mjs";
 import { createLeaving, LEAVING_COLUMNS, LEAVING_INDEX } from "./leaving.mjs";
 import { createLinks, linkFirst, LINK_TABLES } from "./links.mjs";
 import { createMemory, idsOf } from "./memory.mjs";
 import { createPackages, PACKAGE_TABLES } from "./packages.mjs";
+import { openPictures } from "./pictures.mjs";
 import { createSettings, SETTINGS_TABLE } from "./settings.mjs";
 import { createSheets, SHEET_TABLES } from "./sheets.mjs";
 import { createState, STATE_TABLES } from "./state.mjs";
 
-export const LIBRARY_SCHEMA = 10;
+export const LIBRARY_SCHEMA = 11;
 
 /** Columns added after schema 1 — a file made earlier gains them when it is opened (its rows keep NULL there). */
 const ADDED_COLUMNS = [["icons", "asset_json", "TEXT"], ["documents", "rev", "INTEGER NOT NULL DEFAULT 0"], ...SHEET_COLUMNS, ...COUNT_COLUMNS, ...FOLDER_COLUMNS, ...LEAVING_COLUMNS];
@@ -80,12 +83,12 @@ function status(db, file, state) {
 }
 
 /** The tables as they are now; what an older file lacks is made from what it has. `files`: the kept lists of JSON files. Answers the parts that read and write them. */
-function prepare(db, files) {
+function prepare(db, { files, pictures }) {
   db.exec(PRAGMAS);
   db.exec(META);
   const before = Number(db.prepare("SELECT value FROM meta WHERE key = 'schema'").get()?.value ?? 0);
   clearOldLinks(db, before);
-  db.exec(ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + ALIAS_TABLE + LINK_TABLES + CELL_TABLES + FILE_LINK_TABLES);
+  db.exec(ICON_TABLES + SHEET_TABLES + PACKAGE_TABLES + SETTINGS_TABLE + STATE_TABLES + JOURNAL_TABLE + ALIAS_TABLE + LINK_TABLES + CELL_TABLES + FILE_LINK_TABLES + ICON_FILE_TABLES);
   for (const [table, column, type] of ADDED_COLUMNS) { // table_xinfo: generated columns too
     if (!db.prepare(`PRAGMA table_xinfo(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
   }
@@ -106,7 +109,8 @@ function prepare(db, files) {
   step(() => icons.relabelled(ctx.folders.fill()));
   catchUp();
   memory.onOthers(catchUp);
-  return { ...ctx, icons, packages, sheets, state, log, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
+  const iconFiles = createIconFiles({ db, step, history: ctx.history, pictures });
+  return { ...ctx, icons, packages, sheets, state, log, iconFiles, links: createLinks(db), fileLinks: createFileLinks(ctx), leaving: createLeaving({ ...ctx, icons, packages, sheets }) };
 }
 
 /** The lists as ready bytes, whole answers of the helper: `ids` null = all. */
@@ -121,10 +125,12 @@ const readyLists = ({ icons, packages, sheets, links, history }) => ({
 const watched = (memory, functions) => Object.fromEntries(Object.entries(functions).map(([name, fn]) => [name, (...args) => { memory.fresh(); return fn(...args); }]));
 
 function libraryOf(parts, ready) {
-  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving } = parts;
+  const { icons, packages, sheets, state, journal, settings, links, fileLinks, aliases, leaving, iconFiles } = parts;
   const read = (bytes, name) => JSON.parse(String(bytes))[name];
   return {
-    putIcons: icons.putIcons, redrawIcon: icons.redrawIcon, showIconVersion: icons.showIconVersion, putIconIndex: icons.putIconIndex, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
+    putIcons: (list) => { const saved = icons.putIcons(list); iconFiles.later(list.map((i) => i?.id).filter((id) => typeof id === "string")); return saved; },
+    importIconFiles: (ids) => iconFiles.importFiles(idsOf(ids) ?? []), iconPicture: (id, rel) => iconFiles.pictureOf(id, rel), iconFileCounts: () => iconFiles.counts(),
+    redrawIcon: icons.redrawIcon, showIconVersion: icons.showIconVersion, putIconIndex: icons.putIconIndex, removeIcons: icons.removeIcons, iconDocs: icons.iconDocs, putPackages: packages.putPackages, packageFiles: packages.packageFiles,
     packageTexts: packages.packageTexts, putTemplates: sheets.templates.put, putArtboards: sheets.artboards.put, putAliases: (map) => aliases.putAliases(map, sheets.artboards), ...links, ...fileLinks, ...leaving,
     listIcons: (ids = null) => read(ready.icons(ids), "icons"), iconIndexes: (ids = null) => read(ready.indexes(ids), "indexes"), iconSvgs: (ids) => read(ready.svgs(idsOf(ids)), "svgs"),
     iconPairs: (ids = null) => read(ready.iconPairs(idsOf(ids)), "pairs"), iconDrawings: (ids) => read(ready.iconDrawings(idsOf(ids)), "drawings"),
@@ -141,10 +147,12 @@ export async function openLibrary(file) {
   try { sqlite = await import("node:sqlite"); } catch { return { ok: false, reason: "this Node.js has no built-in SQLite — update Node.js to version 22.13 or newer" }; }
   try {
     mkdirSync(path.dirname(file), { recursive: true });
-    const db = new sqlite.DatabaseSync(file), files = openFiles(sqlite, file), parts = prepare(db, files), ready = watched(parts.memory, readyLists(parts));
+    const db = new sqlite.DatabaseSync(file), files = openFiles(sqlite, file), pictures = openPictures(sqlite, file), parts = prepare(db, { files, pictures }), ready = watched(parts.memory, readyLists(parts));
     return { ok: true, lib: {
       ...watched(parts.memory, libraryOf(parts, ready)), ready, state: parts.state, files,
-      path: file, status: () => status(db, file, parts.state), close: () => { parts.log.stop(); files.close(); db.close(); },
+      path: file, status: () => status(db, file, parts.state), close: () => { parts.log.stop(); void parts.iconFiles.stop(); files.close(); pictures.close(); db.close(); },
+      /** Waits until the files of the icons saved last are imported (tests, a switch of the database). */
+      settled: () => parts.iconFiles.settled().then(() => undefined),
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
       backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
     } };

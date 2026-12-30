@@ -1,9 +1,10 @@
 // svgroot.ts — the database's icons as Generate SVG lists them (2026-12-28, docs/current/sor/svg-from-database.md; user: "in
 // DB mode it does not use any folder any more"). One in-memory tree for the whole session: each icon's drawing at its own
-// path, its earlier ones beside it. The same tree stays, so a new listing re-reads only drawings that changed. Writing the
+// path, its earlier ones beside it, and the AI pictures the database has at their own paths (2026-12-30,
+// library-db-icon-files.md). The same tree stays, so a new listing re-reads only drawings that changed. Writing the
 // current drawing (Edit, the tail cutter, an Undo) saves it in the database; a refusal throws, so nobody is told "saved".
 import type { DirHandleLike } from "../lib/fs";
-import { iconDrawings, iconPairs, type IconPair } from "../lib/library/iconhistory";
+import { iconDrawings, iconPairs, iconPicture, type IconPair } from "../lib/library/iconhistory";
 import { iconSvgs, listIcons, redrawIcon, type LibraryIconSummary } from "../lib/library/client";
 import { newPairMeta, parsePairDoc, type PairMeta } from "../lib/pairmeta";
 import { NO_COST, type SvgVersion } from "../lib/svgmodel";
@@ -12,7 +13,7 @@ import { assetOfLibrary } from "../svgBuilder/librarysource";
 import { loadBridgeConfig } from "../upload/configstore";
 import { drawingReader, sizeOf } from "./iconroot";
 import { announceLibraryChanged } from "./news";
-import { addSourceFile, dropSourceFile } from "./packageroot";
+import { addPictureFile, addSourceFile, dropSourceFile } from "./packageroot";
 import { packageRootOf } from "./packagestore";
 
 /** What was listed: rows' sources and records by id; `stamp` changes with every change of an icon. */
@@ -45,6 +46,13 @@ async function earlierDrawing(id: string, version: number): Promise<string | nul
   return all === null ? null : (JSON.parse(all) as Record<string, string>)[version] ?? null;
 }
 
+/** An AI picture as the database keeps it; null = it does not have it (any more). */
+async function pictureOf(id: string, path: string): Promise<Blob | null> {
+  const got = await iconPicture(id, path, base());
+  if (!got.ok) return null;
+  return new Blob([Uint8Array.from(atob(got.value.base64), (c) => c.charCodeAt(0))], { type: got.value.type });
+}
+
 async function saveDrawing(id: string, text: string): Promise<void> {
   const out = await redrawIcon({ id, svg: text, fingerprint: `${text.length}:${Date.now()}` }, base());
   if (!out.ok) throw new Error(out.reason);
@@ -74,18 +82,56 @@ function sourceOf(icon: LibraryIconSummary, pair: PairMeta | null): SvgSource {
   };
 }
 
-/** The icon's record: its versions that have a drawing in the database, the current one shown. No AI picture is named. */
-function metaOf(icon: LibraryIconSummary, source: SvgSource, kept: { pair: PairMeta | null; earlier: readonly number[] }): PairMeta {
-  const { pair, earlier } = kept, ai = { relPath: source.relPath, name: source.name, fingerprint: source.fingerprint };
+/**
+ * The paths of an icon's AI pictures, without the app's output folder in front: a record may name a picture from the folder
+ * above it (`_split_output/2026-11/…`), the row from inside it (`2026-11/…`). Path without it → the path the database keeps.
+ */
+type Pictures = ReadonlyMap<string, string>;
+const OUTPUT = "_split_output/";
+const plain = (path: string): string => (path.startsWith(OUTPUT) ? path.slice(OUTPUT.length) : path);
+const picturesIn = (kept: IconPair | undefined): Pictures => new Map((kept?.pictures ?? []).map((path) => [plain(path), path]));
+
+/** What the database kept of an icon beside its line: its record, the numbers of its other drawings, its AI pictures. */
+interface Kept { pair: PairMeta | null; earlier: readonly number[]; pictures: Pictures }
+
+/** The chosen regenerated picture, when the database has it; else the original is the AI source. */
+const preferredKept = (versions: PairMeta["imageVersions"], preferred: number | null): number | null =>
+  versions.some((v) => v.status === "done" && v.version === preferred) ? preferred : null;
+
+/** The AI pictures of the record that the database has: the AI source, the original, each regenerated one. An empty `ai.relPath`: it has none. */
+function picturesOf(pair: PairMeta | null, source: SvgSource, pictures: Pictures): Pick<PairMeta, "ai" | "source" | "imageVersions" | "imagePreferred"> {
+  const has = (path: string): boolean => pictures.has(plain(path));
+  const ai = { relPath: has(source.relPath) ? source.relPath : "", name: source.name, fingerprint: source.fingerprint };
+  const imageVersions = (pair?.imageVersions ?? []).filter((v) => v.status !== "done" || has(v.file));
+  const sheet = pair?.source ?? null;
+  return { ai, source: sheet !== null && has(sheet.relPath) ? sheet : null, imageVersions, imagePreferred: preferredKept(imageVersions, pair?.imagePreferred ?? null) };
+}
+
+/** The icon's record: its versions that have a drawing in the database, the current one shown, and the AI pictures it has. */
+function metaOf(icon: LibraryIconSummary, source: SvgSource, kept: Kept): PairMeta {
+  const { pair, earlier } = kept, images = picturesOf(pair, source, kept.pictures);
   const versions = [versionAt(pair, icon.version, icon.sourcePath), ...earlier.map((n) => versionAt(pair, n, earlierPath(icon.sourcePath, n)))].sort((a, b) => a.version - b.version);
   return {
-    ...(pair ?? newPairMeta({ id: icon.id, base: source.base, suffix: source.suffix, dirPath: source.dirPath, ai, source: null })),
-    id: icon.id, ai, source: null, decision: "approved", review: "approved", versions, preferred: icon.version, imageVersions: [], imagePreferred: null,
+    ...(pair ?? newPairMeta({ id: icon.id, base: source.base, suffix: source.suffix, dirPath: source.dirPath, ai: images.ai, source: null })),
+    id: icon.id, decision: "approved", review: "approved", versions, preferred: icon.version, ...images,
   };
 }
 
-function addFiles(icon: LibraryIconSummary, earlier: readonly number[], into: Map<string, string>): void {
-  const tree = databaseRoot(), id = icon.id, old = pathsOf.get(id) ?? [], now = [icon.sourcePath, ...earlier.map((n) => earlierPath(icon.sourcePath, n))];
+/** Each picture at its path with and without the output folder in front, so a path of either kind finds it. */
+const picturePaths = (pictures: Pictures): string[] => [...pictures.keys()].flatMap((path) => [path, `${OUTPUT}${path}`]);
+
+function addPictures(id: string, pictures: Pictures, into: Map<string, string>): void {
+  for (const [path, kept] of pictures) {
+    for (const at of [path, `${OUTPUT}${path}`]) {
+      addPictureFile(databaseRoot(), at, { size: 1, mtime: 0 }, () => pictureOf(id, kept));
+      into.set(at, "picture");
+    }
+  }
+}
+
+function addFiles(icon: LibraryIconSummary, kept: Pick<Kept, "earlier" | "pictures">, into: Map<string, string>): void {
+  const { earlier, pictures } = kept, tree = databaseRoot(), id = icon.id, old = pathsOf.get(id) ?? [];
+  const now = [icon.sourcePath, ...earlier.map((n) => earlierPath(icon.sourcePath, n)), ...picturePaths(pictures)];
   for (const path of old) if (!now.includes(path)) { dropSourceFile(tree, path); into.delete(path); }
   addSourceFile(tree, icon.sourcePath, sizeOf(icon.fingerprint), { read: () => currentOf(id), wrote: (text) => saveDrawing(id, text) });
   into.set(icon.sourcePath, icon.fingerprint);
@@ -93,6 +139,7 @@ function addFiles(icon: LibraryIconSummary, earlier: readonly number[], into: Ma
     addSourceFile(tree, earlierPath(icon.sourcePath, n), { size: 1, mtime: 0 }, { read: () => earlierDrawing(id, n), wrote: notCurrent });
     into.set(earlierPath(icon.sourcePath, n), `v${n}`);
   }
+  addPictures(id, pictures, into);
   pathsOf.set(id, now);
 }
 
@@ -105,10 +152,11 @@ function pairOf(kept: IconPair | undefined): PairMeta | null {
 function take(icons: readonly LibraryIconSummary[], pairs: Readonly<Record<string, IconPair>>, into: Map<string, string>): DatabaseIcons {
   const found: DatabaseIcons = { sources: [], metas: new Map(), stamp: "" }, stamps: string[] = [];
   for (const icon of icons) {
-    const earlier = pairs[icon.id]?.earlier ?? [], pair = pairOf(pairs[icon.id]), source = sourceOf(icon, pair);
+    const earlier = pairs[icon.id]?.earlier ?? [], pictures = picturesIn(pairs[icon.id]), pair = pairOf(pairs[icon.id]), source = sourceOf(icon, pair);
     found.sources.push(source);
-    found.metas.set(icon.id, metaOf(icon, source, { pair, earlier }));
-    addFiles(icon, earlier, into);
+    found.metas.set(icon.id, metaOf(icon, source, { pair, earlier, pictures }));
+    addFiles(icon, { earlier, pictures }, into);
+    stamps.push(`${icon.id} pictures ${[...pictures.keys()].sort().join()}`);
     stamps.push(`${icon.id} ${icon.updatedAt} ${icon.folder ?? ""} ${earlier.join()}`);
   }
   files = into;

@@ -152,6 +152,10 @@ function withDrawing(old, had) {
   };
 }
 
+/** An earlier drawing of this number: the database's own newest, else the one taken from its file (iconfiles.mjs). */
+const DRAWN_AT = `SELECT version, fingerprint, svg FROM (SELECT version, fingerprint, svg, seq FROM icon_versions WHERE icon_id = ?1 AND version = ?2
+  UNION ALL SELECT version, size || ':' || CAST(mtime AS INTEGER), svg, -1 FROM icon_drawings WHERE icon_id = ?1 AND version = ?2) ORDER BY seq DESC LIMIT 1`;
+
 export function createIcons({ db, memory, settings, folders, history, journal, step, aliases }) {
   const get = db.prepare("SELECT * FROM icons WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM icons WHERE id = ?");
   const unuse = db.prepare("DELETE FROM icon_usage WHERE icon_id = ?"), use = db.prepare("INSERT OR REPLACE INTO icon_usage (icon_id, artboard_id, at) VALUES (?, ?, ?)");
@@ -160,7 +164,7 @@ export function createIcons({ db, memory, settings, folders, history, journal, s
   // an icon the database never had, but its finished files (2026-12-26, filelinks.mjs): that it was taken out is noted all the same
   const gone = db.prepare("INSERT OR IGNORE INTO removed_icons (icon_id, label, at) SELECT id, stem, strftime('%Y-%m-%dT%H:%M:%fZ', 'now') FROM packages WHERE id = ? AND EXISTS (SELECT 1 FROM package_icons WHERE icon_id = ?)");
   const leftFiles = () => { memory.drop("file links", "artboard list"); return 0; };
-  const texts = createIconTexts(db, memory), drawn = db.prepare("SELECT version, fingerprint, svg FROM icon_versions WHERE icon_id = ? AND version = ? ORDER BY seq DESC LIMIT 1");
+  const texts = createIconTexts(db, memory), drawn = db.prepare(DRAWN_AT);
   const line = (r) => { const mark = markOf(r); putLine.run(r.id, r.source_path, r.updated_at, lineOf(r), mark, r.index_json); return mark; };
   /** The same drawing, words, documents and usage: nothing is written, and "saved at" stays what it was. */
   const same = (old, now, given) => COLUMNS.every((c) => old[c] === now[c] || c === "updated_at" || (c === "approved_at" && !given.approvedAt));

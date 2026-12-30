@@ -24,6 +24,7 @@ import { shownVersion, targetPathOf } from "./rowmodel";
 import { DecisionActions, FileActions } from "./SvgRowActions";
 import { statusLabel, styleLabel } from "./rowlabels";
 import SvgThumbs from "./SvgThumbs";
+import { showsAiSource } from "./aivariants";
 import DatabaseRowNote from "./DatabaseRowNote";
 import DbNoteLine from "./DbNoteLine";
 import { PROBLEM_LABEL, type SvgSource } from "./sources";
@@ -93,7 +94,7 @@ const RowPreview = memo(function RowPreview({ row, thumb, bg, imgBusy, a }: {
   const aiActions = useMemo(() => ({ running: imgBusy, onMain: a.setImageVersion }), [imgBusy, a.setImageVersion]);
   const onPreferSvg = useCallback((sourceId: string, version: number) => { void a.preferVersion(sourceId, version); }, [a]);
   return (
-    <LazyPreview size={thumb} width={row.source.database === true ? thumb : row.baseAiPath ? thumb * 3 + 36 : thumb * 2 + 24}>
+    <LazyPreview size={thumb} width={!showsAiSource(row) ? thumb : row.baseAiPath ? thumb * 3 + 36 : thumb * 2 + 24}>
       <SvgThumbs rootRef={a.rootRef} rootToken={a.rootToken} row={row} thumb={thumb} bg={bg}
         aiActions={aiActions} onPreferSvg={onPreferSvg} />
     </LazyPreview>

@@ -54,8 +54,9 @@ database only, the folder's file keeps its older drawing.
 
 ## What only the files have
 
-The AI pictures (PNG), icons that were never approved, earlier drawings from before the database, removed files in the trash
-folders. They are not needed to work on 🗄 Database, but they are gone when the files are deleted.
+Icons that were never approved and removed files in the trash folders. They are not needed to work on 🗄 Database, but they
+are gone when the files are deleted. The AI pictures and the earlier drawings from before the database are taken into it
+since 2026-12-30 ([⇪ Import versions + AI sources](library-db-icon-files.md), and with every save).
 
 ## Tests
 

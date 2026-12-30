@@ -15,6 +15,9 @@ export function variantsOf(row: SvgRow): Variant[] {
     ...done.map((v) => ({ key: String(v.version), label: `v${v.version}`, path: v.file, version: v.version }))];
 }
 
+/** Whether the row has an AI source to show: on 🗄 Database only when the database has its picture (2026-12-30, library-db-icon-files.md). */
+export const showsAiSource = (row: Pick<SvgRow, "source" | "meta">): boolean => row.source.database !== true || (row.meta?.ai.relPath ?? "") !== "";
+
 /** The key of the variant the row uses as its AI source. */
 export function selectedVariantKey(row: SvgRow): string {
   const main = mainVersionOf(row.meta);

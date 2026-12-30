@@ -15,6 +15,7 @@ from an artboard is drawn with the current drawings.
 |---|---|---|
 | `icons` | `id`, name, label, style, category, **`svg`**, fingerprint, version, title, description, tags; `pair_json`, `export_json`, `index_json` (whole documents); `asset_json` (the builder's own row); source root + path; **`folder`**: [where it was taken from](library-db-folder-label.md); approved / updated time | `icons.mjs` |
 | `icon_versions` | the drawings an icon had **before** the current one, the last 20 (`iconVersions(id)`, newest first); [one of them can be shown again](svg-from-database.md) | `links.mjs` |
+| `icon_drawings`, `icon_pictures` | [every SVG version and AI picture of an icon, taken from its files](library-db-icon-files.md) (schema 11); the pictures' bytes are in `pictures/library.sqlite` | `iconfiles.mjs`, `pictures.mjs` |
 | `artboard_cells` | which icon is in which cell of which artboard, its hero icon too; view `artboard_icons` = which icon is on which artboard ([sheets](library-db-sheets.md)) | `cells.mjs` |
 | `icon_aliases` | other ids of an icon (the folder was opened one level higher) | `aliases.mjs` |
 | `removed_icons` | icons that were taken out ([declined](library-icon-leaves.md), not approved any more): id, label, time, declined or not. An icon that comes back leaves it | `links.mjs` |

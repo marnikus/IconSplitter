@@ -10,6 +10,8 @@ import { FolderPathRow, OpenFolderButton } from "../ui/FolderBar";
 import DatabaseRow from "../ui/DatabaseRow";
 import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
 import RescanButton from "../ui/RescanButton";
+import { useMemo } from "react";
+import ImportFilesBar from "./ImportFilesBar";
 import type { Discovery } from "./sources";
 
 export interface SvgCounts {
@@ -38,12 +40,14 @@ function Where({ root, database, discovery }: Pick<SourceLineProps, "root" | "da
 }
 
 export default function SourceLine({ rootName, root, database, discovery, busy, counts, onChooseRoot, onRescan }: SourceLineProps) {
+  const ids = useMemo(() => (database ? discovery?.sources.map((s) => s.id) ?? [] : []), [database, discovery]);
   return (
     <>
       <div className="svg-toolbar">
         <div className="svg-source">
           {!database && <OpenFolderButton testid="svg-open-folder" onClick={onChooseRoot} root={root} />}
           {rootName !== "" && <RescanButton root={root} busy={busy} signal={discovery} onClick={onRescan} testid="svg-rescan" label={database ? READ_AGAIN : "↻ Rescan approved"} />}
+          {database && <ImportFilesBar ids={ids} onDone={onRescan} />}
           <span className="svg-recursive" data-testid="svg-scope-copy">
             {database ? FROM_DATABASE : `Approved Selection images only · recursive · ${discovery?.sources.length ?? 0} sources`}
           </span>
