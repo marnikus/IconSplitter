@@ -66,6 +66,12 @@ export function itemStyles(item: Item): readonly string[] {
   return isSheetItem(item) ? item.sheetStyles ?? [] : [styleOfId(item.record.pair?.id ?? "")];
 }
 
+/** Made of line icons alone, so every line in its SVG and EPS is a live stroke? A style that cannot be told is a no. */
+export function isLineStroke(item: Item): boolean {
+  const styles = itemStyles(item), told = isSheetItem(item) || Boolean(item.record.pair?.id);
+  return told && styles.length === 1 && styles[0] === BASE_STYLE;
+}
+
 /** Type: sheets only, single icons only, or both. */
 export function inStockKind(item: Item, want: Multi<StockKind> | undefined): boolean {
   return anyOf(want ?? "all", "all", (k) => isSheetItem(item) === (k === "sheets"));

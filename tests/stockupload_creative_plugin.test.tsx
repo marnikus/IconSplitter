@@ -63,15 +63,29 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => { root.unmount(); }); host.remove(); resetAdobeRun(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the choice in the card", () => {
-  it("is the app's own window at first; the plugin is kept once chosen, and only then looked for", async () => {
-    await card();
-    expect([loadCreativeSettings().by, byId("stock-creative-plugin"), asked]).toEqual(["window", null, []]);
-    await press("stock-creative-by-plugin");
-    await settle();
+  const circle = (by: string) => (byId(`stock-creative-by-${by}`) as HTMLInputElement).checked;
+  it("nothing chosen and no plugin: the app's own window; what is chosen by hand is kept", async () => {
+    is("away"); await card(); await settle();
+    expect([loadCreativeSettings().by, circle("window"), byId("stock-creative-plugin")]).toEqual([null, true, null]);
+    await press("stock-creative-by-plugin"); is("here");
+    await act(async () => { root.render(null); }); await card(); await settle();
     expect([loadCreativeSettings().by, words("stock-creative-plugin")]).toEqual(["plugin", "✓ The plugin in your Chrome is connected."]);
-    await press("stock-creative-by-window");
-    expect([loadCreativeSettings().by, byId("stock-creative-plugin")]).toEqual(["window", null]);
-    expect([creativeSettingsOf({ by: "plugin" }).by, creativeSettingsOf({ by: "else" }).by, creativeSettingsOf(null).by]).toEqual(["plugin", "window", "window"]);
+    await press("stock-creative-by-window"); asked = [];
+    await settle();
+    expect([loadCreativeSettings().by, byId("stock-creative-plugin"), asked]).toEqual(["window", null, []]); // chosen: nobody looks, nothing moves it
+    expect(["plugin", "window", "else", undefined].map((by) => creativeSettingsOf({ by }).by)).toEqual(["plugin", "window", null, null]);
+  });
+
+  it("nothing chosen and the plugin is there: it is taken, and the circle shows it (user, 2026-12-30: “why it run new chrome”)", async () => {
+    await card(); await settle();
+    expect([loadCreativeSettings().by, circle("plugin"), circle("window")]).toEqual(["plugin", true, false]);
+    expect(words("stock-creative-plugin")).toContain("connected");
+  });
+
+  it("another answer in the card is no choice of the window", async () => {
+    is("away"); await card(); await settle();
+    await press("stock-creative-finish-draft");
+    expect([loadCreativeSettings().finish, loadCreativeSettings().by]).toEqual(["draft", null]);
   });
 
   it("says how to put the plugin into Chrome, in three steps, with both addresses to copy", async () => {
@@ -113,12 +127,15 @@ describe("the choice in the card", () => {
 describe("before the start", () => {
   const plan = () => buildStockUploadPlan({ items: SHEETS, checkedIds: SHEETS.map((i) => i.id), presets: DEFAULT_STOCK_STATE.presets, checkedTargets: [CREATIVE_ID], formats: DEFAULT_STOCK_STATE.formats, targetOptions: CREATIVE_OPTIONS });
   it("the confirmation says where the window opens", async () => {
-    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
-    await act(async () => { root.render(<CreativeRunNote plan={plan()} />); });
+    is("away"); saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    await act(async () => { root.render(<CreativeRunNote plan={plan()} />); }); await settle();
     expect(words("stock-creative-note")).toContain("A browser window opens: sign in there if it asks.");
     saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "plugin" });
     await act(async () => { root.render(<CreativeRunNote key="again" plan={plan()} />); });
     expect(words("stock-creative-note")).toContain("The plugin opens a window in your own Chrome: leave it open until the end, and sign in there if it asks.");
+    is("here"); saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    await act(async () => { root.render(<CreativeRunNote key="found" plan={plan()} />); }); await settle();
+    expect(words("stock-creative-note")).toContain("The plugin opens a window in your own Chrome");
   });
 
   const upload = async () => {
@@ -128,12 +145,21 @@ describe("before the start", () => {
   };
 
   it("⇪ Upload goes the chosen way", async () => {
-    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "window" });
     await upload();
     expect([starts.map((s) => s.by), asked.filter((at) => at.includes("plugin"))]).toEqual([["window"], []]);
     resetStockHistory(); saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "plugin" });
     await upload();
     expect([starts.map((s) => s.by), asked.filter((at) => at.includes("plugin"))]).toEqual([["window", "plugin"], ["/creative-web/plugin/status?wait=1"]]);
+  }, 30_000);
+
+  it("nothing chosen: the plugin when it is there, else the window", async () => {
+    is("away"); saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    await upload();
+    expect([starts.map((s) => s.by), loadCreativeSettings().by]).toEqual([["window"], null]);
+    is("here"); resetStockHistory();
+    await upload();
+    expect([starts.map((s) => s.by), loadCreativeSettings().by]).toEqual([["window", "plugin"], "plugin"]);
   }, 30_000);
 
   it("without the plugin nothing is prepared or sent, and every row says why", async () => {
@@ -145,7 +171,7 @@ describe("before the start", () => {
 });
 
 it("a factory, by hand or from ⏱ Auto upload, goes the chosen way too", async () => {
-  saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "plugin" });
+  saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" }); // nothing chosen, as in the user's app: the plugin is there
   const SHOP: UploadFactory = { id: "f1", stockId: CREATIVE_ID, name: "Shop", updatedAt: "", lines: [{ id: "l", count: 2, filter: ALL_STOCK_FILTER }] };
   const model = { prefs: { ...DEFAULT_STOCK_PREFS, bridgeUrl: "http://127.0.0.1:1" }, uploading: false, progress: null, dialog: null } as unknown as StockUploadModel, r = createStockRefs();
   r.root.current = folderOf(SHEETS);

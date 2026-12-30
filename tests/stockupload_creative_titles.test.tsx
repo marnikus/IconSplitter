@@ -50,7 +50,7 @@ function gemini(...answers: Array<string | number>): Gemini {
 }
 const answer = (...titles: string[]) => JSON.stringify(titles.map((title, k) => ({ n: k + 1, title })));
 
-beforeEach(() => { localStorage.clear(); key = "a stand-in key"; resetAdobeRun(); resetStockHistory(); saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" }); });
+beforeEach(() => { localStorage.clear(); key = "a stand-in key"; resetAdobeRun(); resetStockHistory(); saveCreativeSettings({ ...CREATIVE_DEFAULTS, by: "window", ai: "no" }); });
 afterEach(() => { vi.unstubAllGlobals(); });
 
 describe("the words", () => {

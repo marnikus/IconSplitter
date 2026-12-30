@@ -6,9 +6,11 @@
 import JSZip from "jszip";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { collectCreativeWarnings, CREATIVE_DEFAULTS, CREATIVE_ID, CREATIVE_OPTIONS, CREATIVE_PRESET, creativeFormOf, creativeMadeOf, creativeProductOf, creativeSettingsOf, cutAtWord } from "../src/lib/stockupload/creativemarket";
+import { isLineStroke } from "../src/lib/stockupload/itemstyle";
 import { buildStockUploadPlan } from "../src/lib/stockupload/plan";
 import { DEFAULT_STOCK_STATE, parseStockPresetState } from "../src/lib/stockupload/presets";
 import type { ExportedItem, StockFormatFlags } from "../src/lib/stockupload/types";
+import { BASE_STYLE } from "../src/lib/svgBuilder/iconstyles";
 import type { RasterDeps, RasterTarget } from "../src/lib/upload/raster";
 import { adobeSlot, resetAdobeRun, resumeAdobeRun } from "../src/stockupload/adoberun";
 import type { UploadBatchSummary, UploadProgressStep } from "../src/stockupload/batchtypes";
@@ -72,7 +74,7 @@ const badgesOf = (item: ExportedItem) => getRowBadgeState().assigned[item.id] ??
 beforeEach(() => {
   localStorage.clear(); drawn.length = 0;
   resetAdobeRun(); resetStockHistory(); resetRowBadges(); setRowBadgeState(badgesOn({}));
-  saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+  saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "window" });
 });
 
 describe("Creative Market in the stock list", () => {
@@ -85,7 +87,7 @@ describe("Creative Market in the stock list", () => {
 });
 
 describe("what a product says", () => {
-  const source = { id: "a", title: "Food Icons", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, prices: { Personal: 9 }, files: { sale: "s", previews: ["p", "w"] } };
+  const source = { id: "a", title: "Food Icons", metadata: { title: " Healthy food icons ", description: "Concepts of nutrition.", tags: ["icon", " vector ", "icon", ""] }, packed: ["a.jpg", "a.svg", "a.eps"], size: { width: 5500, height: 3000 }, prices: { Personal: 9 }, files: { sale: "s", previews: ["p", "w"] }, strokes: false };
 
   it("comes from the metadata and the files", () => {
     expect(creativeProductOf(source)).toEqual({
@@ -93,6 +95,19 @@ describe("what a product says", () => {
       paragraphs: ["Concepts of nutrition.", "Included files: JPG, SVG and EPS in one ZIP file. Size of the artwork: 5500 × 3000 px."],
     });
     expect(creativeProductOf({ ...source, packed: [] }).paragraphs[1]).toMatch(/^One ZIP file\. Size/);
+  });
+
+  it("line icons: the description says that all strokes are editable and their width can be changed (user, 2026-12-30)", () => {
+    const said = (packed: string[], strokes = true) => creativeProductOf({ ...source, packed, strokes }).paragraphs;
+    expect(said(source.packed)).toEqual(["Concepts of nutrition.", "All strokes are editable, and their width can be changed (SVG and EPS files).", expect.stringMatching(/^Included files/)]);
+    expect([said(["a.jpg", "a.eps"])[1], said([])[1]]).toEqual(["All strokes are editable, and their width can be changed (EPS file).", "All strokes are editable, and their width can be changed."]);
+    expect([said(["a.jpg"]).length, said(source.packed, false).length]).toEqual([2, 2]); // a picture has no strokes; other styles have shapes
+  });
+
+  it("only what is made of line icons alone counts as that; what cannot be told does not", () => {
+    const of = (id: string | undefined, sheetStyles?: string[]) => isLineStroke({ recordPath: sheetStyles ? "_artboard_sheets/a/r.json" : "x/r.json", record: { pair: id === undefined ? undefined : { id } }, sheetStyles } as never);
+    expect([of("pair_1"), of("pair_1~colored_wiggle"), of(undefined)]).toEqual([true, false, false]);
+    expect([of("s", [BASE_STYLE]), of("s", [BASE_STYLE, "bold_geometric"]), of("s", [])]).toEqual([true, false, false]);
   });
 
   it("has dimensions the site takes, in the same proportions; the text tells the real size", () => {
@@ -193,7 +208,7 @@ describe("sending", () => {
     const h = helper(() => ({ state: "draft" }));
     await send(SHEETS.slice(0, 1), { raster: false, svg: false, eps: false, zip: true });
     expect(Object.keys((await JSZip.loadAsync(h.files[0].bytes)).files)).toEqual(["Nice_garden-0.svg", "Nice_garden-0.eps"]);
-    expect(h.starts[0].products[0].paragraphs[1]).toMatch(/^One ZIP file\./);
+    expect(h.starts[0].products[0].paragraphs.slice(1)).toEqual([expect.stringMatching(/^All strokes are editable/), expect.stringMatching(/^One ZIP file\./)]);
   });
 
   it("tells every row what became of it: made, refused, not known, not reached", async () => {
@@ -217,6 +232,12 @@ describe("sending", () => {
     expect((await send(SHEETS.slice(0, 1))).summary.lastError).toMatch(/another run/);
     expect([h.files, h.starts]).toEqual([[], []]);
   });
+
+  it("a sheet of line icons is sent with the words about its strokes, one with another style without", async () => {
+    const h = helper(() => ({ state: "draft" })), [line, mixed] = SHEETS;
+    await send([{ ...line, sheetStyles: [BASE_STYLE] }, { ...mixed, sheetStyles: [BASE_STYLE, "colored_wiggle"] }]);
+    expect(h.starts[0].products.map((p: { paragraphs: string[] }) => p.paragraphs.some((words) => words.startsWith("All strokes are editable")))).toEqual([true, false]);
+  }, 15_000);
 
   it("shows the robot on the upload's bar, and Cancel stops the robot", async () => {
     const stop = new AbortController();

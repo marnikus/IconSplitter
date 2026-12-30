@@ -37,10 +37,10 @@ export type CreativeWay = "window" | "plugin";
 /** `ai`: the site asks whether generative AI was used; null = the user has not said it, and nobody says it for them. */
 export interface CreativeSettings extends PriceList {
   subcategory: string; dpi: number; ai: "yes" | "no" | null; finish: "draft" | "publish";
-  /** Where products are made: in the app's own Chrome window, or through the plugin in the user's Chrome. */
-  by: CreativeWay;
+  /** Where products are made: in the app's own Chrome window, or through the plugin in the user's Chrome; null = not chosen (creativeway.ts). */
+  by: CreativeWay | null;
 }
-export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, priceRows: [], dpi: 72, ai: null, finish: "publish", by: "window" };
+export const CREATIVE_DEFAULTS: CreativeSettings = { subcategory: "Outline", personal: 14, commercial: 17, extended: 56, priceRows: [], dpi: 72, ai: null, finish: "publish", by: null };
 
 export const CREATIVE_MOST_DPI = 2400;
 const whole = (raw: unknown, fallback: number, most: number): number => (typeof raw === "number" && Number.isInteger(raw) && raw >= 1 && raw <= most ? raw : fallback);
@@ -55,7 +55,7 @@ export function creativeSettingsOf(raw: unknown): CreativeSettings {
     subcategory: CREATIVE_SUBCATEGORIES.find((name) => name === saved.subcategory) ?? d.subcategory,
     personal: whole(saved.personal, d.personal, CREATIVE_MOST_DOLLARS), commercial: whole(saved.commercial, d.commercial, CREATIVE_MOST_DOLLARS), extended: whole(saved.extended, d.extended, CREATIVE_MOST_DOLLARS), priceRows: priceRowsOf(saved.priceRows),
     dpi: whole(saved.dpi, d.dpi, CREATIVE_MOST_DPI), ai: saved.ai === "yes" || saved.ai === "no" ? saved.ai : null, finish: saved.finish === "draft" && saved.v === 2 ? "draft" : "publish",
-    by: saved.by === "plugin" ? "plugin" : "window",
+    by: saved.by === "plugin" || saved.by === "window" ? saved.by : null,
   };
 }
 
@@ -100,13 +100,24 @@ export interface ProductSource {
   /** Names of the files in the ZIP; none = the ZIP is a ready one. */
   packed: readonly string[];
   size: Size; prices: CreativeProduct["prices"]; files: CreativeProduct["files"];
+  /** Line icons alone (`isLineStroke`): every line is a live stroke. The other styles have filled shapes. */
+  strokes: boolean;
 }
 
-export function creativeProductOf({ id, title, metadata, packed, size, prices, files }: ProductSource): CreativeProduct {
+/** For line icons (user, 2026-12-30: "add … that all strokes are editable and with a changeable width"); a JPG alone has none. */
+function strokeWords({ strokes, packed }: ProductSource): string {
+  const vector = packed.map(kindOf).filter((kind) => kind === "SVG" || kind === "EPS");
+  if (!strokes || (packed.length > 0 && vector.length === 0)) return "";
+  const where = vector.length === 0 ? "" : ` (${listed(vector)} ${vector.length === 1 ? "file" : "files"})`;
+  return `All strokes are editable, and their width can be changed${where}.`;
+}
+
+export function creativeProductOf(source: ProductSource): CreativeProduct {
+  const { id, title, metadata, packed, size, prices, files } = source;
   const full = metadata.title.trim(), shown = fittedSize(size), description = metadata.description.trim();
   const inside = packed.length === 0 ? "One ZIP file" : `Included files: ${listed(packed.map(kindOf))} in one ZIP file`;
   return {
-    id, title, paragraphs: [description, `${inside}. Size of the artwork: ${size.width} × ${size.height} px.`].filter((p) => p !== ""),
+    id, title, paragraphs: [description, strokeWords(source), `${inside}. Size of the artwork: ${size.width} × ${size.height} px.`].filter((p) => p !== ""),
     tags: [...new Set(metadata.tags.map((t) => t.trim()).filter((t) => t !== ""))].slice(0, MAX_TAGS),
     seo: { title: cutAtWord(full, SEO.title), description: cutAtWord(description === "" ? full : description, SEO.description) },
     size: `${shown.width}x${shown.height}`, prices, files,

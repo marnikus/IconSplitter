@@ -8,7 +8,7 @@ import { pluginRefusal } from "../lib/stockupload/creativeplugin";
 import { pricesFor, siteNames } from "../lib/stockupload/creativeprices";
 import { subscribeProcess } from "../lib/processslot";
 import { readTextAt } from "../lib/fs";
-import { isSheetItem, itemIconCount } from "../lib/stockupload/itemstyle";
+import { isSheetItem, itemIconCount, isLineStroke } from "../lib/stockupload/itemstyle";
 import type { PlannedTransfer, StockUploadPlan } from "../lib/stockupload/plan";
 import { CREATIVE_TITLE_MOST } from "../lib/stockupload/shorttitle";
 import type { ExportedItem, StockFtpPreset } from "../lib/stockupload/types";
@@ -18,6 +18,7 @@ import { adobeRunning, adobeSlot, makeCreativeProducts, stopAdobeRun } from "./a
 import type { ItemTracker, RunCounters, UploadBatchDeps } from "./batchtypes";
 import { drawCreativePreviews } from "./creativepreview";
 import { creativeRefusal, loadCreativeSettings } from "./creativesettings";
+import { chosenWay, creativeWay } from "./creativeway";
 import { creativeTitleOf, withoutCreativeTitle } from "./creativetitles";
 import { writeCreativeTitles } from "./creativetitlerun";
 import { creativeNow } from "./creativewords";
@@ -72,7 +73,7 @@ async function prepare(run: CreativeRun, item: ExportedItem, tasks: readonly Pla
   const given = await handOver(run, [[`${item.stem}.zip`, zip.bytes], ...previews.map((jpg, k): [string, Uint8Array] => [`${item.stem}${k === 0 ? "" : "_white"}.jpg`, jpg])]);
   if (!given.ok) return given;
   const { width, height } = withDrawnPicture(item.record, svg, item.stem).jpeg, prices = siteNames(pricesFor(loadCreativeSettings(), itemIconCount(item)));
-  return { ok: true, product: creativeProductOf({ id: item.id, title, metadata, packed: files.map((t) => t.fileName), size: { width, height }, prices, files: { sale: given.words[0], previews: given.words.slice(1) } }) };
+  return { ok: true, product: creativeProductOf({ id: item.id, title, metadata, packed: files.map((t) => t.fileName), size: { width, height }, prices, files: { sale: given.words[0], previews: given.words.slice(1) }, strokes: isLineStroke(item) }) };
 }
 
 function record({ target, trackers, counters, deps }: CreativeRun, tasks: readonly PlannedTransfer[], res: { ok: true } | { ok: false; reason: string }): void {
@@ -127,7 +128,7 @@ async function makeAll(run: CreativeRun, ready: readonly Ready[], form: Creative
   const { deps, counters, outcome } = run;
   for (const { product } of ready) markUploadInFlight(product.id, run.target.id);
   const leave = follow(run, ready[0].tasks.length);
-  const end = await makeCreativeProducts(deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish: outcome.publish, by: loadCreativeSettings().by }, deps.quiet).finally(leave);
+  const end = await makeCreativeProducts(deps.bridgeUrl, { products: ready.map((r) => r.product), form, publish: outcome.publish, by: chosenWay() }, deps.quiet).finally(leave);
   outcome.products.push(...end.products ?? []);
   if (!end.ok) outcome.broken = true;
   if (end.code === "cancelled") counters.cancelled = true;
@@ -143,7 +144,7 @@ const refusalOf = (stock: StockFtpPreset): string | null =>
 
 /** Asked before anything is prepared: a plugin that is not there is known at once. */
 async function noPlugin({ deps, counters, target }: CreativeRun): Promise<string | null> {
-  if (loadCreativeSettings().by !== "plugin") return null;
+  if (await creativeWay(deps.bridgeUrl, deps.signal) !== "plugin") return null;
   deps.onProgress?.({ done: counters.done, total: counters.total, phase: "uploading", label: `${target.name} · looking for the plugin in your Chrome` });
   return pluginRefusal(deps.bridgeUrl, deps.signal);
 }

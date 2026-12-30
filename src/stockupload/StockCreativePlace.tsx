@@ -1,9 +1,11 @@
 // StockCreativePlace.tsx — where products are made (user, 2026-12-30: "create also an option for Creative Market … via
 // plugin in Chrome"): in the app's own Chrome window, or through the plugin in the Chrome the user works with. ⇪ Upload, a
-// factory and ⏱ Auto upload all follow it. With the plugin chosen it says whether it is there, and how to put it there.
+// factory and ⏱ Auto upload all follow it. With the plugin chosen it says whether it is there, and how to put it there; with
+// nothing chosen it takes the plugin as soon as it is there (creativeway.ts).
 import { useEffect, useState, type ReactNode } from "react";
 import type { CreativeSettings } from "../lib/stockupload/creativemarket";
 import { CHROME_PLUGINS, lookAtPlugin, type PluginLook } from "../lib/stockupload/creativeplugin";
+import { takePlugin } from "./creativeway";
 import { loadStockPrefs } from "./prefsstore";
 
 const LOOK_MS = 3000;
@@ -59,11 +61,18 @@ function PluginNote() {
   return <div className="stock-creative-plugin" data-testid="stock-creative-plugin" data-state={state} role="status">{said}</div>;
 }
 
+/** Nothing chosen yet: looks for the plugin, and shows nothing. */
+function PluginFinder() {
+  const look = usePlugin();
+  useEffect(() => { takePlugin(look); }, [look]);
+  return null;
+}
+
 /** `group`: the card may stand twice on the page, and each has its own two circles. */
 export default function StockCreativePlace({ s, set, group }: { s: CreativeSettings; set: (patch: Partial<CreativeSettings>) => void; group: string }) {
   const way = (by: CreativeSettings["by"], name: string, what: string) => (
     <label className="stock-adobe-choice">
-      <input type="radio" name={`${group}-by`} data-testid={`stock-creative-by-${by}`} checked={s.by === by} onChange={() => set({ by })} />
+      <input type="radio" name={`${group}-by`} data-testid={`stock-creative-by-${by}`} checked={(s.by ?? "window") === by} onChange={() => set({ by })} />
       <span><b>{name}</b> {what}</span>
     </label>
   );
@@ -72,6 +81,7 @@ export default function StockCreativePlace({ s, set, group }: { s: CreativeSetti
       {way("window", "The app’s own window:", "a separate Chrome opens, with its own sign-in.")}
       {way("plugin", "Your own Chrome:", "a plugin makes the products in the Chrome you work with, where you are signed in.")}
       {s.by === "plugin" && <PluginNote />}
+      {s.by === null && <PluginFinder />}
     </div>
   );
 }

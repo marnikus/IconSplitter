@@ -6561,3 +6561,10 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - Helper only: new `library/twins.mjs`; `putIcons` takes a later copy as the icon that is there (a newer version redraws it), ✕ and Undo on a copy are the icon's; `POST /library/icons/twins` finds the double rows and makes them one in one step. In `src` one word: the history window calls its line "Double icons".
 - Tried on a copy of the user's database, every table compared before and after: 1,191 merged in 1.1 s, 237 sheets follow, no cell lost, the same badges, upload history, finished files and groups, every version of both kept. All 4,787 different icons were also drawn and compared with each other: no two are the same picture.
 - Tests first, seen failing: `bridge_library_twins` (15).
+
+## 2026-12-30 — Creative Market: a plugin that is there is used
+
+- User, with the plugin connected: "why it run new chrome with new profile instead of using my chrome with plugin?" The database had no choice saved: the card showed "The app's own window" as if it had been chosen, and every run went that way. Now nothing chosen = the plugin as soon as it is there, kept from then on ([its page](sor/stock-upload-creative-plugin.md#the-choice)); changing a price is no choice of the window.
+- The click itself was tried with a real mouse on a copy of the user's settings: saved at once, there after a reload, in the panel and in the window of ⏱ Auto upload.
+- Tests first, seen failing: `stockupload_creative_plugin` (6 of 11). Three other tests now say `by: "window"`: they count what the shop, Gemini or the robot is asked.
+- Same day, user: "if it a strock icons - add to the description also information that all strokes are editable and with a changeable width". A product made of line icons alone says so, with the vector files that are in its ZIP. Read first in all 2,642 finished line files (1,660 icons, 982 sheets): each has live strokes in the SVG and the EPS. Colored Wiggle and Bold Geometric have filled shapes, so a product with one of them does not say it.

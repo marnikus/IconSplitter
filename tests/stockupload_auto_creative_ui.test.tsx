@@ -88,7 +88,7 @@ describe("the window", () => {
 
 describe("its line", () => {
   it("uploads at once, then every day; the shop is asked nothing in between", async () => {
-    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no" });
+    saveCreativeSettings({ ...CREATIVE_DEFAULTS, ai: "no", by: "window" });
     await openWindow();
     await set("stock-auto-icons", "12");
     await press("stock-auto-start");

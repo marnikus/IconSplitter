@@ -19,7 +19,7 @@ others; its files go through the helper, not over FTP. Gates, confirmation, badg
 |---|---|
 | Category Icons, subcategory | the card in the stock panel (Outline at first) |
 | Title | the Creative Market title, at most 36 characters (below) |
-| Description, Tags | the accepted metadata; the description gets a line "Included files: … Size of the artwork: …" (the site wants 10 words) |
+| Description, Tags | the accepted metadata, then "All strokes are editable …" (line icons only, `isLineStroke`), "Included files: … Size …" |
 | Page title and description for search engines | the metadata's title and description, cut at a word to 55 and 155 characters |
 | Preview Images, Product Upload | the preview as it is and the ZIP, then the one on white, both before the tags (user, 2026-12-27). Sent together, the smaller white one became the main picture. An empty box is a picture on its way; each is waited for 30 s, then it goes on |
 | Prices Personal / Commercial / Extended Commercial | the card, by the number of icons |

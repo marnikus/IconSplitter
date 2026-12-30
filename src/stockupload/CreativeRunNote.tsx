@@ -1,5 +1,6 @@
 // CreativeRunNote.tsx — what an upload to Creative Market will do, in the confirmation (RULE 20):
 // products are made in the user's shop, with these prices (by the number of icons) and this answer about AI.
+import { useEffect } from "react";
 import { CREATIVE_MOST, isCreative, listed } from "../lib/stockupload/creativemarket";
 import { priceGroups, pricesText } from "../lib/stockupload/creativeprices";
 import { FILE_NAMES } from "../lib/stockupload/filegate";
@@ -8,8 +9,10 @@ import type { StockUploadPlan } from "../lib/stockupload/plan";
 import type { ExportedItem } from "../lib/stockupload/types";
 import CreativeTitlesNote from "./CreativeTitlesNote";
 import type { CreativeSettings } from "../lib/stockupload/creativemarket";
-import { loadCreativeSettings } from "./creativesettings";
+import { useCreativeSettings } from "./creativesettings";
+import { creativeWay } from "./creativeway";
 import { products } from "./creativewords";
+import { loadStockPrefs } from "./prefsstore";
 
 /** One price for all products as one sentence; else each with the products it is for. */
 function pricesOf(s: CreativeSettings, rows: readonly ExportedItem[]): string {
@@ -19,9 +22,11 @@ function pricesOf(s: CreativeSettings, rows: readonly ExportedItem[]): string {
 }
 
 export default function CreativeRunNote({ plan }: { plan: StockUploadPlan }) {
+  const s = useCreativeSettings();
+  useEffect(() => { void creativeWay(loadStockPrefs().bridgeUrl); }, []); // what it says is what the run will do
   const stock = plan.targets.find(isCreative), mine = plan.tasks.filter((t) => t.targetId === stock?.id);
   if (mine.length === 0) return null;
-  const s = loadCreativeSettings(), n = Math.min(CREATIVE_MOST, new Set(mine.map((t) => t.itemId)).size);
+  const n = Math.min(CREATIVE_MOST, new Set(mine.map((t) => t.itemId)).size);
   const inside = [...new Set(mine.map((t) => t.format))].filter((format, _k, all) => format !== "zip" || all.length === 1);
   const ids = new Set(mine.map((t) => t.itemId)), rows = plan.selectedRows.filter((row) => ids.has(row.id)).slice(0, CREATIVE_MOST);
   return <>

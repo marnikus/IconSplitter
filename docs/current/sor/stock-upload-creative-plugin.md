@@ -8,8 +8,12 @@ User: "create also an option for Creative Market where it will do auto upload an
 
 The card in the stock panel (the same one is in ⏱ Auto upload) asks where products are made (`CreativeSettings.by`):
 
-- **The app's own window** (`window`, at first): a separate Chrome, with its own sign-in.
+- **The app's own window** (`window`): a separate Chrome, with its own sign-in.
 - **Your own Chrome** (`plugin`): a plugin makes them in the Chrome the user works with, where they are signed in.
+
+**As long as nothing is chosen** (`null`, `creativeway.ts`) the plugin is taken as soon as it is there, and kept: by the card (the circle moves), the
+confirmation, and the start of any run. Without a plugin it is the window. User, 2026-12-30, with the plugin connected: *"why it run new
+chrome with new profile instead of using my chrome with plugin?"* — the window stood there as if chosen. A choice by hand is never moved.
 
 ⇪ Upload, a factory and ⏱ Auto upload all end in the same run (`creativetransfer.ts`), so all follow the choice, and so do Publish and
 Save as draft. The confirmation says which window opens ([RULE 20](../rules/DOCS_AND_SAFETY.md#rule-20)).
@@ -55,11 +59,12 @@ Chrome takes a plugin that is not from its shop only by hand. The card shows the
 
 In a real hidden Chrome with a played shop: loading, renewing, publishing two products with 7 MB ZIPs, a draft, typing when a paste
 is refused, a question, sign-in, Cancel, a closed window, work behind another tab, a minute of silence (it stays connected), and the
-helper away for 3, 16 and 32 s (the plugin was back after 2, 10 and 24 s). **Not yet on the shop's own page, nor in the user's Chrome.**
+helper away for 3, 16 and 32 s (the plugin was back after 2, 10 and 24 s). **On the shop's own page, in the user's own Chrome:** the first product was
+published 2026-12-30 20:23, from ⏱ Auto upload, in 70 s. Not yet seen there: a draft, several products in one run, Cancel.
 
 ## Code
 
 Helper `tools/bridge/creativeweb/`: `plugin/worker.js` and `plugin/page.js` (what runs in Chrome), `pluginfiles` (the folder),
 `pluginlink` (questions and tasks), `pluginpage` (the window), `pluginroutes`. App: `src/lib/stockupload/creativeplugin.ts`,
-`src/stockupload/StockCreativePlace.tsx`. Tests: `creativeweb_plugin`, `creativeweb_plugin_e2e` (real helper, hidden Chrome),
+`src/stockupload/StockCreativePlace.tsx`, `creativeway.ts`. Tests: `creativeweb_plugin`, `creativeweb_plugin_e2e` (real helper, hidden Chrome),
 `stockupload_creative_plugin`, one case in `bridge_update_gate`.
