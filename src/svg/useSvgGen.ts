@@ -33,8 +33,6 @@ export type SvgGenApi = SvgModel & SvgActions & {
   requests: number;
   refs: SvgCtx["refs"];
   dispatch: SvgCtx["dispatch"];
-  /** The status line (a result, or a refusal with `true`). */
-  say: SvgCtx["say"];
   /** What the last session left in flight; nothing is ever resent on its own. */
   recovery: Recovery;
 };
@@ -49,10 +47,10 @@ export function useSvgGen(): SvgGenApi {
   useVersionRemoveBinding(ctx); // 🗑 on version chips (2026-11-16)
   usePasteOverwriteBinding(ctx); // Paste in a preview's corner (2026-11-17)
   const recovery = useInflightRecovery(model.rows, ctx.setRowsFn, actions.requestGenerate);
-  const { listed, visible, checked, activeId, header, affected, totals, provider, requests, refs, say } = ctx;
+  const { listed, visible, checked, activeId, header, affected, totals, provider, requests, refs } = ctx;
   return {
     ...model, ...actions, supported: fsSupported(), provider, listed, visible,
-    checked, activeId, header, affected, totals, requests, refs, dispatch, recovery, say,
+    checked, activeId, header, affected, totals, requests, refs, dispatch, recovery,
   };
 }
 

@@ -51,7 +51,7 @@ function rowOf(asset: BuilderIconAsset): UploadRowSource {
   return {
     id: asset.id, base: asset.base, suffix: asset.suffix, dirPath: dirOf(asset.metaPath === "" ? asset.svgPath : asset.metaPath),
     version: asset.version, svgPath: asset.svgPath, svgName: asset.svgName, fingerprint: asset.fingerprint,
-    aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true, groupId: asset.groupId ?? 0, ...(asset.group === undefined ? {} : { group: asset.group }),
+    aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true, folder: asset.folder,
     createdAt: fingerprintTime(asset.fingerprint), // the drawing's file time: the database keeps no version runs
   };
 }

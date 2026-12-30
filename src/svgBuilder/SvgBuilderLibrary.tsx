@@ -1,11 +1,11 @@
 // SvgBuilderLibrary.tsx — left column "Icon library N · STROKE ONLY": the
 // selection recipe, search, category chips, a 6-column icon grid (click to add
 // / remove, selected check, Similar-match dot) and the "N of C cells" footer.
+import { useMemo } from "react";
 import { iconText } from "../lib/iconIndex/record";
 import { placedOnly } from "../lib/svgBuilder/slots";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
-import GroupFilter from "../ui/GroupFilter";
-import MoveToGroup from "../ui/MoveToGroup";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
 import SvgBuilderAssetThumb from "./SvgBuilderAssetThumb";
 import GetDataButton from "../ui/GetDataButton";
 import { builderDataRows } from "./getdatarows";
@@ -27,7 +27,7 @@ export default function SvgBuilderLibrary({ b }: { b: BuilderApi }) {
       <SvgBuilderRecipe b={b} />
       <SearchBox b={b} />
       <CategoryChips b={b} testid="builder-category" />
-      {b.libraryRepo !== null && <GroupBar b={b} />}
+      <FolderFilter b={b} />
       <IconGrid b={b} />
     </div>
     <LibraryFooter b={b} />
@@ -45,17 +45,14 @@ function SearchBox({ b }: { b: BuilderApi }) {
   </div>;
 }
 
-/** 🗄 Database: the Group filter, ⚙ Groups and "Move to group…" for the checked icons (no folder there, 2026-12-30). */
-function GroupBar({ b }: { b: BuilderApi }) {
-  const say = b.actions.say;
-  return <div className="bld-group-bar" data-testid="builder-group-bar">
-    <GroupFilter testid="builder-filter-group" label="GROUP" value={b.listView.group} onChange={b.actions.setGroup} />
-    <MoveToGroup testid="builder-move-group" ids={b.checked} onDone={(o) => say(o.text, !o.ok)} />
-  </div>;
+/** From which folder the icons were taken: a label of the database, so only on 🗄 Database. */
+function FolderFilter({ b }: { b: BuilderApi }) {
+  const labels = useMemo(() => b.pickable.map((a) => a.folder), [b.pickable]);
+  return <FolderLabelFilter testid="builder-filter-folder" label="FOLDER" labels={labels} value={b.listView.fromFolder} onChange={b.actions.setFromFolder} />;
 }
 
 function IconGrid({ b }: { b: BuilderApi }) {
-  if (b.assets.length === 0) return <p className="bld-empty-note" data-testid="builder-library-empty">{b.libraryRepo !== null ? "The database has no approved icons yet." : "Open a folder with `.svg.json`-approved pairs. Nothing is generated here."}</p>;
+  if (b.assets.length === 0) return <p className="bld-empty-note" data-testid="builder-library-empty">Open a folder with `.svg.json`-approved pairs. Nothing is generated here.</p>;
   if (b.visibleAssets.length === 0) return <p className="bld-empty-note" data-testid="builder-library-nomatch">No icons match that search.</p>;
   const hidden = b.visibleAssets.length - MAX_TILES;
   return <>

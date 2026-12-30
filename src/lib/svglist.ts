@@ -42,11 +42,11 @@ export interface SvgListFilter {
   style?: Multi<StyleFilter>;
   /** Added folders ("folder:N", lib/foldermembers, 2026-12-03); applied in svg/rowmodel.visibleRows. */
   folders?: Multi<string>;
-  /** 🗄 Database: the groups of its icons, by id (lib/library/groups, 2026-12-30); applied in svg/rowmodel.visibleRows. */
-  group?: Multi<string>;
+  /** 🗄 Database: the folder labels of its icons (lib/folderlabel, 2026-12-28); applied in svg/rowmodel.visibleRows. */
+  fromFolder?: Multi<string>;
 }
 
-export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all", folders: "all", group: "all" };
+export const ALL_SVG_FILTER: SvgListFilter = { generation: "all", review: "all", search: "", style: "all", folders: "all", fromFolder: "all" };
 
 /** The row fields a filter or sort may look at. */
 export interface SvgListRow {
@@ -113,7 +113,7 @@ function inReview(row: SvgListRow, want: Multi<ReviewFilter>): boolean {
   return anyOf(want, "all", (w) => row.review === w);
 }
 
-/** File name, folder (on 🗄 Database: group), shown version and both status words (lib/textsearch). */
+/** File name, folder, shown version and both status words (lib/textsearch). */
 function inSearch(row: SvgListRow, query: string): boolean {
   return matchesSearch(query, [row.name, row.relPath, `v${row.version}`, row.generation, row.review, reviewLabel(row.review)]);
 }

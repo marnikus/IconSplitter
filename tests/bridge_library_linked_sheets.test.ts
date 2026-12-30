@@ -129,7 +129,7 @@ describe("a file of schema 7", () => {
       ALTER TABLE artboards DROP COLUMN meta_title; UPDATE meta SET value = '7' WHERE key = 'schema'`);
     db.close();
     const l = await lib(file);
-    expect(LIBRARY_SCHEMA).toBeGreaterThanOrEqual(10);
+    expect(LIBRARY_SCHEMA).toBe(10);
     expect(JSON.stringify([l.listArtboards(), l.fileLinks()])).toBe(before);
     expect(ask(file, "SELECT cell, icon_id FROM artboard_cells ORDER BY cell")).toEqual([{ cell: -1, icon_id: "h" }, { cell: 0, icon_id: "a" }]);
     l.putArtboards({ items: [board("s2", ["a"])] });

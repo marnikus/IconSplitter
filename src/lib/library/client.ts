@@ -32,8 +32,6 @@ export interface LibraryIcon {
 /** A listed icon: everything but the SVG code and the documents. */
 export type LibraryIconSummary = Omit<LibraryIcon, "svg" | "pair" | "exportRecord" | "index"> & {
   svgBytes: number; updatedAt: string; exported: boolean; usedIn: string[];
-  /** Its group (schema 11, library/groups.ts): 0 = Ungrouped; an older helper says none. */
-  groupId?: number; group?: string;
 };
 
 export interface LibrarySheet { id: string; name: string; folder: string | null; json: unknown }

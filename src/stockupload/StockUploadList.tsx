@@ -51,7 +51,7 @@ function useRenderedRows(g: StockUploadApi) {
 /** Why nothing is listed, in plain words (⚠ Problems only: 2026-12-29; ↻ Changed only: 2026-12-30). */
 function emptyText(g: StockUploadApi): string {
   const f = g.model.filter;
-  if (g.items.length === 0) return libraryMode() === "database" ? "The database has no finished packages yet." : "No exported items found in `export/` folders with a committed `export.json`.";
+  if (g.items.length === 0) return "No exported items found in `export/` folders with a committed `export.json`.";
   if (f.changedOnly) return libraryMode() === "database" ? "No package whose icon was changed since its files were saved matches — untick ↻ Changed only (or Reset filters) to see the rest."
     : "↻ Changed only finds packages on 🗄 Database only — untick it to see the packages of this folder.";
   return f.problemsOnly ? "No packages with problems match — untick ⚠ Problems only (or Reset filters) to see the rest."
@@ -94,7 +94,7 @@ function ListColumns() {
     <div className="up-columns stock-up-columns" aria-hidden="true">
       <span />
       <span>Preview</span>
-      <span>{libraryMode() === "database" ? "Item" : "Item / export path"}</span>
+      <span>Item / export path</span>
       <span>Formats</span>
       <span>Metadata</span>
       <span>Actions</span>

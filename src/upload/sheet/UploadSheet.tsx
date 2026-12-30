@@ -51,7 +51,7 @@ function SheetPopup({ g, actions, active }: UploadSheetProps) {
 function Tools({ row, place, a, onShow }: { row: UploadRow; place: ToolsPlace; a: UploadRowPresentation; onShow: (id: string) => void }) {
   const id = row.source.id;
   return (
-    <SheetToolbar ids={IDS} id={id} name={stemOf(row.source.svgName)} title={row.source.database === true ? row.source.svgName : row.source.svgPath} place={place} row={row} onCheck={() => a.toggleCheck(id)}
+    <SheetToolbar ids={IDS} id={id} name={stemOf(row.source.svgName)} title={row.source.svgPath} place={place} row={row} onCheck={() => a.toggleCheck(id)}
       head={<>
         <span className="svg-sheet-tools-style">v{row.source.version}</span>
         <StatusBadge status={statusOf(row)} />

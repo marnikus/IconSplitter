@@ -9,7 +9,6 @@ import LazyPreview, { withRowIndexes } from "../ui/LazyPreview";
 import { trackPreviewRead } from "../lib/previewload";
 import { DeclinedLabel } from "./DeclinedBadge";
 import { loadHistoryPreviewUrl } from "./historypreview";
-import { useLibraryMode } from "../state/librarymode";
 
 interface PreviewRef { current: DirHandleLike | null }
 /** `.stock-history-thumb`, px. */
@@ -52,7 +51,7 @@ function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, in
   batch: StockUploadBatch; file: StockUploadHistoryFile; rootRef: PreviewRef; rootToken: number;
   onPreview: (file: StockUploadHistoryFile) => void; onCopy: (path: string) => void; index: number;
 }) {
-  const location = file.fullPath ?? file.relPath ?? file.fileName, database = useLibraryMode() === "database"; // no folder path or Location there (2026-12-30)
+  const location = file.fullPath ?? file.relPath ?? file.fileName;
   return (
     <div className="stock-history-file" role="listitem" data-testid={`stock-history-file-${batch.id}-${index}`}>
       <LazyPreview size={THUMB.height} width={THUMB.width}>
@@ -61,9 +60,9 @@ function HistoryFileRow({ batch, file, rootRef, rootToken, onPreview, onCopy, in
       <span className="stock-history-file-name" title={file.fileName}>
         {file.fileName}{file.declined && <DeclinedLabel stockName={batch.stockName} mark={file.declined} />}
       </span>
-      {!database && <><span className="stock-history-file-path" title={location}>{location}</span>
-        <button type="button" className="svg-btn tiny" data-testid={`stock-history-location-${batch.id}-${index}`}
-          title={location} onClick={() => onCopy(location)}>Location</button></>}
+      <span className="stock-history-file-path" title={location}>{location}</span>
+      <button type="button" className="svg-btn tiny" data-testid={`stock-history-location-${batch.id}-${index}`}
+        title={location} onClick={() => onCopy(location)}>Location</button>
     </div>
   );
 }

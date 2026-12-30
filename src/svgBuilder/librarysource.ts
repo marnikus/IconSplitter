@@ -34,8 +34,7 @@ export function assetOfLibrary(row: LibraryIconSummary): BuilderIconAsset {
   const usable = isRecord(a) && a.id === row.id && typeof a.label === "string" && typeof a.svgPath === "string" && typeof a.svgName === "string"
     && typeof a.fingerprint === "string" && Array.isArray(a.tags);
   const asset = usable ? { ...(a as unknown as BuilderIconAsset), approved: true as const } : assetFromColumns(row);
-  const { folder: _folder, ...own } = asset as BuilderIconAsset & { folder?: unknown }; // no folder on 🗄 Database (2026-12-30)
-  return { ...own, groupId: row.groupId ?? 0, ...(row.group === undefined ? {} : { group: row.group }) };
+  return typeof row.folder === "string" && row.folder !== "" ? { ...asset, folder: row.folder } : asset;
 }
 
 /** The builder's usage record of an icon (how often, when last, newest first); null when it was never exported. */

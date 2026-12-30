@@ -85,8 +85,6 @@ export interface SvgBulkBarProps {
   styles?: ReactNode;
   /** ⬇ Download (2026-12-05): the selected rows' SVG / AI source image into a folder (svg/download). */
   download?: ReactNode;
-  /** 🗄 Database: "Move to group…" for the checked icons (ui/MoveToGroup). */
-  groupMove?: ReactNode;
 }
 
 function SvgBulkBarView(p: SvgBulkBarProps) {
@@ -127,7 +125,7 @@ function BulkRight({ p }: { p: SvgBulkBarProps }) {
       <VariantViewSelect />
       <SheetToggle store={SVG_SHEET} testid="svg-sheet-toggle" title="All icons of this list on one sheet, at the small size you choose — the shown SVG of each, declined ones left out" />
       <span className="svg-divider" aria-hidden="true" />
-      {p.database === true ? <>{p.groupMove}<DecideButtons p={p} /></> : <><Estimate p={p} /><BulkActions p={p} /></>}
+      {p.database === true ? <DecideButtons p={p} /> : <><Estimate p={p} /><BulkActions p={p} /></>}
       <TailCutBar checked={p.checkedIds} onRun={p.onCutTails} onApprove={p.onApproveCuts} />
       <RemoveButton p={p} />
     </div>

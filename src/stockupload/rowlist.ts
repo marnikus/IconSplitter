@@ -1,6 +1,5 @@
 // rowlist.ts — pure filtering, sorting, header state & metadata draft helper.
 
-import { libraryMode } from "../state/librarymode";
 import { compareIconCounts, hasIconCount, isIconSort, type IconSort } from "../lib/iconcount";
 import { compareNames } from "../lib/scan";
 import type { ExportedItem, UploadFormatKey } from "../lib/stockupload/types";
@@ -89,10 +88,10 @@ function hasFormat(item: ExportedItem, fmt: UploadFormatKey): boolean {
   return item.files[fmt] !== null;
 }
 
-/** Name, working name, folder (not on 🗄 Database), title, tags, metadata state and source approval (lib/textsearch). */
+/** Name, working name, folder, title, tags, metadata state and source approval (lib/textsearch). */
 function inSearch(item: ExportedItem, query: string): boolean {
-  const meta = item.record.metadata, folder = libraryMode() === "database" ? undefined : item.exportDir;
-  return matchesSearch(query, [item.stem, item.workName, folder, meta?.title, meta?.tags, meta?.state, item.record.source?.approval]);
+  const meta = item.record.metadata;
+  return matchesSearch(query, [item.stem, item.workName, item.exportDir, meta?.title, meta?.tags, meta?.state, item.record.source?.approval]);
 }
 
 /** When a package was created: its source SVG's time (`createdAt`), else when the package itself was made. */

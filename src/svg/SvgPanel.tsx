@@ -36,7 +36,6 @@ import { useDbNotes } from "./useDbNotes";
 import { useVisitedIcon } from "./useVisitedIcon";
 import { useBusyActivity } from "../ui/useBusyActivity";
 import SvgEditModal from "./pathedit/SvgEditModal";
-import MoveToGroup from "../ui/MoveToGroup";
 
 /**
  * `active` (2026-10-08): the Workbench keeps this panel mounted on every tab
@@ -120,8 +119,6 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
   const regenerable = useMemo(() => countInSet(g.checked, rowIndex.generatedIds), [g.checked, rowIndex]);
   const cbs = usePanelBulkCallbacks(g, () => svgDataRows(g.rows, g.checked));
   const download = useDownloadButton(g.rows, g.checked, rootRef, g.refs);
-  const database = showsDatabase(g.refs), { say } = g;
-  const groupMove = useMemo(() => (database ? <MoveToGroup testid="svg-move-group" ids={g.checked} onDone={(o) => say(o.text, !o.ok)} /> : null), [database, g.checked, say]);
   const styles = useMemo(
     () => <SvgStyleBar checked={g.checked.length} onRegister={cbs.onRegisterStyle} onStyle={cbs.onStyle} />,
     [g.checked.length, cbs.onRegisterStyle, cbs.onStyle],
@@ -130,7 +127,7 @@ function Body({ g, rootRef, rowIndex }: { g: SvgGenApi; rootRef: { current: DirH
   return (
     <>
       <div className="svg-bulkbar-pin" data-testid="svg-bulkbar-pin">
-        <SvgBulkBar database={database} groupMove={groupMove} header={g.header} checkedCount={g.checked.length} regenerableCount={regenerable}
+        <SvgBulkBar database={showsDatabase(g.refs)} header={g.header} checkedCount={g.checked.length} regenerableCount={regenerable}
           requestCount={g.requests} visibleCount={g.visible.length} decidableCount={decidable} declinableCount={declinable}
           thumb={g.thumb} bg={g.bg} stroke={g.stroke} model={modelLabel(g.config.model)} totals={g.totals}
           progress={g.progress} running={g.running} imageActive={g.busy?.startsWith("Regenerating AI sources") ?? false}

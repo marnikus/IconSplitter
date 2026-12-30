@@ -6,7 +6,7 @@ The list is the database's icons; no folder is read (`svg/world.ts` follows the 
 
 | What | On 🗄 Database |
 |---|---|
-| Rows | every icon in the database: base icons and styles, with their [group](library-db-groups.md) (never a folder or path), titles. The drawing is asked for when it is seen |
+| Rows | every icon in the database: base icons and styles, with their place, folder label, titles. The drawing is asked for when it is seen |
 | Status | always *approved*: the database holds approved icons only |
 | ✕ Decline | the icon leaves the database [with its finished files and its empty sheets](library-icon-leaves.md), the row stays and says so; ✓ or Undo brings it back as it was |
 | 🗑 Remove | the same, and the row goes too; Undo brings both back. Only the rows chosen, not the other styles |
@@ -14,8 +14,7 @@ The list is the database's icons; no folder is read (`svg/world.ts` follows the 
 | ✎ Edit | saved into the database at Finish; Undo and Redo too |
 | Copy, Code, Get data, Download | from the database. Download has no AI source picture |
 | ⚠ marks, generating, styles, pasting a drawing, removing one version, replacing the AI source | on 📁 Folders only: the button is not there, or says so |
-| Filters | the ones the database can answer; **Group** in place of Folder; search and the name sort read the group, not the path |
-| Move to group… | the checked icons into one group (`svg-move-group`) |
+| Filters | the ones the database can answer; the folder filter goes by the [label](library-db-folder-label.md) |
 
 The list follows the database by itself: an icon saved, removed or changed in another tab is asked for alone, after 0.3 s.
 

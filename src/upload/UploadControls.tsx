@@ -36,7 +36,7 @@ import { FROM_DATABASE, READ_AGAIN } from "../ui/databasewords";
 import RescanButton from "../ui/RescanButton";
 import SearchField from "../ui/SearchField";
 import MultiSelect from "../ui/MultiSelect";
-import GroupFilter from "../ui/GroupFilter";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
 
 export interface UploadControlsProps {
   rootName: string;
@@ -70,6 +70,8 @@ export interface UploadControlsProps {
   badgeCatalog: readonly RowBadge[];
   /** The STYLES dropdown's options (rowlist `uploadStyleOptions`). */
   styleOptions: ReadonlyArray<readonly [string, string]>;
+  /** The folder label of every icon of the database (ui/FolderLabelFilter); none on Folders. */
+  folderLabels: readonly (string | undefined)[];
   onOpenRowBadges: () => void;
 }
 
@@ -230,7 +232,6 @@ function keyNote(source: KeySource): string {
 }
 
 function FilterLine({ p }: { p: UploadControlsProps }) {
-  const database = useLibraryMode() === "database";
   return (
     <div className="svg-filters">
       <MultiSelect label="Package" testid="upload-filter-status" value={p.filter.status}
@@ -244,9 +245,9 @@ function FilterLine({ p }: { p: UploadControlsProps }) {
         onChange={(v) => p.onSort(v as UploadSort)} />
       <UploadStyleFilter value={p.filter.style} options={p.styleOptions} onFilter={p.onFilter} />
       <CreatedRangeFilter testid="upload-created-range" value={p.filter.created} onChange={(created) => p.onFilter({ created })} />
-      {database && <GroupFilter testid="upload-filter-group" value={p.filter.group} onChange={(group) => p.onFilter({ group })} />}
+      <FolderLabelFilter testid="upload-filter-folder" labels={p.folderLabels} value={p.filter.fromFolder} onChange={(fromFolder) => p.onFilter({ fromFolder })} />
       <UploadRowBadgeFilter filter={p.filter} catalog={p.badgeCatalog} onFilter={p.onFilter} onOpen={p.onOpenRowBadges} />
-      <SearchField testid="upload-search" value={p.filter.search} placeholder={database ? "Filename, group, version or status…" : "Filename, folder, version or status…"}
+      <SearchField testid="upload-search" value={p.filter.search} placeholder="Filename, folder, version or status…"
         onChange={(search) => p.onFilter({ search })} />
       <span className="svg-result-copy" data-testid="upload-shown">Showing {p.shown} of {p.total}</span>
       <button type="button" className="svg-btn" data-testid="upload-clear-filters" onClick={p.onClearFilters}>× Clear filters</button>

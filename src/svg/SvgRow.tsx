@@ -19,8 +19,7 @@ import { NO_COST } from "../lib/svgmodel";
 import type { PreviewBackground } from "../lib/svgbackground";
 import { costLabel, costNote, fmtTokens } from "../lib/svgusage";
 import type { DirHandleLike } from "../lib/fs";
-import { groupName } from "../lib/library/groups";
-import { useGroups } from "../library/groupstore";
+import { NO_FOLDER } from "../lib/folderlabel";
 import { shownVersion, targetPathOf } from "./rowmodel";
 import { DecisionActions, FileActions } from "./SvgRowActions";
 import { statusLabel, styleLabel } from "./rowlabels";
@@ -118,23 +117,17 @@ function FileCell({ row }: { row: SvgRow }) {
     <div className="svg-file-main">
       <div className="svg-row-style-label" data-testid={`svg-style-label-${row.source.id}`}>{styleLabel(row.source.id)}</div>
       <div className="svg-file-name" title={row.source.name}>{row.source.name}</div>
-      {row.source.database !== true && <div className="svg-file-sub" data-testid={`svg-target-${row.source.id}`} title={target}>{target}</div>}
+      <div className="svg-file-sub" data-testid={`svg-target-${row.source.id}`} title={target}>{target}</div>
       <ProblemLine row={row} />
       <PersistLine row={row} />
     </div>
   );
 }
 
-/** On 🗄 Database the group the icon belongs to (no folder is said there, 2026-12-30). */
-function GroupLine({ source }: { source: SvgRow["source"] }) {
-  const groups = useGroups();
-  return <div className="svg-persist" data-testid={`svg-persist-${source.id}`} title="Its group — kept in the database">{groupName(source.groupId, groups, source.group)}</div>;
-}
-
-/** Where the row's record is kept: its pair file, or on 🗄 Database its group. */
+/** Where the row's record is kept: its pair file, or on 🗄 Database the database — with the folder the icon was taken from. */
 function PersistLine({ row }: { row: SvgRow }) {
   const { source } = row, testid = `svg-persist-${source.id}`;
-  if (source.database === true) return <GroupLine source={source} />;
+  if (source.database === true) return <div className="svg-persist" data-testid={testid} title="The folder it was taken from — a label, nothing is read there">{source.folder ?? NO_FOLDER}</div>;
   return (
     <div className={`svg-persist${row.corrupt ? " error" : ""}`} data-testid={testid} title={pairFilePathOf(source)}>
       {row.corrupt ? "Pair file unreadable — SVGs on disk are kept" : row.meta ? "Pair file saved" : "Not generated yet"}

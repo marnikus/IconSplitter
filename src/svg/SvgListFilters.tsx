@@ -15,7 +15,7 @@ import MultiSelect from "../ui/MultiSelect";
 import { useStylePrefs } from "./styles";
 import type { DirHandleLike } from "../lib/fs";
 import { folderLabels } from "../lib/foldermembers";
-import GroupFilter from "../ui/GroupFilter";
+import FolderLabelFilter from "../ui/FolderLabelFilter";
 import type { DatabaseChoices } from "./databasechoices";
 
 /**
@@ -95,12 +95,12 @@ export default function SvgListFilters({ root = null, database = null, filter, s
         onChange={(v) => onFilter({ review: v as SvgListFilter["review"] })} />
       <StyleFilterSelect filter={filter} own={database?.styles} onFilter={onFilter} />
       {database === null ? <FolderFilterSelect root={root} filter={filter} onFilter={onFilter} />
-        : <GroupFilter testid="svg-filter-group" value={filter.group} onChange={(group) => onFilter({ group })} />}
+        : <FolderLabelFilter testid="svg-filter-folder" labels={database.folders} value={filter.fromFolder} onChange={(fromFolder) => onFilter({ fromFolder })} />}
       <Select label="Sort by" testid="svg-sort" value={sort}
         options={SORT_OPTIONS}
         onChange={(v) => onSort(v as SvgSort)} />
       <SortDirection dir={dir} onDir={onSortDir} />
-      <SearchField testid="svg-search" value={filter.search} placeholder={database === null ? "Filename, folder, version or status…" : "Filename, group, version or status…"}
+      <SearchField testid="svg-search" value={filter.search} placeholder="Filename, folder, version or status…"
         onChange={(search) => onFilter({ search })} />
       <span className="svg-result-copy" data-testid="svg-shown">Showing {shown} of {total}</span>
       <button type="button" className="svg-btn" data-testid="svg-clear-filters" onClick={onClear}>× Clear filters</button>

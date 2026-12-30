@@ -1,6 +1,6 @@
 # 🗄 Database works without any folder (2026-12-28)
 
-[Library database](library-db.md) · [groups](library-db-groups.md) · [Generate SVG from it](svg-from-database.md) · [SVG to upload](upload-only-database.md) · [folder label](library-db-folder-label.md) · [folders at start](folder-restore.md)
+[Library database](library-db.md) · [Generate SVG from it](svg-from-database.md) · [SVG to upload](upload-only-database.md) · [folder label](library-db-folder-label.md) · [folders at start](folder-restore.md)
 
 User: *"In DB mode it does not use any folder any more. It uses folders only in folders mode."* and *"The goal is to completely
 work without any folder and cut the folders and JSON files in future. … before it we do this migration step, so I can test it."*
@@ -19,7 +19,7 @@ the database follows it by itself.
 | SVG builder | icons, templates, artboards, usage, similarity ([stage 2](library-db.md#svg-builder-in-database-mode-stage-2)). **Icons indexing** saves into the database (`POST /library/icons/index`) |
 | Upload | the finished files ([packages](library-db-packages.md)) |
 
-In all of them: no **Open folder**, no folder path, no folder filter, no **Location**; icons are in [groups](library-db-groups.md) (2026-12-30); **↻ Read again** in place of ↻ Rescan; the row under
+In all of them: no **Open folder**, no folder path, no **Location**; **↻ Read again** in place of ↻ Rescan; the row under
 the buttons names the database file (`ui/DatabaseRow.tsx`).
 
 ## The switch

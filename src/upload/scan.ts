@@ -77,7 +77,7 @@ export function auditLine(found: UploadDiscovery): string {
 function scanKeyOf(rootName: string, found: UploadDiscovery): string {
   const canonical = JSON.stringify({
     root: rootName,
-    rows: found.rows.map((r) => [r.id, r.svgPath, r.fingerprint, r.version, r.createdAt ?? null, ...(r.database === true ? [r.groupId ?? 0] : [])]), // createdAt: a version's time moves the Created filter; groupId: a move to another group (🗄 Database)
+    rows: found.rows.map((r) => [r.id, r.svgPath, r.fingerprint, r.version, r.createdAt ?? null]), // createdAt: a version's time moves the Created filter
     excluded: found.excluded.map((e) => [e.id, e.kind]),
     audit: found.audit,
     ...(found.database === undefined ? {} : { database: found.database.stamp }),

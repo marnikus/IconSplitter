@@ -37,9 +37,8 @@ export interface UploadRowSource {
   approvedValid: number;
   /** The icon comes from the library database (library/iconroot.ts), and so do its finished files. */
   database?: true;
-  /** From the database: its group (lib/library/groups, 0 = Ungrouped) and the group's name when listed. No folder is said. */
-  groupId?: number;
-  group?: string;
+  /** From the database: the label of the folder it was taken from (lib/folderlabel). */
+  folder?: string;
   /** When the shown SVG was created (2026-12-29, lib/createdtime `svgCreatedAtOf`; on 🗄 Database its file time); null = not known. */
   createdAt?: number | null;
 }

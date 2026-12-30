@@ -8,7 +8,7 @@ one choice (RULE 10). On 📁 Folders the tab works from its folder.
 
 | What | On 🗄 Database |
 |---|---|
-| The list | every icon the database has, none that is only in a folder; no folder has to be open, none is read. Each row names its [group](library-db-groups.md) (`upload-group-<id>`), no path, no export folder; **Group** filter |
+| The list | every icon the database has, none that is only in a folder; no folder has to be open, none is read |
 | Drawings | from the database, asked for when they are read: one request at once, those asked meanwhile together in the next (up to 200) |
 | Status | of the finished files in the database (SVG + EPS). They count as made with the row's settings whatever formats are chosen for an export |
 | Export, accepting a text | saves the finished files **to the database** (the same as 🗄 Save to DB); nothing is written into a folder |

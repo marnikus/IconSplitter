@@ -70,7 +70,7 @@ function sourceOf(icon: LibraryIconSummary, pair: PairMeta | null): SvgSource {
   return {
     id: icon.id, name, stem: name.replace(/\.[a-z]+$/i, ""), relPath: aiPath === "" ? icon.sourcePath : aiPath, dirPath: dirOf(icon.sourcePath),
     fingerprint: pair?.ai.fingerprint ?? "", problems: [], metaPath: asset.metaPath === "" ? `${icon.sourcePath}.json` : asset.metaPath, base: asset.base, suffix: asset.suffix,
-    sourcePath: null, sourceFingerprint: null, database: true, groupId: icon.groupId ?? 0, ...(icon.group === undefined ? {} : { group: icon.group }),
+    sourcePath: null, sourceFingerprint: null, database: true, ...(asset.folder === undefined ? {} : { folder: asset.folder }),
   };
 }
 
@@ -109,7 +109,7 @@ function take(icons: readonly LibraryIconSummary[], pairs: Readonly<Record<strin
     found.sources.push(source);
     found.metas.set(icon.id, metaOf(icon, source, { pair, earlier }));
     addFiles(icon, earlier, into);
-    stamps.push(`${icon.id} ${icon.updatedAt} ${icon.groupId ?? 0} ${earlier.join()}`);
+    stamps.push(`${icon.id} ${icon.updatedAt} ${icon.folder ?? ""} ${earlier.join()}`);
   }
   files = into;
   found.stamp = stamps.sort().join("\n");

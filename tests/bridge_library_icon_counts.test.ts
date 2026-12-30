@@ -75,8 +75,8 @@ describe("a database from before", () => {
     const rest = () => ask(file, "SELECT id, json, updated_at FROM artboards UNION ALL SELECT id, record_json || svg || eps_b64, updated_at FROM packages UNION ALL SELECT kind, id, at FROM changes");
     const before = rest();
     const again = await lib(file);
-    expect(LIBRARY_SCHEMA).toBeGreaterThanOrEqual(10);
-    expect((again.status() as { schema: number }).schema).toBe(LIBRARY_SCHEMA);
+    expect(LIBRARY_SCHEMA).toBe(10);
+    expect((again.status() as { schema: number }).schema).toBe(10);
     expect(counts(file, "artboards")).toEqual({ s1: 2, s2: 3 });
     expect(counts(file, "packages")).toEqual({ s1: 2, i1: 1, s2: null });
     expect(rest()).toEqual(before);

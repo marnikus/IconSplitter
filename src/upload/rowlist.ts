@@ -10,7 +10,7 @@ import type {
   UploadListFilter, UploadListRow, UploadRow, UploadSort,
 } from "./types";
 import { matchesSearch } from "../lib/textsearch";
-import { keepsGroup } from "../lib/library/groups";
+import { keepsFolder } from "../lib/folderlabel";
 import { anyOf } from "../lib/multifilter";
 import { rowMatchesBadges } from "../lib/upload/rowbadge";
 import { ALL_STYLES, styleOfId, styleOptions } from "../lib/svgBuilder/iconstyles";
@@ -21,19 +21,19 @@ export function toListRow(row: UploadRow, assigned: Record<string, string[]> = {
   return {
     id: row.source.id,
     name: row.source.svgName,
-    relPath: row.source.database === true ? `${row.source.group ?? ""}/${row.source.svgName}` : row.source.svgPath, // on 🗄 Database its group, never a folder
+    relPath: row.source.svgPath,
     status: row.record === null ? "not-exported" : row.stale ? "stale" : (row.record.status as UploadListRow["status"]),
     metadata: row.meta.state,
     approvedValid: row.source.approvedValid,
     badges: assigned[row.source.id] ?? [],
-    ...(row.source.database === true ? { groupId: row.source.groupId ?? 0 } : {}),
+    folder: row.source.folder,
     createdAt: row.source.createdAt ?? null,
   };
 }
 
 export function applyUploadFilters(rows: readonly UploadListRow[], f: UploadListFilter): UploadListRow[] {
-  const inGroup = keepsGroup(f.group);
-  return rows.filter((r) => inGroup(r.groupId) && inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style) && inCreatedRange(r.createdAt ?? null, f.created));
+  const inFolder = keepsFolder(f.fromFolder, rows.map((r) => r.folder));
+  return rows.filter((r) => inFolder(r.folder) && inStatus(r, f.status) && inMeta(r, f.metadata) && inSearch(r, f.search) && inBadge(r, f.badge) && inStyle(r, f.style) && inCreatedRange(r.createdAt ?? null, f.created));
 }
 
 /** The row's style is in its id (`<row id>~<style>`); no `~` = the base line stroke. */

@@ -11,9 +11,7 @@ arrow, `data-dir`, reverses any order), `svg-search` (name too), `svg-shown`
 ("Showing N of M"), `svg-clear-filters` (resets the Folder filter too),
 `svg-filter-folder` (2026-12-03; only with two or more checked folders: "All
 folders" / one option per folder, `svg-filter-folder-opt-folder:N`; see
-[combined folders](../sor/combined-folders.md#folder-filter)). On 🗄 Database
-`svg-filter-group` (+ `-opt-<groupId>`, `-invert`, `-manage` = ⚙ Groups) instead, and
-`svg-move-group` in the bulk bar ([groups](../sor/library-db-groups.md#on-screen)).
+[combined folders](../sor/combined-folders.md#folder-filter)).
 
 ## Bulk bar (`svg-bulk`)
 

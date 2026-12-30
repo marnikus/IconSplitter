@@ -1,7 +1,6 @@
 // SvgList.tsx — the source list of the Generate SVG tab (prompt §2): head with
 // the row count and the attention counters, the column header, the scrolling
 // rows, and the footer line with the hotkey hints.
-import { useLibraryMode } from "../state/librarymode";
 import { memo, useMemo } from "react";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
@@ -97,7 +96,7 @@ const Columns = memo(function Columns() {
     <div className="svg-columns" aria-hidden="true">
       <span />
       <span>Approved AI / newest SVG</span>
-      <span>{useLibraryMode() === "database" ? "File / group" : "File / path / persistence"}</span>
+      <span>File / path / persistence</span>
       <span>Generation</span>
       <span>Review</span>
       <span>Version / tokens / cost</span>

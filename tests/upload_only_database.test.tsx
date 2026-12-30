@@ -100,20 +100,6 @@ describe("SVG to upload on 🗄 Database", () => {
     expect(q("upload-open-folder")).not.toBeNull();
   });
 
-  it("each row names its group, never a folder or an export path; the Group filter is there only on 🗄 Database (2026-12-30)", async () => {
-    await open();
-    await lists([FOG, CAT]);
-    await waitUntil(() => text(`upload-group-${CAT}`) === "Ungrouped", "the group");
-    expect([q(`upload-target-${CAT}`), text(`upload-export-path-${CAT}`).includes("export →")]).toEqual([null, false]);
-    expect(host.textContent).not.toContain("architecture/");
-    expect(q("upload-filter-group")).not.toBeNull();
-    expect((q("upload-search") as HTMLInputElement).placeholder).toContain("group");
-    await act(async () => { setLibraryMode("folder"); });
-    await lists([FOG, ARCH]);
-    expect([q("upload-filter-group"), q(`upload-group-${FOG}`)]).toEqual([null, null]);
-    expect(text(`upload-export-path-${FOG}`)).toContain("export →");
-  });
-
   // 2026-12-28, seen on the user's 4,606 icons: "4606 icons from the database", and not one row
   it("news that come while the rows are still being made do not leave the list empty", async () => {
     let answer: () => void = () => undefined, held = false;

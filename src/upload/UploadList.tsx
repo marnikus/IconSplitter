@@ -1,5 +1,4 @@
 import { cloneElement, useMemo } from "react";
-import { useLibraryMode } from "../state/librarymode";
 import { useCheckedRows } from "../ui/checkedrows";
 import { useRowPresentation } from "../ui/rowpresentation";
 // UploadList.tsx — the icon list of the "SVG to upload" tab (design §4.2): head
@@ -75,12 +74,11 @@ function ListHead({ g }: { g: UploadApi }) {
 
 /** The column header — static text, so it cannot drift from the row layout. */
 function Columns() {
-  const database = useLibraryMode() === "database"; // no folder is said there (2026-12-30)
   return (
     <div className="up-columns" aria-hidden="true">
       <span />
       <span>Approved SVG</span>
-      <span>{database ? "File / group" : "File / export folder"}</span>
+      <span>File / export folder</span>
       <span>Package</span>
       <span>Metadata</span>
       <span>Settings</span>
@@ -94,7 +92,7 @@ function ListFooter({ g }: { g: UploadApi }) {
   return (
     <footer className="svg-list-footer">
       <span data-testid="upload-footer-summary">{`Showing ${g.visible.length} of ${g.rows.length} approved SVGs`}</span>
-      <span className="svg-hints">↑↓ active · E/Q check/uncheck · click a row for metadata fields · {useLibraryMode() === "database" ? "Export saves the files in the database" : "Export writes into the pair's folder"}</span>
+      <span className="svg-hints">↑↓ active · E/Q check/uncheck · click a row for metadata fields · Export writes into the pair's folder</span>
     </footer>
   );
 }
