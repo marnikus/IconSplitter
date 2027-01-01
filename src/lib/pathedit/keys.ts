@@ -1,5 +1,5 @@
 // keys.ts — the SVG edit mode's keyboard rules (2026-11-06), split from
-// gesture.ts: Delete (keep the line joined) / Ctrl+Delete (break it), Esc,
+// gesture.ts: Delete (points: keep the line joined; none picked: the selected shapes, whole) / Ctrl+Delete (break it), Esc,
 // Enter (= Finish), Ctrl+A (select all), Ctrl+Z / Ctrl+Shift+Z / Ctrl+Y on the session's history,
 // and Ctrl+C / Ctrl+V with a clipboard that outlives a session. Pure apart from
 // that clipboard.
@@ -9,15 +9,19 @@ import type { EditorState } from "./gesture";
 import { pickModel } from "./isolate";
 import { ownersOf, type PathModel, type SubPath } from "./model";
 import { breakAtAnchors, deleteAnchors, moveAnchors } from "./ops";
+import { removeObjects } from "./remove";
 import { commit, keepOrder, recordPick, redoSession, undoSession, type EditSession } from "./session";
 import { leaveTransform, retakeTransform, transformPivot } from "./transform";
 
 const withSession = (st: EditorState, session: EditSession): EditorState => ({ ...st, session });
 
-export interface KeyInput { key: string; ctrl: boolean; shift: boolean }
+export interface KeyInput { key: string; ctrl: boolean; shift: boolean; /** The key is held down: this is one of its repeats. */ repeat?: boolean }
 
-const removeSelected = (s: EditSession): EditSession =>
-  (s.selection.length === 0 ? s : { ...commit(s, deleteAnchors(s.model, s.selection)), selection: [], active: null });
+/** Delete: the picked points; with none picked the selected shapes, whole (2027-01-01) — but a held key never runs on from a point to its shape. */
+function removeSelected(s: EditSession, held: boolean): EditSession {
+  if (s.selection.length > 0) return { ...commit(s, deleteAnchors(s.model, s.selection)), selection: [], active: null };
+  return held ? s : removeObjects(s);
+}
 
 /** Ctrl + Delete: the line breaks at the selected points. */
 const breakSelected = (s: EditSession): EditSession =>
@@ -109,7 +113,7 @@ const CTRL_KEYS: Record<string, (s: EditSession, shift: boolean) => EditSession>
   delete: (s) => breakSelected(s),
   backspace: (s) => breakSelected(s),
 };
-const PLAIN_KEYS: Record<string, (s: EditSession) => EditSession> = { delete: removeSelected, backspace: removeSelected, escape };
+const PLAIN_KEYS: Record<string, (s: EditSession, held: boolean) => EditSession> = { delete: removeSelected, backspace: removeSelected, escape };
 
 /** Keys: what they did, whether the editor used them, and whether Enter asked to finish. A key that changes only the selection (Esc, Ctrl+A) is an undo step. */
 export function keyDown(st: EditorState, k: KeyInput): { state: EditorState; handled: boolean; finish: boolean } {
@@ -127,6 +131,6 @@ function pressKey(st: EditorState, k: KeyInput): { state: EditorState; handled: 
   const ctrl = k.ctrl ? CTRL_KEYS[key] : undefined;
   if (ctrl !== undefined) return { state: withSession(st, ctrl(st.session, k.shift)), handled: true, finish: false };
   const plain = k.ctrl ? undefined : PLAIN_KEYS[key];
-  if (plain !== undefined) return { state: withSession(st, plain(st.session)), handled: true, finish: false };
+  if (plain !== undefined) return { state: withSession(st, plain(st.session, k.repeat === true)), handled: true, finish: false };
   return { state: st, handled: false, finish: false };
 }

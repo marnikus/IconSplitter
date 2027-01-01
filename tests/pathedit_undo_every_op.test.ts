@@ -43,6 +43,8 @@ const CASES: Case[] = [
   ["Ctrl+click a line: a new anchor", () => start([0]), (st) => pointerUp(pointerDown(st, at(30, 10, { ctrl: true, target: 0 })))],
   ["Delete an anchor", () => start([0], [{ sub: 0, i: 0 }]), (st) => key(st, "Delete")],
   ["Ctrl+Delete: break at an anchor", () => start([0], [{ sub: 0, i: 0 }]), (st) => key(st, "Delete", true)],
+  ["Delete a whole shape (no points picked)", () => start([1]), (st) => key(st, "Delete")],
+  ["Delete one shape of a group", () => step(step(start([0, 1]), groupSession), (s) => ({ ...s, objects: [1], selection: [] })), (st) => key(st, "Delete")],
   ["arrow-key nudge", () => start([0], [{ sub: 0, i: 0 }]), (st) => key(st, "ArrowRight")],
   ["Ctrl+X cut", (): EditorState => { const st = start([0]); return { ...st, session: { ...st.session, selection: all(st.session.model, 0) } }; }, (st) => key(st, "x", true)],
   ["Ctrl+C then Ctrl+V paste", (): EditorState => { const st = start([0]); return { ...st, session: { ...st.session, selection: all(st.session.model, 0) } }; }, (st) => key(key(st, "c", true), "v", true)],

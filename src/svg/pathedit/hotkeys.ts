@@ -33,7 +33,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Drag box edge", icon: "▱", text: "Skew the selected points by angle around the box centre (Shift: 15° steps)" },
   { keys: "Drag ○ / outside a corner", icon: "⟳", text: "Rotate the selected points (Shift: 15° steps)" },
   { keys: "Ctrl+E / E", icon: "⤧", text: "Transform the selected objects: drag the ⊕ anchor point anywhere; rotation turns around it, Shift+handle scales evenly around it · Esc / Enter / again to end" },
-  { keys: "Delete", icon: "⌫", text: "Delete points, keep the line joined" },
+  { keys: "Delete", icon: "⌫", text: "Delete the picked points, keep the line joined · no points picked: the selected shapes and layers, whole" },
   { keys: "Ctrl+Delete", icon: "✂", text: "Break the line at the points" },
   { keys: "Esc", icon: "⎋", text: "End path · deselect · then leave edit mode (asks to save changes)" },
   { keys: "Enter", icon: "✓", text: "Save and leave edit mode (nothing edited: just leave)" },

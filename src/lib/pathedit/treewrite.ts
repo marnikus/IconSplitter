@@ -10,7 +10,7 @@ import { adopted, withAttr } from "./adopt";
 import { chainOf, docTree, gapsOf, holds, holdsBox, isBlank, isLayer, ROOT, spanOf, type Box } from "./doctree";
 import { idOf } from "./doctree";
 import type { LayerBox, LayerItem, PathModel } from "./model";
-import { givenId, hasBox, isBox, nativeHome, stackOf } from "./stack";
+import { givenId, hasBox, isBox, nativeHome, ownersIn, stackOf } from "./stack";
 import { cachedPathTags } from "./svgdoc";
 
 /** What goes in: the file's text with its shapes already redrawn, the session's model, and how one shape's element is written. */
@@ -52,7 +52,9 @@ function shapeText(c: Ctx, owner: number, into: readonly number[]): string {
 function boxText(c: Ctx, it: LayerBox, into: readonly number[]): string {
   const box = docTree(c.markup).boxes.get(it.box) as Box;
   const head = fitted(c, c.markup.slice(box.start, box.head), it, into);
-  return head + bodyText(c, box, { items: it.items, path: [it.box, ...into] }) + c.markup.slice(box.foot, box.end);
+  const body = bodyText(c, box, { items: it.items, path: [it.box, ...into] });
+  if (ownersIn(it.items).length > 0 && isBlank(body) && /^<g[\s>]/.test(head)) return ""; // all its shapes were deleted (2027-01-01)
+  return head + body + c.markup.slice(box.foot, box.end);
 }
 
 /** What stays of a group that is gone: the group round whatever in it was no layer; "" when that is nothing. */

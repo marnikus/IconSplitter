@@ -149,7 +149,7 @@ function useKeys(c: { current: EditorInputCtx }): void {
       e.stopImmediatePropagation();
       if (c.current.onKey?.(e)) { e.preventDefault(); return; }
       if (st === null) return;
-      const r = keyDown(st, { key: layoutKey(e), ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey });
+      const r = keyDown(st, { key: layoutKey(e), ctrl: e.ctrlKey || e.metaKey, shift: e.shiftKey, repeat: e.repeat });
       if (!r.handled) return;
       e.preventDefault();
       c.current.setState(r.state);

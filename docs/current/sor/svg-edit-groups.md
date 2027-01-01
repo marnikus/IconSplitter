@@ -18,7 +18,7 @@ session made and nothing moved yet stands by its anchor (`above`, `like`).
 | A shape or group that leaves a group looks as before: the group's transform, fill, stroke, opacity … are written onto its own tag when its new place would not give them | `adopt.ts` `adopted` |
 | **Ctrl+] / Ctrl+[** (Shift: front / back): a file group or Ctrl+G group picked whole moves as one layer, and is passed as one; a part of it moves inside it and never leaves it | `layers.ts` `arrangeSession` |
 | **Dragging**: shapes, file groups and Ctrl+G groups, several at once, above / below a row or on top inside a group. Dropped among a Ctrl+G group's layers = a member of it; taken out = no member. Not into itself; not a shape drawn again by `<use>` out of its group | `layermove.ts` `dropSession`, `canDrop`, `draggedRows` |
-| A file group with nothing left in it is gone; its `id` goes to its only shape when that has none, so the name stays | `layermove.ts` `taken`, `stack.ts` `givenId` |
+| A file group with nothing left in it — its layers moved out or [deleted](svg-edit-layers.md) — is gone; its `id` goes to its only shape when that has none, so the name stays | `layermove.ts` `taken`, `stack.ts` `givenId` |
 | Finish and the artboard write along the tree with one writer; nothing moved = the same bytes. What the app lists nowhere (a title, a text) stays in its group | `treewrite.ts` `withTree`, `svg/pathedit/liveorder.ts` |
 
 ## Parts

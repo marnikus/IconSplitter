@@ -25,6 +25,11 @@ function tidy(groups: readonly (readonly number[])[]): number[][] {
   return groups.map((g) => [...new Set(g)].sort((a, b) => a - b)).filter((g) => g.length > 1).sort((a, b) => a[0] - b[0]);
 }
 
+/** The groups without the objects that are gone: one left alone is no group any more. */
+export function withoutMembers(m: PathModel, gone: ReadonlySet<number>): Pick<PathModel, "groups"> {
+  return m.groups === undefined ? {} : { groups: tidy(m.groups.map((g) => g.filter((o) => !gone.has(o)))) };
+}
+
 /** The shapes selected with `owner`: its group's members, or itself alone. */
 export function matesOf(m: PathModel, owner: number): number[] {
   return m.groups?.find((g) => g.includes(owner)) ?? [owner];

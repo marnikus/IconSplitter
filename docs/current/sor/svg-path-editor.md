@@ -80,11 +80,12 @@ Two tools: **Select** (default) and **Draw**; switching keeps anchors and the se
   point on a segment, against the drag-start path of **every** path (selected or
   not), never itself or its own two segments; other selected anchors move by
   the same delta.
-- **Delete** removes selected anchors and keeps the line joined (neighbours join, their handles stay;
-  an open end shortens; a two-point open path goes; a closed path stays closed
-  with ≥ 3 points). **Ctrl + Delete** breaks the line at the selected points
-  (`ops.breakAtAnchors`: the point and its two segments go; a closed shape opens
-  there; the new ends lose the handles that pointed at removed segments). Esc
+- **Delete** removes selected anchors, the line stays joined (an open end
+  shortens; a two-point open path goes; a closed one stays closed with ≥ 3
+  points); none selected: [the shapes, whole](svg-edit-layers.md).
+  **Ctrl + Delete** breaks the line at them (`ops.breakAtAnchors`: a point and
+  its two segments go; a closed shape opens there; the new ends lose the
+  handles that pointed at removed segments). Esc
   deselects; Enter = Finish.
 - **Alt + Shift** cuts without touching anchors: over a line the part between
   two crossings (or a tail at an open end); over a filled area a click makes a

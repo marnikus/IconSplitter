@@ -8,7 +8,7 @@
 
 import { docTree, idOf } from "./doctree";
 import { cssToHex } from "./palette";
-import { IDENTITY, type LayerItem, type PathModel, type SubPath } from "./model";
+import { IDENTITY, type AnchorRef, type LayerItem, type PathModel, type SubPath } from "./model";
 import { objectData, subsByOwner } from "./objects";
 import type { EditSession } from "./session";
 import { givenId, isBox, stackOf } from "./stack";
@@ -98,14 +98,17 @@ export function layerRows(tree: readonly LayerNode[], depth = 0): LayerRow[] {
 /**
  * The selection a click on a row makes: those objects alone, with no points
  * picked; `additive` (Ctrl / Shift) adds them — or takes them out when all of
- * them are selected already.
+ * them are selected already. What was picked with every one of its points is a
+ * whole layer like those added to it: no points then, so Delete takes them all.
  */
 export function selectOwners(s: EditSession, owners: readonly number[], additive: boolean): EditSession {
   if (!additive) return { ...s, objects: [...owners], selection: [], active: null };
   const all = owners.every((o) => s.objects.includes(o));
   const objects = all ? s.objects.filter((o) => !owners.includes(o)) : [...new Set([...s.objects, ...owners])];
-  const selection = s.selection.filter((r) => objects.includes(s.model.subs[r.sub]?.owner ?? -1));
-  return { ...s, objects, selection, active: null };
+  const ownerOf = (r: AnchorRef): number => s.model.subs[r.sub]?.owner ?? -1;
+  const whole = (o: number): boolean => (subsByOwner(s.model).get(o) ?? []).reduce((n, x) => n + x.anchors.length, 0) === s.selection.filter((r) => ownerOf(r) === o).length;
+  const asLayers = new Set(all ? [] : objects.filter(whole));
+  return { ...s, objects, selection: s.selection.filter((r) => objects.includes(ownerOf(r)) && !asLayers.has(ownerOf(r))), active: null };
 }
 
 export interface Thumb { d: string; viewBox: string; fill: string; stroke: string; strokeWidth: number }

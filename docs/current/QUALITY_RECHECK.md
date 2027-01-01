@@ -6618,3 +6618,14 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - RULE 25 and three older tests said a click is an undo step; they say the opposite now, on the user's word.
 - Not changed: the lists' other letter shortcuts (A, D, W, E, Q …) still need a Latin layout.
 - Tests first: `history_any_layout`, `history_row_clicks`, `removed_row_returns`; `svg_edit_past`.
+
+## 2027-01-01 — edit mode: whole layers are deleted
+
+- User: "can't delete a whole layer by selecting the layer and deleting it; also make it possible to delete in the layer window." Delete knew only picked points, and a layer picked in the list — or a filled shape clicked on the artboard — has none: the key did nothing.
+- Now Delete takes the selected shapes, sections and groups whole when no points are picked, and 🗑 in the Layers panel's head does the same with the marked rows ([contract](sor/svg-edit-layers.md)). One undo step each.
+- Kept apart on purpose: picked points are still only those points, and a held key stops after them.
+- A section left with nothing in it is not written any more; one that was empty in the file stays.
+- Real icons, read-only: 9,975 random deletions (2,541 whole groups) in 4,369 icons: the other shapes' text and place the same, no empty group left, undone = nothing to write.
+- Built app on an isolated copy (real mouse and keys, no request to the user's helper): a layer, a section by 🗑, two layers with Ctrl, undo of each, Finish, opened again, and Ctrl+Z after saving.
+- Not changed: Ctrl+C, Ctrl+X and the arrow keys still need picked points.
+- Test first: `pathedit_delete_layers`; two more rows in `pathedit_undo_every_op`.

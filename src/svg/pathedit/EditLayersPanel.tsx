@@ -4,7 +4,8 @@
 // row selects it (Ctrl / Shift adds or removes); a click on a group or layer
 // row selects everything in it; what is selected on the artboard is marked
 // here. Rows are dragged to another place, in another group too (2027-01-01,
-// useLayerDrag.ts). The tree and the selection rule live in lib/pathedit/layertree.
+// useLayerDrag.ts); Delete, or 🗑 in the panel's head, deletes the marked ones
+// (lib/pathedit/remove). The tree and the selection rule live in lib/pathedit/layertree.
 
 import { memo, useMemo, useRef } from "react";
 import type { EditorState } from "../../lib/pathedit/gesture";
@@ -13,6 +14,7 @@ import { isLocked } from "../../lib/pathedit/isolate";
 import { layerRows, layerTree, objectThumb, ownersUnder, selectOwners, type LayerNode, type LayerRow, type Thumb } from "../../lib/pathedit/layertree";
 import type { PathModel, SubPath } from "../../lib/pathedit/model";
 import { sameSubRefs, subsByOwner } from "../../lib/pathedit/objects";
+import { removeObjects } from "../../lib/pathedit/remove";
 import { recordPick } from "../../lib/pathedit/session";
 import { useLayerDrag, type LayerDrag } from "./useLayerDrag";
 
@@ -103,6 +105,19 @@ function DragView({ testid, drag, name, list }: { testid: string; drag: LayerDra
   );
 }
 
+/** The panel's head: its name, and 🗑 for every marked row — whole, also when only some of its points are picked. */
+function Head({ testid, st, setSt }: Pick<PanelProps, "testid" | "st" | "setSt">) {
+  const some = st !== null && st.session.objects.some((o) => subsByOwner(st.session.model).has(o) && !isLocked(st.session, o));
+  return (
+    <div className="svg-edit-layers-head">
+      <span>Layers</span>
+      <button type="button" className="svg-btn tiny" data-testid={`${testid}-layers-delete`} disabled={!some}
+        title="Delete the selected layers (Delete) — Ctrl+Z brings them back" aria-label="Delete the selected layers"
+        onClick={() => { if (st !== null) setSt({ ...st, session: removeObjects(st.session) }); }}>🗑</button>
+    </div>
+  );
+}
+
 const nameOf = (rows: readonly LayerRow[], key: string): string => rows.find((r) => r.node.key === key)?.node.label ?? "";
 
 /** The list's rows: the tree, every node on its own row. */
@@ -126,7 +141,7 @@ export default function EditLayersPanel({ testid, source, st, setSt }: PanelProp
   };
   return (
     <aside className="svg-edit-layers" data-testid={`${testid}-layers`} aria-label="Layers">
-      <div className="svg-edit-layers-head">Layers</div>
+      <Head testid={testid} st={st} setSt={setSt} />
       <div ref={list} className={`svg-edit-layers-list${drag === null ? "" : " dragging"}`} role="listbox" aria-multiselectable="true">
         {rows.map(({ node, depth }) => (
           <Row key={node.key} id={`${testid}-layer-${node.key}`} node={node} depth={depth} onPick={(additive) => pick(node, additive)}
