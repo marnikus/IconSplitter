@@ -1,6 +1,7 @@
 // dbstate.ts — are the finished files the database has still what this row would make (2026-12-25,
 // docs/current/sor/library-save-to-db.md)? The same questions `staleOf` asks of the export folder's own record: the
 // drawing, the settings, the text — and the file name, which the stock sites see.
+import type { FilesNow } from "../library/filelinks";
 import type { PackageState } from "../library/PackageNote";
 import type { SavedPackage } from "../library/packagenotes";
 import { madeDamaged } from "../lib/upload/damagedexports";
@@ -38,11 +39,12 @@ function sameText(row: UploadRow, saved: SavedPackage): boolean {
     && saved.metadata.fingerprint === metadataFingerprint(row.meta.metadata);
 }
 
-/** null = the database has not answered: nothing is said. */
-export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | undefined; settings: UploadSettings; uploadName: string | null }): PackageState | null {
+/** null = the database has not answered: nothing is said. `files` "itself": the icon was changed and the app makes its files again (2027-01-01). */
+export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | undefined; settings: UploadSettings; uploadName: string | null; files?: FilesNow | null }): PackageState | null {
   const { row, saved } = p;
   if (saved === undefined) return null;
   if (saved === null) return "out";
+  if (p.files === "itself") return "follows";
   if (madeDamaged(saved.source.fingerprint, saved.at)) return "changed"; // parts of the drawing are missing in them
   if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !madeWith(saved.settings, p.settings)) return "changed";
   return saved.eps ? "in" : "no-eps";

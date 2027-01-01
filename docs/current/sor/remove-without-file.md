@@ -38,11 +38,10 @@ and those that stayed are one line in the log (`remove-left-out`).
 
 `library/decide.ts` (🗄 Database) and `approvalsync.ts` (📁 Folders) carry every decision:
 
-- Every decline, Remove too, takes out the icon **with its finished files and
-  the sheets that have no other icon** ([what goes with an icon](library-icon-leaves.md),
-  2026-12-28). "Needs review" and "pending" take out the icon only:
-  [the app asks about the files](library-file-links.md). The "In DB" notes
-  follow (`packagesRemoved`).
+- Every decision but ✓ (decline, Remove, "needs review", "pending") takes out
+  the icon **with its finished files and the sheets that have no other icon**
+  ([what goes with an icon](library-icon-leaves.md)). The "In DB" notes follow
+  (`packagesRemoved`).
 - `approved` again brings back finished files that were removed last. An icon
   with `noFile` also comes back from the database's own history; every other
   icon is read from its folder.

@@ -28,6 +28,7 @@ import { pictureReady, picturesOf, useTextSubset } from "./textsubset";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import ArtboardDbNote from "./ArtboardDbNote";
 import { knowsDbState } from "./artboardchanged";
+import { useLinksTurn } from "../library/filelinks";
 import { useSavedPackages } from "../library/packagenotes";
 import { DeletedIconNote } from "./SvgBuilderDeleted";
 import type { BuilderApi } from "./useSvgBuilder";
@@ -39,7 +40,8 @@ import { artboardFactsOf } from "./artboarddata";
 
 export default function SvgBuilderArtboards({ b }: { b: BuilderApi }) {
   useUploadNames(); // the File name filter follows a rename at once
-  useSavedPackages(); // ↻ Changed only follows the database's answer
+  useSavedPackages(); // ↻ Changed only follows the database's answer…
+  useLinksTurn(); // …and what it says of the files' drawings
   const unsaved = useListSaveProblem();
   if (b.templates.length === 0) return null;
   const groups = artboardGroups(b);

@@ -13,7 +13,9 @@ Generate SVG's own note ([library-db-note](library-db-note.md)) is about the **d
 |---|---|
 | **✓ In DB** (green) | the database has this item's SVG + EPS exactly as they would be made now |
 | **Not in DB · save** (grey) | it has no finished files of it |
-| **↻ Changed · save to DB** (yellow) | it has older ones: the drawing, settings, text or file name changed; for an artboard also its template, or a banner word. When only the icon, or one on a sheet, was drawn anew, the files [follow by themselves](library-sheets-follow.md) |
+| **↻ Changed · save to DB** (yellow) | it has older ones: the drawing, settings, text or file name changed; for an artboard also its template, or a banner word. |
+| **↻ Updating by itself** | an icon was drawn anew: the files [follow](library-sheets-follow.md), nothing to press |
+| **✗ Missing icon · rebuild** (red) | artboards: an icon on it was removed; the click opens the sheet, its red cell takes another one |
 | **↻ No EPS · save to DB** | it has the SVG only (an export with the EPS off) |
 | **Saving… / Not saved — reason** | the last save of this row |
 

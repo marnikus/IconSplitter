@@ -11,6 +11,7 @@ import { artboardSheetJson } from "../../lib/svgBuilder/sheetsync";
 import type { ExportRecord } from "../../lib/upload/export";
 import type { UploadSettings } from "../../lib/upload/settings";
 import { warmTextFonts } from "../../lib/upload/textoutline";
+import { filesNow } from "../../library/filelinks";
 import { refreshPackages, savedPackageOf } from "../../library/packagenotes";
 import type { PackageSave } from "../../library/packageroot";
 import { b64 } from "../../library/packagestore";
@@ -26,7 +27,7 @@ import { onDatabase } from "../sheetworld";
 import { svgTextsFor } from "./artboardmeta";
 import { storeArtboards } from "./artboards";
 import { whyIncomplete } from "./losticons";
-import { epsOf, sheetDocumentOf, sheetKeyOf, sheetSettings, wantedStemOf, type SheetSource } from "./sheetmake";
+import { epsOf, sheetDbSettings, sheetDocumentOf, sheetKeyOf, wantedStemOf, type SheetSource } from "./sheetmake";
 import { withUse } from "./usage";
 
 type Get = () => BuilderActionContext;
@@ -34,9 +35,6 @@ type Get = () => BuilderActionContext;
 export function sheetDbSaveActions(get: Get): Pick<BuilderActions, "saveArtboardsToDb"> {
   return { saveArtboardsToDb: (ids) => { void saveArtboardsToDb(get, ids); } };
 }
-
-/** Always both files, and no picture: the Upload tab draws one when it is needed. */
-export const sheetDbSettings = (): UploadSettings => ({ ...sheetSettings(), includeSvg: true, includeEps: true, includeJpeg: false });
 
 /** One sheet is drawn while another one is sent: all of it is work on the page's own thread, more at once only freeze it. */
 const LANES = 2;
@@ -85,7 +83,7 @@ export async function packageOf(run: SheetMake, id: string): Promise<PackageSave
 async function lackingOf(ctx: BuilderActionContext, asked: readonly FinalArtboard[]): Promise<FinalArtboard[]> {
   if (savedPackageOf(asked[0].id) === undefined) await refreshPackages();
   if (savedPackageOf(asked[0].id) === undefined) throw new Error(NO_DATABASE);
-  return asked.filter((artboard) => artboardDbState({ artboard, artboards: ctx.model.artboards, templates: ctx.model.templates, assets: ctx.assets, saved: savedPackageOf(artboard.id) }) !== "in");
+  return asked.filter((artboard) => artboardDbState({ artboard, artboards: ctx.model.artboards, templates: ctx.model.templates, assets: ctx.assets, saved: savedPackageOf(artboard.id), files: filesNow(artboard.id) }) !== "in");
 }
 
 /** These artboards are finished — when, and which icons count as used by them from now on. */

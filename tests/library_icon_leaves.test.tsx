@@ -56,21 +56,23 @@ describe("🗑 or ✕ on an icon", () => {
     expect(q("builder-artboard-deleted-lone")).toBeNull();
   }, 20_000);
 
-  it("“needs review” is no refusal: nothing but the icon leaves", async () => {
+  it("“needs review” takes the same along, and ✓ brings it back (2027-01-01)", async () => {
     await decide("needs-review", ["bread"]);
-    await waitUntil(() => q("builder-artboard-deleted-lone") !== null, "both sheets wait");
+    await waitUntil(() => q("builder-artboard-lone") === null, "the sheet of only this icon left");
     await settle(600);
-    expect([await boardIds(), await packages()]).toEqual([["both", "lone", "other"], ["both", "lone"]]);
+    expect([await boardIds(), await packages(), text("builder-db-both")]).toEqual([["both", "other"], ["both"], "✗ Missing icon · rebuild"]);
     await decide("approved", ["bread"]);
-    await waitUntil(() => q("builder-artboard-deleted-lone") === null, "and are whole again", 8000);
+    await waitUntil(() => q("builder-artboard-lone") !== null && q("builder-artboard-deleted-both") === null, "and both are whole again", 8000);
+    expect([await boardIds(), await packages()]).toEqual([["both", "lone", "other"], ["both", "lone"]]);
   }, 20_000);
 });
 
 describe("a sheet with an empty cell waits for the user", () => {
   it("another icon in the cell: the sheet is valid and its files are made again by themselves", async () => {
     await decide("declined", ["bread"]);
-    await press("builder-artboard-both");
-    await press("builder-db-both");
+    expect(text("builder-db-both")).toBe("✗ Missing icon · rebuild"); // 2027-01-01: no "save to DB", which could not help
+    await press("builder-db-both"); // opens it
+    await press("builder-save-db");
     await waitUntil(() => /Not saved — “bread” was deleted — put another icon there first/.test(text("builder-db-both")), "no files of it");
     await press("builder-cell-exclude-1");
     await waitUntil(() => q("builder-cell-1")?.dataset.gone === undefined && q("builder-cell-1") !== null, "another icon is in the cell");
@@ -88,7 +90,7 @@ describe("a sheet with an empty cell waits for the user", () => {
     await waitUntil(() => text("builder-artboard-deleted-both") === "✗ 1 empty cell", "the row says so");
     await settle(900);
     expect(sentFiles()).toEqual([]);
-    await press("builder-db-both");
+    await press("builder-save-db");
     await waitUntil(() => /Not saved — 1 cell is empty since an icon was deleted/.test(text("builder-db-both")), "nor by hand");
     const cake = document.querySelector<HTMLElement>('[data-testid^="builder-asset-"][data-asset-id="cake"]')!;
     await act(async () => { cake.dispatchEvent(new MouseEvent("click", { bubbles: true })); });
@@ -101,12 +103,12 @@ describe("a sheet with an empty cell waits for the user", () => {
     await waitUntil(() => q("stock-row-both") !== null && q("stock-row-lone") !== null, "both are listed", 8000);
     await decide("declined", ["bread"]);
     await waitUntil(() => q("stock-row-lone") === null, "the removed one left the list");
-    await waitUntil(() => /Empty cell: “bread” left it/.test(text("stock-declined-icon-both")), "the row says why");
+    await waitUntil(() => /Missing icon: “bread” was removed — rebuild the sheet/.test(text("stock-declined-icon-both")), "the row says why");
     expect(text("stock-links")).toMatch(/1 sheet with an empty cell: its icon was declined/);
     await settle(700); // the open builder has sent its own change
     await db.post("/library/artboards/put", { items: [rowOf({ ...(await boardsNow()).both, placedIds: ["apple", "cake"] })] }); // filled in another window
     await decide("needs-review", ["nobody"]); // anything that makes the app ask again
-    await waitUntil(() => !/Empty cell/.test(text("stock-declined-icon-both")), "it does not wait any more", 8000);
+    await waitUntil(() => !/Missing icon/.test(text("stock-declined-icon-both")), "it does not wait any more", 8000);
   }, 30_000);
 
   it("the builder was not open: it shows the empty cell when it is opened, and what left is not there", async () => {

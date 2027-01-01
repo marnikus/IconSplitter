@@ -53,8 +53,8 @@ It comes by itself above the list, on 🗄 Database, and follows every save, dec
 
 ## A declined icon
 
-A decline takes the icon's finished files out with it, and the sheets that have no other icon (2026-12-28, [what goes with an icon](library-icon-leaves.md)).
-"Needs review", or the approval taken back, takes out the icon and **keeps its files**: the bar asks. Upload marks the row
+An icon that is taken out, declined or for review, takes its finished files with it, and the sheets that have no other icon ([what goes with an icon](library-icon-leaves.md)).
+Files left from before that rule are asked about in the bar. Upload marks the row
 "✗ Its icon was declined — it will not be uploaded" (`stock-declined-icon-<id>`); ⇪ Upload, the factory and ⏱ Auto upload leave
 it out (`lib/stockupload/deletedgate.ts`), and so a sheet with an empty cell or whose files still show a declined icon.
 

@@ -10,14 +10,16 @@ On 🗄 Database, and for a decline made on 📁 Folders too: the database [foll
 
 ## Contract
 
-| The icon is declined (✕, 🗑 on the stage, *Remove* in a list) | What happens |
+| The icon is taken out (✕, 🗑 on the stage, *Remove* in a list, ⚠ Needs review, reset) | What happens |
 |---|---|
 | its own finished files (made in SVG to upload) | leave the database with it |
 | a sheet with **no other icon** left | leaves the database, with its finished files |
 | a sheet that has others | its cell is empty; the sheet **waits**: no export, no Save to DB, no upload |
 
 - **One step** in the database (`tools/bridge/library/leaving.mjs` `takeOut`), so nothing is ever half gone. Files in the user's folders are never touched.
-- "Needs review", or the approval taken back, is no refusal: only the icon leaves, its files stay and [the bar asks](library-file-links.md).
+- **Why it left does not matter** (2027-01-01, user: *"automatically remove artboard if no icons left on this artboard; automatically delete artboard if it is a single
+  icon artboard from SVG to upload"*). Before, "Needs review" kept the files and the bar asked about them.
+- A sheet whose cells the user emptied by hand stays: they may be about to fill them. So does one with an icon the database never had.
 - A sheet's banner icon does not count as a cell: a declined one gives way to the first icon.
 - **Undo**, or approving the icon again, brings back what left with it: files, sheets, badges, texts (`restoreRemoved`). What the user had removed by hand
   before stays removed: a removal that came with an icon is marked in the journal (`changes.cause = 'icon'`).
@@ -27,7 +29,7 @@ On 🗄 Database, and for a decline made on 📁 Folders too: the database [foll
 
 - Its row says "✗ 1 empty cell: “Bread” was deleted"; the red cell is on the stage. A cell that was cleared afterwards still counts: **every** cell the sheet
   draws needs an icon (`openCells`, `lib/svgBuilder/losticons.ts`). A sheet that never lost an icon may keep cells that were left empty on purpose.
-- Upload: "✗ Empty cell: … fill it in the SVG builder" (`stock-declined-icon-<id>`); ⇪ Upload, the factory and ⏱ Auto upload leave it out.
+- Upload: "✗ Missing icon: … was removed — rebuild the sheet"; SVG builder: "✗ Missing icon · rebuild", the click opens the sheet (`stock-declined-icon-<id>`); ⇪ Upload, the factory and ⏱ Auto upload leave it out.
 - **Filled and saved** → its finished files [are made again by themselves](library-sheets-follow.md) and it can be uploaded. So are those of a sheet that is complete
   but whose files still show a declined icon.
 

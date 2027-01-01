@@ -5,6 +5,7 @@
 import { useMemo } from "react";
 import { pickedOf } from "../lib/multifilter";
 import { rowSettings } from "../lib/upload/decorations";
+import { filesNow, useLinksTurn } from "../library/filelinks";
 import { useSavedPackages } from "../library/packagenotes";
 import { uploadDbState } from "./dbstate";
 import type { UploadModel } from "./statemodel";
@@ -18,13 +19,13 @@ type Settings = Pick<UploadModel, "defaults" | "overrides" | "applied">;
 
 /** undefined while "Changed" is not picked: then no row's note is worked out for the list. */
 export function useDbChangedTest(model: Settings & { filter: UploadListFilter }): ((row: UploadRow) => boolean) | undefined {
-  const saved = useSavedPackages(), names = useUploadNames(), on = picksChanged(model.filter.status);
+  const saved = useSavedPackages(), names = useUploadNames(), turn = useLinksTurn(), on = picksChanged(model.filter.status);
   const { defaults, overrides, applied } = model;
   return useMemo(() => {
     if (!on) return undefined;
     return (row: UploadRow) => {
       const id = row.source.id, settings = rowSettings(defaults, id, overrides, applied);
-      return uploadDbState({ row, saved: saved === null ? undefined : saved.get(id) ?? null, settings, uploadName: names[id] ?? null }) === "changed";
+      return uploadDbState({ row, saved: saved === null ? undefined : saved.get(id) ?? null, settings, uploadName: names[id] ?? null, files: filesNow(id) }) === "changed";
     };
-  }, [on, saved, names, defaults, overrides, applied]);
+  }, [on, saved, names, turn, defaults, overrides, applied]); // eslint-disable-line react-hooks/exhaustive-deps -- `turn`: filesNow reads the store
 }

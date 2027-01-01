@@ -28,6 +28,9 @@ export function sheetSettings(): UploadSettings {
   return { ...loadUploadSettings().defaults, ...loadBuilderFormats() };
 }
 
+/** 🗄 Save to DB: always both files, and no picture: the Upload tab draws one when it is needed. */
+export const sheetDbSettings = (): UploadSettings => ({ ...sheetSettings(), includeSvg: true, includeEps: true, includeJpeg: false });
+
 export function sheetExportLanes(settings: UploadSettings): number {
   return settings.epsConverter === "inkscape" || !jpegWorkersAvailable() ? 1 : poolSize();
 }

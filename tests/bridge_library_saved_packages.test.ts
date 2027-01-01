@@ -6,6 +6,8 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { DEFAULT_FORMAT_OPTIONS } from "../src/lib/exportformats";
+import { sheetMarkOf } from "../src/lib/svgBuilder/sheetstate";
 // @ts-expect-error — a plain .mjs module of the helper
 import { openLibrary } from "../tools/bridge/library/db.mjs";
 
@@ -44,6 +46,21 @@ describe("the finished files the database has, briefly", () => {
     expect(Date.parse(got.apple.at)).toBeGreaterThan(0);
     expect(got.sheet).toMatchObject({ eps: false, metadata: null, sheetState: "12:ab" });
     expect(JSON.stringify(got)).not.toMatch(/SECRET|xxxxx|<svg/);
+  });
+
+  it("says of a sheet what it looked like when its files were made, as the app would say it of the sheet now, by the icons' ids of today (2027-01-01)", async () => {
+    const l = await lib(), made = { ...DEFAULT_FORMAT_OPTIONS, rescaleArtboard: true, rescaleMegapixels: 20 }, settings = { fingerprint: "s", effective: { ...made, strokePx: 50 } }, config = { grid: { columns: 2, rows: 1 }, banner: { title: "FOOD", heroIconId: "apple" } };
+    const sheet = { format: "x", config, icons: [{ name: "Apple", id: "apple" }, null, { id: "bread" }], metadata: { title: "Food", description: "d", tags: ["a"] }, seed: 7 };
+    l.putPackages({ items: [pkg("s", { kind: "sheet", sheet }, { settings }), pkg("apple")] });
+    const mark = sheetMarkOf({ ...sheet, seed: 8, icons: [{ id: "apple" }, null, { name: "other words", id: "bread" }] }, made);
+    expect([l.savedPackages().s.sheetMark, l.savedPackages(["s"]).s.sheetMark, l.savedPackages().apple.sheetMark]).toEqual([mark, mark, undefined]);
+    const other = { ...sheet, config: { ...config, banner: { ...config.banner, title: "FRUIT" } } };
+    expect([sheetMarkOf(other, made), sheetMarkOf(sheet, { ...made, rescaleMegapixels: 30 }), sheetMarkOf(sheet, { ...made, jpegQuality: 0.1 }) === mark]).toEqual([expect.not.stringContaining(mark), expect.not.stringContaining(mark), true]);
+    l.putPackages({ items: [pkg("s", { kind: "sheet", sheet: other }, { settings })] });
+    expect(l.savedPackages().s.sheetMark).toBe(sheetMarkOf(other, made));
+    l.putIcons([{ id: "apple_2", name: "apple", svg: SVG }]);
+    l.putAliases({ apple: "apple_2" });
+    expect(l.savedPackages().s.sheetMark).toBe(sheetMarkOf({ ...other, icons: [{ id: "apple_2" }, null, { id: "bread" }], config: { ...other.config, banner: { ...other.config.banner, heroIconId: "apple_2" } } }, made));
   });
 
   it("answers for some ids only; an id it does not have is simply not there", async () => {

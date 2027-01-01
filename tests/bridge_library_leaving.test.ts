@@ -50,15 +50,16 @@ describe("an icon that is declined takes along what shows only it", () => {
     expect(l.takeOut({ ids: ["a", "b"], declined: ["a", "b"] })).toEqual({ removed: 2, packages: [], artboards: [{ id: "s", name: "Board s" }], waiting: [{ id: "t", name: "Board t" }] });
   });
 
-  it("“needs review” is no refusal: the files stay, and a sheet with such an icon is not taken away", () => {
-    l.putArtboards({ items: [board("s", ["a", "b"])] });
-    l.putPackages({ items: [files("a"), files("b"), sheetFiles("s", ["a", "b"])] });
-    expect(l.takeOut({ ids: ["a"] })).toEqual({ removed: 1, packages: [], artboards: [], waiting: [{ id: "s", name: "Board s" }] }); // an older page says no more
-    expect(l.takeOut({ ids: ["b"], declined: ["b"] })).toMatchObject({ artboards: [], waiting: [{ id: "s", name: "Board s" }] });
-    expect([boards(), packages()]).toEqual([["s"], ["a", "s"]]);
-    // it is declined after all: it left the database before, and the sheet has nothing left now
-    expect(l.takeOut({ ids: ["a"], declined: ["a"] })).toEqual({ removed: 0, packages: ["a", "s"], artboards: [{ id: "s", name: "Board s" }], waiting: [] });
+  it("“needs review” takes the same along (2027-01-01): its own files, and a sheet with no icon left, whatever took each of them out", () => {
+    l.putArtboards({ items: [board("s", ["a", "b"]), board("lone", ["a"])] });
+    l.putPackages({ items: [files("a"), files("b"), sheetFiles("s", ["a", "b"]), sheetFiles("lone", ["a"])] });
+    const was = l.listArtboards();
+    expect(l.takeOut({ ids: ["a"] })).toEqual({ removed: 1, packages: ["a", "lone"], artboards: [{ id: "lone", name: "Board lone" }], waiting: [{ id: "s", name: "Board s" }] });
+    expect(l.takeOut({ ids: ["b"], declined: ["b"] })).toMatchObject({ packages: ["b", "s"], artboards: [{ id: "s", name: "Board s" }], waiting: [] });
     expect([boards(), packages()]).toEqual([[], []]);
+    // approved again: all of it is back, as it was
+    l.restoreRemoved({ icons: ["a", "b"], packages: ["a", "b"] });
+    expect([l.listArtboards(), packages()]).toEqual([expect.arrayContaining(was), ["a", "b", "lone", "s"]]);
   });
 
   it("an icon that is only in the banner, one the database never had, and a sheet without icons take nothing along", () => {

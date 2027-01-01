@@ -4,6 +4,7 @@
 // header checkbox and the gestures (rowchecks.ts) agree. Known on 🗄 Database only, once the icons are loaded; on
 // 📁 Folders no artboard is changed and the box finds none ("↻ No EPS" is not "changed" either).
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
+import { filesNow } from "../library/filelinks";
 import { savedPackageOf } from "../library/packagenotes";
 import { artboardDbState } from "./artboarddbstate";
 import type { BuilderModel } from "./model";
@@ -16,5 +17,5 @@ export const knowsDbState = (m: ChangedView): boolean => m.discovery != null && 
 export function isArtboardChanged(m: ChangedView, artboard: FinalArtboard): boolean {
   if (m.discovery == null || m.libraryRepo == null) return false;
   const saved = savedPackageOf(artboard.id);
-  return artboardDbState({ artboard, artboards: m.artboards, templates: m.templates, assets: m.discovery.assets, saved }) === "changed";
+  return artboardDbState({ artboard, artboards: m.artboards, templates: m.templates, assets: m.discovery.assets, saved, files: filesNow(artboard.id) }) === "changed";
 }

@@ -20,7 +20,7 @@ export default function FilesFollowLine({ ids, problems }: { ids: string; proble
   if (waiting.length === 0) return null;
   const what = whatWaits(waiting), whose = waiting.length === 1 ? "its" : "their";
   return (
-    <p className="file-links-quiet" data-testid={`${ids}-files-follow`} title="The finished SVG and EPS are made again from the current drawings whenever you do not use the mouse or the keyboard for a moment. Badges, texts, settings and names stay">
+    <p className="file-links-quiet" data-testid={`${ids}-files-follow`} title="The finished SVG and EPS are made again from the current drawings at once; a large number of them whenever you do not use the mouse or the keyboard for a moment. Badges, texts, settings and names stay">
       {follow.stopped ? `⏸ ${what} — stopped, ${whose} files stay as they are` : `↻ ${what} — ${whose} files are made again by themselves`}
       {follow.stopped
         ? <button type="button" className="svg-btn tiny" data-testid={`${ids}-files-follow-go`} onClick={goOnFollowing}>▶ Go on</button>

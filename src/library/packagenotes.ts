@@ -46,7 +46,7 @@ export function setSaveWork(id: string, now: SaveWork | null): void {
 }
 
 /** An unchanged answer keeps its object, so its row is not drawn again. */
-const kept = (id: string, now: SavedPackage): SavedPackage => { const had = saved?.get(id); return had !== undefined && had.at === now.at ? had : now; };
+const kept = (id: string, now: SavedPackage): SavedPackage => { const had = saved?.get(id); return had !== undefined && had.at === now.at && had.sheetMark === now.sheetMark ? had : now; };
 
 /** Asks for everything. An answer older than a newer question, or than a save made meanwhile, does not count. */
 export async function refreshPackages(): Promise<void> {

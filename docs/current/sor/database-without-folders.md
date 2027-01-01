@@ -47,8 +47,7 @@ asks for it on 🗄 Database.
 |---|---|
 | ✓ Approve (also many) | the icon is saved |
 | an approved icon is changed | saved again after 1.2 s ([note](library-db-note.md)) |
-| ✕ Decline, Remove | the icon leaves, [with what shows only it](library-icon-leaves.md); Undo brings all of it back |
-| ⚠ Needs review, reset | the icon leaves; its finished files stay, 🗄 Database asks about them |
+| ✕ Decline, Remove, ⚠ Needs review, reset | the icon leaves, [with what shows only it](library-icon-leaves.md); Undo brings all of it back |
 
 No helper: nothing is said, ✓ again saves later. The other way round nothing is written: an edit made on 🗄 Database is in the
 database only, the folder's file keeps its older drawing.

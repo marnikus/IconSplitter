@@ -66,6 +66,8 @@ const packages = async () => (await db.post("/library/packages/saved")).packages
 const questions = () => db.calls.filter((c) => c.url === "/library/packages/links").length;
 const show = async (on = true) => { await act(async () => { ui.render(<HistoryProvider><FileLinksBar on={on} ids="stock" say={(m) => { said.push(m); }} /></HistoryProvider>); }); };
 const seed = async (icons: unknown[], items: unknown[]) => { await put("/library/icons/put", { icons }); await put("/library/packages/put", { items }); };
+/** Files whose icon is out, as they were left before 2027-01-01; since then they leave with it (bridge_library_leaving). */
+const leftOver = async (n: string) => { await put("/library/icons/remove", { ids: [idOf(n)] }); await put("/library/packages/put", { items: [files(n)] }); };
 
 beforeEach(() => {
   localStorage.clear(); resetAppStore(); resetFileLinks(); resetPackageNotes(); clearScanCaches(); pushed.length = 0; said = [];
@@ -105,11 +107,12 @@ describe("the app says by itself which finished files are not of the current ico
     expect(records[idOf("cat")].settings.effective).toEqual(JSON.parse(JSON.stringify(effective)));
   }, 20_000);
 
-  it("“needs review” keeps the files and asks; Remove takes them out, one Undo brings them back", async () => {
+  it("files left from an icon that is out: it asks; Remove takes them out, one Undo brings them back", async () => {
     await seed([icon("cat"), icon("dog")], [files("cat"), files("dog")]);
     await show();
     await waitUntil(() => q("stock-links-quiet") !== null, "nothing yet");
-    await act(async () => { await decideInDatabase([{ id: idOf("cat"), review: "needs-review" }]); });
+    await leftOver("cat");
+    await act(async () => { announceLibraryChanged({ saved: [], removed: [idOf("cat")] }); });
     await waitUntil(() => /1 of an icon you declined/.test(text("stock-links")), "it asks");
     expect(Object.keys(await packages()).sort()).toEqual([idOf("cat"), idOf("dog")].sort());
     await click("stock-links-remove");
@@ -153,7 +156,7 @@ describe("the app says by itself which finished files are not of the current ico
 
   it("the list names each one with its reason, and one can be updated or removed alone", async () => {
     await seed([icon("cat", NEW, 2), icon("dog", NEW, 4), icon("cow")], [files("cat"), files("dog"), files("cow")]);
-    await put("/library/icons/remove", { ids: [idOf("cow")] });
+    await leftOver("cow");
     await show();
     await click("stock-links-show");
     expect(text(`file-link-${idOf("cat")}`)).toMatch(/Nice_cat.*version 1.*now.*version 2/i);
@@ -192,7 +195,7 @@ describe("the app says by itself which finished files are not of the current ico
 
   it("a single icon opens in Generate SVG, by its name and by ✎ Edit; one that is not approved any more has nothing to open (2026-12-29)", async () => {
     await seed([icon("cat", NEW, 2), icon("dog")], [files("cat"), files("dog")]);
-    await decideInDatabase([{ id: idOf("dog"), review: "needs-review" }]);
+    await leftOver("dog");
     await show();
     await click("stock-links-show");
     await waitUntil(() => q(`file-link-${idOf("dog")}`) !== null, "both are named");

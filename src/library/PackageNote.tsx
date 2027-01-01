@@ -4,33 +4,43 @@
 import { DB_WORDS, type DbState } from "./dbnotes";
 import { useSaveWork, type SavedPackage } from "./packagenotes";
 
-/** "no-eps": the database has the item's SVG without its EPS. */
-export type PackageState = DbState | "no-eps";
+/** "no-eps": the database has the item's SVG without its EPS. "follows": an icon was changed, the app makes the files again itself. "missing": an icon of the sheet was removed (2027-01-01). */
+export type PackageState = DbState | "no-eps" | "follows" | "missing";
 
-const WORDS: Record<PackageState, string> = { ...DB_WORDS, "no-eps": "↻ No EPS" };
+const WORDS: Record<PackageState, string> = { ...DB_WORDS, "no-eps": "↻ No EPS", follows: "↻ Updating by itself", missing: "✗ Missing icon · rebuild" };
+const FOLLOWS = "An icon was changed: the finished files (SVG + EPS) are made again from its new drawing by themselves. Nothing has to be done.";
+const MISSING = "An icon of this sheet was removed. Click to open the sheet, then click its red cell to put another icon there: its files are made again by themselves. Until then it goes to no stock.";
 const HOW = " Click to save them now, without exporting. No JPG or PNG is stored: it is drawn when it is needed.";
 const on = (saved: SavedPackage | null | undefined) => new Date(saved?.at ?? "").toLocaleString();
 
 function titleOf(state: PackageState, saved: SavedPackage | null | undefined): string {
   if (state === "in") return `The database has the finished files (SVG + EPS) as they are now, saved ${on(saved)}.`;
+  if (state === "follows") return FOLLOWS;
+  if (state === "missing") return MISSING;
   if (state === "out") return `The database does not have the finished files (SVG + EPS).${HOW}`;
   if (state === "no-eps") return `The database has the SVG without its EPS, saved ${on(saved)}.${HOW}`;
   return `Something changed since the files were saved ${on(saved)}: the drawing, the settings, the text or the name.${HOW}`;
 }
 
+/** Nothing to click: it is as it should be, or will be in a moment. */
+const QUIET: Partial<Record<PackageState, string>> = { in: "in", follows: "follows" };
+const CLASS: Partial<Record<PackageState, string>> = { out: "out", missing: "failed missing" };
+
 /** What the click does now, or why the last one did not work. */
 function wordsOf(state: PackageState, busy: boolean, failed: string | null): string {
   if (busy) return "Saving…";
-  return failed !== null ? `Not saved — ${failed}` : `${WORDS[state]} · ${state === "out" ? "save" : "save to DB"}`;
+  if (failed !== null) return `Not saved — ${failed}`;
+  return state === "missing" ? WORDS.missing : `${WORDS[state]} · ${state === "out" ? "save" : "save to DB"}`;
 }
 
-export default function PackageNote(p: { id: string; testid: string; state: PackageState | null; saved: SavedPackage | null | undefined; onSave: () => void }) {
+export default function PackageNote(p: { id: string; testid: string; state: PackageState | null; saved: SavedPackage | null | undefined; onSave: () => void;
+  /** A sheet that misses an icon: opens it. */ onRebuild?: () => void }) {
   const { busy, failed } = useSaveWork(p.id) ?? { busy: false, failed: null };
   if (p.state === null) return null;
-  const title = titleOf(p.state, p.saved);
-  if (p.state === "in" && !busy) return <small className="svg-db-note in" data-testid={p.testid} title={title}>{WORDS.in}</small>;
+  const title = titleOf(p.state, p.saved), quiet = QUIET[p.state], click = p.state === "missing" ? p.onRebuild ?? p.onSave : p.onSave;
+  if (quiet !== undefined && !busy) return <small className={`svg-db-note ${quiet}`} data-testid={p.testid} title={title}>{WORDS[p.state]}</small>;
   return (
-    <button type="button" className={`svg-db-note ${p.state === "out" ? "out" : "changed"}`} data-testid={p.testid} title={failed ?? title} disabled={busy}
-      onClick={(e) => { e.stopPropagation(); p.onSave(); }}>{wordsOf(p.state, busy, failed)}</button>
+    <button type="button" className={`svg-db-note ${CLASS[p.state] ?? "changed"}`} data-testid={p.testid} title={failed ?? title} disabled={busy}
+      onClick={(e) => { e.stopPropagation(); click(); }}>{wordsOf(p.state, busy, failed)}</button>
   );
 }

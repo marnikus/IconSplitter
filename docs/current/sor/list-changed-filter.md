@@ -24,6 +24,7 @@ newer than the files, so that is what it filters by. Those rows are also ⚠ Pro
   (`inStatus` in `upload/rowlist.ts`, `UploadListRow.dbChanged`), so Stale + Changed lists either one; Invert = everything
   not changed. The note is only worked out while "Changed" is picked (`upload/dbchanged.ts` `useDbChangedTest`), and again
   when the database answers, a file name is given or a setting moves.
+- **Only the user's own changes** (2027-01-01): files the app is making again itself, and sheets that miss an icon, are not in it ([follow](library-sheets-follow.md)).
 - **Final artboards**: `ArtboardFilter.changedOnly`; the rule stays pure (`ArtboardFacts.dbChanged`, `inOnlyBoxes` in
   `lib/svgBuilder/artboardfilter.ts`); `svgBuilder/artboardchanged.ts` reads the store without a hook (`savedPackageOf`), so
   the list, its header checkbox, the gestures (`rowchecks.ts`) and the stage strip agree. The list redraws when the

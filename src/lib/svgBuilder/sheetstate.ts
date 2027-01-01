@@ -3,6 +3,7 @@
 // another one now has changed since: its look (its template's too), its icons, its words, its file name or how the files
 // are made. The name is the WANTED one: a deep export folder may hold only the beginning of it (stemfit.ts). Pure.
 import type { ExportFormatOptions } from "../exportformats";
+import { isRecord } from "../isrecord";
 import { artboardConfig, type FinalArtboard } from "./artboards";
 import { captionOf } from "./assets";
 import { assetIndexOf } from "./compose";
@@ -36,6 +37,17 @@ function formatsKey(f: ExportFormatOptions): unknown[] {
 }
 
 const wordsKey = (m: SheetMetadata | null): unknown => (m === null ? null : [m.state === "accepted", m.title, m.description, m.tags]);
+
+/**
+ * A sheet.json as one short mark without its icons' drawings (2027-01-01): look, icons, words, file name and how the files are
+ * made. The helper makes the same of the sheet its finished files were made from (tools/bridge/library/sheetmarks.mjs). Alike,
+ * and every drawing still the one of today = the files are the sheet's, though an icon's file time or id is another one.
+ */
+export function sheetMarkOf(sheet: Readonly<Record<string, unknown>>, formats: ExportFormatOptions): string {
+  const now = JSON.parse(JSON.stringify(sheet)) as Record<string, unknown>, icons = Array.isArray(now.icons) ? now.icons : [];
+  const ids = icons.map((i: unknown) => (isRecord(i) && typeof i.id === "string" ? i.id : null));
+  return sigOf(stable([now.config ?? null, ids, now.metadata ?? null, now.uploadName ?? null, formatsKey(formats).map((v) => v ?? null)]));
+}
 
 export function sheetStateOf({ artboard, template, assets, formats, name }: SheetStateArgs): string {
   const config = artboardConfig(template, artboard), cells = cellsOf(artboard.placedIds), byId = assetIndexOf(assets);

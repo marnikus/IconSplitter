@@ -1,8 +1,8 @@
 // decide.ts — a decision made on 🗄 Database (2026-12-28, docs/current/sor/database-without-folders.md; user: "in DB mode it
 // does not use any folder any more"). The database holds approved icons, so ✕ takes an icon out of it and ✓ brings back
-// the one that was taken out — also Undo and Redo. No folder and no JSON file is looked for. A declined icon takes its
-// finished files and the sheets that have no other icon with it, and brings them back (iconleaves.ts); one that is only not
-// approved now ("needs review") leaves alone, and the app asks about its files (filelinks.ts).
+// the one that was taken out — also Undo and Redo. No folder and no JSON file is looked for. An icon takes its
+// finished files and the sheets that have no other icon with it, and brings them back (iconleaves.ts) — declined, or only
+// not approved now ("needs review", since 2027-01-01).
 import { listIcons, removeIcons, restoreRemoved } from "../lib/library/client";
 import { log } from "../log/logstore";
 import type { SvgReviewRec } from "../svg/reviewundo";
@@ -17,7 +17,7 @@ export interface Decided { done: ReadonlySet<string>; reason: string | null }
 const LOST = "the database does not have this icon's drawing any more — approve it on 📁 Folders";
 
 export interface Gone { removed: number; failed: string | null; sheets: SheetNews | null }
-/** Takes the icons that are no longer approved out of the database, the declined ones with all that shows only them. */
+/** Takes the icons that are no longer approved out of the database, with all that shows only them. */
 export async function removeGone(recs: readonly SvgReviewRec[], base: string): Promise<Gone> {
   if (recs.length === 0) return { removed: 0, failed: null, sheets: null };
   const cut = await removeIcons(recs.map((r) => r.id), recs.filter((r) => r.review === "declined").map((r) => r.id), base);

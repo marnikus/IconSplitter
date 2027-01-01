@@ -161,6 +161,8 @@ export interface SavedPackage {
   metadata: { state: string; fingerprint: string } | null;
   /** An artboard: what it looked like (lib/svgBuilder/sheetstate.ts); null on older packages and icons. */
   sheetState: string | null;
+  /** An artboard: the same without the icons' drawings (`sheetMarkOf`); missing = an older helper, or a package without its sheet. */
+  sheetMark?: string;
 }
 /** Which finished files the database has, briefly: all of them, or only these ids. */
 export async function savedPackages(ids: readonly string[] | null, base?: string): Promise<LibraryAnswer<Map<string, SavedPackage>>> {

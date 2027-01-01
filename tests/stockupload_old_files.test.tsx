@@ -80,6 +80,7 @@ describe("the Upload tab on Database", () => {
   const click = async (id: string) => { await waitUntil(() => q(id) !== null, id); await act(async () => { q(id)!.click(); }); await settle(0); };
   const asked = () => db.calls.filter((c) => c.url === "/library/packages/links").length;
   const icon = (id: string, svg: string, version = 1) => ({ id, name: id, label: id, svg, version, fingerprint: "10:1", tags: [], sourcePath: `icons/${id}/${id}.svg` });
+  const filesOf = (id: string) => ({ id, kind: "icon", exportDir: `icons/${id}/export`, stem: `Nice_${id}`, svg: OLD, epsBase64: btoa("%!PS-Adobe-3.0"), sheet: null, record: recordOf(id) });
   const has = async () => Object.keys((await db.post("/library/packages/saved")).packages as object).sort();
 
   beforeEach(async () => {
@@ -93,7 +94,7 @@ describe("the Upload tab on Database", () => {
       : new Response(JSON.stringify({ ok: true, ftps: { ready: true }, sftp: { ready: true } })))));
     vi.stubGlobal("showDirectoryPicker", vi.fn()); // Chrome or Edge
     await db.post("/library/icons/put", { icons: [icon("star", NEW, 2), icon("moon", OLD), icon("sun", OLD)] });
-    await db.post("/library/packages/put", { items: ["star", "moon", "sun"].map((id) => ({ id, kind: "icon", exportDir: `icons/${id}/export`, stem: `Nice_${id}`, svg: OLD, epsBase64: btoa("%!PS-Adobe-3.0"), sheet: null, record: recordOf(id) })) });
+    await db.post("/library/packages/put", { items: ["star", "moon", "sun"].map(filesOf) });
     setLibraryMode("database");
     host = document.createElement("div"); document.body.append(host); ui = createRoot(host);
     await act(async () => { ui.render(<HistoryProvider><StockUploadPanel active /></HistoryProvider>); });
@@ -122,8 +123,19 @@ describe("the Upload tab on Database", () => {
     await waitUntil(() => q("stock-old-files-star") === null && q("stock-links") === null, "nothing is said on Folders");
   });
 
-  it("an icon whose approval is taken back keeps its row, marked, and no stock gets it; Remove above the list takes it out", async () => {
+  it("an icon whose approval is taken back takes its row along, and ✓ brings it back (2027-01-01)", async () => {
     await act(async () => { await applySvgReviewPatch({ recs: [{ id: "moon", review: "needs-review" }] }); });
+    await waitUntil(() => q("stock-row-moon") === null, "its row leaves at once, nothing is asked");
+    expect(await has()).toEqual(["star", "sun"]);
+    await act(async () => { await applySvgReviewPatch({ recs: [{ id: "moon", review: "approved" }] }); });
+    await waitUntil(() => q("stock-row-moon") !== null, "it is back");
+    expect(await has()).toEqual(["moon", "star", "sun"]);
+  });
+
+  it("files left from an icon that is out: the row is marked, and no stock gets it; Remove above the list takes it out", async () => {
+    await db.post("/library/icons/remove", { ids: ["moon"] });
+    await db.post("/library/packages/put", { items: [filesOf("moon")] }); // as they were left before 2027-01-01
+    await act(async () => { announceLibraryChanged({ saved: [], removed: ["moon"] }); });
     await waitUntil(() => q("stock-declined-icon-moon") !== null, "the row stays and says so");
     await click("stock-check-moon"); await click("stock-upload-start");
     await waitUntil(() => /nothing is sent/.test(q("stock-toast")?.textContent ?? ""), "it alone cannot be sent");

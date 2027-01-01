@@ -135,6 +135,56 @@ describe("only the drawings change", () => {
   });
 });
 
+// 2027-01-01, the user: "the update icons to a new one asking to update the sheet artboard or single artboard. Make it now automatically"
+describe("the row asks for nothing the app does itself", () => {
+  const note = () => text("builder-db-art-1"), open = async () => { await start(); await click("builder-template-check-tpl-1"); await waitUntil(() => note() === "✓ In DB", "the row is there", 8000); };
+
+  it("an icon was changed: “Updating by itself”, no button, and ↻ Changed only does not list the sheet; then ✓ In DB", async () => {
+    await open();
+    markRunning("library-import", true);
+    await redraw("apple", NEW, 2);
+    await waitUntil(() => note() === "↻ Updating by itself", "the row says so");
+    expect(q("builder-db-art-1")!.tagName).toBe("SMALL");
+    await click("builder-artboard-changed-only");
+    expect(q("builder-artboard-art-1")).toBeNull();
+    await click("builder-artboard-clear-filters");
+    markRunning("library-import", false);
+    await waitUntil(() => note() === "✓ In DB", "made", 8000);
+  });
+
+  it("stopped by the user: the sheet can be saved by hand again", async () => {
+    await open();
+    markRunning("library-import", true);
+    await redraw("apple", NEW, 2);
+    await waitUntil(() => note() === "↻ Updating by itself", "it waits");
+    await click("builder-files-follow-stop");
+    await waitUntil(() => note() === "↻ Changed · save to DB", "the button is back");
+  });
+
+  it("an icon saved again with the same drawing (an Undo) is no change", async () => {
+    await open();
+    await db.post("/library/icons/put", { icons: [{ ...icon("apple"), fingerprint: "24:99", asset: { ...asset("apple", 1), fingerprint: "24:99" } }] });
+    await act(async () => { announceLibraryChanged({ saved: ["apple"], removed: [] }); });
+    await settle(600);
+    expect([note(), sent()]).toEqual(["✓ In DB", []]);
+  });
+
+  it("a removed icon: the sheet is missing one, its note opens it, and it is nobody's “Changed”", async () => {
+    await open();
+    await db.post("/library/icons/remove", { ids: ["apple"], declined: ["apple"] });
+    await act(async () => { announceLibraryChanged({ saved: [], removed: ["apple"], sheets: { gone: [], waiting: [{ id: "art-1", name: "art-1" }], back: [] } }); });
+    await waitUntil(() => note() === "✗ Missing icon · rebuild", "the row says it at once");
+    await click("builder-artboard-changed-only");
+    expect(q("builder-artboard-art-1")).toBeNull();
+    await click("builder-artboard-clear-filters");
+    const seen = vi.fn(); q("builder-stage")!.scrollIntoView = seen;
+    await click("builder-db-art-1");
+    await waitUntil(() => q("builder-artboard-art-1")?.classList.contains("is-open") === true, "the sheet is on the stage");
+    expect(seen).toHaveBeenCalledTimes(1); // the sheet with its red cell is on the screen, not somewhere above the list
+    expect([q("builder-cell-0")?.dataset.gone, sent()]).toEqual(["true", []]); // its red cell waits for another icon: library_icon_leaves
+  });
+});
+
 /** The finished files of the icon alone, made in SVG to upload. */
 async function finishedAlone(id: string): Promise<void> {
   const record = newExportRecord({ pair: { id, base: id, suffix: "", dir: "food" }, workName: id, uploadName: `Nice_${id}`,
@@ -218,20 +268,34 @@ describe("a finished sheet follows its icons", () => {
     expect((await boardsNow())["art-1"].countedIds).toEqual(["apple", "bread"]);
   });
 
-  it("waits while another run is going and while the mouse moves, then goes on", async () => {
+  it("waits while another run is going; a few are made while the mouse moves, only not while its button is held (2027-01-01)", async () => {
+    Object.assign(followTiming, { restMs: 60_000, handsMs: 30 });
     markRunning("library-import", true);
     await start("tab-stock-upload");
     await redraw("apple", NEW, 2);
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-files-follow")), "the line says what waits");
     await settle(400);
     expect(sent()).toEqual([]);
-    followTiming.restMs = 60_000;
-    window.dispatchEvent(new Event("pointermove"));
+    window.dispatchEvent(new MouseEvent("pointerdown", { buttons: 1 }));
     markRunning("library-import", false);
+    await settle(400);
+    expect(sent()).toEqual([]); // a line is being drawn, a list is being dragged
+    window.dispatchEvent(new MouseEvent("pointerup"));
+    const moving = setInterval(() => window.dispatchEvent(new MouseEvent("pointermove")), 10);
+    await until(shows("art-1", { apple: NEW, bread: OLD }), "made while the mouse moves");
+    clearInterval(moving);
+  });
+
+  it("many at once still wait until the page rests", async () => {
+    Object.assign(followTiming, { restMs: 60_000, handsMs: 0, few: 1 });
+    await start("tab-stock-upload");
+    window.dispatchEvent(new MouseEvent("pointermove"));
+    await redraw("bread", NEW, 2);
+    await waitUntil(() => /2 sheets with a changed icon/.test(text("stock-files-follow")), "both wait");
     await settle(400);
     expect(sent()).toEqual([]);
     followTiming.restMs = 0;
-    await until(shows("art-1", { apple: NEW, bread: OLD }), "at rest again");
+    await until(async () => await shows("art-1", { apple: OLD, bread: NEW })() && await shows("art-2", { bread: NEW })(), "at rest");
   });
 
   it("many sheets are sent in groups, but the lists hear of them once: the Upload tab lists and draws everything anew each time", async () => {

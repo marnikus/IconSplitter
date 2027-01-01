@@ -1,21 +1,22 @@
 // tools/bridge/library/leaving.mjs — what leaves the database with an icon, and comes back with it (2026-12-28,
 // docs/current/sor/library-icon-leaves.md; user: "if I remove an icon or decline it, the single artboard that includes only
 // this icon should be removed from the DB as well. If a sheet contains only removed and declined icons it should be removed
-// also"). A DECLINED icon takes along its own finished files, and every sheet that has nothing but declined icons in its
-// cells, with that sheet's files. Any other sheet stays and waits until the empty cell is filled. "Needs review" is no
-// refusal: the icon leaves, nothing goes with it. All of it is one step, and in the journal; what went along is marked there
+// also"). An icon takes along its own finished files, and every sheet that has no other icon left in its cells, with that
+// sheet's files. Any other sheet stays and waits until the empty cell is filled. Since 2027-01-01 it does not matter why the
+// icon left ("automatically remove artboard if no icons left on this artboard"); before, "needs review" took nothing along
+// and the app asked about the files. All of it is one step, and in the journal; what went along is marked there
 // (`cause`), so an icon that is approved again brings back exactly that, and nothing the user removed by hand.
 import { idsOf } from "./memory.mjs";
 
-/** `removed_icons.declined`: 1 = the user said no; `changes.cause`: 'icon' = it left with one. */
+/** `removed_icons.declined`: 1 = the user said no (said on the sheet's row); `changes.cause`: 'icon' = it left with one. */
 export const LEAVING_COLUMNS = [["removed_icons", "declined", "INTEGER NOT NULL DEFAULT 0"], ["changes", "cause", "TEXT"]];
 /** The journal's rows are large: these few are found without reading them. */
 export const LEAVING_INDEX = "CREATE INDEX IF NOT EXISTS changes_with_icon ON changes (kind, id) WHERE cause = 'icon';";
 
 const WITH_ICON = "icon";
-/** The sheets with this icon in a cell; `empty`: none of their cells has an icon that is not declined. */
+/** The sheets with this icon in a cell; `empty`: every icon in their cells was taken out. One the database never had may still come: it counts as there. */
 const SHEETS_OF = `SELECT a.id, a.name, NOT EXISTS (SELECT 1 FROM artboard_cells o WHERE o.artboard_id = a.id AND o.cell >= 0
-    AND o.icon_id NOT IN (SELECT icon_id FROM removed_icons WHERE declined = 1)) AS empty
+    AND o.icon_id NOT IN (SELECT icon_id FROM removed_icons)) AS empty
   FROM artboards a WHERE a.id IN (SELECT artboard_id FROM artboard_cells WHERE icon_id = ? AND cell >= 0) ORDER BY a.rowid`;
 
 export function createLeaving({ db, journal, step, icons, packages, sheets, aliases }) {
@@ -36,7 +37,7 @@ export function createLeaving({ db, journal, step, icons, packages, sheets, alia
     for (const id of declined) decline.run(id);
     const { artboards, waiting } = touched(ids);
     for (const { id } of artboards) sheets.artboards.removeOne(id, WITH_ICON);
-    return { removed, packages: [...declined, ...artboards.map((a) => a.id)].filter((id) => packages.removeOne(id, WITH_ICON)), artboards, waiting };
+    return { removed, packages: [...ids, ...artboards.map((a) => a.id)].filter((id) => packages.removeOne(id, WITH_ICON)), artboards, waiting };
   };
   /** Sheets that left with one of these icons, as they were — if an icon of theirs is there again, and their template still is. */
   const sheetsWith = (ids) => {
@@ -45,7 +46,7 @@ export function createLeaving({ db, journal, step, icons, packages, sheets, alia
       .filter((a) => (a.json.placedIds ?? []).some((id) => wanted.has(id) && hasIcon.get(id) !== undefined) && hasTemplate.get(a.templateId) !== undefined);
   };
   return {
-    /** Icons leave (an approval taken back); `declined`: those of them the user refused. Answers how many were there and what went along. */
+    /** Icons leave, with all that shows only them; `declined`: those of them the user refused. Answers how many were there and what went along. */
     takeOut({ ids, declined = [] }) {
       const no = new Set(iconsOf(declined)), all = iconsOf(ids);
       return step(() => leave(all, all.filter((id) => no.has(id))));

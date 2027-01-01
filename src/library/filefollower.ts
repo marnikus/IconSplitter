@@ -2,8 +2,10 @@
 // sheets, 2026-12-28 for single icons too, docs/current/sor/library-sheets-follow.md; user: "it is already in the DB and all
 // icons are linked, why does it not do so automatically?"). 🗄 Database only. The database says which files are older than a
 // drawing; how they are made is each kind's own (MAKERS), always from the database, never from a page's list, which another
-// window may have left behind. The work is on the page's own thread, so it waits while the page is used (lib/pagerest.ts),
-// while an upload, an export or an import runs, and in every window but one. It runs on every tab (Workbench.tsx).
+// window may have left behind. It begins as soon as an icon was changed (2027-01-01, user: "it should start updating artboards
+// as soon as the icon relevant to this artboard was triggered"): a few are made while the mouse moves, only not while a button
+// is held or right after a key; many wait until the page rests (lib/pagerest.ts), for the work is on the page's own thread. It
+// waits while an upload, an export or an import runs, and in every window but one. It runs on every tab (Workbench.tsx).
 import { useEffect } from "react";
 import { beginFileLoad, type FileLoad } from "../lib/fileload";
 import { putPackages } from "../lib/library/client";
@@ -37,21 +39,22 @@ export interface FilesMaker {
 }
 const MAKERS: readonly FilesMaker[] = [iconFiles, sheetFiles];
 
-/** After the last change; the page's rest before a piece of work; how often it is looked at; after a refusal of the database; files sent together. */
-export const followTiming = { gatherMs: 1200, restMs: 1200, lookMs: 300, againMs: 60_000, group: 12 };
+/** After the last change; before a piece of work: free hands for up to `few` files, for more the page's rest; how often it is looked at; after a refusal of the database; files sent together. */
+export const followTiming = { gatherMs: 300, handsMs: 250, few: 60, restMs: 1200, lookMs: 150, againMs: 60_000, group: 12 };
 const KEY = "finished-files", LOCK = "iconsplitter.finished-files";
 /** A generation waits for its provider most of the time, and may take hours. */
 const NO_HINDRANCE = new Set([KEY, "svg"]);
 /** While the app moves to another database nothing is begun. */
 const SWITCH_MS = 10_000;
 
-/** `news`: something changed since the database was asked. `untold`: what has new files, which the lists have not heard of yet. */
-interface Follower { signal: AbortSignal; rest: PageRest; heldUntil: number; news: boolean; untold: string[] }
+/** `news`: something changed since the database was asked. `few`: so little is due that the user need not stop. `untold`: what has new files, which the lists have not heard of yet. */
+interface Follower { signal: AbortSignal; rest: PageRest; heldUntil: number; news: boolean; few: boolean; untold: string[] }
 /** Files of one kind that are made and sent together. */
 interface Group { maker: FilesMaker; due: readonly FileProblem[]; load: FileLoad }
 
 const over = (f: Follower): boolean => f.signal.aborted || followState().stopped || libraryMode() !== "database";
-const hasTime = (f: Follower): boolean => Date.now() >= f.heldUntil && !runningKeys().some((key) => !NO_HINDRANCE.has(key)) && f.rest.resting(followTiming.restMs);
+const mayDisturb = (f: Follower): boolean => (f.few ? f.rest.handsFree(followTiming.handsMs) : f.rest.resting(followTiming.restMs));
+const hasTime = (f: Follower): boolean => Date.now() >= f.heldUntil && !runningKeys().some((key) => !NO_HINDRANCE.has(key)) && mayDisturb(f);
 const mayWork = async (f: Follower, maker: FilesMaker): Promise<boolean> => !over(f) && hasTime(f) && (await maker.later?.()) !== true;
 
 async function problemsNow(): Promise<FileProblem[]> {
@@ -62,7 +65,9 @@ async function problemsNow(): Promise<FileProblem[]> {
 async function dueFiles(f: Follower): Promise<FileProblem[]> {
   if (over(f)) return [];
   f.news = false;
-  return (await problemsNow()).filter((p) => isFollowed(p, followState()));
+  const due = (await problemsNow()).filter((p) => isFollowed(p, followState()));
+  f.few = due.length <= followTiming.few;
+  return due;
 }
 
 /** One item's files; null = they cannot be made, the reason is noted. */
@@ -167,7 +172,7 @@ async function tried(f: Follower): Promise<string | null> {
 
 /** From now on, until the answer is called. */
 function followFiles(): () => void {
-  const end = new AbortController(), f: Follower = { signal: end.signal, rest: watchPageRest(), heldUntil: 0, news: false, untold: [] };
+  const end = new AbortController(), f: Follower = { signal: end.signal, rest: watchPageRest(), heldUntil: 0, news: false, few: false, untold: [] };
   let timer: ReturnType<typeof setTimeout> | null = null, busy = false;
   const wake = (ms = followTiming.gatherMs) => {
     f.news = true;

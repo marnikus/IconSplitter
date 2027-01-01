@@ -23,7 +23,7 @@ function DeclinedOnSheetNote({ id, on }: { id: string; on: { icons: readonly str
   return (
     <div className={itself ? "stock-old-files" : "svg-error stock-incomplete"} data-testid={`stock-declined-icon-${id}`}
       title="The icon was declined, or its approval was taken back. Open the sheet in the SVG builder and put another icon in its place, or approve the icon again; the sheet’s files are then made again by themselves">
-      {on.waits ? `✗ Empty cell: ${names} left it — fill it in the SVG builder. It will not be uploaded before that`
+      {on.waits ? `✗ Missing icon: ${names} ${on.icons.length === 1 ? "was" : "were"} removed — rebuild the sheet (✎ Edit, then its red cell). It will not be uploaded before that`
         : itself ? `↻ Its files still show ${names} — they are made again by themselves, and not uploaded before that`
         : `✗ Its files still show ${names}, not approved any more — ${why ?? "🗄 Save it to DB again in the SVG builder"}. It will not be uploaded`}
     </div>
@@ -60,7 +60,7 @@ interface OldNote { id: string; /** Nothing has to be done. */ itself: boolean; 
 
 function OldIconNote({ id, itself, why, onUpdate }: OldNote & { onUpdate: (id: string) => void }) {
   return (
-    <div className="stock-old-files" data-testid={`stock-old-files-${id}`} title="The approved drawing was changed after these files were made. They are made again from the current one by themselves, when the mouse and the keyboard are still for a moment: badges, text, name and history stay">
+    <div className="stock-old-files" data-testid={`stock-old-files-${id}`} title="The approved drawing was changed after these files were made. They are made again from the current one by themselves, in a moment: badges, text, name and history stay">
       {itself ? "↻ The icon was changed — its files are made again by themselves" : `⚠ Older than the icon’s drawing${why === undefined ? "" : ` — ${why}`}`}
       {!itself && <> <button type="button" className="svg-btn tiny" data-testid={`stock-old-files-update-${id}`} onClick={(e) => { e.stopPropagation(); onUpdate(id); }}>↻ Update</button></>}
     </div>
@@ -70,7 +70,7 @@ function OldIconNote({ id, itself, why, onUpdate }: OldNote & { onUpdate: (id: s
 function OldSheetNote({ id, itself, why }: OldNote) {
   return (
     <div className="stock-old-files" data-testid={`stock-old-files-${id}`}
-      title="The approved drawing of an icon on it was changed after these files were made. They are made again by themselves, when the mouse and the keyboard are still for a moment; 🗄 Save to DB in the SVG builder does it at once">
+      title="The approved drawing of an icon on it was changed after these files were made. They are made again by themselves, in a moment">
       {itself ? "↻ An icon on it was changed — its files are made again by themselves" : `⚠ Older than a drawing on it — ${why ?? "🗄 Save it to DB again in the SVG builder"}`}
     </div>
   );

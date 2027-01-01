@@ -4,6 +4,7 @@
 // (the Upload tab's list, the record's settings named once, settings.mjs) and `brief` (what the files were made from).
 import { packageIcons } from "./counts.mjs";
 import { answer, byPlace, idsOf, q } from "./memory.mjs";
+import { SHEET_FORMATS, sheetMark } from "./sheetmarks.mjs";
 import { doc, orNull, text } from "./values.mjs";
 
 export const PACKAGE_TABLES = `
@@ -56,29 +57,35 @@ const wholeOf = (r) => `{"id":${q(r.id)},"kind":${q(r.kind)},"exportDir":${q(r.e
 
 const sized = (r) => ({ ...r, svgBytes: Buffer.byteLength(r.svg), epsBytes: r.eps_b64 === null ? 0 : Buffer.byteLength(r.eps_b64, "base64") });
 
-function createPackageTexts(db, memory, settings) {
+function createPackageTexts({ db, memory, settings, aliases }) {
+  const SHEETS = `SELECT id, sheet_json, ${SHEET_FORMATS} AS formats FROM packages WHERE kind = 'sheet'`, sheets = db.prepare(SHEETS), sheet = db.prepare(`${SHEETS} AND id = ?`);
+  const markOf = (r) => (r === undefined ? null : sheetMark(r.sheet_json, r.formats, aliases.iconOf));
+  const marks = () => memory.get("sheet marks", () => new Map(sheets.all().map((r) => [r.id, markOf(r)])));
+  /** A sheet's line says its mark too (sheetmarks.mjs); it is not kept in the file, for an icon may get another id. */
+  const briefly = (r) => { const mark = marks().get(r.id) ?? null; return mark === null ? r.brief : `${r.brief.slice(0, -1)},"sheetMark":${q(mark)}}`; };
   const lines = () => memory.get("package lines", () => new Map(db.prepare("SELECT id, place, json, brief FROM package_rows").all().map((r) => [r.id, r])));
   const sorted = () => [...lines().values()].sort(byPlace);
   const kept = () => `,"settings":{${settings.texts().join(",")}}`;
   return {
     list: () => memory.get("package list", () => answer("packages", "list", sorted().map((r) => r.json), kept())),
     saved(ids) {
-      if (ids === null) return memory.get("package saved", () => answer("packages", "map", [...lines().values()].map((r) => r.brief)));
-      return answer("packages", "map", ids.flatMap((id) => { const hit = lines().get(id); return hit === undefined ? [] : [hit.brief]; }));
+      if (ids === null) return memory.get("package saved", () => answer("packages", "map", [...lines().values()].map(briefly)));
+      return answer("packages", "map", ids.flatMap((id) => { const hit = lines().get(id); return hit === undefined ? [] : [briefly(hit)]; }));
     },
     changed(id, line) {
       const had = memory.peek("package lines");
       if (line === null) had?.delete(id); else had?.set(id, line);
+      memory.peek("sheet marks")?.set(id, markOf(sheet.get(id)));
       memory.drop("package list", "package saved", "file links");
     },
   };
 }
 
-export function createPackages({ db, memory, settings, journal, step }) {
+export function createPackages({ db, memory, settings, journal, step, aliases }) {
   const get = db.prepare("SELECT * FROM packages WHERE id = ?"), put = db.prepare(PUT), drop = db.prepare("DELETE FROM packages WHERE id = ?");
   const putLine = db.prepare("INSERT OR REPLACE INTO package_rows (id, place, at, json, brief) VALUES (?, ?, ?, ?, ?)");
   const files = db.prepare("SELECT svg, eps_b64 FROM packages WHERE id = ?"), words = db.prepare("SELECT json_extract(record_json, '$.metadata') AS block FROM packages WHERE id = ?");
-  const texts = createPackageTexts(db, memory, settings);
+  const texts = createPackageTexts({ db, memory, settings, aliases });
   const line = (record, r) => {
     const { json, brief } = textsOf(record, r, settings);
     putLine.run(r.id, r.export_dir, r.updated_at, json, brief);
