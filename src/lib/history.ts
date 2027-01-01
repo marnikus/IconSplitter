@@ -11,6 +11,7 @@
 // apply leave the cursor exactly where it was.
 
 import { isRecord } from "./isrecord";
+import { onlyMovesRow } from "./selectiondelta";
 
 /**
  * Payload version. 2 = a selection gesture is a compact diff (lib/selectiondelta)
@@ -162,9 +163,13 @@ function toTimeline(raw: unknown): Timeline {
   if (!isRecord(raw) || typeof raw.v !== "number" || !READ_VERSIONS.includes(raw.v) || !Array.isArray(raw.entries)) {
     return emptyTimeline();
   }
-  const entries = raw.entries.filter(isEntry).map((e) => ({ ...e, v: HISTORY_VERSION }));
-  return { entries, index: clampIndex(raw.index, entries.length - 1) };
+  const at = clampIndex(raw.index, raw.entries.length - 1);
+  const kept = raw.entries.map(isRecorded), entries = raw.entries.filter(isRecorded).map((e) => ({ ...e, v: HISTORY_VERSION }));
+  return { entries, index: kept.slice(0, at + 1).filter(Boolean).length - 1 }; // between the same steps as before
 }
+
+/** Row clicks were recorded until 2027-01-01; they leave an older timeline here. */
+const isRecorded = (value: unknown): value is HistoryEntry => isEntry(value) && !onlyMovesRow(value);
 
 function clampIndex(raw: unknown, max: number): number {
   if (typeof raw !== "number" || !Number.isInteger(raw)) return max;

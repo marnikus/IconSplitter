@@ -7,7 +7,9 @@ import type { EditorState } from "../../lib/pathedit/gesture";
 import type { Arrange } from "../../lib/pathedit/layers";
 import { swapColors } from "../../lib/pathedit/palette";
 import { setTool, type Tool } from "../../lib/pathedit/session";
+import { historyKeyOf } from "../../lib/shortcutkeys";
 import { changePalette } from "./editcolors";
+import type { EditPast } from "./editpast";
 import { modalKeyAction, type ModalAction } from "./hotkeys";
 import type { EditMode } from "./useEditMode";
 import type { EditShapes } from "./useEditShapes";
@@ -26,6 +28,9 @@ export interface KeyParts {
   arrange: (how: Arrange) => void;
   shapes: EditShapes;
   isolate: () => void;
+  /** Was the drawing changed in this session? */
+  edited: boolean;
+  past?: EditPast;
 }
 
 /** Has Esc nothing of its own left to do — no gesture, no line being drawn, nothing selected? Then it leaves the edit mode. */
@@ -52,9 +57,19 @@ function answerKey(k: KeyParts, e: KeyboardEvent): boolean {
   return true;
 }
 
+/** Ctrl+Z with nothing left of this session goes on into what was saved before; Redo never throws a change of this session away. A held key stops in between. */
+function pastKey(k: KeyParts, e: KeyboardEvent): boolean {
+  const what = historyKeyOf(e);
+  if (what === null || k.past === undefined || k.edited || k.st === null || k.st.drag !== null) return false;
+  const s = k.st.session, own = what === "redo" ? [s.redo, s.repicks] : [s.undo, s.picks];
+  if (own.some((steps) => (steps ?? []).length > 0)) return false;
+  if (what !== "ignore") k.past[what]();
+  return true;
+}
+
 export function useModeKeys(k: KeyParts): (e: KeyboardEvent) => boolean {
   return (e: KeyboardEvent) => {
-    if (answerKey(k, e) || escaped(k, e)) return true;
+    if (answerKey(k, e) || escaped(k, e) || pastKey(k, e)) return true;
     const action = modalKeyAction(e);
     if (action === null) return false;
     if ((action === "prev" || action === "next") && (k.st?.session.selection.length ?? 0) > 0) return false;

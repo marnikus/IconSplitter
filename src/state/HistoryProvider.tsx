@@ -15,6 +15,8 @@ import {
   pushCoalesced as coalesce, pushEntry, redoLabel as nextRedoLabel, stepForward,
   undoLabel as nextUndoLabel, stepBack, type HistoryEntry, type Timeline,
 } from "../lib/history";
+import { onlyMovesRow } from "../lib/selectiondelta";
+import { historyKeyOf } from "../lib/shortcutkeys";
 import { log } from "../log/logstore";
 import { isTextField } from "../selection/hotkeys";
 import { applyEntry } from "./apply";
@@ -31,8 +33,9 @@ export interface HistoryActions {
   push: (entry: NewEntry) => void;
   /** One entry per gesture: slider drags collapse while the control keeps moving. */
   pushGesture: (entry: NewEntry) => void;
-  undo: () => void;
-  redo: () => void;
+  /** True when the step was taken back / brought again; the reason of a failure is `error`. */
+  undo: () => Promise<boolean>;
+  redo: () => Promise<boolean>;
 }
 
 export interface HistoryApi extends HistoryActions {
@@ -48,6 +51,7 @@ export interface HistoryApi extends HistoryActions {
 }
 
 const APPLY_FAILED = "That change could not be reversed — nothing was modified.";
+type Dir = "undo" | "redo";
 
 // Two contexts on purpose. Recording a change must not re-render the recorder:
 // `useHistoryActions` never changes identity, so a checkbox in one tab cannot
@@ -134,6 +138,7 @@ function useTimeline(): TimelineStore {
   }, []);
   useFlushOnUnload();
   const record = useCallback((entry: NewEntry, gesture: boolean) => {
+    if (onlyMovesRow(entry)) return; // looking at another row is no step: it pushed the real ones away and threw Redo away (2027-01-01)
     setError(null);
     // Every state change is visible in the global log, one line per gesture.
     log({
@@ -161,53 +166,42 @@ function useFlushOnUnload(): void {
   }, []);
 }
 
+/** One side of a step into the app; null = done, else why not. A step that throws has failed like one that says so. */
+async function applyDirection(entry: HistoryEntry, dir: Dir): Promise<string | null> {
+  const elsewhere = stepElsewhere(entry); // Folders' sheets and Database's: each side's steps on its own side (2026-12-26)
+  if (elsewhere !== null) return elsewhere;
+  holdRowScroll(); // never moves the page to the row it puts back
+  log({ feature: "history", action: dir, ids: targetIds(entry.ids), detail: entry.label, data: { type: entry.type } });
+  // a bulk decision's undo rewrites one pair file per item: said at the top while it takes long (RULE 28)
+  const load = beginFileLoad("history", `${dir === "undo" ? "Undoing" : "Redoing"}: ${entry.label}`, { delayMs: 250 });
+  try {
+    return (await withFileLoad(load, () => applyEntry(entry, dir === "undo" ? entry.before : entry.after))) ? null : APPLY_FAILED;
+  } catch (err) {
+    return `“${entry.label}” could not be ${dir === "undo" ? "undone" : "redone"} — ${err instanceof Error ? err.message : String(err)}`;
+  }
+}
+
 /** Runs one direction; a failed apply reports and leaves the cursor alone. */
 function useApply(ref: { current: Timeline }, commit: (next: Timeline) => void, setError: (m: string | null) => void) {
   const busy = useRef(false);
-  const run = useCallback(async (dir: "undo" | "redo") => {
-    if (busy.current) return; // one apply at a time; a second click must not race it
+  const run = useCallback(async (dir: Dir): Promise<boolean> => {
+    if (busy.current) return false; // one apply at a time; a second click must not race it
     const step = dir === "undo" ? stepBack(ref.current) : stepForward(ref.current);
-    if (!step.entry) return;
-    const elsewhere = stepElsewhere(step.entry); // Folders' sheets and Database's: each side's steps on its own side (2026-12-26)
-    if (elsewhere !== null) return setError(elsewhere);
+    if (!step.entry) return false;
     busy.current = true;
-    holdRowScroll(); // never moves the page to the row it puts back
-    log({ feature: "history", action: dir, ids: targetIds(step.entry.ids), detail: step.entry.label, data: { type: step.entry.type } });
-    const entry = step.entry; // a bulk decision's undo rewrites one pair file per item: said at the top while it takes long (RULE 28)
-    const ok = await withFileLoad(beginFileLoad("history", `${dir === "undo" ? "Undoing" : "Redoing"}: ${entry.label}`, { delayMs: 250 }),
-      () => applyEntry(entry, dir === "undo" ? entry.before : entry.after));
+    const failed = await applyDirection(step.entry, dir);
     busy.current = false;
-    if (!ok) {
-      // cursor untouched: the timeline stays consistent, and the log says why
-      setError(APPLY_FAILED);
-      log({ level: "error", feature: "history", action: "apply-failed", detail: APPLY_FAILED, data: { type: step.entry.type } });
-      return;
-    }
-    setError(null);
-    commit(step.timeline);
+    setError(failed);
+    if (failed === null) commit(step.timeline);
+    // else the cursor is untouched: the timeline stays consistent, and the log says why
+    else log({ level: "error", feature: "history", action: "apply-failed", detail: failed, data: { type: step.entry.type } });
+    return failed === null;
   }, [commit, ref, setError]);
   useHotkeys(run);
-  return {
-    undo: useCallback(() => { void run("undo"); }, [run]),
-    redo: useCallback(() => { void run("redo"); }, [run]),
-  };
+  return { undo: useCallback(() => run("undo"), [run]), redo: useCallback(() => run("redo"), [run]) };
 }
 
-/**
- * What a key asks of the timeline. A held Ctrl+Z AUTO-REPEATS: those repeats
- * are ignored (2026-11-06) — one press is one step, like the Undo button;
- * otherwise a slightly long press also undid the earlier selection steps and
- * the list jumped to the rows they put back.
- */
-export function historyKeyOf(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "repeat">): "undo" | "redo" | "ignore" | null {
-  if (!(e.ctrlKey || e.metaKey)) return null;
-  const key = e.key.toLowerCase();
-  const dir = key === "z" ? (e.shiftKey ? "redo" : "undo") : key === "y" ? "redo" : null;
-  if (dir === null) return null;
-  return e.repeat ? "ignore" : dir;
-}
-
-function useHotkeys(run: (dir: "undo" | "redo") => Promise<void>): void {
+function useHotkeys(run: (dir: Dir) => Promise<boolean>): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (isTextField(e.target)) return;

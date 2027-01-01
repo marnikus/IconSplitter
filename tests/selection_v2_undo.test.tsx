@@ -179,23 +179,19 @@ describe("Ctrl+Z still works with focus left on a control", () => {
 });
 
 describe("Batch-style active row and checkbox selection", () => {
-  it("a plain row click activates and anchors without changing checks", async () => {
+  it("a plain row click activates and anchors, changes no check and is no step: Undo takes back what was done before it (2027-01-01)", async () => {
     await click(`[data-testid='v2-check-${FOG}']`);
     const checkedActions = api.entries.filter((e) => e.type === "checked").length;
-    const previousActive = getAppState().view.selectedId;
     await rowClick(COURT);
     expect(input(`[data-testid='v2-check-${COURT}']`).checked).toBe(false);
     expect(input(`[data-testid='v2-check-${FOG}']`).checked).toBe(true);
     expect(q(`[data-testid='v2-row-${COURT}']`)?.getAttribute("aria-current")).toBe("true");
     expect(getAppState().v2.anchorId).toBe(COURT);
-    expect(api.entries.filter((e) => e.type === "checked")).toHaveLength(checkedActions + 1);
-    await undo(); // one step restores both the previous active row and the anchor
-    expect(getAppState().view.selectedId).toBe(previousActive);
-    expect(getAppState().v2.anchorId).toBeNull();
-    expect(input(`[data-testid='v2-check-${FOG}']`).checked).toBe(true);
+    expect(api.entries.filter((e) => e.type === "checked")).toHaveLength(checkedActions);
+    await undo();
+    expect(input(`[data-testid='v2-check-${FOG}']`).checked).toBe(false);
     await redo();
-    expect(getAppState().view.selectedId).toBe(COURT);
-    expect(getAppState().v2.anchorId).toBe(COURT);
+    expect(input(`[data-testid='v2-check-${FOG}']`).checked).toBe(true);
   });
 
   it("checkbox changes only checks, never the active row or the shift anchor", async () => {

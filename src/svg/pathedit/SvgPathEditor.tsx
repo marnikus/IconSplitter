@@ -21,6 +21,8 @@ import { useEditMode, type EditMode, type EditNav } from "./useEditMode";
 import EditColorBar from "./EditColorBar";
 import EditLayersPanel from "./EditLayersPanel";
 import type { EditorTailCut } from "./useEditorTailCut";
+import LeaveDialog, { PastNote } from "./LeaveDialog";
+import type { EditPast } from "./editpast";
 import TransformButton from "./TransformButton";
 
 export type { EditNav } from "./useEditMode";
@@ -38,6 +40,8 @@ export interface SvgPathEditorProps {
   /** "Save changes after edit": writes the artwork as it is now; absent = the checkbox is not offered. */
   onAutoSave?: (markup: string) => Promise<boolean>;
   nav?: EditNav;
+  /** What Ctrl+Z reaches beyond this session; absent = nothing. */
+  past?: EditPast;
   /** Shown to the left of the artboard, outside it (the AI source panel). */
   aside?: ReactNode;
 }
@@ -75,10 +79,10 @@ export default function SvgPathEditor(p: SvgPathEditorProps) {
   const margin = useRef<HTMLDivElement | null>(null);
   const layers = useEditSettings().layers;
   const box = useFittedBox(art.ok ? art.ratio : 1, p.box, besideWidth(p.aside !== undefined, layers));
-  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, onClose: p.onCancel, onAutoSave: p.onAutoSave, nav: p.nav });
+  const mode = useEditMode({ host, board, margin, source: p.source, html: art.html, onFinish: p.onFinish, onClose: p.onCancel, onAutoSave: p.onAutoSave, nav: p.nav, past: p.past });
   return (
     <div className={surfaceClass(mode.st)} data-testid={`${p.testid}-editor`} onClick={(e) => e.stopPropagation()}>
-      <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} onCancel={p.onCancel} />
+      <TopBar testid={p.testid} mode={mode} position={p.nav?.position ?? p.label} past={p.past} onCancel={p.onCancel} />
       <div className="svg-edit-stage">
         {p.aside !== undefined && <div className="svg-edit-aside">{p.aside}</div>}
         <SideArrow testid={`${p.testid}-prev`} glyph="‹" title="Previous SVG (←)" disabled={!(p.nav?.canPrev ?? false)} onClick={() => mode.go(-1, "ask")} />
@@ -122,7 +126,7 @@ function SideArrow({ testid, glyph, title, disabled, onClick }: { testid: string
   return <button type="button" className="svg-edit-arrow" data-testid={testid} title={title} aria-label={title} disabled={disabled} onClick={onClick}>{glyph}</button>;
 }
 
-function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: EditMode; position: string; onCancel: () => void }) {
+function TopBar({ testid, mode, position, past, onCancel }: { testid: string; mode: EditMode; position: string; past?: EditPast; onCancel: () => void }) {
   const st = mode.st;
   return (
     <div className="svg-edit-toolbar" data-testid={`${testid}-toolbar`}>
@@ -132,10 +136,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <ShapeTools testid={testid} none={(st?.session.objects.length ?? 0) === 0} mode={mode} />
       <ObjectTools testid={testid} st={st} shapes={mode.shapes} />
       <IsolateButton testid={testid} st={st} onToggle={mode.isolate} />
-      <button type="button" role="switch" aria-checked={mode.view === "thin"} className={`svg-btn tiny${mode.view === "thin" ? " primary" : ""}`}
-        data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (Shift+I)" onClick={mode.toggleView}>
-        {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
-      </button>
+      <StrokeToggle testid={testid} mode={mode} />
       <BoardBg />
       <ControlColor testid={testid} />
       <span className="svg-edit-position" data-testid={`${testid}-position`}>{position}</span>
@@ -143,6 +144,7 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
       <LayersToggle testid={testid} />
       <AutosaveToggle testid={testid} autosave={mode.autosave} />
       <span className="svg-edit-spacer" />
+      <PastNote testid={testid} past={past} />
       <button type="button" className="svg-btn tiny primary" data-testid={`${testid}-finish`} disabled={!mode.dirty}
         title="Write the edited shapes into the SVG and leave (Enter) — one undo step. With nothing edited, Enter just leaves" onClick={mode.finish}>Finish edit</button>
       <button type="button" className="svg-edit-cancel" data-testid={`${testid}-cancel`} onClick={onCancel}
@@ -150,6 +152,16 @@ function TopBar({ testid, mode, position, onCancel }: { testid: string; mode: Ed
         {mode.autosave.on ? "Close" : "Cancel"}
       </button>
     </div>
+  );
+}
+
+/** How the lines are shown: as thin lines, or with the preset stroke. */
+function StrokeToggle({ testid, mode }: { testid: string; mode: EditMode }) {
+  return (
+    <button type="button" role="switch" aria-checked={mode.view === "thin"} className={`svg-btn tiny${mode.view === "thin" ? " primary" : ""}`}
+      data-testid={`${testid}-stroke`} title="Thin lines / the preset stroke (Shift+I)" onClick={mode.toggleView}>
+      {mode.view === "thin" ? "◫ Thin lines" : "◼ Preset stroke"}
+    </button>
   );
 }
 
@@ -281,19 +293,6 @@ function Legend({ testid }: { testid: string }) {
       {EDIT_HOTKEYS.map((h) => (
         <span key={h.keys} className="svg-edit-key"><span className="svg-edit-key-icon" aria-hidden="true">{h.icon}</span><kbd>{h.keys}</kbd><span>{h.text}</span></span>
       ))}
-    </div>
-  );
-}
-
-/** Asked before unsaved changes are left behind: on the way to another SVG, or (`closing`, Esc) out of the edit mode. */
-function LeaveDialog({ testid, closing, onAnswer }: { testid: string; closing: boolean; onAnswer: (c: "save" | "discard" | "stay") => void }) {
-  const then = closing ? "leave" : "go";
-  return (
-    <div className="svg-edit-leave" role="alertdialog" aria-label="Unsaved changes" data-testid={`${testid}-leave`}>
-      <p>This artboard has unsaved changes.</p>
-      <button type="button" className="svg-btn primary" data-testid={`${testid}-leave-save`} onClick={() => onAnswer("save")}>Save and {then} (Enter)</button>
-      <button type="button" className="svg-btn danger" data-testid={`${testid}-leave-discard`} onClick={() => onAnswer("discard")}>Discard and {then}</button>
-      <button type="button" className="svg-btn" data-testid={`${testid}-leave-stay`} onClick={() => onAnswer("stay")}>Stay (Esc)</button>
     </div>
   );
 }

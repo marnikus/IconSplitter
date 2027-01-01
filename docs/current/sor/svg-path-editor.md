@@ -20,8 +20,8 @@ session. **⚙ Edit settings** (bulk bar) sets anchor size and click tolerance.
   held back (`useEditorInput`: edit-mode keys first, then the session's); off,
   none of them exist. Text fields keep their keys.
 - Session history is local: **Ctrl+Z** undo, **Ctrl+Shift+Z** (or Ctrl+Y)
-  redo, at most **50** steps (`session.MAX_SESSION_HISTORY`); gone on Finish or
-  Cancel.
+  redo, at most **50** steps (`MAX_SESSION_HISTORY`); then on into
+  [what was saved](svg-edit-undo.md).
 - **← / →** (or side arrows) open the previous / next editable row (`editnav.neighborRow`,
   no wrap). With unsaved changes a dialog asks **Save and go** (Enter) / **Discard and go** /
   **Stay** (Esc). **Ctrl+Shift+S** saves, **approves** (`svgedit.approveEditedSvg`, own undo

@@ -4,6 +4,8 @@
 // rows, save / discard & next, the stroke view, the tools). While edit mode is
 // on, these and the session's keys are the only keys; off, none of them exist.
 
+import { layoutKey } from "../../lib/shortcutkeys";
+
 export interface HotkeyHelp { keys: string; icon: string; text: string }
 
 export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
@@ -38,7 +40,7 @@ export const EDIT_HOTKEYS: readonly HotkeyHelp[] = [
   { keys: "Ctrl+C", icon: "⧉", text: "Copy the selected points / lines" },
   { keys: "Ctrl+X", icon: "✂", text: "Cut the selected points / lines out, onto the clipboard" },
   { keys: "Ctrl+V", icon: "📋", text: "Paste in the same place, as a separate object (also into the next SVG)" },
-  { keys: "Ctrl+Z", icon: "↶", text: "Undo (this session): edits and selections" },
+  { keys: "Ctrl+Z", icon: "↶", text: "Undo: edits and selections, then what was saved before" },
   { keys: "Ctrl+Shift+Z", icon: "↷", text: "Redo (also Ctrl+Y)" },
   { keys: "V", icon: "⬉", text: "Select tool" },
   { keys: "P", icon: "✒", text: "Draw tool" },
@@ -78,17 +80,6 @@ const CTRL_SHIFT: Record<string, ModalAction> = { s: "save-next", x: "decline-ne
 const CTRL: Record<string, ModalAction> = { j: "cut-highlight", l: "cut-apply", g: "group", t: "transform", e: "transform" };
 
 type KeyLike = Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "shiftKey" | "altKey"> & { code?: string };
-
-/**
- * The key's letter for the shortcuts (2026-12-04): on a non-Latin layout (the
- * E key types "у" on a Russian one) the PHYSICAL key's Latin letter, so E,
- * Ctrl+Z, Ctrl+A … work whatever layout is on. Latin layouts keep their own key.
- */
-export function layoutKey(e: { key: string; code?: string; shiftKey?: boolean }): string {
-  const m = /^Key([A-Z])$/.exec(e.code ?? "");
-  if (m === null || e.key.length !== 1 || e.key.charCodeAt(0) < 128) return e.key;
-  return e.shiftKey === true ? m[1] : m[1].toLowerCase();
-}
 
 /** The edit-mode action a key asks for, or null (the session's own keys are not here). */
 export function modalKeyAction(e: KeyLike): ModalAction | null {

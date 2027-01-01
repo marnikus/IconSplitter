@@ -10,6 +10,25 @@ Owner: `src/lib/pathedit/session.ts` (`commit`, `record`, `recordPick`,
 The session's history lives only while edit mode is open. Finish writes ONE
 `svgEdit` step to the app's history ([path editor](svg-path-editor.md)).
 
+## Beyond the session: what was saved (2027-01-01)
+
+User: "if an icon was modified and saved it is impossible to undo." The window
+owns the keyboard, so a saved change could only be undone in the list. Now
+Ctrl+Z goes on when the session has nothing left (`svg/pathedit/editpast.ts`,
+asked by `useModeKeys.pastKey`; Generate SVG's window and the builder's):
+
+| the app's last step | Ctrl+Z | Ctrl+Shift+Z |
+|---|---|---|
+| made since the window was opened (save & next, decline & next) | the app's Undo; the window goes back to that icon | the app's Redo |
+| anything else | the icon's drawing before its last save is **shown**; each press one save further back. Finish saves it as one new step, leaving asks and Discard keeps the file | forward again |
+
+- Another icon's step from before the opening is never undone behind the window.
+- Redo never throws away a change made in the window; a held key stops at the
+  session's own steps.
+- The line `<id>-past-note` says what was undone, that an earlier drawing is
+  shown, or "Nothing earlier to undo for this icon" (the app's history has 100 steps).
+- Tests: `svg_edit_past.test.tsx`.
+
 ## Steps
 
 - **Edits:** every change of the drawing is one step: anchors, segments and

@@ -63,7 +63,7 @@ Every reversible change is applied through `state/apply.ts`, whether it came fro
 a click or from the timeline. A step returns the entry to apply and the new
 cursor position separately (`stepBack` / `stepForward`), and the provider only
 commits the cursor after the apply reported success — **a failed apply never
-moves the cursor** and surfaces "That change could not be reversed".
+moves the cursor** and says why (`hist-error`, log); one that throws has failed too.
 
 Decisions go through `selection/offline.ts`: a mounted Selection/V2 panel binds
 itself as the applier (so an undo lands in the same reducers a click uses); with
@@ -84,7 +84,7 @@ comparison view) and for the checked ∩ visible ∩ complete scope
 | undoable | not undoable (and why) |
 |---|---|
 | decisions: approve / decline / reset, single and bulk | batch processing — it writes files into the destination folder |
-| checkbox/row selection gestures, select visible, deselect all (including Upload) | ZIP / download / clipboard export — the file is already on disk |
+| gestures that change what is checked (including Upload); a click that only moves the active row is **no step** | ZIP / download / clipboard export — the file is already on disk |
 | filters, sort, date mode and range | picking a folder — re-granting permission can be denied, so the app cannot promise it |
 | view prefs (list/compare, thumbnail zoom), zoom, sync, auto-next, sidebar | switching tabs — navigation, restored on restart but not an edit |
 | sheets padding / size / transparent | the folder watcher toggle — not persisted, so undoing it across a restart would be fiction |
@@ -106,9 +106,10 @@ startup (RULE 13).
 
 ### 12.7 Selection is one gesture, one entry
 
-A row click once pushed two entries (`checked` and `view`) and needed two
-undo presses. A changed list gesture now records **one** entry carrying
-`{ids, anchor, active}`; a plain click changes active/anchor but NOT checks.
+A gesture that changes the checks records **one** entry carrying
+`{ids, anchor, active}`. A plain click changes active/anchor only and records
+nothing (2027-01-01, `selectiondelta.onlyMovesRow`; older timelines lose theirs
+on load). A step restores the rows still listed (`listtargets.stillListed`).
 Modifiers follow [RULE 25](../../rules/BEHAVIOR.md#rule-25): Shift replaces the
 visible range, Ctrl/Alt/Cmd toggles one row, and checkbox/header gestures
 leave active alone. `lib/reviewselect` owns intent/range semantics; persisted
@@ -119,11 +120,9 @@ anchors let Shift work after a tab switch. V2 keeps `checked`, Batch keeps
 read safely. Upload selection joins the global timeline, not a panel-local stack.
 
 The bulk bar is selection-only: **Approve selected**, **Decline selected** and
-**Reset selected to pending**, each armed before it applies and each labelled
-with the number of pairs that will really change
-(`checked ∩ visible ∩ complete`). The visible-list variants were removed — a
-bulk action reaching beyond the selection is exactly what the `v2-blocked` and
-`v2-hidden` warnings are there to prevent.
+**Reset selected to pending**, each armed before it applies and labelled with the
+number of pairs that will really change (`checked ∩ visible ∩ complete`); nothing
+reaches beyond the selection (`v2-blocked`, `v2-hidden` warn).
 
 The History window (`ui/HistoryPanel.tsx`, opened by `hist-open`) lists the whole
 timeline newest first, marks the cursor and offers the same Undo/Redo. It is
@@ -146,7 +145,7 @@ valid mixed history still applies its supported V2 fields.
 
 ## Undo never moves the page (2026-11-06)
 
-- One press = one step: a held Ctrl+Z / Ctrl+Y auto-repeats and the repeats are ignored (`HistoryProvider.historyKeyOf`), like the Undo button.
+- One press = one step: a held Ctrl+Z / Ctrl+Y auto-repeats and the repeats are ignored (`lib/shortcutkeys.historyKeyOf`). Any keyboard layout works.
 - An undo / redo restores the active row without scrolling to it (`ui/checkedrows.holdRowScroll`, held briefly around each apply).
 - An SVG rewritten by an undo keeps showing until its new text is read (`svg/usesvgtext`): no blank frame that resizes the row.
-- Tests: `undo_no_jump.test.tsx`.
+- Tests: `undo_no_jump`, `history_any_layout`, `history_row_clicks`.

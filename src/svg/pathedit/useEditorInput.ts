@@ -24,7 +24,7 @@ function hoverCursor(node: HTMLElement, c: { current: EditorInputCtx }, e: Point
 }
 import { isTextField } from "../../selection/hotkeys";
 import { isQuickFill } from "./useEditFill";
-import { layoutKey } from "./hotkeys";
+import { layoutKey } from "../../lib/shortcutkeys";
 
 /** Tools whose click paints or picks colour: a double-click never selects a line with them. */
 const PAINT_TOOLS: ReadonlySet<string> = new Set(["fill", "eyedrop"]);

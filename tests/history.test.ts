@@ -196,6 +196,6 @@ describe("parseTimeline / serializeTimeline", () => {
     const broken = '{"v":1,"index":0,"entries":[{"id":"a"},{"id":"b","type":"t","label":"l","at":"x","origin":"o","ids":[],"before":1,"after":2,"v":1}]}';
     const t = parseTimeline(broken);
     expect(t.entries.map((e) => e.id)).toEqual(["b"]);
-    expect(t.index).toBe(0);
+    expect(t.index).toBe(-1); // "b" came after the cursor: it is the next redo, not applied (2027-01-01)
   });
 });

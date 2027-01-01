@@ -22,6 +22,7 @@ import { PREVIEW_CSS } from "../../lib/svgpreview";
 import { useEditSettings } from "../editsettings";
 import { SVG_STROKE_SHEET } from "../strokesheet";
 import { clearEditOverlay, drawEditOverlay } from "./editoroverlay";
+import type { EditPast } from "./editpast";
 import { useModeKeys } from "./useModeKeys";
 import { cutIntoSession, useEditorTailCut, type EditorTailCut } from "./useEditorTailCut";
 import { useRowMoves } from "./useRowMoves";
@@ -181,6 +182,8 @@ export interface EditModeArgs {
   /** The host's writer for "Save changes after edit"; absent = this editor cannot save by itself. */
   onAutoSave?: (markup: string) => Promise<boolean>;
   nav?: EditNav;
+  /** What was saved before this session (editpast.ts). */
+  past?: EditPast;
 }
 
 export interface EditMode {
@@ -214,15 +217,16 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const zoom = usePreviewZoom(a.board);
   const { st, setSt, matrices } = useStartSession(a.host, a.source, a.html);
   usePaintSession(a.host, { source: a.source, st, matrices: matrices.current, anchorPx, painted, zoomScale: zoom.view.scale, view });
-  const markup = useCallback(() => (st === null ? null : writeObjects(a.source, st.session, matrices.current)), [st, a.source, matrices]);
-  const dirty = useMemo(() => st !== null && hasDirtyObjects(st.session), [st]);
+  const edited = useMemo(() => st !== null && hasDirtyObjects(st.session), [st]), unsaved = a.past?.unsaved === true, dirty = edited || unsaved;
+  // an earlier drawing that is only shown is something to save as it is
+  const markup = useCallback(() => (st === null ? null : !edited && unsaved ? a.source : writeObjects(a.source, st.session, matrices.current)), [st, edited, unsaved, a.source, matrices]);
   const getCurrent = useCallback(() => markup() ?? a.source, [markup, a.source]);
   const applyCut = useCallback((text: string) => {
     if (st !== null) setSt(cutIntoSession(st, loadWritten(text, { source: a.source, model: st.session.model, matrices: matrices.current })));
   }, [st, setSt, a.source, matrices]);
   const owners = useCallback(() => (st === null ? [] : writtenOwners(a.source, st.session.model)), [st, a.source]);
   const cut = useEditorTailCut({ host: a.host, getCurrent, owners, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
-  const autosave = useAutosave({ st, source: a.source, text: () => (dirty ? markup() : a.source), save: a.onAutoSave });
+  const autosave = useAutosave({ st, source: a.source, unsaved, text: () => (dirty ? markup() : a.source), save: a.onAutoSave });
   const { leave, resolveLeave, go, finish, close } = useRowMoves({ nav: a.nav, onFinish: a.onFinish, onClose: a.onClose, dirty, autosave: autosave.on }, markup);
   const toggleView = useCallback(() => setView((v) => (v === "thin" ? "preset" : "thin")), []);
   const arrange = useCallback((how: Arrange) => { if (st !== null) setSt({ ...st, session: arrangeSession(a.source, st.session, how) }); }, [st, setSt, a.source]);
@@ -231,7 +235,7 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const isolate = useCallback(() => { if (st !== null) setSt({ ...st, session: toggleIsolate(st.session) }); }, [st, setSt]);
   useDimLocked(a.host, st, painted);
   useSelectedColor(a.source, st); // the colour bar shows the selected object's colour (2026-11-30)
-  const onKey = useModeKeys({ leave, resolveLeave, go, close, toggleView, st, setSt, cut, arrange, shapes, isolate });
+  const onKey = useModeKeys({ leave, resolveLeave, go, close, toggleView, st, setSt, cut, arrange, shapes, isolate, edited, past: a.past });
   useEditorInput({ onPress: fill.onPress, host: a.host, margin: a.margin, pathEl: () => a.host.current?.shadowRoot?.querySelector("svg") ?? null, state: st, setState: setSt, onFinish: finish, pickPx, onKey });
   return { st, setSt, view, toggleView, leave, resolveLeave, go, finish, dirty, zoom, cut, fillSelected: fill.fillSelected, paintSelected: fill.paintSelected, shapes, isolate, autosave };
 }

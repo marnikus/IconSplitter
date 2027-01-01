@@ -21,10 +21,15 @@ export function listTargetsKnown(tab: CheckableList): boolean {
   return targets[tab] !== null;
 }
 
-/** Before a scan there is no authority; afterwards stale history is refused. */
+/** Before a scan there is no authority; afterwards a sheet's stale placements are refused. */
 export function selectionTargetsKnown(tab: CheckableList, selection: RowSelection): boolean {
+  return sameRowSelection(selection, stillListed(tab, selection));
+}
+
+/** What is left of a selection: a row that is gone never comes back by undo — but it does not stop the undo either (2027-01-01). */
+export function stillListed(tab: CheckableList, selection: RowSelection): RowSelection {
   const known = targets[tab];
-  return known === null || sameRowSelection(selection, pruneRowSelection(selection, known));
+  return known === null ? selection : pruneRowSelection(selection, known);
 }
 
 /** A fresh app session must not inherit a previous root's source set. */

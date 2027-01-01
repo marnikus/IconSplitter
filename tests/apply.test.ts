@@ -88,22 +88,21 @@ describe("applyEntry", () => {
     expect(getAppState().upload).toEqual({ checked: ["upload_new"], activeId: "upload_new", anchorId: "upload_new" });
   });
 
-  it("refuses selection undo snapshots that resurrect rows removed by a scan", async () => {
-    pruneSvgChecked([{ source: { id: "svg_keep" } }] as unknown as Parameters<typeof pruneSvgChecked>[0]);
-    pruneUploadChecked([{ source: { id: "upload_keep" } }] as unknown as Parameters<typeof pruneUploadChecked>[0]);
-    const svgBefore = getAppState().svg;
-    const uploadBefore = getAppState().upload;
-    const stale = (id: string) => ({ ids: [id], active: id, anchor: id });
-    await expect(applyEntry(entry("svgChecked"), stale("svg_removed"))).resolves.toBe(false);
-    await expect(applyEntry(entry("uploadChecked"), stale("upload_removed"))).resolves.toBe(false);
-    expect(getAppState().svg).toEqual(svgBefore);
-    expect(getAppState().upload).toEqual(uploadBefore);
+  it("a selection step never resurrects rows removed by a scan, and is not refused for them (2027-01-01: one such step blocked Undo for ever)", async () => {
+    const rows = (...ids: string[]) => ids.map((id) => ({ source: { id } })) as unknown as Parameters<typeof pruneSvgChecked>[0];
+    pruneSvgChecked(rows("svg_keep"));
+    pruneUploadChecked(rows("upload_keep") as unknown as Parameters<typeof pruneUploadChecked>[0]);
+    const both = (gone: string, keep: string) => ({ ids: [gone, keep], active: gone, anchor: gone });
+    await expect(applyEntry(entry("svgChecked"), both("svg_removed", "svg_keep"))).resolves.toBe(true);
+    await expect(applyEntry(entry("uploadChecked"), both("upload_removed", "upload_keep"))).resolves.toBe(true);
+    expect(getAppState().svg).toMatchObject({ checked: ["svg_keep"], activeId: null, anchorId: null });
+    expect(getAppState().upload).toMatchObject({ checked: ["upload_keep"], activeId: null, anchorId: null });
     const legacySvg = { ...entry("checked"), origin: "generateSvg" };
-    await expect(applyEntry(legacySvg, { ids: ["svg_removed"] })).resolves.toBe(false);
-    await expect(applyEntry(entry("svgChecked"), stale("svg_keep"))).resolves.toBe(true);
-    await expect(applyEntry(entry("uploadChecked"), stale("upload_keep"))).resolves.toBe(true);
+    await expect(applyEntry(legacySvg, { ids: ["svg_removed"] })).resolves.toBe(true);
+    expect(getAppState().svg.checked).toEqual([]);
     pruneSvgChecked([]);
-    await expect(applyEntry(entry("svgChecked"), stale("svg_keep"))).resolves.toBe(false);
+    await expect(applyEntry(entry("svgChecked"), both("svg_removed", "svg_keep"))).resolves.toBe(true);
+    expect(getAppState().svg).toMatchObject({ checked: [], activeId: null, anchorId: null });
   });
 
   it("restores the SVG warning review status used by W and the row button", async () => {

@@ -70,8 +70,8 @@ Stable IDs belong here; [all IDs](README.md) route to one canonical definition.
   [Batch-authoritative gestures](../../rules/BEHAVIOR.md#rule-25). A plain row
   click never checks or clears rows; modifiers/checkbox/header act on their
   defined scope; hidden checks survive filters. Batch initially checks eligible
-  rows; the others start unchecked. A changed gesture is one global undo
-  entry, including Upload.
+  rows; the others start unchecked. A gesture that changes checks is one global
+  undo entry, including Upload; a click that only moves the active row is none.
   Post-decision auto-next uses the [closest pending row below in displayed
   order](../review-navigation.md), never raw scan order or wrapping.
   Tab-specific eligibility and paid confirmation still constrain bulk actions.

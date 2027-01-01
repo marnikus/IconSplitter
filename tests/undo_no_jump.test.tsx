@@ -9,7 +9,7 @@
 import { act, useEffect } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { historyKeyOf } from "../src/state/HistoryProvider";
+import { historyKeyOf } from "../src/lib/shortcutkeys";
 import { holdRowScroll, useCheckedRows } from "../src/ui/checkedrows";
 import { bumpSvgFile, useSvgText } from "../src/svg/usesvgtext";
 import { FakeDir, FakeFile } from "./helpers/fakefs";

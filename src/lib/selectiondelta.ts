@@ -177,6 +177,14 @@ export function readSelectionPayload(value: unknown): SelectionPayload | null {
   return { sel: { removed: copy(sel.removed), added: copy(sel.added) }, anchor: value.anchor, active: value.active };
 }
 
+/** Does a step change no check at all — the active row moved, nothing else? Looking at a row is nothing to undo (2027-01-01). */
+export function onlyMovesRow(step: { before: unknown; after: unknown }): boolean {
+  return [step.before, step.after].every((side) => {
+    const sel = readSelectionPayload(side)?.sel;
+    return sel !== undefined && sel.removed.length === 0 && sel.added.length === 0;
+  });
+}
+
 /** Apply a payload to the live selection; null means "refuse, do not guess". */
 export function applySelectionPayload(value: unknown, current: readonly string[]): string[] | null {
   const payload = readSelectionPayload(value);

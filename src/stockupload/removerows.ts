@@ -6,11 +6,12 @@
 // In Database mode the items come without their pair files (2026-12-26): the
 // path is made from the record, and an item with no file leaves the database.
 
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import { markedName } from "../lib/naming";
 import { pairId } from "../lib/pairing";
 import { metaFileName } from "../lib/pairpath";
 import { pairDirOf } from "../lib/stockupload/discovery";
+import { takenRows, type TakenRows } from "../lib/takenrows";
 import { isSheetItem } from "../lib/stockupload/itemstyle";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { onPackagesChanged } from "../library/packagenotes";
@@ -58,23 +59,32 @@ export async function removeStockItems(c: StockRemoveCtx, ids: readonly string[]
 interface FollowParts {
   items: ExportedItem[];
   setItems: (items: ExportedItem[]) => void;
+  /** The items that left: one that comes back is shown before the list is read again. */
+  taken?: TakenRows<ExportedItem>;
 }
 
 /** An icon that is only not approved now ("needs review") keeps its finished files in the database: their row stays and says so (library/filelinks.ts). */
 const leaves = (r: Pick<SvgReviewRec, "review">): boolean => r.review === "declined" || (r.review !== "approved" && libraryMode() !== "database");
 
-/** Items whose source was declined leave the list and the selection; a re-approved one needs a rescan. */
+/** Is it one of these — by its own id or by its source's? */
+const among = (ids: ReadonlySet<string>) => (it: ExportedItem): boolean => ids.has(it.id) || (it.source ? ids.has(it.source.id) : false);
+
+/** Items whose source was declined leave the list and the selection; a re-approved one is put back as it left, and needs a rescan. */
 export function reactToStockReviews(c: FollowParts, recs: readonly Pick<SvgReviewRec, "id" | "review">[]): { rescan: boolean } {
   dropStockItems(c, new Set(recs.filter(leaves).map((r) => r.id)));
   const listed = (id: string) => c.items.some((it) => it.id === id || it.source?.id === id);
-  return { rescan: recs.some((r) => r.review === "approved" && !listed(r.id)) };
+  const back = new Set(recs.filter((r) => r.review === "approved" && !listed(r.id)).map((r) => r.id));
+  const shown = back.size === 0 ? c.items : c.taken?.putBack(c.items, among(back)) ?? c.items;
+  if (shown !== c.items) c.setItems([...shown]);
+  return { rescan: back.size > 0 };
 }
 
 /** These leave the list and the selection. */
 export function dropStockItems(c: FollowParts, gone: ReadonlySet<string>): void {
-  const hit = (it: ExportedItem) => gone.has(it.id) || (it.source ? gone.has(it.source.id) : false);
+  const hit = among(gone);
   const leaving = c.items.filter(hit).map((it) => it.id);
   if (leaving.length > 0) {
+    c.taken?.take(c.items, hit);
     c.setItems(c.items.filter((it) => !hit(it)));
     const out = new Set(leaving);
     const { checked, activeId, anchorId } = getAppState().stockUpload;
@@ -93,8 +103,8 @@ interface FollowCtx extends FollowParts {
 
 /** The mounted panel follows every item decision written to files, wherever it came from. */
 export function useStockReviewFollower(c: FollowCtx): void {
-  const latest = useRef(c);
-  latest.current = c;
+  const taken = useMemo(() => takenRows<ExportedItem>((it) => it.id), []), latest = useRef(c);
+  latest.current = { ...c, taken };
   useEffect(() => onSvgReviewsWritten((recs) => {
     if (reactToStockReviews(latest.current, recs).rescan) latest.current.rescanIfOpen();
   }), []);

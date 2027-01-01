@@ -6604,3 +6604,17 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - Found on the way: after a layer moved, the tail cutter's Ctrl+L mixed up shape numbers; it reads the written text back by owner now (`objects.ts` `loadWritten`).
 - Built app on a copy of the database: ungroup twice, undo, Ctrl+] / [, two drags, Finish, opened again: the same list and the same pixels.
 - The first trial runs were NOT isolated: the page asks port 47391 whatever port it is served from, and one test edit was saved into the user's database. A trial replaces the port in the build and in the copy's documents, and lets Chrome refuse 47391.
+
+## 2027-01-01 — A removed icon and a saved edit can be undone, always
+
+- User: "if I removed an icon it is impossible to undo; if an icon was modified and saved it is impossible to undo." The undo itself worked; five things hid or blocked it, each reproduced in the built app on an isolated copy of the user's database:
+  1. On the Russian keyboard layout Ctrl+Z did nothing (the key types "я"); the log had no undo at all since the afternoon.
+  2. Each click on a row was a step: after a removal and three clicks Undo took four presses; 54 of the 100 steps kept were clicks. A click that named the removed row was refused for ever, and nothing before it could be undone.
+  3. An undo the database refused by throwing left the history busy: every later press was ignored without a word.
+  4. The edit window owns the keyboard: Ctrl+Z after Finish and opening again, or after save & next, did nothing.
+  5. SVG to upload and Upload showed the returned row after 5.9 – 6.8 s, when the whole list had been read again.
+- Now: any layout; clicks are no steps ([history](sor/topics/state-history.md)); a refusal says why and the next press works; Ctrl+Z in the window goes on into what was saved ([its page](sor/svg-edit-undo.md)); the row is back in 3 – 8 ms ([its page](sor/library-icon-leaves.md)).
+- Trial on the copy, no request to the user's helper: removal + three clicks + ONE Cyrillic Ctrl+Z; drawing, finished files and the sheet as before in Generate SVG and SVG to upload, a sheet in Upload (an icon there only by the unit test); edit + Finish + opened again, save & next and decline & next undone from the window in Generate SVG, the first two in the builder.
+- RULE 25 and three older tests said a click is an undo step; they say the opposite now, on the user's word.
+- Not changed: the lists' other letter shortcuts (A, D, W, E, Q …) still need a Latin layout.
+- Tests first: `history_any_layout`, `history_row_clicks`, `removed_row_returns`; `svg_edit_past`.

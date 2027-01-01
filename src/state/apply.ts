@@ -32,7 +32,7 @@ import { applyBuilderSvgEdit } from "../svgBuilder/iconedit";
 import { applyBuilderArtboards } from "../svgBuilder/artboardsundo";
 import { applyBuilderRows } from "../svgBuilder/rowchecks";
 import { getAppState, patchBatch, patchBuilder, patchStockUpload, patchSvg, patchUpload, patchV2Selection, patchView, setAppState } from "./appstore";
-import { selectionTargetsKnown, type CheckableList } from "./listtargets";
+import { selectionTargetsKnown, stillListed, type CheckableList } from "./listtargets";
 
 /** Entry kinds this app records. Anything else is refused, never guessed at. */
 export const ENTRY_TYPES = [
@@ -145,9 +145,7 @@ function applyBatchChecked(value: unknown): boolean {
 function applyLegacySvgChecked(value: unknown): boolean {
   const sel = toSelection(value);
   if (!sel) return false;
-  const svg = getAppState().svg;
-  if (!selectionTargetsKnown("generateSvg", { checked: sel.ids, active: svg.activeId, anchor: svg.anchorId })) return false;
-  patchSvg({ checked: sel.ids });
+  patchSvg({ checked: stillListed("generateSvg", { checked: sel.ids, active: null, anchor: null }).checked });
   return true;
 }
 
@@ -162,8 +160,10 @@ function applyTabChecked(
   if (!(value.active === null || typeof value.active === "string")) return false;
   const sel = selectionValue(value, current());
   if (!sel) return false;
-  if (!selectionTargetsKnown(tab, { checked: sel.ids, anchor: sel.anchor, active: sel.active })) return false;
-  patch({ checked: sel.ids, anchorId: sel.anchor, activeId: sel.active });
+  const full = { checked: sel.ids, anchor: sel.anchor, active: sel.active };
+  if (tab === "svgBuilder" && !selectionTargetsKnown(tab, full)) return false; // places on a sheet: never half a sheet
+  const next = stillListed(tab, full);
+  patch({ checked: next.checked, anchorId: next.anchor, activeId: next.active });
   return true;
 }
 

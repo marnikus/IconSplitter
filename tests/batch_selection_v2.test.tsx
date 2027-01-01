@@ -270,27 +270,27 @@ describe("Batch V2 selection: active row separate from checked", () => {
     expect(splitBtn.textContent).toMatch(/Split approved \(3\)/);
   });
 
-  it("keeps a quick row activation and checkbox click as two undoable gestures", async () => {
+  it("a quick row activation is no step, the checkbox click after it is one (2027-01-01)", async () => {
     await click(q("[data-testid=batch-deselect]"));
     const before = api.entries.length;
     await rowClick("icon-a_AI_1.png");
     await checkClick("icon-a_AI_1.png");
-    expect(api.entries.length).toBe(before + 2);
+    expect(api.entries.length).toBe(before + 1);
     await click(q("[data-testid=hist-undo]"));
     expect(q("[data-testid='batch-row-icon-a_AI_1.png']")?.className).toContain("active");
     expect((q("[data-testid='row-select-icon-a_AI_1.png']") as HTMLInputElement).checked).toBe(false);
   });
 
-  it("each selection gesture is one undo entry", async () => {
+  it("each gesture that changes the checks is one undo entry", async () => {
     await click(q("[data-testid=batch-deselect]"));
     await settle(50);
     const beforeLen = api.entries.length;
     await rowClick("icon-a_AI_1.png");
     await settle(50);
-    expect(api.entries.length).toBe(beforeLen + 1);
+    expect(api.entries.length).toBe(beforeLen);
     await rowClick("icon-c_AI_3.png", { shiftKey: true });
     await settle(50);
-    expect(api.entries.length).toBe(beforeLen + 2);
+    expect(api.entries.length).toBe(beforeLen + 1);
     // Undo range
     await click(q("[data-testid=hist-undo]"));
     await settle(100);

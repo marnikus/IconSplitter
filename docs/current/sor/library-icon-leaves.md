@@ -46,6 +46,12 @@ now, which were removed, and that Undo brings everything back. It goes at once w
    once more.
 4. `package_links` marks a sheet with a taken-out icon in a cell `waits` (`filelinks.mjs`, problem kind `sheetWaits`).
 
+## Undo shows at once (2027-01-01)
+
+The icon was back in the database at once, but SVG to upload and Upload showed it after 6 s: all 4,426 rows were read again first, and the undo looked
+like one that did nothing. A row that leaves is kept with its place (`lib/takenrows.ts`, the newest 2,000) and put back the moment its approval is
+announced; the whole list is read again behind it as before. Test: `removed_row_returns.test.ts`.
+
 ## Known limits
 
 - The journal keeps the newest 2,000 removals (since 2027-01-01 whatever was changed after them): what left longer ago does not come back with an Undo.

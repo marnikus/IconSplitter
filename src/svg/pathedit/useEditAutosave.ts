@@ -20,6 +20,8 @@ export interface AutosaveArgs {
   st: EditorState | null;
   /** The file's text the session started from. */
   source: string;
+  /** `source` is an earlier drawing, not what the file holds (editpast.ts): it is written too. */
+  unsaved?: boolean;
   /** The artwork as it is now, as file text; null when it cannot be written. */
   text: () => string | null;
   /** The host's writer; absent = this editor cannot save by itself. */
@@ -40,8 +42,9 @@ export function useAutosave(a: AutosaveArgs): Autosave {
   const [status, setStatus] = useState<AutosaveStatus>("idle");
   const latest = useRef(a);
   latest.current = a;
-  const sent = useRef<{ source: string; text: string | null }>({ source: a.source, text: a.source });
-  if (sent.current.source !== a.source) sent.current = { source: a.source, text: a.source };
+  const inFile = { source: a.source, text: a.unsaved === true ? null : a.source };
+  const sent = useRef<{ source: string; text: string | null }>(inFile);
+  if (sent.current.source !== a.source) sent.current = inFile;
   const model = a.st?.session.model ?? null;
   const resting = a.st !== null && a.st.drag === null;
   useEffect(() => {

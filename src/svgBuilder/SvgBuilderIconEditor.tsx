@@ -12,15 +12,16 @@ import { placedOnly } from "../lib/svgBuilder/slots";
 import { autosaveIconEdit, recordIconEdit, saveIconEdit } from "./iconedit";
 import { onDatabase } from "./sheetworld";
 import { useAutosaveSession } from "../svg/pathedit/useEditAutosave";
+import { useEditOpening, useEditPast, type EditOpening } from "../svg/pathedit/editpast";
 import type { BuilderApi } from "./useSvgBuilder";
 
 /** The icon's AI source image beside its SVG: `<stem>.png`. */
 const pngOf = (svgPath: string) => svgPath.replace(/\.svg$/i, ".png");
 
 export default function SvgBuilderIconEditor({ b }: { b: BuilderApi }) {
-  const id = b.editingIconId;
+  const id = b.editingIconId, opening = useEditOpening(id !== null);
   if (id === null) return null;
-  return <IconEditorBody key={id} b={b} id={id} />;
+  return <IconEditorBody key={`${id}:${opening.turn}`} b={b} id={id} opening={opening} />;
 }
 
 type IconFile = Pick<Parameters<typeof recordIconEdit>[0], "id" | "svgPath" | "label" | "push">;
@@ -38,16 +39,20 @@ function useIconAutosave(svg: string | undefined, file: IconFile | null) {
 /** The picture the icon was drawn from; the database (2026-12-28) keeps none. */
 const aiSource = (b: BuilderApi, url: string | null, name: string) => (b.libraryRepo !== null ? undefined : <AiSourcePanel url={url} name={name} testid="builder-icon-edit-ai" />);
 
-function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
+/** The icon's file as it was saved before, for Ctrl+Z beyond the window's own changes (2027-01-01). */
+const useIconPast = (b: BuilderApi, icon: { asset: { svgPath: string } | null; svg: string | undefined; opened: string | null }, opening: EditOpening) =>
+  useEditPast({ svgPath: icon.asset?.svgPath ?? "", file: icon.svg ?? null, opened: icon.opened, opening, open: (to) => b.actions.openIconEditor(to) });
+
+function IconEditorBody({ b, id, opening }: { b: BuilderApi; id: string; opening: EditOpening }) {
   const hist = useOptionalHistory();
   const rootRef = useMemo(() => ({ current: b.root }), [b.root]);
   const asset = b.assets.find((a) => a.id === id) ?? null;
   const aiUrl = useImageUrl(rootRef, asset === null ? "" : pngOf(asset.svgPath));
   const svg = b.svgTexts[id];
-  const ids = [...new Set(placedOnly(b.checked))];
-  const at = ids.indexOf(id);
+  const ids = [...new Set(placedOnly(b.checked))], at = ids.indexOf(id);
   const close = () => b.actions.openIconEditor(null);
   const auto = useIconAutosave(svg, asset === null || hist === null ? null : { id, svgPath: asset.svgPath, label: asset.label, push: hist.push });
+  const past = useIconPast(b, { asset, svg, opened: auto.source }, opening);
   const save = async (markup: string) => auto.save(markup) ?? (markup === svg || (asset !== null && svg !== undefined && hist !== null
     && saveIconEdit({ id, svgPath: asset.svgPath, label: asset.label, before: svg, after: markup, push: hist.push })));
   const onGo = (dir: 1 | -1, markup: string | null) => {
@@ -59,10 +64,10 @@ function IconEditorBody({ b, id }: { b: BuilderApi; id: string }) {
   };
   const label = asset === null ? id : `${asset.label} SVG v${asset.version}`;
   return <div className="svg-edit-modal" role="dialog" aria-modal="true" aria-label={`Edit ${label}`} data-testid="builder-icon-editor">
-    {asset === null || auto.source === null
+    {asset === null || past.source === null
       ? <div className="svg-edit-waiting"><p>{asset === null ? "This icon is no longer in the library." : "Reading the SVG…"}</p>
         <button type="button" className="svg-edit-cancel" data-testid="builder-icon-editor-close" onClick={close}>Close</button></div>
-      : <SvgPathEditor source={auto.source} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.offered}
+      : <SvgPathEditor source={past.source} past={past} testid={`builder-icon-edit-${id}`} label={label} onAutoSave={auto.offered}
           onFinish={(m) => { void save(m).then((ok) => { if (ok) close(); }); }} onCancel={close}
           nav={{ canPrev: at > 0, canNext: at >= 0 && at < ids.length - 1, position: `${at + 1} / ${ids.length} · ${label}`, onGo }}
           aside={aiSource(b, aiUrl, asset.label)} />}
