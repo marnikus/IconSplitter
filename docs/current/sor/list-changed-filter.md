@@ -9,7 +9,7 @@ User: *"add filter by status - changed"*. Asked, they chose **SVG to upload**, t
 
 | Tab | Form | Changed means | Known |
 |---|---|---|---|
-| SVG to upload (`src/upload/`) | a value **"↻ Changed since saved to DB"** in the existing **Package** status MultiSelect (`upload-filter-status`, option `upload-filter-status-opt-changed`) | the row's note says **↻ Changed · save to DB**: `uploadDbState(…) === "changed"` (`upload/dbstate.ts`), the same answer as `UploadDbNote` | 📁 Folders and 🗄 Database, once the database answered |
+| SVG to upload (`src/upload/`) | a value **"↻ Changed since saved to DB"** in the existing **Package** status MultiSelect (`upload-filter-status`, option `upload-filter-status-opt-changed`) | the row's note says **↻ Changed · save to DB**: `rowDbState(…) === "changed"` (`upload/editedicons.ts`), the same answer as `UploadDbNote` | 📁 Folders and 🗄 Database, once the database answered |
 | Final artboards (`src/svgBuilder/`) | a **"↻ Changed only"** checkbox beside ⚠ Problems only (`builder-artboard-changed-only`) | the artboard's note says **↻ Changed · save to DB**: `artboardDbState(…) === "changed"` (`svgBuilder/artboarddbstate.ts`) | 🗄 Database only, once its icons are loaded (where `ArtboardDbNote` shows) |
 | Upload (FTPS) (`src/stockupload/`) | a **"↻ Changed only"** checkbox beside ⚠ Problems only (`stock-changed-only`) | the icon was changed after the package's files were saved: the row's **↻ The icon was changed** (`ExportedItem.olderThanDrawing`, [older files](stock-upload-old-files.md)) | 🗄 Database only |
 
@@ -24,7 +24,8 @@ newer than the files, so that is what it filters by. Those rows are also ⚠ Pro
   (`inStatus` in `upload/rowlist.ts`, `UploadListRow.dbChanged`), so Stale + Changed lists either one; Invert = everything
   not changed. The note is only worked out while "Changed" is picked (`upload/dbchanged.ts` `useDbChangedTest`), and again
   when the database answers, a file name is given or a setting moves.
-- **Only the user's own changes** (2027-01-01): files the app is making again itself, and sheets that miss an icon, are not in it ([follow](library-sheets-follow.md)).
+- **Only what waits for the user** (2027-01-01): what the app [saves by itself](library-saves-itself.md) or [makes again](library-sheets-follow.md), and sheets that miss an icon, are not
+  in it. Left are files that were stopped or could not be made.
 - **Final artboards**: `ArtboardFilter.changedOnly`; the rule stays pure (`ArtboardFacts.dbChanged`, `inOnlyBoxes` in
   `lib/svgBuilder/artboardfilter.ts`); `svgBuilder/artboardchanged.ts` reads the store without a hook (`savedPackageOf`), so
   the list, its header checkbox, the gestures (`rowchecks.ts`) and the stage strip agree. The list redraws when the

@@ -12,6 +12,9 @@ import { namedSpec, nameRefusedSpec, type IconRef } from "./uploadlog";
 import type { Latest, UploadMetaState, UploadRow } from "./types";
 import { rowOf, runExportBatch } from "./exportactions";
 import { startUploadProgress } from "./processprogress";
+import { namesFor } from "./rownames";
+import { textSaver, type TextSaver } from "./textsave";
+import { setUploadNamesBatch } from "./uploadnamestore";
 import type { ProcessReporter, ProcessStatus } from "../lib/processprogress";
 
 // --- the batch ---------------------------------------------------------------------
@@ -58,6 +61,7 @@ function prepareMetadataRun(latest: Latest, ids: string[], previews: readonly Se
     tally: { done: 0, ok: 0, total: ids.length },
     accepted: new Map(),
     fresh: new Map(),
+    saver: textSaver(latest),
     progress: startUploadProgress(c, "metadata", ids.length),
   };
 }
@@ -68,9 +72,10 @@ async function finishMetadataRun(ctx: MetaRunCtx, opts: MetaBatchOptions, status
   c.refs.abortMeta.current = null;
   c.dispatch({ type: "running", kind: "metadata", n: 0 });
   ctx.progress.finish(status);
-  if (status !== "completed") return;
+  if (status !== "completed") return ctx.saver.end(); // what was accepted until then is paid for
   const accepted = ` — ${ctx.accepted.size} accepted`;
   c.say(`Metadata ready for ${ctx.tally.ok} of ${ctx.tally.total} icon${ctx.tally.total === 1 ? "" : "s"}${accepted}`);
+  await ctx.saver.end();
   await exportAfterMetadata(ctx.latest, opts, ctx.fresh);
 }
 
@@ -79,7 +84,8 @@ async function finishMetadataRun(ctx: MetaRunCtx, opts: MetaBatchOptions, status
  * confirmation said so). An ordinary Generate/Regenerate never writes files by
  * itself (2026-11-08, "after metadata accepted the export starts but I did not
  * ask"): the accepted text is stored, and a row whose package holds older text
- * shows as stale until the user exports it. The run's accepted states travel
+ * shows as stale until the user exports it; on 🗄 Database no file is written and
+ * the finished files take the text by themselves (textsave.ts, 2027-01-01). The run's accepted states travel
  * with the export before React re-renders (RULE 24).
  */
 function exportAfterMetadata(
@@ -109,6 +115,8 @@ interface MetaRunCtx {
    * was before the answer: export.json got "metadata": null (2026-11-13).
    */
   fresh: Map<string, UploadMetaState>;
+  /** 🗄 Database: the finished files take what was accepted (2027-01-01). */
+  saver: TextSaver;
 }
 
 async function drainMeta(ctx: MetaRunCtx): Promise<void> {
@@ -182,6 +190,8 @@ function acceptNow(ctx: MetaRunCtx, id: string, result: MetadataResult): void {
   // travels with the run instead of being looked up again (RULE 24).
   ctx.accepted.set(id, meta);
   ctx.fresh.set(id, meta);
+  setUploadNamesBatch(namesFor(row, result.metadata)); // the text names the files (2027-01-01)
+  ctx.saver.add(id, meta);
   rememberMeta(row.sourceHash ?? "", { state: "accepted", meta: result.metadata, ...responseOf(result) });
   log(namedSpec({ ...refOf(row), model: c.m.gemini.model, tags: result.metadata.tags.length }));
 }

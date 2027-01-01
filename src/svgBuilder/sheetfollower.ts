@@ -1,5 +1,6 @@
 // sheetfollower.ts — how a finished sheet's SVG and EPS are made again by themselves after an icon on it was changed
-// (2026-12-27, docs/current/sor/library-sheets-follow.md); when it is done is library/filefollower.ts, for single icons too.
+// (2026-12-27, docs/current/sor/library-sheets-follow.md), or after the sheet itself was (2027-01-01, editedsheets.ts);
+// when it is done is library/filefollower.ts, for single icons too.
 // Each sheet is taken from the database with its icons, never from this page's lists, which another window may have left
 // behind. The SVG builder need not have been opened; when it is, it says what it is busy with and what was changed in it.
 import { drawnIcons, uncounted, type FinalArtboard } from "../lib/svgBuilder/artboards";
@@ -16,6 +17,7 @@ import { listsFrom, pushLibraryLists } from "./actions/librarysource";
 import { noteFinished, packageOf, type SheetMake } from "./actions/sheetdbsave";
 import { sheetDbSettings, type SheetSource } from "./actions/sheetmake";
 import type { BuilderActionContext } from "./actiontypes";
+import { editedSheets } from "./editedsheets";
 import { recordsOf } from "./keptfiles";
 import { assetOfLibrary } from "./librarysource";
 import { loadBuilderPrompt } from "./promptstore";
@@ -28,6 +30,8 @@ export function joinFollower(get: Get): () => void {
   builder = get;
   return () => { if (builder === get) builder = null; };
 }
+/** null = its tab was not opened yet, or it works from a folder. */
+export const builderNow = (): BuilderActionContext | null => builder?.() ?? null;
 
 /** Words become shapes with the computer's fonts: a page behind another window does not get them, and waits until it is seen. */
 const fontsLater = async (): Promise<boolean> => sheetDbSettings().expandText && !(await textFontsReady()) && document.hidden;
@@ -45,7 +49,7 @@ async function fromDatabase(ids: readonly string[], signal: AbortSignal): Promis
   if (!svgs.ok) throw new Error(svgs.reason);
   const model = { templates: lists.templates, artboards: lists.artboards, prompt: loadBuilderPrompt(), gemini: loadGeminiConfig(), seed: DEFAULT_SEED, recipe: DEFAULT_SELECTION_RECIPE };
   const source: SheetSource = { model, assets: rows.value.icons.map(assetOfLibrary) };
-  return { get: () => source, settings: sheetDbSettings(), texts: svgs.value.svgs, signal, had, itself: true };
+  return { get: () => source, settings: sheetDbSettings(), texts: svgs.value.svgs, signal, had };
 }
 
 /** An icon put on a sheet since it was finished counts as used from now on, as after 🗄 Save to DB. Mostly there is none. */
@@ -60,9 +64,10 @@ async function countUse(source: SheetSource, ids: ReadonlySet<string>): Promise<
   else await putArtboards(fresh.map(libraryArtboardOf), [], loadBridgeConfig().url);
 }
 
-/** The finished files of a sheet follow the icons on it by themselves. */
+/** The finished files of a sheet follow the icons on it, and the sheet, by themselves. */
 export const sheetFiles: FilesMaker = {
-  takes: isOldSheet,
+  takes: (p) => isOldSheet(p) || p.kind === "sheetEdited",
+  edited: async () => (builder === null ? [] : editedSheets(builder)),
   later: async () => (builder?.().model.busy ?? null) !== null || fontsLater(),
   open: async (ids, signal) => {
     const make = await fromDatabase(ids, signal);

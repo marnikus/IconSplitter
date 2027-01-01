@@ -29,7 +29,9 @@ A metadata-only run (Generate/Regenerate, row or selected) NEVER exports on its
 own (2026-11-08): it stores the accepted text, and a row whose package holds
 older text shows as stale until the user exports it. Only explicit Export
 selected exports after its answers, using the run's own accepted states rather
-than a stale React render. Old cached drafts
+than a stale React render. On 🗄 Database, where no file is written, the
+finished files take the accepted text and its name by themselves
+([rule](upload-auto-name.md), 2027-01-01). Old cached drafts
 are not silently promoted, and manual edits still use local Accept below.
 The initial exact-input provider confirmation remains mandatory.
 

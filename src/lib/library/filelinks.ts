@@ -28,7 +28,9 @@ export const askFileLinks = (base?: string) => ask<FileLinksAnswer>("/library/pa
 /** The whole export records of these packages; `came`: the ones icons without finished files came with. */
 export const packageRecords = (ids: readonly string[], base?: string) => ask<{ records: Record<string, unknown>; came?: Record<string, unknown> }>("/library/packages/records", { ids }, base);
 
-export type ProblemKind = "older" | "damaged" | "declined" | "unlinked" | "sheetOlder" | "sheetDeclined" | "sheetWaits" | "none" | "unknown";
+export type ProblemKind = "older" | "damaged" | "declined" | "unlinked" | "sheetOlder" | "sheetDeclined" | "sheetWaits" | "none" | "unknown"
+  /** Not said by the database: the tab knows that the user changed its name or look (2027-01-01, docs/current/sor/library-saves-itself.md). */
+  | "edited" | "sheetEdited";
 export interface FileProblem { id: string; kind: ProblemKind; link: FileLink }
 
 const SHEET_PROBLEMS: Record<FileLink["state"], ProblemKind | null> = { current: null, older: "sheetOlder", declined: "sheetDeclined", unlinked: "unknown", unknown: "unknown", none: null };
@@ -40,7 +42,7 @@ export function problemOf(link: FileLink): ProblemKind | null {
   return link.state === "older" ? "older" : null;
 }
 
-const ORDER: readonly ProblemKind[] = ["older", "damaged", "declined", "unlinked", "sheetWaits", "sheetOlder", "sheetDeclined", "none", "unknown"];
+const ORDER: readonly ProblemKind[] = ["older", "damaged", "declined", "unlinked", "sheetWaits", "sheetOlder", "sheetDeclined", "sheetEdited", "edited", "none", "unknown"];
 /** In the order they are shown. */
 export function problemsIn(links: ReadonlyMap<string, FileLink>): FileProblem[] {
   const all = [...links].flatMap(([id, link]): FileProblem[] => { const kind = problemOf(link); return kind === null ? [] : [{ id, kind, link }]; });
@@ -53,6 +55,15 @@ export const isFirst = (p: FileProblem): boolean => p.kind === "none";
 export const canUpdate = (p: FileProblem): boolean => p.kind === "older" || p.kind === "damaged" || isFirst(p);
 /** Made again from the sheet as it is now: an icon on it was changed, or another one is in the place of a declined one. */
 export const isOldSheet = (p: FileProblem): boolean => p.kind === "sheetOlder" || p.kind === "sheetDeclined";
+/** Changed by the user since its files were made; `made` of its link is what it is made from now. */
+export const isEdited = (p: FileProblem): boolean => p.kind === "edited" || p.kind === "sheetEdited";
+export const editedProblem = (id: string, kind: "icon" | "sheet", now: { name: string; made: string }): FileProblem =>
+  ({ id, kind: kind === "sheet" ? "sheetEdited" : "edited", link: { kind, state: "current", at: "", ...now } });
+/** One item is one piece of work: what the database says of it is done first, and takes the user's change with it. */
+export function withEdited(said: readonly FileProblem[], edited: readonly FileProblem[]): FileProblem[] {
+  const has = new Set(said.filter((p) => p.kind !== "unknown").map((p) => p.id));
+  return [...said, ...edited.filter((p) => !has.has(p.id))];
+}
 /** It can be opened where it is made (✎ Edit, 2026-12-29): every sheet, and an icon the database has. */
 export const canOpen = (p: FileProblem): boolean => p.link.kind === "sheet" || (p.kind !== "declined" && p.kind !== "unlinked");
 /** What asks for something to be done. An older sheet whose drawings nobody knows is only named in the list. */
@@ -68,6 +79,8 @@ const GROUPS: Record<ProblemKind, [one: string, many: string]> = {
   sheetOlder: ["sheet with a changed icon", "sheets with a changed icon"],
   sheetDeclined: ["sheet whose files show a declined icon", "sheets whose files show a declined icon"],
   sheetWaits: ["sheet with an empty cell: its icon was declined", "sheets with empty cells: their icons were declined"],
+  sheetEdited: ["changed sheet", "changed sheets"],
+  edited: ["icon with another name or look", "icons with another name or look"],
   none: ["approved icon without finished files", "approved icons without finished files"],
   unknown: ["that cannot be checked", "that cannot be checked"],
 };
@@ -85,17 +98,22 @@ function olderWords([made, now]: [number | null, number] = [null, 0]): string {
   return `made from ${made === null ? "an older drawing" : `version ${made}`}, the icon is now version ${now}`;
 }
 
+const REASONS = {
+  damaged: "an older version of the app lost lines of this drawing while exporting",
+  edited: "its name or its look was changed since the files were made",
+  sheetEdited: "the sheet was changed since its files were made",
+  none: "the icon is approved, but it has no finished files yet",
+  declined: "its icon was declined, or its approval taken back — no stock gets these files",
+  unlinked: "its icon is not in the database",
+};
 /** What is wrong with one, and what helps. `looked`: its icon was searched for in the open folders. */
 export function reasonWords({ kind, link }: FileProblem): string {
   switch (kind) {
     case "older": return olderWords(link.versions);
-    case "damaged": return "an older version of the app lost lines of this drawing while exporting";
-    case "none": return "the icon is approved, but it has no finished files yet";
-    case "declined": return "its icon was declined, or its approval taken back — no stock gets these files";
-    case "unlinked": return "its icon is not in the database";
     case "sheetOlder": return `changed since: ${named(link.icons)} — ${IN_BUILDER}`;
     case "sheetDeclined": return `its files still show a declined icon: ${named(link.icons)} — ${IN_BUILDER}`;
     case "sheetWaits": return `${named(link.icons)} left it: ✎ Edit it and click the red cell to put another icon there — its files are then made again by themselves`;
     case "unknown": return `cannot be checked: made before the app noted the drawings — ${IN_BUILDER}`;
+    default: return REASONS[kind];
   }
 }

@@ -152,9 +152,9 @@ describe("SVG to upload on 🗄 Database", () => {
     await reopen();
     await lists([FOG, CAT]);
     expect(text(`upload-status-${CAT}`)).toContain("Processed");
-    // a new name renames no file: the row says the database has the old one
+    // a new name renames no file: it is saved into the database by itself (2027-01-01, upload_saves_itself), or at once by an export
     await act(async () => { setUploadName(CAT, "A sleeping cat", "cat"); });
-    await waitUntil(() => text(`upload-db-${CAT}`).startsWith("↻ Changed"), "the name is not saved yet");
+    await waitUntil(() => text(`upload-db-${CAT}`) === "↻ Saving by itself", "the name is not saved yet");
     await click(`upload-export-${CAT}`);
     await waitUntil(() => db.packages.get(CAT)!.stem === "A_sleeping_cat", "saved under the new name");
     expect(inFolder()).toEqual(FILES);

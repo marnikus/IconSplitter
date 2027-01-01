@@ -4,6 +4,7 @@
 // artboard with the same id on 📁 Folders may have other drawings, and would be saved over them.
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import { useFilesNow } from "../library/filelinks";
+import { useFileFollow } from "../library/filefollow";
 import PackageNote from "../library/PackageNote";
 import { useSavedPackage } from "../library/packagenotes";
 import SaveToDbButton from "../library/SaveToDbButton";
@@ -19,11 +20,11 @@ function showSheet(b: BuilderApi, id: string): void {
 }
 
 export default function ArtboardDbNote({ b, artboard }: { b: BuilderApi; artboard: FinalArtboard }) {
-  const saved = useSavedPackage(artboard.id), files = useFilesNow(artboard.id);
+  const saved = useSavedPackage(artboard.id), files = useFilesNow(artboard.id), why = useFileFollow().failed.get(artboard.id)?.reason;
   useUploadNames(); // a file name given in another tab changes the answer
   if (b.discovery === null || b.libraryRepo === null) return null;
   const state = artboardDbState({ artboard, artboards: b.artboards, templates: b.templates, assets: b.assets, saved, files });
-  return <PackageNote id={artboard.id} testid={`builder-db-${artboard.id}`} state={state} saved={saved} onSave={() => b.actions.saveArtboardsToDb([artboard.id])} onRebuild={() => showSheet(b, artboard.id)} />;
+  return <PackageNote id={artboard.id} testid={`builder-db-${artboard.id}`} state={state} saved={saved} onSave={() => b.actions.saveArtboardsToDb([artboard.id])} onRebuild={() => showSheet(b, artboard.id)} why={state === "changed" ? why : undefined} />;
 }
 
 /** Asks the database while the tab is the one shown and has its icons. */

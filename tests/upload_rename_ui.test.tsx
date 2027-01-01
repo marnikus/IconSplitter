@@ -208,7 +208,8 @@ describe("Rename exported upload files across SVG builder, SVG to upload, and Up
     await typeInto(`stock-meta-description-${abId}`, "Enjoying a peaceful morning breakfast ritual. Toaster pan egg pancake cup icons");
     await typeInto(`stock-meta-tags-${abId}`, "icon, pictogram, vector, stroke, line, editable, web, breakfast, morning, food, toaster, pancake");
     await click(`stock-meta-accept-${abId}`);
-    await waitUntil(() => /accepted|embedded/i.test(text("stock-toast")), "metadata embedded into export.json");
+    const expected = "Breakfast_meal_and_morning_food_icons_Enjoying_a_peaceful_morning_breakfast_ritual_Toaster_pan_egg_pancake_cup_icons";
+    await waitUntil(() => text(`stock-name-${abId}`) === expected, "embedded, and the files took the text's name by themselves (2027-01-01)");
 
     // Return to SVG builder and click `builder-artboards-rename` on the checked exported artboard:
     // Even if `artboard.metadata` in memory wasn't populated yet, it reads Title + Description from disk / artboard and renames!
@@ -216,14 +217,16 @@ describe("Rename exported upload files across SVG builder, SVG to upload, and Up
     if (!(q(`builder-artboard-check-${abId}`) as HTMLInputElement).checked) {
       await click(`builder-artboard-check-${abId}`);
     }
+    expect(text(`builder-artboard-upload-name-${abId}`)).toContain(expected);
+    await click(`builder-artboard-rename-btn-${abId}`);
+    await click(`upload-name-reset-${abId}`);
+    await waitUntil(() => q(`builder-artboard-upload-name-${abId}`) === null, "back to the work name, for the bulk button");
     await click("builder-artboards-rename");
-    const expected = "Breakfast_meal_and_morning_food_icons_Enjoying_a_peaceful_morning_breakfast_ritual_Toaster_pan_egg_pancake_cup_icons";
     await waitUntil(() => /renamed/i.test(text("builder-toast")), "bulk artboard rename succeeded");
     expect(text("builder-toast")).not.toContain("No selected artboards have Title + Description");
     expect(text(`builder-artboard-upload-name-${abId}`)).toContain(expected);
 
-    // Reset back to workName first via dedicated File name button, then break writes inside `export/` while keeping reads working:
-    await click(`builder-artboard-rename-btn-${abId}`);
+    // Reset back to workName first, then break writes inside `export/` while keeping reads working:
     await click(`upload-name-reset-${abId}`);
     await waitUntil(() => q(`builder-artboard-upload-name-${abId}`) === null, "reset to work name");
     const sheetsDir = dir.children.get("_artboard_sheets") as BinDir;

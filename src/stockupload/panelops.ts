@@ -8,11 +8,13 @@ import type { ExportedItem } from "../lib/stockupload/types";
 import type { IconMetadata } from "../lib/upload/meta";
 import { pickFolderFor } from "../ui/pickroot";
 import { retryCapture } from "../ui/rootcapture";
+import { textGiven } from "./giveback";
 import { saveExportedMetadata } from "./metaembed";
 import type { AutoStockId } from "./automodel";
 import type { StockDialog } from "./model";
 import type { StockUploadPrefs } from "./prefsstore";
 import { ALL_STOCK_FILTER, initialMetaDraft, type StockListFilter, type StockMetaDraft, type StockUploadSort } from "./rowlist";
+import { renameAfterText } from "./renameops";
 import { rememberTabRoot, rescanTabRoot } from "../state/tabroot";
 import { isPackageRoot } from "../library/packageroot";
 import type { FactoryPlan } from "./factorydraw";
@@ -83,6 +85,8 @@ async function performAcceptMeta(c: OpsCtx, item: ExportedItem): Promise<void> {
   const detail = "Saved & embedded into export/ files";
   c.dispatch({ type: "draft", id: item.id, draft: { metadata: res.metadata, edited: false, state: "accepted", validation: res.validation, detail } });
   c.say(`Metadata embedded into ${item.stem}`);
+  await renameAfterText(c, item, res.metadata); // `item`: with the text it had until now
+  await textGiven(item, res.metadata, c.say);
 }
 
 function triggerGettyCsvDownload(c: OpsCtx): void {

@@ -2,6 +2,8 @@
 
 Parent: [SVG to upload](upload.md) · also governs [SVG builder](svg-builder-metadata.md) and [Stock upload](stock-upload.md).
 
+**Since 2027-01-01 a text names its item by itself** ([rule](upload-auto-name.md)): the buttons below are for a name of your own, or to go back to one.
+
 ## Contract (2026-11-19)
 
 Every icon (`SVG to upload`), final artboard (`SVG builder`), and exported package (`Upload`) keeps its **real ID** (`pair.id` / `artboard.id`) and **working name** (`workName`) unchanged inside the app, while allowing a human-readable **upload file name** (`uploadName`) for the exported files sent to stock websites:

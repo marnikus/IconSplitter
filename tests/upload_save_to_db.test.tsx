@@ -7,11 +7,13 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
+import { resetFileFollow, stopFollowing } from "../src/library/filefollow";
 import { resetPackageNotes } from "../src/library/packagenotes";
 import { setLibraryMode } from "../src/state/librarymode";
 import { ROOT_KEYS } from "../src/state/tabroot";
 import { saveUploadSettings, loadUploadSettings } from "../src/upload/settingsstore";
 import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
+import { buildUploadName } from "../src/lib/upload/uploadname";
 import { resetAllRenameProgress } from "../src/upload/renameprogress";
 import { META_CACHE_KEY, rememberMeta } from "../src/upload/metacache";
 import { removeKey } from "../src/state/safestorage";
@@ -63,7 +65,8 @@ async function reopen(): Promise<void> {
 }
 
 beforeEach(() => {
-  localStorage.clear(); handles.clear(); clearUploadNamesInMemory(); resetAllRenameProgress(); resetAppStore(); resetPackageNotes();
+  localStorage.clear(); handles.clear(); clearUploadNamesInMemory(); resetAllRenameProgress(); resetAppStore(); resetPackageNotes(); resetFileFollow();
+  stopFollowing(); // what the user saves by hand, and what the note says then; by itself: upload_saves_itself
   setLibraryMode("database");
   names = ["fog", "arch"];
   db = packageDb(iconsBehind(() => names.map((name) => ({ dir: "architecture", name, svg: SAVED_SVG }))));
@@ -180,7 +183,7 @@ describe("🗄 Save to DB for the checked icons", () => {
     expect(svg).toContain(META.title); // accepted text is in the files, as an export writes it
     expect(record).toMatchObject({ status: "processed", stage: "committed", metadata: { state: "accepted", title: META.title } });
     expect(record.timestamps.committedAt).not.toBeNull();
-    expect(record.outputs.jpg.path).toBe("architecture/export/fog.jpg");
+    expect(record.outputs.jpg.path).toBe(`architecture/export/${buildUploadName(META)}.jpg`); // the text names the files (2027-01-01)
     expect(record.jpeg.width * record.jpeg.height / 1e6).toBeCloseTo(4, 1);
     await waitUntil(() => /Saved 2 icons to the database/.test(text("upload-toast")), "the result is said");
     await click("upload-save-db");

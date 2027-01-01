@@ -105,7 +105,7 @@ export async function runExportBatch(
   const c = latest.current;
   const picked = c.refs.root.current as DirHandleLike | null;
   if (picked === null || c.refs.abortExport.current !== null) return;
-  if (isPackageRoot(picked)) return runDbSave(latest, ids, freshMeta); // ☑ Only from the database: its finished files are the export
+  if (isPackageRoot(picked)) return void await runDbSave(latest, ids, freshMeta); // ☑ Only from the database: its finished files are the export
   const root = withDirCache(picked); // folders resolve once per batch, not once per file
   const abort = new AbortController();
   c.refs.abortExport.current = abort;

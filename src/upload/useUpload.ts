@@ -27,11 +27,13 @@ import { loadUploadPrefs, saveUploadPrefs } from "./prefsstore";
 import { countsOf, type UploadCounts } from "./rowmodel";
 import { headerState, visibleRows } from "./rowlist";
 import { useDbChangedTest } from "./dbchanged";
+import { useEditedIcons } from "./editedicons";
 import { getRowBadgeState, subscribeRowBadges } from "./rowbadgestore";
 import type { RowBadgeState } from "../lib/upload/rowbadge";
 import { loadUploadSettings, saveUploadSettings } from "./settingsstore";
 import { useUploadActions, type UploadActions, type UploadCtx } from "./actions";
 import { loadPresets, loadPrompt, savePrompt } from "./promptstore";
+import { useTextNames } from "./textsave";
 import { bindUploadSettingsApplier } from "./uploadundo";
 import { useUploadModel, type Boot, type UploadAction, type UploadModel } from "./statemodel";
 import type { UploadDiscovery } from "./discovery";
@@ -74,14 +76,21 @@ export function useUpload(): UploadApi {
   });
   const actions = useUploadActions(ctx);
   useBoot({ refs, dispatch, loadAll, say });
-  usePersist(model);
-  useUndoBinding(dispatch);
+  useListWork(ctx);
   return useMemo(() => ({
     ...model, ...actions, supported: fsSupported(),
     checked, activeId: upload.activeId,
     header: derived.header, visible: derived.visible, counts: derived.counts,
     refs, dispatch, rowBadges: derived.rowBadges, say,
   }), [model, actions, checked, upload.activeId, derived, refs, dispatch, say]);
+}
+
+/** What goes on beside the user's own actions. */
+function useListWork(ctx: UploadCtx): void {
+  usePersist(ctx.m);
+  useUndoBinding(ctx.dispatch);
+  useTextNames(ctx);
+  useEditedIcons(ctx);
 }
 
 interface CtxParts {

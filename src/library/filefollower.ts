@@ -7,11 +7,13 @@
 // is held or right after a key; many wait until the page rests (lib/pagerest.ts), for the work is on the page's own thread. It
 // waits while an upload, an export or an import runs, and in every window but one. It runs on every tab (Workbench.tsx).
 // An approved icon that has no finished files gets its first ones the same way (2027-01-01, user: "if this icon is approved
-// then it should save itself. Why is it some in-between?"), after those of changed icons.
+// then it should save itself. Why is it some in-between?"), after those of changed icons. And what the user changes on a sheet
+// or on an icon's files is saved into them as well, a moment after the last change (library-saves-itself.md): only the tab that
+// has them knows of it, so the makers are asked (`edited`).
 import { useEffect } from "react";
 import { beginFileLoad, type FileLoad } from "../lib/fileload";
 import { putPackages } from "../lib/library/client";
-import { askFileLinks, isFirst, problemMark, problemsIn, type FileProblem } from "../lib/library/filelinks";
+import { askFileLinks, isEdited, isFirst, problemMark, problemsIn, withEdited, type FileProblem } from "../lib/library/filelinks";
 import { watchPageRest, type PageRest } from "../lib/pagerest";
 import { markRunning, runningKeys } from "../lib/runbusy";
 import { breather, sleep } from "../lib/yield";
@@ -19,9 +21,10 @@ import { log } from "../log/logstore";
 import { libraryMode, useLibraryMode } from "../state/librarymode";
 import { sheetFiles } from "../svgBuilder/sheetfollower";
 import { loadBridgeConfig } from "../upload/configstore";
+import { editedIcons } from "../upload/editedicons";
 import { iconFiles } from "../upload/filesupdate";
 import { onLibraryChanged } from "./approvalsync";
-import { followState, forgetFailed, isFollowed, noteFailed, onGoOn, setFollow } from "./filefollow";
+import { followState, forgetFailed, isFollowed, noteEdited, noteFailed, onFilesEdited, onGoOn, setFollow } from "./filefollow";
 import { onPackagesChanged, packagesSaved } from "./packagenotes";
 import type { PackageSave } from "./packageroot";
 import { beforeDatabaseSwitch } from "./switchdb";
@@ -37,11 +40,14 @@ export interface FilesMaker {
   takes: (p: FileProblem) => boolean;
   /** Something of its own is in the way for now. */
   later?: () => Promise<boolean>;
+  /** What was changed in its tab since the files were made; the database cannot tell. */
+  edited?: () => Promise<readonly FileProblem[]>;
   open: (ids: readonly string[], signal: AbortSignal) => Promise<FilesJob>;
 }
-/** In this order: files of changed icons, of sheets with one, the first files of approved icons. */
+/** In this order: files of changed icons, of sheets with one or changed themselves, of icons with another name or look, the first files of approved icons. */
 const KINDS: readonly { is: (p: FileProblem) => boolean; maker: FilesMaker }[] = [
-  { is: (p) => iconFiles.takes(p) && !isFirst(p), maker: iconFiles }, { is: sheetFiles.takes, maker: sheetFiles }, { is: isFirst, maker: iconFiles },
+  { is: (p) => iconFiles.takes(p) && !isFirst(p), maker: iconFiles }, { is: sheetFiles.takes, maker: sheetFiles },
+  { is: editedIcons.takes, maker: editedIcons }, { is: isFirst, maker: iconFiles },
 ];
 
 /** After the last change; before a piece of work: free hands for up to `few` files, for more the page's rest; how often it is looked at; after a refusal of the database; how often the lists hear of new files while many are made; files sent together. */
@@ -54,9 +60,9 @@ const SWITCH_MS = 10_000;
 
 /**
  * `news`: something changed since the database was asked; `again`: since this round began. `few`: so little is due that the user need not stop; `due`: how much in all.
- * `untold`: what has new files, which the lists have not heard of yet; `toldAt`: when they last did.
+ * `untold`: what has new files, which the lists have not heard of yet; `toldAt`: when they last did. `done`: as what a changed item was saved last.
  */
-interface Follower { signal: AbortSignal; rest: PageRest; heldUntil: number; news: boolean; again: boolean; few: boolean; due: number; untold: string[]; toldAt: number }
+interface Follower { signal: AbortSignal; rest: PageRest; heldUntil: number; news: boolean; again: boolean; few: boolean; due: number; untold: string[]; toldAt: number; done: Map<string, string> }
 
 const over = (f: Follower): boolean => f.signal.aborted || followState().stopped || libraryMode() !== "database";
 const mayDisturb = (f: Follower): boolean => (f.few ? f.rest.handsFree(followTiming.handsMs) : f.rest.resting(followTiming.restMs));
@@ -65,7 +71,16 @@ const mayWork = async (f: Follower, maker: FilesMaker): Promise<boolean> => !ove
 
 async function problemsNow(): Promise<FileProblem[]> {
   const got = await askFileLinks(loadBridgeConfig().url), links = got.ok ? got.value.links : null;
-  return typeof links === "object" && links !== null ? problemsIn(new Map(Object.entries(links))) : [];
+  if (typeof links !== "object" || links === null) return [];
+  const edited = (await Promise.all([sheetFiles, editedIcons].map((maker) => maker.edited?.() ?? []))).flat();
+  noteEdited(edited);
+  return withEdited(problemsIn(new Map(Object.entries(links))), edited);
+}
+/** Saved as it is now, and still "changed": that would go round in a circle. The user is asked instead. */
+function circles(f: Follower, p: FileProblem): boolean {
+  if (!isEdited(p) || f.done.get(p.id) !== problemMark(p)) return false;
+  noteFailed(p, "its files were saved, but they still differ from it");
+  return true;
 }
 /** What is made next, of one kind. */
 interface Next { maker: FilesMaker; due: readonly FileProblem[] }
@@ -78,9 +93,11 @@ async function nextOf(due: readonly FileProblem[]): Promise<Next | null> {
 const newestFirst = (a: FileProblem, b: FileProblem): number => b.link.at.localeCompare(a.link.at);
 /** What is due now, without the ones this round tried; of the approved icons the newest first. */
 async function nextDue(f: Follower, tried: ReadonlySet<string>): Promise<Next | null> {
-  if (over(f)) return null;
+  if (f.signal.aborted || libraryMode() !== "database") return null;
   f.news = false;
-  const due = (await problemsNow()).filter((p) => !tried.has(p.id) && isFollowed(p, followState())), next = await nextOf(due);
+  const now = await problemsNow(); // also while it is stopped: the line says what waits
+  if (over(f)) return null;
+  const due = now.filter((p) => !tried.has(p.id) && isFollowed(p, followState()) && !circles(f, p)), next = await nextOf(due);
   if (next === null) return null;
   const first = isFirst(next.due[0]);
   f.few = due.filter((p) => isFirst(p) === first).length <= followTiming.few;
@@ -98,15 +115,20 @@ async function made(job: FilesJob, p: FileProblem, signal: AbortSignal): Promise
   }
 }
 
+async function put(files: PackageSave[]): Promise<void> {
+  const sent = await putPackages(files, [], loadBridgeConfig().url);
+  if (!sent.ok) throw new Error(sent.reason);
+}
+
 /** What was removed, saved by hand or changed once more while it was made stays as it is: the database is asked right before. */
 async function send(f: Follower, job: FilesJob, files: ReadonlyMap<string, PackageSave>): Promise<void> {
   if (files.size === 0 || f.signal.aborted || libraryMode() !== "database") return;
-  const still = new Set((await problemsNow()).map(problemMark)), good = [...files].filter(([mark]) => still.has(mark)).map(([, files]) => files);
+  const still = new Map((await problemsNow()).map((p) => [problemMark(p), p])), good = [...files].filter(([mark]) => still.has(mark)).map(([, files]) => files);
   if (good.length < files.size) f.news = f.again = true;
   if (good.length === 0) return;
-  const sent = await putPackages(good, [], loadBridgeConfig().url);
-  if (!sent.ok) throw new Error(sent.reason);
+  await put(good);
   f.untold.push(...good.map((p) => p.id));
+  for (const p of still.values()) if (isEdited(p) && files.has(problemMark(p))) f.done.set(p.id, problemMark(p));
   await job.saved?.(new Set(good.map((p) => p.id)));
 }
 
@@ -133,9 +155,10 @@ async function group(f: Follower, { maker, due: all }: Next, load: FileLoad): Pr
 const counted = (n: number, one: string, many: string): string[] => (n === 0 ? [] : [`${n} ${n === 1 ? one : many}`]);
 function noteRound(tried: readonly FileProblem[]): void {
   if (tried.length === 0) return;
-  const { failed } = followState(), bad = tried.filter((p) => failed.has(p.id)), good = tried.filter((p) => !failed.has(p.id)), first = good.filter(isFirst).length;
+  const { failed } = followState(), bad = tried.filter((p) => failed.has(p.id)), good = tried.filter((p) => !failed.has(p.id)), first = good.filter(isFirst).length, edited = good.filter(isEdited).length;
   log({ level: bad.length > 0 ? "warn" : "info", feature: "library", action: "files-followed", detail: [
-    ...counted(good.length - first, "finished file of a changed icon was made again", "finished files of changed icons were made again"),
+    ...counted(good.length - first - edited, "finished file of a changed icon was made again", "finished files of changed icons were made again"),
+    ...counted(edited, "changed artboard was saved again", "changed artboards were saved again"),
     ...counted(first, "approved icon got its finished files", "approved icons got their finished files"),
     ...(bad.length === 0 ? [] : [`${bad.length} could not be made: ${failed.get(bad[0].id)?.reason}`]),
   ].join(" · ") });
@@ -162,7 +185,7 @@ async function waited(f: Follower, maker: FilesMaker): Promise<boolean> {
 }
 
 const barOf = (f: Follower, next: FileProblem): FileLoad =>
-  beginFileLoad("files-follow", isFirst(next) ? "Making the finished files of approved icons" : "Making the finished files of changed icons again", { total: f.due, delayMs: 1000 });
+  beginFileLoad("files-follow", isFirst(next) ? "Making the finished files of approved icons" : isEdited(next) ? "Saving the changed artboards" : "Making the finished files of changed icons again", { total: f.due, delayMs: 1000 });
 
 /** Each of them once. What is due is asked before every group: much may have been done by hand while it waited. */
 async function round(f: Follower): Promise<void> {
@@ -201,13 +224,13 @@ async function tried(f: Follower): Promise<string | null> {
 
 /** What the work begins at. */
 const wakers = (wake: (ms?: number) => void): (() => void)[] => [
-  onLibraryChanged((news) => { if (news === "all" || news.saved.length > 0) wake(); }), onGoOn(() => wake(0)),
+  onLibraryChanged((news) => { if (news === "all" || news.saved.length > 0) wake(); }), onGoOn(() => wake(0)), onFilesEdited(() => wake(0)),
   onPackagesChanged((news) => { forgetFailed(news.saved); if (news.removed.length > 0) wake(); }), // an approved icon is never left without
 ];
 
 /** From now on, until the answer is called. */
 function followFiles(): () => void {
-  const end = new AbortController(), f: Follower = { signal: end.signal, rest: watchPageRest(), heldUntil: 0, news: false, again: false, few: false, due: 0, untold: [], toldAt: 0 };
+  const end = new AbortController(), f: Follower = { signal: end.signal, rest: watchPageRest(), heldUntil: 0, news: false, again: false, few: false, due: 0, untold: [], toldAt: 0, done: new Map() };
   let timer: ReturnType<typeof setTimeout> | null = null, busy = false;
   const wake = (ms = followTiming.gatherMs) => {
     f.news = f.again = true;

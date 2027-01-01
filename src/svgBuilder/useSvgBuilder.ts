@@ -47,6 +47,7 @@ export function useSvgBuilder(active = true): BuilderApi {
   useAutoRegister(model, actions);
   useLibrarySource(model, actions, active);
   useAutoSave(model, slice.checked, actions);
+  useTextNames(model, actions);
   useLeaveSteps(model.dialog, actions);
   useVisitedSheet(model, actions, active);
   return {
@@ -91,6 +92,12 @@ function useAutoSave(model: BuilderModel, placedIds: readonly string[], actions:
     const t = setTimeout(() => actions.autoSaveEdits(), AUTO_SAVE_PAUSE_MS);
     return () => clearTimeout(t);
   }, [on, actions, model.config, placedIds, model.lockedIds, model.metadata, model.editingArtboardId, model.editingTemplateId]);
+}
+
+/** A sheet's text names it, when the builder is idle (2027-01-01). */
+function useTextNames(model: BuilderModel, actions: BuilderActions): void {
+  const idle = model.busy === null && model.artboardMeta === null && model.discovery !== null;
+  useEffect(() => { if (idle) actions.nameByTexts(); }, [idle, model.artboards, actions]);
 }
 
 /** The leave flow's hidden steps (2026-11-30): Auto-save saves; after any save the next step runs on the fresh store. */

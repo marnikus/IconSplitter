@@ -24,6 +24,7 @@ import { getLogState, resetLogStore } from "../src/log/logstore";
 import { saveGeminiKey } from "../src/upload/keystore";
 import Workbench from "../src/ui/Workbench";
 import UploadPanel from "../src/upload/UploadPanel";
+import { clearUploadNamesInMemory, setUploadName } from "../src/upload/uploadnamestore";
 import { getAppState, setAppState, resetAppStore } from "../src/state/appstore";
 import { clearKnownRoots, rememberKnownRoot } from "../src/lib/knownroots";
 import { HistoryProvider } from "../src/state/HistoryProvider";
@@ -76,6 +77,10 @@ const TAGS = [...MANDATORY_TAGS, "speed", "growth", "chart", "arrow", "up", "bus
   "profit", "success", "target", "goal", "idea", "creative", "design"];
 const GOOD_ANSWER = `Title: Minimal line icon of growth and speed\nDescription: Clean line icon showing growth and rising business trends\nTags: ${TAGS.join(", ")}
 Name: growth`;
+/** The file name that text gives an icon by itself (2027-01-01, sor/upload-auto-name.md). */
+const NAMED = "Minimal_line_icon_of_growth_and_speed_Clean_line_icon_showing_growth_and_rising_business_trends";
+/** Names typed by the user stay whatever text comes; two icons with the same played answer would share one. */
+const nameByHand = () => { setUploadName(FOG, "Fog_typed", "fog"); setUploadName(ARCH, "Arch_typed", "arch"); };
 const BAD_ANSWER = `Title: Tiny\nDescription: way too short\nTags: icon, pictogram`;
 
 let host: HTMLDivElement;
@@ -405,7 +410,7 @@ function exportedSvg(root: BinDir, name: string): string {
 }
 
 beforeEach(() => {
-  localStorage.clear();
+  localStorage.clear(); clearUploadNamesInMemory();
   stored.clear();
   clearKnownRoots();
   resetAppStore();
@@ -1676,19 +1681,19 @@ describe("new metadata is accepted automatically", () => {
   itSlow("bulk Generate and Regenerate auto-accept but never write files by themselves; an explicit Export refreshes the packages", async () => {
     const root = makeRegenerationRoot(); const first = geminiTransport(GOOD_ANSWER);
     vi.stubGlobal("fetch", first.fetch);
-    await saveGeminiKey(fakeKey("AIza", "auto_accept_existing")); await mount(root);
+    await saveGeminiKey(fakeKey("AIza", "auto_accept_existing")); nameByHand(); await mount(root);
     for (const id of [FOG, ARCH]) {
       await click(`[data-testid=upload-export-${id}]`);
       await waitFor(() => text(`[data-testid=upload-status-${id}]`).includes("Processed"), "initial package");
       await check(id);
     }
-    const svgBefore = ["fog", "arch"].map((name) => fileText(root, `${DIR}/export/${name}.svg`));
+    const svgBefore = ["Fog_typed", "Arch_typed"].map((name) => fileText(root, `${DIR}/export/${name}.svg`));
     const jsonBefore = fileText(root, `${DIR}/export/export.json`);
     await click("[data-testid=upload-meta-selected]"); await click("[data-testid=upload-meta-confirm]");
     await waitFor(() => first.calls.length === 2 && q("[data-testid=upload-progress]") === null, "bulk generation finished");
     for (const id of [FOG, ARCH]) expect(text(`[data-testid=upload-meta-cell-${id}]`)).toContain("accepted");
     // "after metadata accepted the export starts but I did not ask" (2026-11-08): nothing was exported
-    expect(["fog", "arch"].map((name) => fileText(root, `${DIR}/export/${name}.svg`))).toEqual(svgBefore);
+    expect(["Fog_typed", "Arch_typed"].map((name) => fileText(root, `${DIR}/export/${name}.svg`))).toEqual(svgBefore);
     expect(fileText(root, `${DIR}/export/export.json`)).toBe(jsonBefore);
     // the accepted text is stored for the row; the files wait for an explicit export
     const cached = JSON.parse(localStorage.getItem("iconSplitter.upload.meta.v1")!);
@@ -1697,12 +1702,12 @@ describe("new metadata is accepted automatically", () => {
     // shared record (it already holds the answer after the first row, so waiting on it let
     // the second row's write still be in flight — 2026-11-17 flake), and the SVG alone is
     // written mid-export, so the next click would hit the in-flight guard.
-    for (const [id, name] of [[FOG, "fog"], [ARCH, "arch"]] as const) {
+    for (const [id, name] of [[FOG, "Fog_typed"], [ARCH, "Arch_typed"]] as const) {
       await click(`[data-testid=upload-export-${id}]`);
       await waitFor(() => exportedSvg(root, name).includes("Minimal line icon of growth and speed") && q("[data-testid=upload-progress]") === null, `${name}.svg re-exported with the accepted metadata`);
     }
     expect(JSON.parse(fileText(root, `${DIR}/export/export.json`)).metadata?.response).toBe(GOOD_ANSWER);
-    for (const name of ["fog", "arch"]) {
+    for (const name of ["Fog_typed", "Arch_typed"]) {
       expect(fileText(root, `${DIR}/export/${name}.svg`)).toContain("Minimal line icon of growth and speed");
     }
     const record = JSON.parse(fileText(root, `${DIR}/export/export.json`));
@@ -1712,20 +1717,20 @@ describe("new metadata is accepted automatically", () => {
     await check(COURT); // selected empty row must remain excluded from Regenerate
     const next = geminiTransport(GOOD_ANSWER.replace("growth and speed", "a renewed business strategy"));
     vi.stubGlobal("fetch", next.fetch);
-    const svgAccepted = ["fog", "arch"].map((name) => fileText(root, `${DIR}/export/${name}.svg`));
+    const svgAccepted = ["Fog_typed", "Arch_typed"].map((name) => fileText(root, `${DIR}/export/${name}.svg`));
     await click("[data-testid=upload-meta-regenerate-selected]"); await click("[data-testid=upload-meta-confirm]");
     await waitFor(() => next.calls.length === 2 && q("[data-testid=upload-progress]") === null, "bulk regeneration finished");
     for (const id of [FOG, ARCH]) expect(text(`[data-testid=upload-meta-cell-${id}]`)).toContain("accepted");
-    expect(["fog", "arch"].map((name) => fileText(root, `${DIR}/export/${name}.svg`))).toEqual(svgAccepted); // no automatic re-export
+    expect(["Fog_typed", "Arch_typed"].map((name) => fileText(root, `${DIR}/export/${name}.svg`))).toEqual(svgAccepted); // no automatic re-export
     expect(JSON.parse(fileText(root, `${DIR}/export/export.json`)).metadata.response).toBe(GOOD_ANSWER);
     expect(text(`[data-testid=upload-meta-cell-${COURT}]`)).toContain("empty");
     const renewed = GOOD_ANSWER.replace("growth and speed", "a renewed business strategy");
-    for (const [id, name] of [[FOG, "fog"], [ARCH, "arch"]] as const) {
+    for (const [id, name] of [[FOG, "Fog_typed"], [ARCH, "Arch_typed"]] as const) {
       await click(`[data-testid=upload-export-${id}]`);
       await waitFor(() => exportedSvg(root, name).includes("renewed business strategy") && q("[data-testid=upload-progress]") === null, `${name}.svg re-exported with the regenerated metadata`);
     }
     expect(JSON.parse(fileText(root, `${DIR}/export/export.json`)).metadata?.response).toBe(renewed);
-    for (const name of ["fog", "arch"]) expect(fileText(root, `${DIR}/export/${name}.svg`)).toContain("renewed business strategy");
+    for (const name of ["Fog_typed", "Arch_typed"]) expect(fileText(root, `${DIR}/export/${name}.svg`)).toContain("renewed business strategy");
     expect(((root.children.get(DIR) as BinDir).children.get("export") as BinDir).children.has("court.svg")).toBe(false);
     expect(first.calls).toHaveLength(2); expect(next.calls).toHaveLength(2);
   });
@@ -1737,7 +1742,7 @@ describe("metadata — the exact request, editable fields, accept", () => {
     const sourceDir = root.children.get(DIR) as BinDir;
     for (const [name, mark] of [["fog", "FOG"], ["arch", "ARCH"], ["court", "COURT"]]) sourceDir.children.set(`${name}_AI.svg`, new BinFile(`${name}_AI.svg`, distinctSvg(mark), 3400));
     for (const mark of ["FOG", "ARCH", "COURT"]) await rememberDraft(distinctSvg(mark));
-    vi.stubGlobal("fetch", t.fetch); await mount(root);
+    vi.stubGlobal("fetch", t.fetch); nameByHand(); await mount(root);
     const button = () => q("[data-testid=upload-meta-accept-selected]") as HTMLButtonElement;
     expect(button()).not.toBeNull(); expect(button().disabled).toBe(true);
     for (const id of [FOG, ARCH]) {
@@ -1753,7 +1758,7 @@ describe("metadata — the exact request, editable fields, accept", () => {
     expect(button().textContent).toContain("Accept metadata (2)");
     await activate(FOG); await type(`[data-testid=upload-meta-name-${FOG}]`, "authored");
     await click("[data-testid=upload-meta-accept-selected]");
-    await waitFor(() => ["fog", "arch"].every((name) => fileText(root, `${DIR}/export/${name}.svg`).includes("<metadata>")), "both committed packages re-embedded");
+    await waitFor(() => ["Fog_typed", "Arch_typed"].every((name) => fileText(root, `${DIR}/export/${name}.svg`).includes("<metadata>")), "both committed packages re-embedded");
     for (const id of [FOG, ARCH]) expect(text(`[data-testid=upload-meta-cell-${id}]`)).toContain("accepted");
     expect(text(`[data-testid=upload-meta-cell-${COURT}]`)).toContain("generated");
     expect(t.calls).toHaveLength(0); expect(q("[data-testid=upload-meta-backdrop]")).toBeNull();
@@ -1764,7 +1769,7 @@ describe("metadata — the exact request, editable fields, accept", () => {
     await type(`[data-testid=upload-meta-title-${FOG}]`, "Edited title for the icon");
     expect(button().textContent).toContain("Accept metadata (1)");
     await click("[data-testid=upload-meta-accept-selected]");
-    await waitFor(() => fileText(root, `${DIR}/export/fog.svg`).includes("Edited title for the icon"), "edited accepted title re-embedded");
+    await waitFor(() => fileText(root, `${DIR}/export/Fog_typed.svg`).includes("Edited title for the icon"), "edited accepted title re-embedded");
     expect(t.calls).toHaveLength(0);
     await waitFor(() => q("[data-testid=upload-progress]") === null, "re-embedding finished");
     await act(async () => { ui!.unmount(); }); await mount(root);
@@ -1951,7 +1956,7 @@ describe("metadata — the exact request, editable fields, accept", () => {
     const t = geminiTransport(GOOD_ANSWER);
     vi.stubGlobal("fetch", t.fetch);
     const root = makeRoot();
-    await mount(root);
+    nameByHand(); await mount(root);
     await click("[data-testid=upload-key-state]");
     await type("[data-testid=upload-key-input]", fakeKey("AIza", "ui_test_key_1"));
     await click("[data-testid=upload-key-save]");
@@ -1969,7 +1974,7 @@ describe("metadata — the exact request, editable fields, accept", () => {
     await waitFor(() => text(`[data-testid=upload-status-${ARCH}]`).includes("Processed"), "arch to export");
     expect(t.calls).toHaveLength(2);
     // the artifact carries the ICON's name: `_AI` is bookkeeping, not the icon
-    for (const [id, art] of [[FOG, "fog"], [ARCH, "arch"]] as const) {
+    for (const [id, art] of [[FOG, "Fog_typed"], [ARCH, "Arch_typed"]] as const) {
       expect(text(`[data-testid=upload-meta-cell-${id}]`)).toContain("accepted");
       const svg = fileText(root, `${DIR}/export/${art}.svg`);
       expect(svg).toContain("<metadata>");        // the metadata really is in the package
@@ -2298,14 +2303,14 @@ describe("export — green means a complete committed package", () => {
     await click("[data-testid=upload-meta-confirm]");
     await waitFor(() => text(`[data-testid=upload-status-${FOG}]`).includes("Processed"), "the package to commit");
     expect(t.calls).toHaveLength(1); // exactly one paid call, and the package carries it
-    expect(fileText(root, `${DIR}/export/fog.svg`)).toContain("Minimal line icon of growth");
+    expect(fileText(root, `${DIR}/export/${NAMED}.svg`)).toContain("Minimal line icon of growth");
 
     const exp = `${DIR}/export`;
-    expect(fileText(root, `${exp}/fog.svg`)).toContain("<svg");
-    expect(fileText(root, `${exp}/fog.svg`)).not.toBe(before); // a prepared copy, not the source
+    expect(fileText(root, `${exp}/${NAMED}.svg`)).toContain("<svg");
+    expect(fileText(root, `${exp}/${NAMED}.svg`)).not.toBe(before); // a prepared copy, not the source
     expect(fileText(root, `${exp}/export.json`)).toContain("\"status\": \"processed\"");
     const jpeg = (root.children.get(DIR) as BinDir).children.get("export") as BinDir;
-    const jpg = jpeg.children.get("fog.jpg") as BinFile;
+    const jpg = jpeg.children.get(`${NAMED}.jpg`) as BinFile;
     expect(jpg.bytes[0]).toBe(0xff); // a real JPEG frame (SOI)
     expect(fileText(root, `${DIR}/fog_AI.svg`)).toBe(before); // the approved source untouched
     expect(text(`[data-testid=upload-status-${FOG}]`)).toContain("Processed");
@@ -2401,7 +2406,7 @@ describe("export — green means a complete committed package", () => {
     await waitFor(() => text(`[data-testid=upload-meta-state-${FOG}]`).includes("accepted"), "the metadata to land");
     await click(`[data-testid=upload-export-${FOG}]`);
     await waitFor(() => text(`[data-testid=upload-status-${FOG}]`).includes("Processed"), "the package to commit");
-    const svg = fileText(root, `${DIR}/export/fog.svg`);
+    const svg = fileText(root, `${DIR}/export/${NAMED}.svg`);
     expect(svg).toContain("<title>Minimal line icon of growth and speed</title>");
     const record = JSON.parse(fileText(root, `${DIR}/export/export.json`));
     expect(record.metadata.state).toBe("accepted");
@@ -2501,7 +2506,7 @@ describe("real export batch progress", () => {
     const transport = geminiTransport(GOOD_ANSWER);
     vi.stubGlobal("fetch", transport.fetch);
     const root = makeRoot();
-    await mount(root);
+    nameByHand(); await mount(root);
     await click("[data-testid=upload-key-state]");
     await type("[data-testid=upload-key-input]", fakeKey("AIza", "ui_progress_key"));
     await click("[data-testid=upload-key-save]");
@@ -2524,8 +2529,8 @@ describe("real export batch progress", () => {
     await waitFor(() => text("[data-testid=upload-export-progress-title]").includes("complete"), "export completion");
     expect(bar().getAttribute("aria-valuenow")).toBe("100");
     expect(text("[data-testid=upload-export-progress-remaining]")).toBe("0 remaining");
-    expect(fileText(root, `${DIR}/export/fog.svg`)).toContain("<metadata>");
-    expect(fileText(root, `${DIR}/export/arch.svg`)).toContain("<metadata>");
+    expect(fileText(root, `${DIR}/export/Fog_typed.svg`)).toContain("<metadata>");
+    expect(fileText(root, `${DIR}/export/Arch_typed.svg`)).toContain("<metadata>");
     expect(transport.calls).toHaveLength(2);
     await flushCompletionAudio(); expect(completionAudio.starts).toHaveLength(2);
   });

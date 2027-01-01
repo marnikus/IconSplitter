@@ -61,32 +61,34 @@ async function planOf(c: UploadCtx, ids: string[], fresh: ReadonlyMap<string, Up
   return { todo, texts: new Map([...texts.metas, ...fresh]) };
 }
 
-/** `fresh`: text an action accepted moments ago (exportactions.ts `runExportBatch`). */
-export async function runDbSave(latest: Latest, ids: string[], fresh: ReadonlyMap<string, UploadMetaState> = new Map()): Promise<void> {
+/** Answers what was saved. `fresh`: text an action accepted moments ago (exportactions.ts `runExportBatch`). `quiet`: nobody asked for it (textsave.ts): no bar, a word only when something was not saved. */
+export async function runDbSave(latest: Latest, ids: string[], fresh: ReadonlyMap<string, UploadMetaState> = new Map(), { quiet = false } = {}): Promise<readonly string[]> {
   const c = latest.current, abort = new AbortController();
   c.refs.abortExport.current = abort;
   c.dispatch({ type: "running", kind: "export", n: ids.length });
   try {
     const { todo, texts } = await planOf(c, ids, fresh);
     if (texts.size > 0) c.dispatch({ type: "metas", metas: texts });
-    await saveRows({ latest, signal: abort.signal, todo, texts, already: ids.length - todo.length });
+    const signal = quiet ? new AbortController().signal : abort.signal; // ✕ Cancel ends the user's run, not the saving of what it got
+    return await saveRows({ latest, signal, todo, texts, already: ids.length - todo.length, quiet });
   } catch (error) {
     c.say(error instanceof Error ? error.message : NO_DATABASE, true);
+    return [];
   } finally {
     c.refs.abortExport.current = null;
     c.dispatch({ type: "running", kind: "export", n: 0 });
   }
 }
 
-interface SaveRows { latest: Latest; signal: AbortSignal; todo: UploadRow[]; texts: ReadonlyMap<string, UploadMetaState>; already: number }
+interface SaveRows { latest: Latest; signal: AbortSignal; todo: UploadRow[]; texts: ReadonlyMap<string, UploadMetaState>; already: number; quiet: boolean }
 
 const textOf = (row: UploadRow, texts: ReadonlyMap<string, UploadMetaState>): UploadMetaState => texts.get(row.source.id) ?? row.meta;
 
-async function saveRows(run: SaveRows): Promise<void> {
+async function saveRows(run: SaveRows): Promise<readonly string[]> {
   const c = run.latest.current, root = withDirCache(c.refs.root.current as DirHandleLike), rows = new Map(run.todo.map((row) => [row.source.id, row]));
   const inkscape = run.todo.some((row) => rowSettings(c.m.defaults, row.source.id, c.m.overrides, c.m.applied).epsConverter === "inkscape");
   const records = new Map<string, ExportRecord>();
-  const progress = run.todo.length === 0 ? null : startUploadProgress(c, "database", run.todo.length);
+  const progress = run.quiet || run.todo.length === 0 ? null : startUploadProgress(c, "database", run.todo.length);
   const { saved, failed } = await saveItems({
     ids: [...rows.keys()], lanes: inkscape ? 1 : LANES, signal: run.signal, step: () => progress?.advance(),
     make: async (id) => {
@@ -99,8 +101,13 @@ async function saveRows(run: SaveRows): Promise<void> {
   });
   if (isPackageRoot(c.refs.root.current as DirHandleLike)) for (const id of saved) c.dispatch({ type: "run", id, run: { status: "processed", record: records.get(id) ?? null, error: "", stale: false } });
   progress?.finish(run.signal.aborted ? "cancelled" : "completed");
-  const textless = saved.filter((id) => textOf(rows.get(id)!, run.texts).state !== "accepted").length;
+  tell(run, saved, failed);
+  return saved;
+}
+
+function tell(run: SaveRows, saved: readonly string[], failed: number): void {
+  const textless = run.todo.filter((row) => saved.includes(row.source.id) && textOf(row, run.texts).state !== "accepted").length;
   const line = saveLine({ what: "icon", saved: saved.length, failed, already: run.already, stopped: run.signal.aborted, notes: textless > 0 ? [`${textless} without accepted metadata yet`] : [] });
-  if (progress !== null) logSaved(line, failed > 0);
-  c.say(line, failed > 0);
+  if (run.todo.length > 0) logSaved(line, failed > 0);
+  if (!run.quiet || failed > 0) run.latest.current.say(line, failed > 0);
 }

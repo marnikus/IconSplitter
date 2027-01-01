@@ -6,8 +6,10 @@ import { acceptAllValid, acceptSheetMetadata, editSheetMetadata } from "../../li
 import type { SheetMetadata } from "../../lib/svgBuilder/types";
 import type { BuilderActionContext, BuilderActions } from "../actiontypes";
 import { saveArtboards } from "../artboardstore";
+import { onDatabase } from "../sheetworld";
+import { namedByText, namedOnArrival } from "../textnames";
 
-export function artboardMetaEditActions(get: () => BuilderActionContext): Pick<BuilderActions, "editArtboardMetadata" | "acceptArtboardMetadata" | "acceptSelectedMetadata"> {
+export function artboardMetaEditActions(get: () => BuilderActionContext): Pick<BuilderActions, "editArtboardMetadata" | "acceptArtboardMetadata" | "acceptSelectedMetadata" | "nameByTexts"> {
   return {
     editArtboardMetadata: (id, patch) => {
       const c = get();
@@ -15,11 +17,20 @@ export function artboardMetaEditActions(get: () => BuilderActionContext): Pick<B
     },
     acceptArtboardMetadata: (id) => acceptOne(get(), id),
     acceptSelectedMetadata: () => acceptSelected(get()),
+    nameByTexts: () => nameByTexts(get()),
   };
 }
 
+/** Sheets that came with a text and no name, on 🗄 Database (../textnames.ts). */
+function nameByTexts(ctx: BuilderActionContext): void {
+  const named = onDatabase() ? namedOnArrival(ctx.model) : null;
+  if (named === null) return;
+  ctx.dispatch({ artboards: named });
+  saveArtboards(named);
+}
+
 function setMetadata(ctx: BuilderActionContext, id: string, metadata: SheetMetadata): void {
-  const artboards = ctx.model.artboards.map((a) => (a.id === id ? { ...a, metadata, updated: new Date().toISOString() } : a));
+  const artboards = namedByText(ctx.model, ctx.model.artboards.map((a) => (a.id === id ? { ...a, metadata, updated: new Date().toISOString() } : a)));
   ctx.dispatch({ artboards, ...(ctx.model.editingArtboardId === id ? { metadata } : {}) });
   saveArtboards(artboards);
 }
@@ -40,8 +51,9 @@ function acceptSelected(ctx: BuilderActionContext): void {
   const out = acceptAllValid(ctx.model.artboards, ids);
   if (out.accepted + out.invalid > 0) { // the invalid ones are marked with their reasons — kept too
     const open = out.artboards.find((a) => a.id === ctx.model.editingArtboardId);
-    ctx.dispatch({ artboards: out.artboards, ...(open !== undefined && ids.includes(open.id) ? { metadata: open.metadata } : {}) });
-    saveArtboards(out.artboards);
+    const artboards = namedByText(ctx.model, out.artboards);
+    ctx.dispatch({ artboards, ...(open !== undefined && ids.includes(open.id) ? { metadata: open.metadata } : {}) });
+    saveArtboards(artboards);
   }
   const skipped = out.invalid > 0 ? ` · ${out.invalid} invalid — each is marked ⚠ with the reason on its row; “⚠ ${out.invalid} invalid” above the list shows only them` : "";
   ctx.say(out.accepted === 0 ? `No draft to accept in ${ids.length} artboard(s)${skipped}` : `Metadata accepted on ${out.accepted} artboard(s)${skipped}`, out.invalid > 0);

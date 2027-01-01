@@ -41,8 +41,8 @@ const LANES = 2;
 
 export interface SheetMake {
   get: () => SheetSource; settings: UploadSettings; texts: Record<string, string>; signal: AbortSignal;
-  /** The records of the files there are (keptfiles.ts); `itself`: made again after an icon's change, only the drawings are new. */
-  had: ReadonlyMap<string, ExportRecord>; itself?: boolean;
+  /** The records of the files there are (keptfiles.ts). */
+  had: ReadonlyMap<string, ExportRecord>;
 }
 
 function sheetOf(ctx: SheetSource, id: string) {
@@ -64,7 +64,7 @@ const whyOf = (problems: readonly string[]): string =>
 export async function packageOf(run: SheetMake, id: string): Promise<PackageSave> {
   const sheet = sheetOf(run.get(), id), { ctx, artboard, template } = sheet, now = new Date();
   const folder = artboardFolder({ artboard, artboards: ctx.model.artboards, template, now });
-  const workName = sheetStem(folder), kept = keptFiles(artboard, wantedStemOf(artboard, workName), run.had.get(id) ?? null, run.itself === true), { stem } = kept;
+  const workName = sheetStem(folder), kept = keptFiles(artboard, wantedStemOf(artboard, workName), run.had.get(id) ?? null), { stem } = kept;
   const doc = sheetDocumentOf(sheet, run.texts);
   if (doc.brokenIds.length > 0) throw new Error(`${doc.brokenIds.length} of its icons could not be read`);
   if (run.settings.expandText) await warmTextFonts(doc.svg);

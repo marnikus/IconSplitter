@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Workbench from "../src/ui/Workbench";
 import { resetAppStore } from "../src/state/appstore";
 import { setLibraryMode } from "../src/state/librarymode";
+import { resetFileFollow, stopFollowing } from "../src/library/filefollow";
 import { resetPackageNotes } from "../src/library/packagenotes";
 import { openPackageRoot } from "../src/library/packagestore";
 import { DEFAULT_FORMAT_OPTIONS, type ExportFormatOptions } from "../src/lib/exportformats";
@@ -81,12 +82,13 @@ async function start(count = "3"): Promise<void> {
 }
 
 beforeEach(() => {
-  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetPackageNotes(); clearUploadNamesInMemory();
+  localStorage.clear(); resetAppStore(); resetLibrarySent(); resetPackageNotes(); resetFileFollow(); clearUploadNamesInMemory();
   db = packageDb(library); template = TEMPLATE; boards = [ONE, TWO, EMPTY]; icons = IDS; removed = {}; sentBoards = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (String(url).endsWith("/library/artboards/put")) sentBoards.push(...(JSON.parse(String(init?.body)) as { items: Array<{ json: FinalArtboard }> }).items.map((i) => i.json));
     return db.fetch(url, init);
   }));
+  stopFollowing(); // what the user saves by hand, and what the note says then; by itself: svg_builder_saves_itself
   setLibraryMode("database");
   saveBuilderFormats({ ...ALL_ON, includeSvg: false, includeEps: false }); // what the export makes does not matter: the database gets both
 });

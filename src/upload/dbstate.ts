@@ -25,7 +25,7 @@ export const sameDrawing = (row: UploadRow, saved: SavedPackage): boolean =>
   && (row.sourceHash === null || saved.source.fingerprint === row.sourceHash);
 
 /** "a-b" and "a_b" are one name (a second export writes it so). The export folder may hold only the beginning of a long one (lib/upload/stemfit.ts); its record says which it made. */
-function sameName(row: UploadRow, saved: SavedPackage, wanted: string): boolean {
+export function sameName(row: UploadRow, saved: SavedPackage, wanted: string): boolean {
   return saved.name === null || sanitizeUploadName(saved.name) === sanitizeUploadName(wanted) || (saved.name === row.record?.uploadName && wanted.startsWith(`${saved.name}_`));
 }
 
@@ -40,8 +40,9 @@ function sameText(row: UploadRow, saved: SavedPackage): boolean {
 }
 
 interface RowNow { row: UploadRow; settings: UploadSettings; uploadName: string | null }
-/** null = the database has not answered: nothing is said. `files` "itself": the app is making them, the first ones of an approved icon or those of a changed one (2027-01-01). */
-export function uploadDbState(p: RowNow & { saved: SavedPackage | null | undefined; files?: FilesNow | null }): PackageState | null {
+export type RowFiles = RowNow & { saved: SavedPackage | null | undefined; files?: FilesNow | null };
+/** As if the app saved no change by itself (editedicons.ts `rowDbState` is what the row says). null = the database has not answered: nothing is said. `files` "itself": the app is making them, the first ones of an approved icon or those of a changed one (2027-01-01). */
+export function uploadDbState(p: RowFiles): PackageState | null {
   if (p.saved === undefined) return null;
   const itself = p.files === "itself";
   if (p.saved === null) return itself ? "making" : "out";

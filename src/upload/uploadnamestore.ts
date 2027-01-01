@@ -13,6 +13,8 @@ const MAX_ENTRIES = 10_000;
 export type UploadNameMap = Readonly<Record<string, string>>;
 
 let snapshot: UploadNameMap | null = null;
+/** What the snapshot was read from, or written as. */
+let text: string | null = null;
 const listeners = new Set<() => void>();
 
 function parseStored(raw: string | null): Record<string, string> {
@@ -33,15 +35,23 @@ function parseStored(raw: string | null): Record<string, string> {
 }
 
 function ensureLoaded(): UploadNameMap {
-  if (snapshot === null) snapshot = parseStored(readKey(UPLOAD_NAMES_STORAGE_KEY));
+  if (snapshot === null) { text = readKey(UPLOAD_NAMES_STORAGE_KEY); snapshot = parseStored(text); }
   return snapshot;
+}
+
+/** Another window of the app may have given names since: before files are named by themselves (2027-01-01). */
+export function rereadUploadNames(): void {
+  if (snapshot === null || readKey(UPLOAD_NAMES_STORAGE_KEY) === text) return;
+  snapshot = null;
+  for (const listener of listeners) listener();
 }
 
 function commit(next: Record<string, string>): void {
   const entries = Object.entries(next).slice(-MAX_ENTRIES);
   const bounded = Object.fromEntries(entries);
   snapshot = bounded;
-  writeKey(UPLOAD_NAMES_STORAGE_KEY, JSON.stringify({ v: 1, names: bounded }));
+  text = JSON.stringify({ v: 1, names: bounded });
+  writeKey(UPLOAD_NAMES_STORAGE_KEY, text);
   for (const listener of listeners) listener();
 }
 

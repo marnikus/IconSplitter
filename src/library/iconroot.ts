@@ -4,7 +4,7 @@
 // the export folder beside it. So the tab's rows, previews, AI texts and saves need not know where a drawing comes from,
 // and no folder is read or written. Nothing here throws: a helper that is down is a reason.
 import type { DirHandleLike } from "../lib/fs";
-import { iconSvgs, listIcons, listPackages } from "../lib/library/client";
+import { iconSvgs, listIcons, listPackages, type LibraryIconSummary } from "../lib/library/client";
 import { compareNames } from "../lib/scan";
 import { fingerprintTime } from "../lib/createdtime";
 import { fnv1a32 } from "../lib/pairing";
@@ -46,13 +46,17 @@ export function drawingReader(ask: (ids: string[]) => Promise<Record<string, str
 
 const dirOf = (path: string): string => (path.includes("/") ? path.slice(0, path.lastIndexOf("/")) : "");
 
+const wordsOf = ({ title, description }: LibraryIconSummary): Pick<UploadRowSource, "words"> => (title ? { words: { title, description } } : {});
+
 /** What a folder scan would have said about this icon. */
-function rowOf(asset: BuilderIconAsset): UploadRowSource {
+function rowOf(icon: LibraryIconSummary): UploadRowSource {
+  const asset: BuilderIconAsset = assetOfLibrary(icon);
   return {
     id: asset.id, base: asset.base, suffix: asset.suffix, dirPath: dirOf(asset.metaPath === "" ? asset.svgPath : asset.metaPath),
     version: asset.version, svgPath: asset.svgPath, svgName: asset.svgName, fingerprint: asset.fingerprint,
     aiPath: asset.aiPath ?? "", metaPath: asset.metaPath, approvedValid: 1, database: true, groupId: asset.groupId ?? 0, ...(asset.group === undefined ? {} : { group: asset.group }),
     createdAt: fingerprintTime(asset.fingerprint), // the drawing's file time: the database keeps no version runs
+    ...wordsOf(icon),
   };
 }
 
@@ -79,9 +83,15 @@ export const sizeOf = (fingerprint: string): { size: number; mtime: number } => 
 export async function openIconsRoot(ids: readonly string[]): Promise<{ ok: true; root: DirHandleLike; rows: Map<string, UploadRowSource> } | { ok: false; reason: string }> {
   const base = loadBridgeConfig().url, icons = await listIcons(base, ids);
   if (!icons.ok) return { ok: false, reason: icons.reason };
-  const root = packageRootOf([], base), rows = icons.value.icons.map((icon) => rowOf(assetOfLibrary(icon)));
+  const root = packageRootOf([], base), rows = icons.value.icons.map(rowOf);
   addDrawings(root, rows, base);
   return { ok: true, root, rows: new Map(rows.map((row) => [row.id, row])) };
+}
+
+/** The text an icon itself came with; null = none, a sheet, or no answer. */
+export async function wordsOfIcon(id: string): Promise<UploadRowSource["words"] | null> {
+  const got = await listIcons(loadBridgeConfig().url, [id]);
+  return got.ok && got.value.icons.length === 1 ? wordsOf(got.value.icons[0]).words ?? null : null;
 }
 
 function addDrawings(root: DirHandleLike, rows: readonly UploadRowSource[], base: string): void {
@@ -95,7 +105,7 @@ export async function openIconRoot(): Promise<{ ok: true; root: DirHandleLike } 
   if (!icons.ok) return { ok: false, reason: icons.reason };
   if (!packages.ok) return { ok: false, reason: packages.reason };
   const finished = packages.value.packages.filter((p) => p.kind === "icon"), root = packageRootOf(finished, base);
-  const rows = icons.value.icons.map((icon) => rowOf(assetOfLibrary(icon)));
+  const rows = icons.value.icons.map(rowOf);
   addDrawings(root, rows, base);
   found.set(root, discoveryOf(rows, fnv1a32(finished.map((p) => `${p.id} ${p.updatedAt}`).sort().join("\n")).toString(16)));
   return { ok: true, root };

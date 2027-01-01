@@ -78,6 +78,8 @@ beforeEach(async () => {
   setLibraryMode("database");
   await db.post("/library/icons/put", { icons: [icon("cat"), icon("dog")] });
   await db.post("/library/packages/put", { items: [files("cat"), files("dog")] });
+  const own = { strokePx: 3, shadowEnabled: true, badgeEnabled: true }; // as their files were made: another look would be saved by itself (upload_saves_itself)
+  saveUploadSettings({ ...loadUploadSettings(), overrides: { [idOf("cat")]: own, [idOf("dog")]: own } });
   db.calls.length = 0;
   host = document.createElement("div"); document.body.append(host); ui = createRoot(host);
 });
@@ -185,6 +187,8 @@ describe("an approved icon is never without its finished files", () => {
     await start("tab-svg-builder");
     await settle(100);
     await db.post("/library/packages/put", { remove: [idOf("cat")] });
+    const now = loadUploadSettings();
+    saveUploadSettings({ ...now, overrides: { [idOf("dog")]: now.overrides[idOf("dog")] } }); // no page here can measure a shadow
     await act(async () => { packagesRemoved([idOf("cat")]); });
     await until(has("cat"), "they are there again");
   }, 20_000);

@@ -28,11 +28,10 @@ its SVG + EPS are in the database; not approved = [both are gone](library-icon-l
 
 - **Which files:** those that show an older drawing (`older`, `damaged`, `sheetOlder`, `sheetDeclined` in [the links](library-file-links.md)) and icons that have none (`none`). A sheet that
   never was finished is not touched. Nothing is asked of an AI and nothing is written into a folder.
-- **Only the drawings change.** The files' name, title, keywords, accepted text and, for a single icon, every setting it was made with stay as the stock got
-  them (`svgBuilder/keptfiles.ts`, `upload/filesupdate.ts`), so do id, badges and upload history. The files made before stay in 🕘 History.
-- **The user's own edits** (a sheet's look, words, places; an icon's settings; another name) still go into the files with 🗄 Save to DB: the row says
-  "↻ Changed · save to DB". Nothing else says so: while files are remade the row says "↻ Updating by itself" (no button, not in ↻ Changed only). An icon saved
-  again with the same drawing, or under another id after the merge of double icons, is no change (`sheetMark`, below).
+- **Only the drawings change.** Name, accepted text and, for a single icon, every setting its files were made with stay (`svgBuilder/keptfiles.ts`,
+  `upload/filesupdate.ts`), so do id, badges and upload history. The files made before stay in 🕘 History.
+- **The user's own edits** of a sheet or an icon's files are [saved by themselves too](library-saves-itself.md). While files are remade the row says "↻ Updating by
+  itself" (no button, not in ↻ Changed only). An icon saved again with the same drawing, or under another id after the merge of double icons, is no change (`sheetMark`, below).
 - **A declined or deleted icon:** its files [leave with it](library-icon-leaves.md); a sheet says "✗ Missing icon · rebuild" (the click opens it) until every cell has an icon, then its files are made again (`isOldSheet`).
 - **Files that cannot be made** are tried once; the row and the bar say why, with ↻ Update for a single icon. Another change of the icon is a new try.
 - **What the user did meanwhile wins:** right before new files are sent the database is asked once more; files removed, saved by hand or changed again since are

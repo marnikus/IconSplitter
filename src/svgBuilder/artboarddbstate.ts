@@ -5,6 +5,8 @@
 // "Changed" is only what the USER changed in the sheet (2027-01-01, user: "the update icons to a new one asking to update the
 // sheet artboard… make it now automatically"). A changed icon is the app's own work ("follows"); a removed one leaves the
 // sheet "missing" it, and no save can help; an icon with another file time or id and the same drawing is no change at all.
+// What the user changed is saved by itself too (2027-01-01, docs/current/sor/library-saves-itself.md): "saves", and "changed"
+// only while that is stopped or did not work.
 import { sanitizeUploadName } from "../lib/upload/uploadname";
 import { cellsOn } from "../lib/svgBuilder/artboardcells";
 import { artboardConfig, type FinalArtboard } from "../lib/svgBuilder/artboards";
@@ -14,6 +16,8 @@ import { sheetMarkOf, sheetStateOf } from "../lib/svgBuilder/sheetstate";
 import { artboardSheetJson } from "../lib/svgBuilder/sheetsync";
 import type { SheetTemplate } from "../lib/svgBuilder/templates";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
+import { editedProblem, type FileProblem } from "../lib/library/filelinks";
+import { followState, isFollowed } from "../library/filefollow";
 import type { FilesNow } from "../library/filelinks";
 import type { PackageState } from "../library/PackageNote";
 import type { SavedPackage } from "../library/packagenotes";
@@ -65,12 +69,25 @@ function ownState(p: ArtboardDbArgs, template: SheetTemplate, saved: SavedPackag
   return saved.eps ? "in" : "no-eps";
 }
 
-/** null = the database has not answered: nothing is said. */
-export function artboardDbState(p: ArtboardDbArgs): PackageState | null {
+/** What the app does not count: as if it saved nothing by itself. */
+function plainState(p: ArtboardDbArgs): PackageState | null {
   if (p.saved === undefined) return null;
   const template = p.templates.find((t) => t.id === p.artboard.templateId);
   if (template !== undefined && lacksIcon(p.artboard, template)) return "missing";
   if (p.saved === null) return "out";
   if (p.files === "itself") return "follows";
   return template === undefined ? "changed" : ownState(p, template, p.saved);
+}
+
+/** A finished sheet that is not what its files were made from any more, and what it is now; null = it is, or it never was finished. */
+export function sheetEdit(p: ArtboardDbArgs): FileProblem | null {
+  const state = plainState(p), template = p.templates.find((t) => t.id === p.artboard.templateId);
+  if (state !== "changed" && state !== "no-eps") return null;
+  return editedProblem(p.artboard.id, "sheet", { name: p.saved?.name ?? p.artboard.name, made: template === undefined ? "" : keyOf(p, template) });
+}
+
+/** null = the database has not answered: nothing is said. */
+export function artboardDbState(p: ArtboardDbArgs): PackageState | null {
+  const edit = sheetEdit(p), follow = followState();
+  return edit !== null && !follow.stopped && isFollowed(edit, follow) ? "saves" : plainState(p);
 }

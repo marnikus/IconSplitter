@@ -76,11 +76,15 @@ export function loadUploadSettings(): UploadSettingsState {
   }
 }
 
+const textOf = (state: UploadSettingsSave): string =>
+  JSON.stringify({ v: VERSION, defaults: state.defaults, overrides: state.overrides, applied: state.applied ?? {} });
+
 export function saveUploadSettings(state: UploadSettingsSave): void {
-  writeKey(KEY, JSON.stringify({
-    v: VERSION, defaults: state.defaults, overrides: state.overrides, applied: state.applied ?? {},
-  }));
+  writeKey(KEY, textOf(state));
 }
+
+/** false = another window of the app saved other ones since: these are old. */
+export const settingsAreStored = (state: UploadSettingsSave): boolean => readKey(KEY) === textOf(state);
 
 /** The overrides map alone — the undo path's persist-only writer needs just this. */
 export function loadOverrides(): OverridesMap {

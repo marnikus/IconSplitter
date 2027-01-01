@@ -40,6 +40,8 @@ export interface UploadRowSource {
   /** From the database: its group (lib/library/groups, 0 = Ungrouped) and the group's name when listed. No folder is said. */
   groupId?: number;
   group?: string;
+  /** From the database: the text the icon itself came with. Its finished files may have lost theirs, but not the name made from it (rownames.ts). */
+  words?: { title: string; description: string };
   /** When the shown SVG was created (2026-12-29, lib/createdtime `svgCreatedAtOf`; on 🗄 Database its file time); null = not known. */
   createdAt?: number | null;
 }

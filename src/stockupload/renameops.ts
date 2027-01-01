@@ -7,13 +7,18 @@
 import { useCallback, useRef } from "react";
 import type { ExportedItem } from "../lib/stockupload/types";
 import { itemWorkName } from "../lib/stockupload/namegate";
+import { nameAfterText, type Words } from "../lib/upload/textname";
 import { buildUploadName, sanitizeUploadName } from "../lib/upload/uploadname";
 import { renameExportPackage, type RenameExportResult } from "../upload/renameexport";
 import { announceItemRename, singleRenameMessage } from "../upload/renamefeedback";
 import { withDirCache, type DirHandleLike } from "../lib/fs";
 import { runRenameBatch } from "../upload/renamebatch";
 import { announceBatchRename, type RenameItemOutcome } from "../upload/renameprogress";
+import { wordsOfIcon } from "../library/iconroot";
+import { libraryMode } from "../state/librarymode";
 import { setUploadName, setUploadNamesBatch } from "../upload/uploadnamestore";
+import { namesGiven } from "./giveback";
+import { wasSent } from "./sentitems";
 
 /** A batch collects the names and stores them ONCE at its end (upload/renamebatch.ts). */
 interface StockBatch { root: DirHandleLike; names: Array<{ id: string; uploadName: string | null; workName: string }> }
@@ -60,6 +65,7 @@ function finalizeStockRename(
   if (opts.batch !== null) opts.batch.names.push({ id: item.id, uploadName: finalCustom, workName: opts.workName });
   else {
     const stored = setUploadName(item.id, finalCustom, opts.workName);
+    void namesGiven([item], [{ id: item.id, uploadName: stored }], d.say);
     if (res.diskRenamed) { d.r.scan.scanKey.current = null; d.runScan(false); }
     const msg = singleRenameMessage({ stored, workName: opts.workName, target: res.uploadName, diskRenamed: res.diskRenamed, unchanged });
     announceItemRename(item.id, msg, d.say);
@@ -89,6 +95,20 @@ async function renameOneItem(
   return finalizeStockRename(d, item, res, { workName, desired, batch });
 }
 
+/** The text it had until now: the files', else the one its icon came with. */
+async function textHad(item: ExportedItem): Promise<Words[]> {
+  const words = item.record.metadata ?? (libraryMode() === "database" ? await wordsOfIcon(item.id) : null);
+  return words == null ? [] : [words];
+}
+
+/** The files take the name of the text just embedded — unless the user typed theirs, or a stock has them (lib/upload/textname.ts, 2027-01-01). */
+export async function renameAfterText(d: RenameDeps, item: ExportedItem, text: Words): Promise<void> {
+  if (d.model.uploading) return;
+  const given = item.stem === itemWorkName(item) ? null : item.stem;
+  const name = nameAfterText({ given, before: given === null ? [] : await textHad(item), text, sent: wasSent(item.id) });
+  if (name !== null && name !== given) await renameOneItem(d, item, name);
+}
+
 function generatedNameOf(d: RenameDeps, item: ExportedItem): string {
   const meta = d.model.drafts[item.id]?.metadata ?? item.record.metadata;
   return meta ? buildUploadName({ title: meta.title, description: meta.description }) : "";
@@ -108,7 +128,7 @@ async function renameCheckedItems(d: RenameDeps): Promise<void> {
       const gen = generatedNameOf(d, item);
       return gen === "" ? { kind: "skipped" } : renameOneItem(d, item, gen, batch);
     },
-    flush: () => setUploadNamesBatch(batch.names),
+    flush: () => { setUploadNamesBatch(batch.names); void namesGiven(selected, batch.names, d.say); },
   });
   if (summary.changed > 0) {
     d.r.scan.scanKey.current = null;

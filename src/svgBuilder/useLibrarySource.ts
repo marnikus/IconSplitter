@@ -9,8 +9,10 @@ import { useEffect, useRef } from "react";
 import type { FinalArtboard } from "../lib/svgBuilder/artboards";
 import type { BuilderIconAsset } from "../lib/svgBuilder/types";
 import { onLibraryChanged, type LibraryNews } from "../library/approvalsync";
+import { filesEdited } from "../library/filefollow";
 import { beforeDatabaseSwitch } from "../library/switchdb";
 import { useLibraryMode } from "../state/librarymode";
+import { useUploadNames } from "../upload/uploadnamestore";
 import type { BuilderActions } from "./actiontypes";
 import type { BuilderModel } from "./model";
 
@@ -20,7 +22,7 @@ const LIBRARY_PUSH_PAUSE_MS = 400;
 /** `active`: the builder is the tab that is shown. */
 export function useLibrarySource(model: BuilderModel, actions: BuilderActions, active: boolean): void {
   const mode = useLibraryMode();
-  const ready = !model.booting;
+  const ready = !model.booting, names = useUploadNames();
   useEffect(() => {
     if (!ready) return;
     if (mode === "database") actions.loadFromLibrary();
@@ -36,6 +38,7 @@ export function useLibrarySource(model: BuilderModel, actions: BuilderActions, a
     const t = setTimeout(() => { void actions.pushLibraryLists(); }, LIBRARY_PUSH_PAUSE_MS);
     return () => clearTimeout(t);
   }, [live, actions, model.templates, model.artboards]);
+  useEffect(() => { if (live) filesEdited(); }, [live, model.templates, model.artboards, names]); // whatever was changed, the finished files follow (editedsheets.ts)
 }
 
 interface Now { assets: readonly BuilderIconAsset[]; artboards: readonly FinalArtboard[]; active: boolean }

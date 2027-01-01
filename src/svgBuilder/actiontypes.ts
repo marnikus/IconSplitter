@@ -156,6 +156,8 @@ export interface BuilderActions {
   /** Auto-save (2026-11-30): the checkbox, and saving the open artboard / edited template now when it changed. */
   setAutoSave: (on: boolean) => void;
   autoSaveEdits: () => void;
+  /** A sheet that came with a text and no name gets its name (2027-01-01). */
+  nameByTexts: () => void;
   leaveDiscard: () => void;
   leaveCancel: () => void;
   presetOfModel: () => SheetPreset;

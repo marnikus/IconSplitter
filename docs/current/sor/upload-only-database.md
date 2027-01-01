@@ -13,7 +13,7 @@ one choice (RULE 10). On 📁 Folders the tab works from its folder.
 | Status | of the finished files in the database (SVG + EPS). They count as made with the row's settings whatever formats are chosen for an export |
 | An approved icon | has its finished files by itself ([rule](library-sheets-follow.md)): no "Not in DB" |
 | Export, accepting a text | saves the finished files **to the database** (the same as 🗄 Save to DB); nothing is written into a folder |
-| File name | the name is kept; the row says *↻ Changed · save to DB* until it is saved again. No file is renamed |
+| File name | made from the text by itself, the finished files follow ([rule](upload-auto-name.md)). One typed by the user is kept; the row says *↻ Changed · save to DB* until it is saved again |
 | Download | from the database; a JPG is drawn when it is needed |
 | Remove | the icon and its finished files leave the database ([more](remove-without-file.md)) |
 | ↻ Read again | lists the database again |

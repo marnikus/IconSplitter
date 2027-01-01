@@ -18,6 +18,7 @@ import { blockLeave } from "./leaveguard";
 import { editTemplate, showTemplate } from "./templates";
 import { saveSheetConfig } from "../configstore";
 import { visibleArtboards } from "../artboardview";
+import { namedByText } from "../textnames";
 import { applyRowChecks, rowChecks, writeRowSelection } from "../rowchecks";
 import { commitConfig, prefs } from "./config";
 import { startIcons, styleSetIcons } from "./startpick";
@@ -155,7 +156,7 @@ export function saveArtboard(ctx: BuilderActionContext): void {
   const open = openArtboardOf(ctx.model);
   if (open === null) return;
   const saved = { ...artboardFromStage(open, ctx.model, ctx.placedIds), updated: new Date().toISOString() };
-  storeArtboards(ctx, ctx.model.artboards.map((a) => (a.id === open.id ? saved : a)));
+  storeArtboards(ctx, namedByText(ctx.model, ctx.model.artboards.map((a) => (a.id === open.id ? saved : a))));
   ctx.say(`Artboard “${open.name}” saved`);
 }
 

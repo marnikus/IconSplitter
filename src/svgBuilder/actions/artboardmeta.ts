@@ -15,6 +15,7 @@ import { saveArtboards } from "../artboardstore";
 import type { ArtboardMetaRequest } from "../model";
 import { iconsImageFor } from "../metaimagefor";
 import { generateSheetMetadata } from "../runSheetMetadata";
+import { namedByText } from "../textnames";
 import { saveSheetMetadataFiles } from "./sheetexport";
 import { prefs } from "./config";
 import { prepareMetadata } from "./provider";
@@ -110,7 +111,7 @@ async function send(get: () => BuilderActionContext): Promise<void> {
  */
 function store(ctx: BuilderActionContext, id: string, answer: { metadata: SheetMetadata; artboardTitle: string }): void {
   const toBanner = ctx.model.prefs.metaTitleToBanner; // unticked: only the metadata (2026-11-23)
-  const artboards = ctx.model.artboards.map((a) => (a.id === id ? { ...withSheetAnswer(a, answer, toBanner), updated: new Date().toISOString() } : a));
+  const artboards = namedByText(ctx.model, ctx.model.artboards.map((a) => (a.id === id ? { ...withSheetAnswer(a, answer, toBanner), updated: new Date().toISOString() } : a)));
   const saved = artboards.find((a) => a.id === id);
   const open = ctx.model.editingArtboardId === id && saved !== undefined;
   const config = ctx.model.config;

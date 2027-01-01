@@ -125,17 +125,15 @@ describe("only the drawings change", () => {
     await waitUntil(() => text("builder-db-art-1") === "✓ In DB", "nothing is left to do", 8000);
   });
 
-  it("a sheet that was renamed since keeps its files' name, and its row still offers 🗄 Save to DB — which takes the new one, and not the draft", async () => {
+  // since 2027-01-01 (library-saves-itself.md) a change of the sheet reaches its files without a click
+  it("a sheet that was renamed since: its files take the new name, whatever tab is open, and not the draft of a text", async () => {
     await asSent("art-1", "Food_icons", { uploadName: "Bakery_icons", metadata: DRAFT });
-    await start();
-    await click("builder-template-check-tpl-1");
+    await start("tab-stock-upload");
     await redraw("apple", NEW, 2);
     await until(shows("art-1", { apple: NEW, bread: OLD }), "made again");
-    expect(await nameOf("art-1")).toBe("Food_icons");
-    await waitUntil(() => text("builder-db-art-1") === "↻ Changed · save to DB", "the row says so");
-    await click("builder-db-art-1");
-    await waitUntil(() => text("builder-db-art-1") === "✓ In DB", "saved", 8000);
     expect([await nameOf("art-1"), (await recordOf("art-1")).metadata]).toMatchObject(["Bakery_icons", { ...TEXT, state: "accepted" }]);
+    await click("tab-svg-builder"); await click("builder-template-check-tpl-1");
+    await waitUntil(() => text("builder-db-art-1") === "✓ In DB", "nothing is left to do", 8000);
   });
 });
 

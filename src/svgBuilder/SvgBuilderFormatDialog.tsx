@@ -12,6 +12,7 @@ import { useState } from "react";
 import { type ExportFormatOptions } from "../lib/exportformats";
 import ExportModal from "../ui/exportmodal";
 import { ExportFormatSheet } from "../ui/exportsheet";
+import { filesEdited } from "../library/filefollow";
 import { loadBuilderFormats, saveBuilderFormats } from "./formatstore";
 import type { BuilderApi } from "./useSvgBuilder";
 
@@ -31,7 +32,7 @@ export function BuilderFormatSettings({ value, artboard, onPatch, onClose, datab
     testid="builder-format-dialog" backdropTestid="builder-format-backdrop" closeTestid="builder-format-close"
     backdropClass="bld-export-backdrop" onClose={onClose}>
     <p className="builder-note" data-testid="builder-format-note">
-      {database === true ? <>The SVG and EPS of every checked artboard (else the open one) are kept in the library database; a PNG is drawn from them when it is needed.</>
+      {database === true ? <>The SVG and EPS of every checked artboard (else the open one) are kept in the library database; a PNG is drawn from them when it is needed. After a change here every finished artboard is saved again by itself.</>
         : <>Every checked artboard (else the open one) is written under <b>_artboard_sheets</b> in the folder: the ticked
           SVG, PNG and EPS beside export.json.</>} Anything a stage cannot write is named and left out.
     </p>
@@ -61,6 +62,7 @@ export default function SvgBuilderFormatDialog({ b }: { b: BuilderApi }) {
     const next = { ...value, ...patch };
     setValue(next);
     saveBuilderFormats(next);
+    filesEdited(); // finished files are made anew with them (2027-01-01)
   };
   const { width, height } = b.config.artboard;
   return <BuilderFormatSettings value={value} artboard={{ width, height }} onPatch={onPatch} onClose={b.actions.closeDialog} database={b.libraryRepo !== null} />;
