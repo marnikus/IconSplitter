@@ -47,9 +47,10 @@ export const press = async (id: string, how: MouseEventInit = {}) => {
 };
 export const boardsNow = async () => Object.fromEntries(((await db.post("/library/artboards/list")).artboards as Array<{ json: FinalArtboard }>).map((a) => [a.json.id, a.json]));
 export const boardIds = async () => Object.keys(await boardsNow()).sort();
-export const packages = async () => Object.keys((await db.post("/library/packages/saved")).packages as object).sort();
+/** The finished files of sheets; an approved icon's own are made by themselves (2027-01-01, library_first_files). */
+export const packages = async () => ((await db.post("/library/packages/list")).packages as Array<{ id: string; kind: string }>).filter((p) => p.kind === "sheet").map((p) => p.id).sort();
 export const iconsOf = async (id: string) => Object.keys(((await db.post("/library/packages/records", { ids: [id] })).records as Record<string, { icons: object }>)[id].icons).sort();
-export const sentFiles = () => db.calls.filter((c) => c.url === "/library/packages/put").flatMap((c) => (c.body.items as Array<{ id: string }>).map((i) => i.id));
+export const sentFiles = () => db.calls.filter((c) => c.url === "/library/packages/put").flatMap((c) => (c.body.items as Array<{ id: string; kind: string }>).filter((i) => i.kind === "sheet").map((i) => i.id));
 export async function until(ask: () => Promise<boolean>, what: string, ms = 8000): Promise<void> {
   for (const end = Date.now() + ms; !(await ask());) { if (Date.now() > end) throw new Error(`never: ${what} · ${text("builder-toast")} · ${JSON.stringify(await boardIds())}`); await settle(60); }
 }

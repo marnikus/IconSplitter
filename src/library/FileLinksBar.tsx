@@ -5,7 +5,7 @@
 // Database mode only: on Folders the rows say it themselves (Stale). An icon the database does not have is not looked for in
 // a folder (2026-12-28): approve it on 📁 Folders, and its files are linked.
 import { useMemo, useState } from "react";
-import { asksFor, canUpdate, groupWords, problemsIn, type FileProblem } from "../lib/library/filelinks";
+import { asksFor, canUpdate, groupWords, isFirst, problemsIn, type FileProblem } from "../lib/library/filelinks";
 import { useHistoryActions } from "../state/HistoryProvider";
 import FileLinksList from "./FileLinksList";
 import { allPutOff, putOff, useFileLinks, useNotNow, type KnownFileLinks } from "./filelinks";
@@ -28,7 +28,7 @@ export default function FileLinksBar({ on, ids, say }: Props) {
   return (
     <>{line}<section className="file-links" data-testid={`${ids}-links`} aria-label="Finished files that are not of the current icons">
       <div className="file-links-head">
-        <p className="file-links-text">⚠ <strong>Finished files in the database that are not of the icon as it is now:</strong> {groupWords(asking).join(" · ")}</p>
+        <p className="file-links-text">⚠ <strong>{asking.every(isFirst) ? "No SVG and EPS could be made of:" : "Finished files in the database that are not of the icon as it is now:"}</strong> {groupWords(asking).join(" · ")}</p>
         <Buttons ids={ids} asking={asking} open={open} setOpen={setOpen} say={say} />
       </div>
       {open && <FileLinksList problems={problems} say={say} />}
@@ -50,7 +50,7 @@ function Buttons({ ids, asking, open, setOpen, say }: { ids: string; asking: Fil
     <div className="file-links-buttons">
       {update.length > 0 && <button type="button" className="svg-btn primary" data-testid={`${ids}-links-update`} onClick={() => { void updateFiles(idsOf(update), say); }}
         title="Makes the SVG and EPS again from the icon as it is now. Badges, title, keywords, file name, settings and upload history stay. No AI request is made; the files in your folders are not touched">
-        ↻ Update {update.length} to the newest</button>}
+        {update.every(isFirst) ? `↻ Make the files of ${update.length}` : `↻ Update ${update.length} to the newest`}</button>}
       {gone.length > 0 && <button type="button" className="svg-btn danger" data-testid={`${ids}-links-remove`} onClick={() => { void removeFiles(idsOf(gone), { say, hist }); }}
         title="Takes the finished files of declined icons out of the database. The files in your folders stay. Undo brings them back">
         🗑 Remove {gone.length} from the database</button>}

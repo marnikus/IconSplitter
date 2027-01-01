@@ -94,6 +94,19 @@ describe("a finished file and its icon", () => {
     expect(Object.keys(l.openLinks({ also: [mark(NEW)] }).links)).toEqual(["dog", "never"]);
   });
 
+  it("an approved icon that has no finished files yet is named too, until it has them (2027-01-01); a sheet's files are not its own", async () => {
+    const l = await lib();
+    l.putIcons([icon("cat"), icon("dog")]);
+    l.putPackages({ items: [files("cat"), sheet("s", { dog: mark(OLD) })] });
+    expect(l.openLinks()).toEqual({ links: { dog: { kind: "icon", name: "The dog", state: "none", at: expect.stringMatching(/^20/) } }, current: 2 });
+    l.putPackages({ items: [files("dog")] });
+    expect(l.openLinks()).toEqual({ links: {}, current: 3 });
+    l.putPackages({ remove: ["cat"] });
+    expect(l.openLinks().links.cat).toMatchObject({ state: "none" });
+    l.removeIcons(["cat"]);
+    expect(l.openLinks().links).toEqual({});
+  });
+
   it("the link is a table of the database: anything that opens the file can ask it", async () => {
     const file = newFile(), l = await lib(file);
     l.putIcons([icon("cat")]);
@@ -124,5 +137,13 @@ describe("whole export records", () => {
     const l = await lib();
     l.putPackages({ items: [files("cat"), files("dog")] });
     expect(l.packageRecords(["cat", "nope"])).toEqual({ cat: files("cat").record });
+  });
+
+  it("of an icon without finished files the record it came with: its text and name are in it", async () => {
+    const l = await lib(), came = { ...files("cat").record, uploadName: "A_cat", metadata: { title: "A cat", state: "accepted" } };
+    l.putIcons([{ ...icon("cat"), exportRecord: came }, icon("dog")]);
+    expect([l.packageRecords(["cat", "dog"]), l.cameWith(["cat", "dog"])]).toEqual([{}, { cat: came }]);
+    l.putPackages({ items: [files("cat")] });
+    expect([l.packageRecords(["cat"]), l.cameWith(["cat"])]).toEqual([{ cat: files("cat").record }, {}]);
   });
 });

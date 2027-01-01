@@ -5,6 +5,7 @@
 //                  the files show; '' = its record does not say. A single icon's package has the icon's own id.
 //   package_links  the same beside what is known of the icon NOW: 'current' | 'older' (it was redrawn) | 'declined' (it was
 //                  taken out, removed_icons) | 'unlinked' (the database never had it) | 'unknown' (no drawing named)
+// The app is also told which icons have no finished files yet ('none', 2027-01-01): it makes them by itself.
 // The database keeps the table true itself (triggers, as in links.mjs), whatever writes to it.
 import { ICON_OF } from "./aliases.mjs";
 import { idsOf } from "./memory.mjs";
@@ -60,7 +61,8 @@ const ofIcon = (r) => ({ state: r.state, made: r.made_from, ...(r.state === "old
 
 export function createFileLinks({ db, memory, settings }) {
   const links = db.prepare("SELECT * FROM package_links"), named = db.prepare("SELECT id, kind, stem FROM packages");
-  const record = db.prepare("SELECT record_json FROM packages WHERE id = ?");
+  const record = db.prepare("SELECT record_json FROM packages WHERE id = ?"), came = db.prepare("SELECT export_json AS record_json FROM icons WHERE id = ? AND export_json IS NOT NULL");
+  const without = db.prepare("SELECT i.id, i.label, i.updated_at FROM icons i WHERE NOT EXISTS (SELECT 1 FROM packages p WHERE p.id = i.id)");
   const waiting = db.prepare(`SELECT DISTINCT c.artboard_id, g.icon_id, g.label FROM removed_icons g CROSS JOIN artboard_cells c ON c.icon_id = g.icon_id WHERE c.cell >= 0`);
   const missing = () => {
     const by = new Map();
@@ -76,15 +78,19 @@ export function createFileLinks({ db, memory, settings }) {
     }));
   };
   const fileLinks = () => memory.get("file links", all);
+  /** The icons that have no finished files of their own. */
+  const bare = () => without.all().map((i) => [i.id, { kind: "icon", name: i.label, state: "none", at: i.updated_at }]);
   return {
     /** Package id → what its files are of. */
     fileLinks,
-    /** The same without the ones that are as they should be, and how many those are. `also`: drawings whose current files are wanted all the same. */
+    /** The same without the ones that are as they should be, and how many those are, with the icons that have none. `also`: drawings whose current files are wanted all the same. */
     openLinks({ also = [] } = {}) {
       const known = Object.entries(fileLinks()), wanted = new Set(also);
-      return { links: Object.fromEntries(known.filter(([, k]) => k.state !== "current" || wanted.has(k.made))), current: known.filter(([, k]) => k.state === "current").length };
+      return { links: Object.fromEntries([...known.filter(([, k]) => k.state !== "current" || wanted.has(k.made)), ...bare()]), current: known.filter(([, k]) => k.state === "current").length };
     },
     /** id → the whole export record of these packages. */
     packageRecords: (ids) => Object.fromEntries((idsOf(ids) ?? []).flatMap((id) => { const r = record.get(id); return r === undefined ? [] : [[id, settings.whole(JSON.parse(r.record_json))]]; })),
+    /** id → the export record an icon without finished files came with (its text and name are in it). */
+    cameWith: (ids) => Object.fromEntries((idsOf(ids) ?? []).flatMap((id) => { const r = record.get(id) === undefined ? came.get(id) : undefined; return r === undefined ? [] : [[id, settings.whole(JSON.parse(r.record_json))]]; })),
   };
 }

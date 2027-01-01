@@ -48,7 +48,8 @@ now, which were removed, and that Undo brings everything back. It goes at once w
 
 ## Known limits
 
-- The journal keeps 2,000 changes: what left longer ago does not come back with an Undo.
+- The journal keeps the newest 2,000 removals (since 2027-01-01 whatever was changed after them): what left longer ago does not come back with an Undo.
+  Nothing that is there is ever put back to how it was before it once left (`restoreRemoved`).
 
 ## Tests
 

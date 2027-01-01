@@ -10,7 +10,10 @@
 // `revert(seq)` writes the entry's "before" back through the ordinary writers —
 // so the revert is itself journaled and can be reverted (redo), and derived
 // data (an artboard's usage) follows by itself. A save that changes nothing
-// leaves no entry. Only the newest JOURNAL_KEEP entries are kept.
+// leaves no entry. The newest JOURNAL_KEEP entries are kept, and as many of the
+// newest removals however many changes came after them (2027-01-01): a tool that
+// fills hundreds of sheets, or the app making finished files by itself, would
+// else take away the Undo of what the user declined an hour before.
 //
 // The app's own Undo / Redo does not need this table: it restores the app's
 // state and sends that state again. The journal is the database's own safety
@@ -25,21 +28,25 @@ export const JOURNAL_TABLE = `
 CREATE TABLE IF NOT EXISTS changes (
   seq INTEGER PRIMARY KEY AUTOINCREMENT, at TEXT NOT NULL, kind TEXT NOT NULL, id TEXT NOT NULL,
   before_json TEXT, after_json TEXT);
+CREATE INDEX IF NOT EXISTS changes_removed ON changes (seq) WHERE after_json IS NULL;
 `;
+/** The entries that are still kept. The removals are found without reading the large rows. */
+const KEPT = `(seq > (SELECT max(seq) FROM changes) - ${JOURNAL_KEEP} OR (after_json IS NULL
+  AND seq >= coalesce((SELECT seq FROM changes INDEXED BY changes_removed WHERE after_json IS NULL ORDER BY seq DESC LIMIT 1 OFFSET ${JOURNAL_KEEP - 1}), 0)))`;
 
 const opOf = (before, after) => (before === null ? "added" : after === null ? "removed" : "changed");
 
 /** A writer that knows what it changed says so (`add`); `track` finds it out from the item's snapshots before and after. */
 export function createJournal(db) {
   const add = db.prepare("INSERT INTO changes (at, kind, id, before_json, after_json, cause) VALUES (?, ?, ?, ?, ?, ?)");
-  const prune = db.prepare("DELETE FROM changes WHERE seq <= (SELECT max(seq) FROM changes) - ?");
+  const prune = db.prepare(`DELETE FROM changes WHERE NOT ${KEPT}`);
   return {
     /** One changed item; answers its line's number. `before`: it was so, in `put` shape as JSON text (null = new); `name`: what it is called now (null = removed); `cause`: what it left with (leaving.mjs). */
     add(kind, id, { before, name, cause = null }) {
       return Number(add.run(new Date().toISOString(), kind, id, before, name === null ? null : JSON.stringify({ name }), cause).lastInsertRowid);
     },
     /** Takes the entries that are no longer kept out of the file. Large ones: done in a quiet moment, not within a save (db.mjs). */
-    trim: () => { prune.run(JOURNAL_KEEP); },
+    trim: () => { prune.run(); },
     /** `snapshot(id)` answers the item in `put` shape, or null. Call inside the write's own transaction. */
     track(kind, ids, snapshot, write) {
       const before = new Map(ids.map((id) => [id, snapshot(id)]));
@@ -72,7 +79,7 @@ export function createJournal(db) {
       // the item's own name for the history window: an icon's label, a template's / artboard's name, a package's file stem
       const named = "coalesce(json_extract(coalesce(after_json, before_json), '$.label'), json_extract(coalesce(after_json, before_json), '$.name'), json_extract(coalesce(after_json, before_json), '$.stem'), '')";
       return db.prepare(`SELECT seq, at, kind, id, ${named} AS name, before_json IS NULL AS no_before, after_json IS NULL AS no_after FROM changes
-        WHERE seq > (SELECT max(seq) FROM changes) - ? ORDER BY seq DESC LIMIT ?`).all(JOURNAL_KEEP, n)
+        WHERE ${KEPT} ORDER BY seq DESC LIMIT ?`).all(n)
         .map((r) => ({ seq: r.seq, at: r.at, kind: r.kind, id: r.id, name: typeof r.name === "string" ? r.name : "", op: opOf(r.no_before === 1 ? null : 1, r.no_after === 1 ? null : 1) }));
     },
     /** Of these ids the items whose last change was their removal, as they were before it (2026-12-26); `cause`: only if they left so. */
@@ -83,7 +90,7 @@ export function createJournal(db) {
     },
     /** The entry's kind, id and "before" (parsed), or null when it is not kept (any more). */
     entry(seq) {
-      const row = db.prepare("SELECT kind, id, before_json FROM changes WHERE seq = ? AND seq > (SELECT max(seq) FROM changes) - ?").get(Number.isInteger(seq) ? seq : -1, JOURNAL_KEEP);
+      const row = db.prepare(`SELECT kind, id, before_json FROM changes WHERE seq = ? AND ${KEPT}`).get(Number.isInteger(seq) ? seq : -1);
       return row === undefined ? null : { kind: row.kind, id: row.id, before: row.before_json === null ? null : JSON.parse(row.before_json) };
     },
   };

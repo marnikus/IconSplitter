@@ -6577,3 +6577,11 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - Seen only in the trial, not by the tests: the new note was cut to "✗ Missing i…", and its click opened the sheet outside the screen. Both repaired.
 - Same day, user: "automatically remove artboard if no icons left on this artboard; automatically delete artboard if it is a single icon artboard from SVG to upload." A decline did so already; now whatever takes the icon out, "needs review" too ([what goes with an icon](sor/library-icon-leaves.md)). On the copy: the four icons of a sheet out one by one, each with its own files, the sheet with the last; brought back, all 1,041 sheets and 2,592 files as before.
 - Tests first, seen failing: `svg_builder_sheets_follow`, `bridge_library_saved_packages`, `bridge_library_leaving`, `library_icon_leaves`.
+
+## 2027-01-01 — An approved icon is never without its finished files
+
+- User, with a row that said "Not in DB · save": "if this icon is approved then it should save itself. If not it should remove itself. Why is it some in-between?" The icon was in the database, its SVG and EPS were not: 3,050 of 4,548 icons. Now the app makes and saves them by itself, with the settings, the name and the accepted text the icon has ([its page](sor/library-sheets-follow.md)).
+- Measured in the built app on a copy of the user's database: 3,048 made, 46 a second while the page rests, none while the mouse moves, longest standstill 0.24 s. All 356 accepted texts and names kept, the 2,537 other finished files byte for byte the same. Two cannot be made (`<use>`, `<clipPath>` in the drawing): the row and the bar say so.
+- The price of twice as many finished files: SVG to upload opens in 1.9 s (0.9), Upload in 2.8 s (1.5), memory 463 MB (293). The new files take about 115 MB in the database.
+- Found on the way: bulk work pushed the user's removals out of the history of 2,000 changes (182 icons declined that night could not come back). Removals have 2,000 places of their own now (`bridge_library_journal`). And a list that is read again by itself dropped text that was typed and not accepted yet; it stays (`upload_only_database`).
+- Tests first: `library_first_files` (9), `bridge_library_file_links`, `bridge_library_journal`, `bridge_library_leaving`, `library_icons_follow`.

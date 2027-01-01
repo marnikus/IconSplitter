@@ -165,7 +165,7 @@ describe("the app says by itself which finished files are not of the current ico
     await click(`file-link-update-${idOf("dog")}`);
     await waitUntil(() => q(`file-link-${idOf("dog")}`) === null, "one is done", 10_000);
     await click(`file-link-remove-${idOf("cat")}`);
-    await waitUntil(() => q(`file-link-${idOf("cat")}`) === null, "one is gone");
+    await waitUntil(() => /approved, but it has no finished files yet/.test(text(`file-link-${idOf("cat")}`)), "one is gone; the app makes its files anew (library_first_files)");
     expect(Object.keys(await packages()).sort()).toEqual([idOf("cow"), idOf("dog")].sort());
   }, 20_000);
 
@@ -180,7 +180,7 @@ describe("the app says by itself which finished files are not of the current ico
   }, 20_000);
 
   it("a sheet is made again in the SVG builder: it is named, never updated here; one from before is only said", async () => {
-    await seed([icon("cat", NEW, 2)], [sheet("art-1", { [idOf("cat")]: sha(OLD).slice(0, 16) }), sheet("art-2")]);
+    await seed([icon("cat", NEW, 2)], [files("cat", { hash: sha(NEW) }), sheet("art-1", { [idOf("cat")]: sha(OLD).slice(0, 16) }), sheet("art-2")]);
     await show();
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-links")), "the sheet");
     expect(q("stock-links-update")).toBeNull();

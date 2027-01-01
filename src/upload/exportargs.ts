@@ -17,8 +17,11 @@ export function browserConverterDeps(): ConverterDeps {
   return { bridgeUrl: loadBridgeConfig().url, fetch: (url: string, init?: RequestInit) => globalThis.fetch(url, init) };
 }
 
+/** What of the tab goes into a row's files: also read from the store alone, when no tab was opened (filesupdate.ts). */
+export interface ExportSource { m: Pick<UploadCtx["m"], "defaults" | "overrides" | "applied" | "prompt" | "gemini"> }
+
 /** `freshMeta`: text this task has and React has not rendered yet; else the row's own. */
-export function exportArgsOf(c: UploadCtx, row: UploadRow, run: { root: DirHandleLike; signal: AbortSignal; freshMeta?: UploadMetaState }): ExportRunArgs {
+export function exportArgsOf(c: ExportSource, row: Pick<UploadRow, "source" | "meta" | "record">, run: { root: DirHandleLike; signal: AbortSignal; freshMeta?: UploadMetaState }): ExportRunArgs {
   const id = row.source.id, now = run.freshMeta ?? row.meta, meta = acceptedOf(now);
   return {
     root: run.root, row: row.source,
@@ -42,7 +45,7 @@ function acceptedOf(meta: UploadMetaState): (UploadMetaState & { metadata: IconM
  * is still saved in export.json (2026-11-13), re-validated so the record says
  * what is missing. It is never embedded into the files.
  */
-function savedDraftOf(c: UploadCtx, meta: UploadMetaState): SavedMetadata | null {
+function savedDraftOf(c: ExportSource, meta: UploadMetaState): SavedMetadata | null {
   if (meta.metadata === null) return null;
   const validation = validateUploadMetadata(meta.metadata);
   return {
@@ -55,7 +58,7 @@ function savedDraftOf(c: UploadCtx, meta: UploadMetaState): SavedMetadata | null
 }
 
 /** The metadata block's provenance, when the run carries accepted metadata. */
-function metadataInfoOf(c: UploadCtx, meta: (UploadMetaState & { metadata: IconMetadata }) | null): ExportRunArgs["metadataInfo"] {
+function metadataInfoOf(c: ExportSource, meta: (UploadMetaState & { metadata: IconMetadata }) | null): ExportRunArgs["metadataInfo"] {
   if (meta === null || meta.validation === null) return null;
   return {
     prompt: c.m.prompt, response: meta.response, provider: PROVIDER_NAME, model: c.m.gemini.model,

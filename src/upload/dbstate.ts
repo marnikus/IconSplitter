@@ -39,12 +39,15 @@ function sameText(row: UploadRow, saved: SavedPackage): boolean {
     && saved.metadata.fingerprint === metadataFingerprint(row.meta.metadata);
 }
 
-/** null = the database has not answered: nothing is said. `files` "itself": the icon was changed and the app makes its files again (2027-01-01). */
-export function uploadDbState(p: { row: UploadRow; saved: SavedPackage | null | undefined; settings: UploadSettings; uploadName: string | null; files?: FilesNow | null }): PackageState | null {
-  const { row, saved } = p;
-  if (saved === undefined) return null;
-  if (saved === null) return "out";
-  if (p.files === "itself") return "follows";
+interface RowNow { row: UploadRow; settings: UploadSettings; uploadName: string | null }
+/** null = the database has not answered: nothing is said. `files` "itself": the app is making them, the first ones of an approved icon or those of a changed one (2027-01-01). */
+export function uploadDbState(p: RowNow & { saved: SavedPackage | null | undefined; files?: FilesNow | null }): PackageState | null {
+  if (p.saved === undefined) return null;
+  const itself = p.files === "itself";
+  if (p.saved === null) return itself ? "making" : "out";
+  return itself ? "follows" : stateOf(p, p.saved);
+}
+function stateOf({ row, ...p }: RowNow, saved: SavedPackage): PackageState {
   if (madeDamaged(saved.source.fingerprint, saved.at)) return "changed"; // parts of the drawing are missing in them
   if (!sameName(row, saved, dbStemOf(row, p.uploadName)) || !sameDrawing(row, saved) || !sameText(row, saved) || !madeWith(saved.settings, p.settings)) return "changed";
   return saved.eps ? "in" : "no-eps";

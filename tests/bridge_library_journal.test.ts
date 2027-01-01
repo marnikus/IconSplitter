@@ -112,4 +112,27 @@ describe("the journal", () => {
     expect(all).toHaveLength(JOURNAL_KEEP);
     expect(all[0].op).toBe("changed");
   }, 60000);
+
+  // 2027-01-01: the app made 716 finished files by itself and a tool filled 739 sheets; 182 icons declined an hour before could not come back
+  it("what was removed can come back however much was changed since: removals have room of their own", async () => {
+    const l = await lib();
+    l.putIcons([icon("apple", { usage: [] })]);
+    l.removeIcons(["apple"]);
+    const gone = l.listChanges()[0].seq;
+    for (let n = 0; n < JOURNAL_KEEP + 5; n += 1) l.putTemplates({ items: [tpl("tpl-1", n)] });
+    l.trimJournal();
+    const all = l.listChanges({ limit: JOURNAL_KEEP + 100 });
+    expect([all.length, all.at(-1)]).toEqual([JOURNAL_KEEP + 1, expect.objectContaining({ seq: gone, id: "apple", op: "removed" })]);
+    expect(l.restoreRemoved({ icons: ["apple"] }).icons).toEqual(["apple"]);
+  }, 60000);
+
+  it("of the removals too only the newest are kept", async () => {
+    const l = await lib(), some = Array.from({ length: JOURNAL_KEEP + 5 }, (_, n) => tpl(`t-${n}`, n));
+    l.putTemplates({ items: some });
+    l.putTemplates({ items: [], remove: some.map((t) => t.id) });
+    for (let n = 0; n < JOURNAL_KEEP; n += 1) l.putTemplates({ items: [tpl("tpl-1", n)] });
+    l.trimJournal();
+    const gone = l.listChanges({ limit: JOURNAL_KEEP * 2 }).filter((c: Change) => c.op === "removed");
+    expect([gone.length, gone.at(-1).id]).toEqual([JOURNAL_KEEP, "t-5"]);
+  }, 60000);
 });

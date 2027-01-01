@@ -110,10 +110,16 @@ function previewsOf(m: UploadModel, a: { previews: SentPreview[]; preparing: boo
   return { ...m, dialog: { ...m.dialog, previews: a.previews, preparing: a.preparing } };
 }
 
+/** What the user typed and has not accepted yet outlives a new reading of the list: on 🗄 Database it is read again by itself whenever finished files arrive (2027-01-01). */
+function withEdits(had: readonly UploadRow[], rows: UploadRow[]): UploadRow[] {
+  const typed = new Map(had.filter((row) => row.meta.edited).map((row) => [row.source.id, row]));
+  return typed.size === 0 ? rows : rows.map((row) => { const was = typed.get(row.source.id); return was?.sourceHash === row.sourceHash ? { ...row, meta: was.meta } : row; });
+}
+
 /** Table-driven: one handler per action, so no branch chain can grow (RULE 19). */
 const HANDLERS: Record<UploadAction["type"], (m: UploadModel, a: UploadAction) => UploadModel> = {
   root: (m, a) => ({ ...m, rootName: (a as { name: string }).name, rootToken: m.rootToken + 1 }),
-  rows: (m, a) => ({ ...m, rows: (a as { rows: UploadRow[] }).rows, rootToken: m.rootToken + 1 }),
+  rows: (m, a) => ({ ...m, rows: withEdits(m.rows, (a as { rows: UploadRow[] }).rows), rootToken: m.rootToken + 1 }),
   "rows-fn": (m, a) => ({ ...m, rows: (a as { fn: (r: UploadRow[]) => UploadRow[] }).fn(m.rows) }),
   discovery: (m, a) => ({ ...m, discovery: (a as { discovery: UploadDiscovery | null }).discovery }),
   busy: (m, a) => ({ ...m, busy: (a as { busy: string | null }).busy }),

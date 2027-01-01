@@ -49,6 +49,6 @@ export function onGoOn(fn: () => void): () => void {
   return () => { goers.delete(fn); };
 }
 
-/** Files of a changed icon, or of a sheet with one, or of a sheet that has another icon in place of a declined one, that were not tried yet: nobody has to be asked about them. */
+/** Files of a changed icon, the first ones of an approved icon (2027-01-01), or files of a sheet with one, or of a sheet that has another icon in place of a declined one, that were not tried yet: nobody has to be asked about them. */
 export const isFollowed = (p: FileProblem, follow: FileFollow): boolean =>
   follow.on && (canUpdate(p) || isOldSheet(p)) && follow.failed.get(p.id)?.mark !== problemMark(p);

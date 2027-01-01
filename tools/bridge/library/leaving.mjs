@@ -25,6 +25,9 @@ export function createLeaving({ db, journal, step, icons, packages, sheets, alia
   /** A decision on another copy of an icon is one on the icon (aliases.mjs). */
   const iconsOf = (ids) => [...new Set((idsOf(ids) ?? []).map(aliases.iconOf))];
   const hasTemplate = db.prepare("SELECT 1 FROM templates WHERE id = ?"), hasIcon = db.prepare("SELECT 1 FROM icons WHERE id = ?");
+  const hasSheet = db.prepare("SELECT 1 FROM artboards WHERE id = ?"), hasFiles = db.prepare("SELECT 1 FROM packages WHERE id = ?");
+  /** What is there did not leave last, though the history may have lost that it came again: it stays as it is (2027-01-01). */
+  const away = (ids, has) => ids.filter((id) => has.get(id) === undefined);
 
   /** The sheets these icons were on: the empty ones and the others, each once. */
   const touched = (ids) => {
@@ -41,7 +44,7 @@ export function createLeaving({ db, journal, step, icons, packages, sheets, alia
   };
   /** Sheets that left with one of these icons, as they were — if an icon of theirs is there again, and their template still is. */
   const sheetsWith = (ids) => {
-    const wanted = new Set(ids), went = wentAlong.all().map((r) => r.id);
+    const wanted = new Set(ids), went = away(wentAlong.all().map((r) => r.id), hasSheet);
     return went.length === 0 ? [] : journal.removed("artboard", went, WITH_ICON)
       .filter((a) => (a.json.placedIds ?? []).some((id) => wanted.has(id) && hasIcon.get(id) !== undefined) && hasTemplate.get(a.templateId) !== undefined);
   };
@@ -53,11 +56,11 @@ export function createLeaving({ db, journal, step, icons, packages, sheets, alia
     },
     /** Icons and packages whose last change was their removal come back as they were, and the sheets that left with these icons; journaled like any write. */
     restoreRemoved({ icons: iconIds = [], packages: packageIds = [] }) {
-      const own = iconsOf(iconIds), files = iconsOf(packageIds), backIcons = journal.removed("icon", own);
+      const own = iconsOf(iconIds), files = iconsOf(packageIds), backIcons = journal.removed("icon", away(own, hasIcon));
       if (backIcons.length > 0) icons.putIcons(backIcons);
       const backSheets = sheetsWith([...own, ...files]), went = backSheets.map((a) => a.id);
       if (went.length > 0) sheets.artboards.put({ items: backSheets });
-      const backFiles = [...journal.removed("package", files), ...journal.removed("package", went, WITH_ICON)];
+      const backFiles = [...journal.removed("package", away(files, hasFiles)), ...journal.removed("package", away(went, hasFiles), WITH_ICON)];
       if (backFiles.length > 0) packages.putPackages({ items: backFiles });
       return { icons: backIcons.map((i) => i.id), packages: backFiles.map((p) => p.id), artboards: went };
     },

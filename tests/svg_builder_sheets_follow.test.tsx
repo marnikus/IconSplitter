@@ -52,8 +52,11 @@ const links = async () => (await db.post("/library/packages/links")).links as Re
 const recordOf = async (id: string) => ((await db.post("/library/packages/records", { ids: [id] })).records as Record<string, { icons: Record<string, string>; uploadName: string; metadata: Record<string, unknown> | null }>)[id];
 const filesOf = async (id: string) => (await db.post("/library/packages/files", { id })).files as { svg: string; epsBase64: string };
 const boardsNow = async () => Object.fromEntries(((await db.post("/library/artboards/list")).artboards as Array<{ json: FinalArtboard }>).map((a) => [a.json.id, a.json]));
-/** Which sheets' files were sent, one line per request. */
-const sent = () => db.calls.filter((c) => c.url === "/library/packages/put").map((c) => (c.body.items as Array<{ id: string }>).map((i) => i.id).join(" "));
+/** Whose files were sent, one line per request. */
+const sent = (only: readonly string[] = ["sheet", "icon"]) => db.calls.filter((c) => c.url === "/library/packages/put")
+  .map((c) => (c.body.items as Array<{ id: string; kind: string }>).filter((i) => only.includes(i.kind)).map((i) => i.id).join(" ")).filter((ids) => ids !== "");
+/** The sheets among them: an approved icon has files of its own too, which follow it (2027-01-01, library_first_files). */
+const sheetsSent = () => sent(["sheet"]);
 const redraw = async (id: string, drawing: string, version: number) => { await db.post("/library/icons/put", { icons: [icon(id, drawing, version)] }); await act(async () => { announceLibraryChanged({ saved: [id], removed: [] }); }); };
 const shows = (id: string, icons: Record<string, string>) => async () => JSON.stringify((await recordOf(id)).icons) === JSON.stringify(Object.fromEntries(Object.entries(icons).map(([k, v]) => [k, mark(v)])));
 /** An answer of the database that is waited for. */
@@ -71,6 +74,7 @@ async function finish(ids: string[]): Promise<void> {
   await click("builder-template-check-tpl-1");
   for (const id of ids) { await click(`builder-db-${id}`); await waitUntil(() => text(`builder-db-${id}`) === "✓ In DB", `${id} is saved`, 8000); }
   await settle(600); // the use is counted and sent
+  await until(async () => Object.values(await links()).every((l) => l.state !== "none"), "every icon has its own files too");
   await act(async () => { ui.unmount(); }); host.remove();
   resetAppStore(); // the next start opens on another tab: the builder was not opened yet
   db.calls.length = 0;
@@ -231,10 +235,10 @@ describe("a finished sheet follows its icons", () => {
     expect(files.svg).toContain("<svg");
     expect(atob(files.epsBase64)).toMatch(/^%!PS-Adobe/);
     expect(await recordOf("art-2")).toEqual(other); // no changed icon on it
-    expect(Object.keys((await db.post("/library/packages/saved")).packages as object).sort()).toEqual(["art-1", "art-2"]); // art-3 was never finished: that is the user's word
+    expect(Object.keys((await db.post("/library/packages/saved")).packages as object).filter((id) => id.startsWith("art-")).sort()).toEqual(["art-1", "art-2"]); // art-3 was never finished: that is the user's word
     expect(await boardsNow()).toEqual(before); // the sheet itself, its date and its counted icons
-    expect(sent()).toEqual(["art-1"]);
-    await waitUntil(() => /All 2 finished files are of the current icons/.test(text("stock-links-quiet")), "the Upload tab knows it");
+    expect(sheetsSent()).toEqual(["art-1"]);
+    await waitUntil(() => /All \d finished files are of the current icons/.test(text("stock-links-quiet")), "the Upload tab knows it");
     expect(await links()).toEqual({});
   });
 
@@ -242,7 +246,7 @@ describe("a finished sheet follows its icons", () => {
     await db.post("/library/icons/put", { icons: [icon("bread", NEW, 2)] });
     await start();
     await until(shows("art-1", { apple: OLD, bread: NEW }), "the first sheet"); await until(shows("art-2", { bread: NEW }), "the second");
-    expect(sent()).toEqual(["art-1 art-2"]); // one request for a group
+    expect(sheetsSent()).toEqual(["art-1 art-2"]); // one request for a group
     await click("builder-template-check-tpl-1");
     await waitUntil(() => text("builder-db-art-1") === "✓ In DB" && text("builder-db-art-2") === "✓ In DB", "the rows say so");
     await redraw("bread", NEWER, 3);
@@ -275,11 +279,11 @@ describe("a finished sheet follows its icons", () => {
     await redraw("apple", NEW, 2);
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-files-follow")), "the line says what waits");
     await settle(400);
-    expect(sent()).toEqual([]);
+    expect(sheetsSent()).toEqual([]);
     window.dispatchEvent(new MouseEvent("pointerdown", { buttons: 1 }));
     markRunning("library-import", false);
     await settle(400);
-    expect(sent()).toEqual([]); // a line is being drawn, a list is being dragged
+    expect(sheetsSent()).toEqual([]); // a line is being drawn, a list is being dragged
     window.dispatchEvent(new MouseEvent("pointerup"));
     const moving = setInterval(() => window.dispatchEvent(new MouseEvent("pointermove")), 10);
     await until(shows("art-1", { apple: NEW, bread: OLD }), "made while the mouse moves");
@@ -293,7 +297,7 @@ describe("a finished sheet follows its icons", () => {
     await redraw("bread", NEW, 2);
     await waitUntil(() => /2 sheets with a changed icon/.test(text("stock-files-follow")), "both wait");
     await settle(400);
-    expect(sent()).toEqual([]);
+    expect(sheetsSent()).toEqual([]);
     followTiming.restMs = 0;
     await until(async () => await shows("art-1", { apple: OLD, bread: NEW })() && await shows("art-2", { bread: NEW })(), "at rest");
   });
@@ -301,12 +305,12 @@ describe("a finished sheet follows its icons", () => {
   it("many sheets are sent in groups, but the lists hear of them once: the Upload tab lists and draws everything anew each time", async () => {
     followTiming.group = 1;
     await start("tab-stock-upload");
-    const told: string[] = [], off = onPackagesChanged((news) => { if (news.saved.length > 0) told.push([...news.saved].sort().join(" ")); });
+    const told: string[] = [], off = onPackagesChanged((news) => { const sheets = news.saved.filter((id) => id.startsWith("art-")); if (sheets.length > 0) told.push(sheets.sort().join(" ")); });
     await redraw("bread", NEW, 2);
     await until(async () => await shows("art-1", { apple: OLD, bread: NEW })() && await shows("art-2", { bread: NEW })(), "both are made again");
     await waitUntil(() => told.length > 0, "the lists were told");
     off();
-    expect([sent().sort(), told]).toEqual([["art-1", "art-2"], ["art-1 art-2"]]);
+    expect([sheetsSent().sort(), told]).toEqual([["art-1", "art-2"], ["art-1 art-2"]]);
   });
 
   it("words need the computer's fonts, which a page behind another window does not get: it waits, and makes them when it is seen", async () => {
@@ -318,7 +322,7 @@ describe("a finished sheet follows its icons", () => {
     await redraw("apple", NEW, 2);
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-files-follow")), "the line says what waits");
     await settle(400);
-    expect(sent()).toEqual([]);
+    expect(sheetsSent()).toEqual([]);
     expect(text("stock-files-follow")).toMatch(/made again by themselves/); // not given up
     hidden = false;
     await until(shows("art-1", { apple: NEW, bread: OLD }), "in front again");
@@ -335,7 +339,7 @@ describe("a finished sheet follows its icons", () => {
     await click("stock-files-follow-stop");
     markRunning("library-import", false);
     await settle(400);
-    expect(sent()).toEqual([]);
+    expect(sheetsSent()).toEqual([]);
     expect(text("stock-files-follow")).toMatch(/2 sheets with a changed icon .*stopped/i);
     await click("stock-files-follow-go");
     await until(shows("art-2", { bread: NEW }), "made");
@@ -348,7 +352,7 @@ describe("a finished sheet follows its icons", () => {
     await waitUntil(() => /1 sheet with a changed icon/.test(text("stock-links")), "it is asked about", 8000);
     expect(text("stock-old-files-art-1")).toMatch(/Older than a drawing on it — EPS:/);
     await settle(600);
-    expect([sent(), (await links())["art-1"].state, q("stock-files-follow")]).toEqual([[], "older", null]);
+    expect([sheetsSent(), (await links())["art-1"].state, q("stock-files-follow")]).toEqual([[], "older", null]);
   });
 
   it("a database that refuses is asked again later", async () => {
@@ -366,6 +370,6 @@ describe("a finished sheet follows its icons", () => {
     await settle(100);
     await redraw("apple", NEW, 2);
     await settle(500);
-    expect([sent(), (await links())["art-1"].state]).toEqual([[], "older"]);
+    expect([sheetsSent(), (await links())["art-1"].state]).toEqual([[], "older"]);
   });
 });

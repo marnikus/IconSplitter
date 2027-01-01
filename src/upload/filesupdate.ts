@@ -3,23 +3,29 @@
 // Everything comes from the database: the drawing, its version and place from the icon; the settings, the text and the file
 // name from the package's own record. It is saved under the id it has, so badges, history and names stay with it. No folder
 // is read or written, no text is paid for. Since 2026-12-28 it happens by itself (library/filefollower.ts); ↻ Update is left for
-// what was stopped or could not be made.
-import type { DirHandleLike } from "../lib/fs";
+// what was stopped or could not be made. Since 2027-01-01 an approved icon without finished files gets its first ones here too
+// (user: "if this icon is approved then it should save itself"): what 🗄 Save to DB would make of its row, by the tab's settings
+// now, with the text and the name the icon came with.
+import { readTextAt, type DirHandleLike } from "../lib/fs";
 import { canUpdate, packageRecords } from "../lib/library/filelinks";
 import { parseApplied } from "../lib/upload/decorations";
 import { parseExportRecord, stemOf, type ExportRecord } from "../lib/upload/export";
 import { normalizeSettings, parseOverrides, type UploadSettings } from "../lib/upload/settings";
+import { sha256HexText } from "../lib/upload/hash";
 import { effectiveExportStem } from "../lib/upload/uploadname";
 import type { FilesMaker } from "../library/filefollower";
 import { openIconsRoot } from "../library/iconroot";
 import type { PackageSave } from "../library/packageroot";
-import { loadBridgeConfig } from "./configstore";
+import { loadBridgeConfig, loadGeminiConfig } from "./configstore";
 import { dbPackageOf } from "./dbpackage";
 import type { UploadRowSource } from "./discovery";
-import { browserConverterDeps } from "./exportargs";
+import { browserConverterDeps, exportArgsOf, type ExportSource } from "./exportargs";
+import { cachedMeta, restoredMeta } from "./metacache";
+import { loadPrompt } from "./promptstore";
 import { draftFromRecord } from "./recorddraft";
 import { metaFromRecord } from "./rowmodel";
 import type { ExportRunArgs } from "./runexport";
+import { loadUploadSettings } from "./settingsstore";
 
 /** The settings exactly as the files were made: read as defaults, the shadow, the badge and the size guide would be switched off (settings.ts). */
 const settingsOf = (raw: unknown): UploadSettings => ({ ...normalizeSettings(raw), ...parseApplied(raw) });
@@ -38,7 +44,9 @@ function textOf(record: ExportRecord): Pick<ExportRunArgs, "metadata" | "metadat
 /** The name the files were given; null = they carry the working name. */
 const givenName = (record: ExportRecord): string | null => (record.uploadName === record.workName ? null : record.uploadName ?? null);
 
-function argsOf(record: ExportRecord, row: UploadRowSource, run: { root: DirHandleLike; signal: AbortSignal }): ExportRunArgs {
+interface Run { root: DirHandleLike; signal: AbortSignal }
+
+function argsOf(record: ExportRecord, row: UploadRowSource, run: Run): ExportRunArgs {
   return {
     root: run.root, row, settings: settingsOf(record.settings.effective), defaults: settingsOf(record.settings.defaults),
     overrides: parseOverrides(record.settings.overrides), ...textOf(record), record: null, uploadName: givenName(record), signal: run.signal,
@@ -46,27 +54,46 @@ function argsOf(record: ExportRecord, row: UploadRowSource, run: { root: DirHand
   };
 }
 
+/** The tab's settings now, whether it was opened or not. */
+const settingsNow = (): ExportSource => ({ m: { ...loadUploadSettings(), prompt: loadPrompt(), gemini: loadGeminiConfig() } });
+
+/** Its first files. The text the app remembers for this very drawing is what its row shows; else the one the icon came with. */
+async function firstArgsOf(row: UploadRowSource, came: ExportRecord | null, from: Run & { now: ExportSource }): Promise<ExportRunArgs> {
+  const drawing = await readTextAt(from.root, row.svgPath), meta = restoredMeta(cachedMeta(drawing === null ? null : `sha256:${await sha256HexText(drawing)}`));
+  const args = exportArgsOf(from.now, { source: row, record: null, meta }, from);
+  return { ...args, ...(meta.metadata === null && came !== null ? textOf(came) : {}), uploadName: args.uploadName ?? (came === null ? null : givenName(came)) };
+}
+
 export interface FilesUpdate { make: (id: string) => Promise<PackageSave>; /** The EPS of one is made by Inkscape: one at a time. */ slow: boolean }
 
-/** Reads what the update of these files needs. Throws with the reason when the database does not answer. */
+const recordsIn = (raw: Readonly<Record<string, unknown>> = {}): Map<string, ExportRecord | null> => new Map(Object.entries(raw).map(([id, one]) => [id, parseExportRecord(one)]));
+const stemFor = (row: UploadRowSource, name: string | null): string => { const work = stemOf(row.svgName); return effectiveExportStem(work, name === work ? null : name); };
+
+async function madeAgain(record: ExportRecord | null, row: UploadRowSource, run: Run): Promise<PackageSave> {
+  if (record === null) throw new Error("its export record cannot be read — export the icon again in SVG to upload");
+  const made = await dbPackageOf(argsOf(record, row, run), effectiveExportStem(stemOf(row.svgName), givenName(record))), now = made.record as ExportRecord;
+  if (now.metadata === null) now.metadata = record.metadata; // whatever it held is not lost
+  return made;
+}
+
+/** Reads what these files are made from. Throws with the reason when the database does not answer. */
 export async function readFilesUpdate(ids: readonly string[], signal: AbortSignal): Promise<FilesUpdate> {
   const [icons, got] = await Promise.all([openIconsRoot(ids), packageRecords(ids, loadBridgeConfig().url)]);
   if (!icons.ok) throw new Error(icons.reason);
   if (!got.ok) throw new Error(got.reason);
-  const records = new Map(Object.entries(got.value.records).map(([id, raw]) => [id, parseExportRecord(raw)]));
+  const records = recordsIn(got.value.records), came = recordsIn(got.value.came), run = { root: icons.root, signal, now: settingsNow() };
+  const settings = [run.now.m.defaults, ...[...records.values()].flatMap((r) => (r === null ? [] : [settingsOf(r.settings.effective)]))];
   return {
-    slow: [...records.values()].some((r) => r !== null && settingsOf(r.settings.effective).epsConverter === "inkscape"),
+    slow: settings.some((s) => s.epsConverter === "inkscape"),
     make: async (id) => {
-      const record = records.get(id) ?? null, row = icons.rows.get(id);
-      if (record === null) throw new Error("its export record cannot be read — export the icon again in SVG to upload");
+      const row = icons.rows.get(id), record = records.get(id);
       if (row === undefined) throw new Error("its icon is not in the database");
-      const made = await dbPackageOf(argsOf(record, row, { root: icons.root, signal }), effectiveExportStem(stemOf(row.svgName), givenName(record)));
-      const now = made.record as ExportRecord;
-      if (now.metadata === null) now.metadata = record.metadata; // whatever it held is not lost
-      return made;
+      if (record !== undefined) return madeAgain(record, row, run);
+      const args = await firstArgsOf(row, came.get(id) ?? null, run);
+      return dbPackageOf(args, stemFor(row, args.uploadName ?? null));
     },
   };
 }
 
-/** The finished files of a single icon follow it by themselves. */
+/** The finished files of a single icon are made and follow it by themselves. */
 export const iconFiles: FilesMaker = { takes: canUpdate, open: readFilesUpdate };

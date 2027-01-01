@@ -47,7 +47,7 @@ and those that stayed are one line in the log (`remove-left-out`).
   icon is read from its folder.
 - `POST /library/restore { icons?, packages? }` (`leaving.mjs` `restoreRemoved`,
   `journal.mjs` `removed`) puts back only ids whose **last** change was their
-  removal, journaled like any write. The history keeps 2,000 changes: an older
+  removal, journaled like any write. The history keeps 2,000 removals: an older
   removal does not come back.
 
 Measured on a copy of the user's database: one item out and back 14 ms, 300

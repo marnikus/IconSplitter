@@ -2,7 +2,7 @@
 // and how the icon looks now, why, and its own buttons (2026-12-26, FileLinksBar.tsx). A long list is shown bit by bit.
 import { useEffect, useState } from "react";
 import { iconSvgs, packageFiles } from "../lib/library/client";
-import { canOpen, canUpdate, isOldSheet, reasonWords, type FileProblem } from "../lib/library/filelinks";
+import { canOpen, canUpdate, isFirst, isOldSheet, reasonWords, type FileProblem } from "../lib/library/filelinks";
 import { mapLimited } from "../lib/limiter";
 import { seenAt } from "../lib/previewstroke";
 import { svgDataUrl } from "../lib/svgvalidate";
@@ -54,17 +54,17 @@ function Line({ p, was, now, say }: { p: FileProblem; was: string | undefined; n
       <span aria-hidden="true">{canUpdate(p) ? "→" : ""}</span>
       {canUpdate(p) ? <Picture svg={now} alt="The icon now" /> : <span className="file-link-picture none" />}
       <span className="file-link-words"><strong><Edit p={p} link /></strong> <span>{reasonWords(p)}{(isOldSheet(p) || canUpdate(p)) && why !== undefined ? ` (its files could not be made: ${why})` : ""}</span></span>
-      {canUpdate(p) && <button type="button" className="svg-btn tiny" data-testid={`file-link-update-${p.id}`} disabled={busy} onClick={() => { void updateFiles([p.id], say); }}>↻ Update</button>}
+      {canUpdate(p) && <button type="button" className="svg-btn tiny" data-testid={`file-link-update-${p.id}`} disabled={busy} onClick={() => { void updateFiles([p.id], say); }}>{isFirst(p) ? "↻ Make" : "↻ Update"}</button>}
       <Edit p={p} />
-      <button type="button" className="svg-btn tiny danger" data-testid={`file-link-remove-${p.id}`} disabled={busy}
-        title="Takes these finished files out of the database (Undo brings them back). The icon and the files in your folders stay" onClick={() => { void removeFiles([p.id], { say, hist }); }}>🗑 Remove</button>
+      {!isFirst(p) && <button type="button" className="svg-btn tiny danger" data-testid={`file-link-remove-${p.id}`} disabled={busy}
+        title="Takes these finished files out of the database (Undo brings them back). The icon and the files in your folders stay" onClick={() => { void removeFiles([p.id], { say, hist }); }}>🗑 Remove</button>}
     </li>
   );
 }
 
 export default function FileLinksList({ problems, say }: { problems: readonly FileProblem[]; say: Say }) {
   const [most, setMost] = useState(AT_A_TIME), shown = problems.slice(0, most);
-  const was = usePictures(shown.map((p) => p.id).join(" "), filePictures);
+  const was = usePictures(shown.filter((p) => !isFirst(p)).map((p) => p.id).join(" "), filePictures);
   const now = usePictures(shown.filter(canUpdate).map((p) => p.id).join(" "), iconPictures);
   return (
     <>

@@ -21,10 +21,12 @@ from and which drawing it shows (16 letters of the SVG's sha256). A sheet has on
 | `declined` | the icon was taken out: declined, or its approval taken back |
 | `unlinked` | the database never had this icon |
 | `unknown` | the record names no drawing (a sheet from before 2026-12-26) |
+| `none` | an approved icon that has no finished files (2027-01-01); only in the answer to the app, which [makes them](library-sheets-follow.md) |
 
 `POST /library/packages/links { also? }` → `{ links, current }`: only what is **not** current, and the number of the
 rest; `also` = drawings wanted though current ([exports with lines missing](upload-geometry.md)). Kept ready: 44 ms the first
-time, 18 ms after a save. `POST /library/packages/records { ids }` → whole records.
+time, 18 ms after a save. `POST /library/packages/records { ids }` → whole records; `came`: the export
+record an icon without finished files came with.
 
 ## The bar in SVG to upload and Upload
 

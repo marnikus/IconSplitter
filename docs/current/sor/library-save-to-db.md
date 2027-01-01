@@ -12,7 +12,8 @@ Generate SVG's own note ([library-db-note](library-db-note.md)) is about the **d
 | Note | Meaning |
 |---|---|
 | **✓ In DB** (green) | the database has this item's SVG + EPS exactly as they would be made now |
-| **Not in DB · save** (grey) | it has no finished files of it |
+| **↻ Saving by itself** | SVG to upload on 🗄 Database: an approved icon without finished files; they [are made and saved](library-sheets-follow.md) (2027-01-01) |
+| **Not in DB · save** (grey) | it has no finished files of it: an artboard, an icon on 📁 Folders, or the user pressed Stop |
 | **↻ Changed · save to DB** (yellow) | it has older ones: the drawing, settings, text or file name changed; for an artboard also its template, or a banner word. |
 | **↻ Updating by itself** | an icon was drawn anew: the files [follow](library-sheets-follow.md), nothing to press |
 | **✗ Missing icon · rebuild** (red) | artboards: an icon on it was removed; the click opens the sheet, its red cell takes another one |
@@ -35,7 +36,7 @@ folder has to be open). What is "In DB" already is left alone. A counted bar wit
 - **No picture is stored.** The record promises a JPG (`outputs.jpg` with 0 bytes, `jpeg` = its size); the Upload tab draws it from the SVG when it is shown
   or sent (`packagejpeg.ts`). An artboard gets one too — a JPG, which every stock takes (`library/sheetpicture.ts`), also when a folder's package is imported.
 - Icons without accepted metadata are saved and counted in the closing line; the Upload tab says what they lack.
-- An artboard takes about 1 MB in the database, and as much again in its change history (2,000 newest changes).
+- An artboard takes about 1 MB in the database, and as much again in [its change history](library-db.md).
 
 ## How it knows
 

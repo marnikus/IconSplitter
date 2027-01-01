@@ -1,4 +1,4 @@
-# Finished files follow their icons (2026-12-27 sheets, 2026-12-28 single icons)
+# Finished files follow their icons (2026-12-27 sheets, 2026-12-28 single icons, 2027-01-01 the first files)
 
 [Linked database](library-db-linked.md) · [Save to DB](library-save-to-db.md) · [Finished files linked to their icon](library-file-links.md) · [Upload: older files](stock-upload-old-files.md)
 
@@ -9,10 +9,25 @@ the icon relevant to this artboard was triggered … or if removed update to mis
 On 🗄 Database a sheet draws its icons as they are now. **Finished files** (SVG + EPS, what a stock gets) are made again by themselves too when the icon was
 changed: those of a **sheet** it is on, and those of the **icon alone**, made in SVG to upload. Nobody has to press anything.
 
+## The first files of an approved icon (2027-01-01)
+
+User: *"If this icon is approved then it should save itself. If not it should remove itself. Why is it some in-between?"* Before, an approved icon had finished files
+only after somebody pressed 🗄 Save to DB or Export; 3,050 of 4,548 had none and said "Not in DB · save". Now there are two states only: approved = the icon **and**
+its SVG + EPS are in the database; not approved = [both are gone](library-icon-leaves.md).
+
+- Made like 🗄 Save to DB makes them: the settings SVG to upload has now (the icon's own ones included), the name given in the app. Text: what the app remembers for
+  this very drawing, else the accepted text of the export record the icon came with, and that record's name (`packages/records` → `came`). No AI request; an icon
+  without text is saved without, and no stock takes it until it has one ([metadata gate](stock-upload.md)).
+- After the files of changed icons; the newest approval first. The row says "↻ Saving by itself", the line above the list how many there are.
+- One whose EPS cannot be made (a `<use>` or a `<clipPath>` in the drawing) is tried once: the row says "Not saved — reason", the bar names it, ↻ Make tries again.
+- Files taken out of an icon that stays approved are made anew. 📁 Folders: nothing is made.
+- Copy of the user's database: 3,048 of 3,050 made, about 46 a second while the page rests, none while the mouse moves; all 356 accepted texts and names kept; the other
+  2,537 finished files byte for byte the same. SVG to upload then opens in 1.9 s (before 0.9), Upload in 2.8 s (1.5), the longest standstill as before.
+
 ## Contract
 
-- **Which files:** those that show an older drawing (`older`, `damaged`, `sheetOlder`, `sheetDeclined` in [the links](library-file-links.md)). What never was finished is not
-  touched. Nothing is asked of an AI and nothing is written into a folder.
+- **Which files:** those that show an older drawing (`older`, `damaged`, `sheetOlder`, `sheetDeclined` in [the links](library-file-links.md)) and icons that have none (`none`). A sheet that
+  never was finished is not touched. Nothing is asked of an AI and nothing is written into a folder.
 - **Only the drawings change.** The files' name, title, keywords, accepted text and, for a single icon, every setting it was made with stay as the stock got
   them (`svgBuilder/keptfiles.ts`, `upload/filesupdate.ts`), so do id, badges and upload history. The files made before stay in 🕘 History.
 - **The user's own edits** (a sheet's look, words, places; an icon's settings; another name) still go into the files with 🗄 Save to DB: the row says
@@ -38,12 +53,14 @@ changed: those of a **sheet** it is on, and those of the **icon alone**, made in
 
 `library/filefollower.ts`, started by the shell (`Workbench.tsx`) on every tab; no other tab need have been opened.
 
-1. `onLibraryChanged` → 0.3 s → `POST /library/packages/links` says which files are older. Icons come first, then sheets; asked again before every group.
+1. `onLibraryChanged` → 0.3 s → `POST /library/packages/links` says which files are older. Icons come first, then sheets, then first files
+   (`KINDS`; a kind that waits lets the others go); asked again before every group. A change during the work starts one more round.
 2. A group of 12 of one kind: what they are made from is read **from the database**, never from the page's lists: another window may have changed them.
 3. Each kind has its maker (`FilesMaker`): `iconFiles` (`upload/filesupdate.ts`, the same as ↻ Update) and `sheetFiles` (`svgBuilder/sheetfollower.ts`, the same as
    🗄 Save to DB; an icon put on the sheet since then counts as used). `packages/put` saves the group.
 4. The lists hear of the new files **once**, when the work ends or waits. Told after every group, the Upload tab listed 2,246 packages and drew 53 large pictures
    anew each time: the page went over 1 GB and 461 sheets needed more than 8 minutes instead of 20 seconds. The listing itself stood still for 1.2 s; now 0.1 to 0.2 s ([scan](scan-performance.md)).
+   While more than 60 are made they hear at most once a minute. Text typed in SVG to upload and not accepted yet outlives the new list (`statemodel.ts` `withEdits`).
 5. While it waits, a new change is asked about at once: an icon does not wait for a sheet that waits for its fonts.
 
 **What a row says** (`svgBuilder/artboarddbstate.ts`): missing icon → not saved → updating by itself (`filesNow` of `library/filelinks.ts`) → the sheet's key. A
@@ -56,5 +73,5 @@ A Web Lock (`iconsplitter.finished-files`) lets only one window work.
 ## Owners and tests
 
 `library/filefollow.ts` (state, Stop), `library/FilesFollowLine.tsx` (the line), `library/filefollower.ts` (when), the two makers (how), `svgBuilder/keptfiles.ts` (a
-sheet's name and texts). Tests: `library_icons_follow`, `svg_builder_sheets_follow` (both with the real database code), `upload_text_fonts`,
+sheet's name and texts). Tests: `library_first_files`, `library_icons_follow`, `svg_builder_sheets_follow` (all with the real database code), `upload_text_fonts`,
 `svg_builder_save_to_db`, `stockupload_old_files`, `library_file_links`.

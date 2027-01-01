@@ -146,13 +146,28 @@ describe("the finished files of a single icon follow it", () => {
     });
   }
 
-  it("files the user removed while they were being made stay removed", async () => {
+  it("an icon that is declined while its files are being made stays away, and so do they", async () => {
     await start("tab-svg-builder");
-    meanwhile(() => db.post("/library/packages/put", { items: [], remove: [idOf("cat")] }));
+    meanwhile(() => db.post("/library/icons/remove", { ids: [idOf("cat")], declined: [idOf("cat")] }));
     await redraw("cat", NEW, 2);
     await waitUntil(() => db.calls.some((c) => c.url === "/library/icons/svg"), "it was begun");
     await settle(800);
     expect([sent(), Object.keys(await packages())]).toEqual([[], [idOf("dog")]]);
+  }, 20_000);
+
+  it("changed once more while another one's files are made: it is not forgotten (2027-01-01)", async () => {
+    followTiming.group = 1;
+    await start("tab-svg-builder");
+    await db.post("/library/icons/put", { icons: [icon("dog", NEW, 2)] });
+    let turns = 0;
+    vi.stubGlobal("fetch", async (url: string, init?: RequestInit) => {
+      const out = await db.fetch(url, init);
+      // the first one's files are saved, the second one's drawing is read: now the first is drawn anew
+      if (String(url).endsWith("/library/icons/svg") && ++turns === 2) { await db.post("/library/icons/put", { icons: [icon("cat", NEWER, 3)] }); announceLibraryChanged({ saved: [idOf("cat")], removed: [] }); }
+      return out;
+    });
+    await redraw("cat", NEW, 2);
+    await until(async () => await shows("cat", NEWER)() && await shows("dog", NEW)(), "both as they are now");
   }, 20_000);
 
   it("files the user saved with other settings while they were being made are not saved over", async () => {

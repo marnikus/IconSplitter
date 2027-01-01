@@ -175,6 +175,22 @@ describe("SVG to upload on 🗄 Database", () => {
     expect(inFolder()).toEqual(FILES);
   });
 
+  it("text that is typed and not accepted yet stays when the list is read again because finished files arrived (2027-01-01)", async () => {
+    const meta = { title: "Set of assorted cafe food icons", description: "Providing refreshing culinary enjoyment for customers with drinks machine cup mug boba donut sandwich", tags: [...MANDATORY_TAGS, "coffee", "cafe", "cup"], name: "coffee" };
+    rememberMeta(`sha256:${await sha256HexText(drawing("cat"))}`, { state: "accepted", meta });
+    await open();
+    await lists([FOG, CAT]);
+    const field = () => q(`upload-meta-title-${CAT}`) as HTMLInputElement;
+    await act(async () => { q(`upload-row-${CAT}`)!.click(); });
+    await waitUntil(() => field()?.value === meta.title, "the text is shown");
+    await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field()), "value")!.set!.call(field(), "My own new title"); field().dispatchEvent(new Event("input", { bubbles: true })); });
+    await waitUntil(() => field().value === "My own new title", "typed");
+    icons.set("owl", drawing("owl"));
+    await act(async () => { announceLibraryChanged({ saved: [OWL], removed: [] }); });
+    await lists([FOG, CAT, OWL]);
+    expect(field().value).toBe("My own new title");
+  });
+
   it("Remove takes an icon out of the database; a file of it in the folder is left as it is", async () => {
     await open();
     await lists([FOG, CAT]);

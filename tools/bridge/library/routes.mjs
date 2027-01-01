@@ -45,6 +45,8 @@
 //   POST /library/packages/files  { id }                      → { ok, files: { svg, epsBase64 } | null }
 //   POST /library/packages/saved  { ids? }                    → { ok, packages: { id: what it was made from, when } }   (brief)
 //   POST /library/packages/texts  { ids }                     → { ok, texts: { id: metadata block } }
+//   POST /library/packages/links  { also? }                   → { ok, links: { id: what its files are of }, current }   (filelinks.mjs; only those not as they should be, and icons without files)
+//   POST /library/packages/records { ids }                    → { ok, records: { id: export record }, came: { id: the one an icon without files came with } }
 //   POST /library/templates/put   { items, remove? }          → { ok, saved }
 //   POST /library/templates/list  {}                          → { ok, templates }
 //   POST /library/artboards/put   { items, remove? }          → { ok, saved }
@@ -113,7 +115,7 @@ const POSTS = {
   "/library/packages/files": (lib, b) => ({ files: lib.packageFiles(b.id) }),
   "/library/packages/texts": (lib, b) => ({ texts: lib.packageTexts(list(b.ids)) }),
   "/library/packages/links": (lib, b) => lib.openLinks({ also: list(b.also) }),
-  "/library/packages/records": (lib, b) => ({ records: lib.packageRecords(list(b.ids)) }),
+  "/library/packages/records": (lib, b) => ({ records: lib.packageRecords(list(b.ids)), came: lib.cameWith(list(b.ids)) }),
   "/library/templates/put": (lib, b) => ({ saved: lib.putTemplates({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/artboards/put": (lib, b) => ({ saved: lib.putArtboards({ items: list(b.items), remove: list(b.remove) }) }),
   "/library/groups/list": (lib) => ({ groups: lib.listGroups() }),

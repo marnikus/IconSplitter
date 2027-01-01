@@ -181,6 +181,8 @@ export async function openLibrary(file) {
       path: file, status: () => status(db, file, parts.state), close: () => { parts.log.stop(); void parts.iconFiles.stop(); files.close(); pictures.close(); db.close(); },
       /** Waits until the files of the icons saved last are imported (tests, a switch of the database). */
       settled: () => parts.iconFiles.settled().then(() => undefined),
+      /** What the quiet moment after a save does (tests). */
+      trimJournal: () => parts.journal.trim(),
       // the whole database as ONE file: copying the file by hand misses what still sits in its -wal log (2026-12-22)
       backup: (to) => { db.prepare("VACUUM INTO ?").run(to); },
     } };

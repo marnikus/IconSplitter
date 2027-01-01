@@ -10,6 +10,8 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 // @ts-expect-error — a plain .mjs module of the helper
 import { openLibrary } from "../tools/bridge/library/db.mjs";
+// @ts-expect-error — a plain .mjs module of the helper
+import { JOURNAL_KEEP } from "../tools/bridge/library/journal.mjs";
 
 const SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M1 1h9"/></svg>';
 const sha = createHash("sha256").update(SVG).digest("hex"), drawing = sha.slice(0, 16), MADE = "2026-12-25T10:00:00.000Z";
@@ -124,4 +126,18 @@ describe("a sheet that waits for its cells", () => {
     l.takeOut({ ids: ["a"], declined: ["a"] });
     expect(link("s")).toMatchObject({ state: "declined", icons: ["The a"], waits: true });
   });
+
+  it("what is there is never put back to how it was before it left once (2027-01-01: the history may have lost that it came again)", () => {
+    l.putPackages({ items: [files("a")] });
+    l.putArtboards({ items: [board("lone", ["a"])] });
+    l.takeOut({ ids: ["a"] });
+    l.restoreRemoved({ icons: ["a"], packages: ["a"] });
+    l.putIcons([{ ...icon("a"), label: "Newer" }]);
+    l.putPackages({ items: [{ ...files("a"), stem: "Newer_a" }] });
+    l.putArtboards({ items: [{ ...board("lone", ["a"]), name: "Newer board" }] });
+    for (let n = 0; n < JOURNAL_KEEP + 5; n += 1) l.putTemplates({ items: [{ id: "tpl", name: "T", folder: null, json: { id: "tpl", n } }] });
+    l.trimJournal();
+    expect(l.restoreRemoved({ icons: ["a"], packages: ["a"] })).toEqual({ icons: [], packages: [], artboards: [] });
+    expect([l.listIcons(["a"])[0].label, l.listPackages()[0].stem, l.listArtboards()[0].name]).toEqual(["Newer", "Newer_a", "Newer board"]);
+  }, 60000);
 });
