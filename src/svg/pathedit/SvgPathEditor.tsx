@@ -193,7 +193,7 @@ function ObjectTools({ testid, st, shapes }: { testid: string; st: EditorState |
       <button type="button" className="svg-btn tiny" data-testid={`${testid}-group`} disabled={none} onClick={shapes.group}
         title="Group whatever is picked — shapes, lines, pieces: a click on one then selects them all (Ctrl+G)">▣ Group</button>
       <button type="button" className="svg-btn tiny" data-testid={`${testid}-ungroup`} disabled={none} onClick={shapes.ungroup}
-        title="Ungroup the selected shapes (Ctrl+Shift+G)">▢ Ungroup</button>
+        title="Ungroup: the group around the selected shapes opens, also one of the file’s own sections, one level per press (Ctrl+Shift+G)">▢ Ungroup</button>
       {shapes.note !== "" && <span className="svg-edit-cutnote" role="status" data-testid={`${testid}-shapes-note`}>{shapes.note}</span>}
     </>
   );

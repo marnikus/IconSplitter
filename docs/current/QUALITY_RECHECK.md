@@ -6594,3 +6594,13 @@ quality:changed PASS (padsides.ts new; layout/config/edge handles/customize/trac
 - Found by that trial, not by the tests: 377 icons never sent had lost their text from the files but not the name made from it, and the name was taken for a typed one. The icon's own text tells now.
 - The same trial, sheets: a banner word typed is in the files 2 s after the last key, no other file touched; a template's stroke ends: its 32 finished sheets in 6 s; an export setting: 1,002 sheets, 108 in 12 s, longest standstill 0.1 s, none after Stop. The builder's list was there 10 s after the first start on a fresh copy and at once on the next; it was not compared with the version before.
 - Tests first: `upload_text_name`, `upload_names_by_text`, `svg_builder_names_by_text`, `stockupload_names_by_text`, `svg_builder_saves_itself`, `upload_saves_itself`. The tests of 🗄 Save to DB by hand run with the worker stopped.
+
+## 2027-01-01 — edit mode: the file's sections are groups, layers are dragged
+
+- Reported: Ungroup did nothing on a file's own groups; groups should move with the layer keys; layers should be dragged in the Layers panel, between groups too; a section ("dial") inside a Ctrl+G group should open as well.
+- The flat `PathModel.order` is replaced by one tree (`PathModel.tree`) that Ungroup, the layer keys and dragging change and one writer (`treewrite.ts`) writes, for Finish and for the artboard ([page](sor/svg-edit-groups.md)).
+- Real icons, read-only: 4,444 unchanged = the same text (one numbers its two Ctrl+G marks the other way round when written); 12,330 random steps (arrange, ungroup, drop, group) with every shape's matrix, paint, pen and the list read back equal; 3,411 drawings compared in Chrome, none different beyond edge smoothing (5 colour values at most).
+- Found by that comparison, not by the tests: a shape drawn again with `<use>` came out scaled twice once its group was opened (5 icons have such copies). `copies.ts` keeps such a group and says why.
+- Found on the way: after a layer moved, the tail cutter's Ctrl+L mixed up shape numbers; it reads the written text back by owner now (`objects.ts` `loadWritten`).
+- Built app on a copy of the database: ungroup twice, undo, Ctrl+] / [, two drags, Finish, opened again: the same list and the same pixels.
+- The first trial runs were NOT isolated: the page asks port 47391 whatever port it is served from, and one test edit was saved into the user's database. A trial replaces the port in the build and in the copy's documents, and lets Chrome refuse 47391.

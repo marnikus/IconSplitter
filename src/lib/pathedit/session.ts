@@ -101,7 +101,7 @@ export function record(s: EditSession, next: PathModel): EditSession {
   return { ...s, model: keepOrder(s.model, next), undo: capped([...s.undo, s.model]), redo: [], edits: placeOf(s) + 1, ...noRepicks(s) };
 }
 
-/** An edit builds its model from the subpaths alone: the layer order the session had stays (2026-11-27). */
+/** An edit builds its model from the subpaths alone: the layers stay where the session has them (2026-11-27). */
 export function keepOrder(prev: PathModel, next: PathModel): PathModel {
   const keep: Partial<PathModel> = {};
   for (const k of MODEL_EXTRAS) if (next[k] === undefined && prev[k] !== undefined) Object.assign(keep, { [k]: prev[k] });
@@ -120,14 +120,12 @@ const modesOf = (m: PathModel): string => m.subs.map((s) => s.anchors.map((a) =>
 
 /** Nothing a step could change differs: the drawing, the layer order, the paint and groups, the point types. */
 function sameDrawing(a: PathModel, b: PathModel): boolean {
-  return toPathData(a, 4) === toPathData(b, 4) && sameOrder(a, b) && paintKey(a) === paintKey(b) && modesOf(a) === modesOf(b);
+  return toPathData(a, 4) === toPathData(b, 4) && sameTree(a, b) && paintKey(a) === paintKey(b) && modesOf(a) === modesOf(b);
 }
 
-function sameOrder(a: PathModel, b: PathModel): boolean {
-  const x = a.order ?? [], y = b.order ?? [];
-  const n = Math.max(x.length, y.length);
-  for (let k = 0; k < n; k++) if ((x[k] ?? k) !== (y[k] ?? k)) return false;
-  return true;
+/** Every layer stands in the same place, in the same group. */
+export function sameTree(a: PathModel, b: PathModel): boolean {
+  return a.tree === b.tree || JSON.stringify(a.tree) === JSON.stringify(b.tree);
 }
 
 /** A step still in progress (a drag): shown, not yet on the undo stack. */
@@ -166,5 +164,5 @@ export function setTool(s: EditSession, tool: Tool): EditSession {
 
 /** Finish is offered only when the written path would change. */
 export function isDirty(s: EditSession): boolean {
-  return toPathData(s.model) !== toPathData(s.original) || !sameOrder(s.model, s.original) || paintKey(s.model) !== paintKey(s.original);
+  return toPathData(s.model) !== toPathData(s.original) || !sameTree(s.model, s.original) || paintKey(s.model) !== paintKey(s.original);
 }

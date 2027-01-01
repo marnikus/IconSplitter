@@ -122,9 +122,7 @@ dash, plus the thin view outline, is `calc(… / var(--ov-z))` (`overlaymarks.ov
 
 ## Layer order (2026-11-27)
 
-Ctrl+] / Ctrl+[ move the selected shapes one layer forward / back; with Shift,
-to the front / back (read by physical key, any layout). A shape trades slots only
-with sibling shapes; groups stay put. `PathModel.order` holds it (undoable, kept
-across edits by `keepOrder`); the artboard follows (`liveorder.ts`), clicks pick
-the top shape (`drawRank`), Finish writes the slots (`layers.ts` `withOrder`).
-Tests: `pathedit_layer_order.test.ts`.
+Ctrl+] / Ctrl+[ move the selected shapes and groups one layer forward / back;
+with Shift, to the front / back (read by physical key, any layout). The artboard
+follows (`liveorder.ts`), clicks pick the top shape (`drawRank`). The rules, and
+Finish: [groups and layers](svg-edit-groups.md). Tests: `pathedit_layer_order.test.ts`.

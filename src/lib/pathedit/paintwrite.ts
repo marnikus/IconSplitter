@@ -2,42 +2,17 @@
 // recoloured shape gets its `fill`, a shape whose line was expanded or dropped
 // gets `stroke="none"`, a shape whose areas changed gets its `fill-rule` (each
 // in its `style` too, when that or a class could overrule the attribute); a
-// shape the session added becomes a new `<path fill=… stroke="none">` directly
-// under the root <svg>, right after the top-level element holding the shape it
-// sits above — or before the first drawn one when it sits under everything.
-// A shape split off or pasted (2026-11-29) is a copy of the element it came
-// from, written right after it; a shape left with no geometry is taken out.
-// Nothing else in the file changes.
+// shape the session added is a new `<path fill=… stroke="none">`, one split off
+// or pasted (2026-11-29) a copy of the element it came from. Where each element
+// stands is treewrite.ts's (2027-01-01). Nothing else in the file changes.
 
 import { groupMark } from "./groups";
-import { elementEnd } from "./layers";
-import type { AddedFill, PathModel } from "./model";
-import { blanked, cachedPathTags, GEOMETRY, type PathTag } from "./svgdoc";
+import type { PathModel } from "./model";
+import { cachedPathTags, GEOMETRY, type PathTag } from "./svgdoc";
+import { withTree } from "./treewrite";
 
-/** How the fills are written: `order[k]` is the object in the file's slot k, `dOf` an added object's path data, `gone` the emptied shapes. */
-export interface PaintJob { order: readonly number[]; dOf: (owner: number) => string; gone?: readonly number[] }
-
-interface Edit { start: number; end: number; text: string; seq: number }
-interface Span { start: number; end: number }
-
-const ANY_TAG = /<(\/?)([a-zA-Z][\w:.-]*)([^>]*)>/g;
-
-/** For each drawn shape: the span of the root's child element that holds it (or is it). */
-function topSpans(markup: string): Span[] {
-  const tags = cachedPathTags(markup);
-  const text = blanked(markup);
-  const out: Span[] = [];
-  let depth = 0, next = 0, top: Span | null = null;
-  ANY_TAG.lastIndex = 0;
-  for (let m = ANY_TAG.exec(text); m !== null; m = ANY_TAG.exec(text)) {
-    const end = m.index + m[0].length;
-    if (m[1] === "/") { depth -= 1; if (depth === 1 && top !== null) top.end = end; continue; }
-    if (depth === 1) top = { start: m.index, end };
-    if (next < tags.length && m.index === tags[next].start && top !== null) { out[next] = top; next += 1; }
-    if (!/\/\s*$/.test(m[3])) depth += 1;
-  }
-  return out;
-}
+/** How the drawing is written: `dOf` an added object's path data, `gone` the emptied shapes. */
+export interface PaintJob { dOf: (owner: number) => string; gone?: readonly number[] }
 
 const TAG_NAME = /^<([\w:.-]+)/;
 
@@ -84,72 +59,33 @@ function copiedTag(like: { tag: string; kind: PathTag["kind"] }, m: PathModel, o
   return (propsByObject(m).get(owner) ?? []).reduce((t, [name, value]) => withProp(t, name, value), tag);
 }
 
-/** The changed shapes' start tags, as edits (an emptied shape has none: it goes). */
-function tagEdits(markup: string, m: PathModel, job: PaintJob): Edit[] {
+/** The file's text with what the session set on its shapes, each in its own start tag. */
+function withProps(markup: string, m: PathModel): string {
   const tags = cachedPathTags(markup);
-  return [...propsByObject(m)].flatMap(([o, props]) => {
-    const t = tags[job.order.indexOf(o)];
-    if (t === undefined || job.gone?.includes(o)) return [];
+  const set = [...propsByObject(m)].filter(([o]) => tags[o] !== undefined).sort(([a], [b]) => b - a);
+  return set.reduce((out, [o, props]) => {
+    const t = tags[o];
     const text = props.reduce((tag, [name, value]) => withProp(tag, name, value), markup.slice(t.start, t.end));
-    return [{ start: t.start, end: t.end, text, seq: 0 }];
-  });
-}
-
-/** The emptied shapes' whole elements, as removals. */
-function goneEdits(markup: string, job: PaintJob): Edit[] {
-  const tags = cachedPathTags(markup);
-  const text = blanked(markup);
-  return (job.gone ?? []).flatMap((o) => {
-    const t = tags[job.order.indexOf(o)];
-    return t === undefined ? [] : [{ start: t.start, end: elementEnd(text, t), text: "", seq: 0 }];
-  });
-}
-
-interface Places { markup: string; tags: readonly PathTag[]; text: string; spans: Span[]; bottom: number }
-
-/** The file slot an object stands in (-1 for none). */
-const slotOf = (job: PaintJob) => (o: number | null | undefined): number => (o === null || o === undefined ? -1 : job.order.indexOf(o));
-
-/** Where a Fill-tool shape above `above` goes: after that shape's top-level element, or under everything. */
-function fillPlace(at: Places, slot: (o: number | null) => number, above: number | null): number {
-  return above === null ? at.bottom : at.spans[slot(above)]?.end ?? at.bottom;
-}
-
-/** One added shape as an insert: a copy of the element it is drawn like, or a new fill — right after its `above` shape, or right before its `under` one. */
-function addEdit(m: PathModel, job: PaintJob, at: Places, a: AddedFill): Omit<Edit, "seq"> | null {
-  const d = job.dOf(a.owner);
-  if (d === "") return null;
-  const slot = slotOf(job);
-  const like = at.tags[slot(a.like)];
-  if (like !== undefined) {
-    const start = at.tags[slot(a.under)]?.start ?? elementEnd(at.text, at.tags[slot(a.above)] ?? like);
-    return { start, end: start, text: copiedTag({ tag: at.markup.slice(like.start, like.end), kind: like.kind }, m, a.owner, d) };
-  }
-  const start = at.spans[slot(a.under)]?.start ?? fillPlace(at, slot, a.above);
-  return start < 0 ? null : { start, end: start, text: addedTag(m, a.owner, d) };
-}
-
-/** The added shapes, as inserts. */
-function addEdits(markup: string, m: PathModel, job: PaintJob): Edit[] {
-  const spans = topSpans(markup);
-  const at: Places = { markup, tags: cachedPathTags(markup), text: blanked(markup), spans, bottom: spans[0]?.start ?? markup.search(/<\/svg\s*>\s*$/i) };
-  return (m.adds ?? []).flatMap((a, seq) => {
-    const edit = addEdit(m, job, at, a);
-    return edit === null ? [] : [{ ...edit, seq: seq + 1 }];
-  });
+    return out.slice(0, t.start) + text + out.slice(t.end);
+  }, markup);
 }
 
 /**
- * `markup` (already redrawn and reordered) with the model's fills, the shapes
- * the session made, and without the shapes it emptied.
+ * The element of an object the session made: a copy of the shape it is drawn
+ * like, as `markup` (before the session's colours) has it, or a new fill.
+ * `d` is its path data; an object with none is not written.
+ */
+export function madeTag(markup: string, m: PathModel, owner: number, d: string): string {
+  const like = (m.adds ?? []).find((a) => a.owner === owner)?.like;
+  const t = like === undefined ? undefined : cachedPathTags(markup)[like];
+  return t === undefined ? addedTag(m, owner, d) : copiedTag({ tag: markup.slice(t.start, t.end), kind: t.kind }, m, owner, d);
+}
+
+/**
+ * `markup` (its shapes already redrawn) with the session's fills, the objects
+ * it made, without the shapes it emptied, every layer where the session has it.
  */
 export function withPaint(markup: string, m: PathModel, job: PaintJob): string {
-  const edits = [...tagEdits(markup, m, job), ...goneEdits(markup, job), ...addEdits(markup, m, job)];
-  if (edits.length === 0) return markup;
-  // back to front; at one place a tag is rewritten before anything is put in front of it, and the
-  // later-added shape is written first, so it ends up after (above) the earlier one
-  edits.sort((x, y) => y.start - x.start || (y.end - y.start) - (x.end - x.start) || y.seq - x.seq);
-  let out = markup;
-  for (const e of edits) out = out.slice(0, e.start) + e.text + out.slice(e.end);
-  return out;
+  const addedTag = (owner: number): string => { const d = job.dOf(owner); return d === "" ? "" : madeTag(markup, m, owner, d); };
+  return withTree({ markup: withProps(markup, m), model: m, addedTag, gone: job.gone });
 }

@@ -2520,7 +2520,7 @@
 .svg-edit-stage:has(> .svg-edit-layers) { padding-right: 218px; }
 .svg-edit-layers { position: absolute; top: 0; bottom: 0; right: -16px; z-index: 2; width: 220px; display: flex; flex-direction: column; min-height: 0; background: var(--v2-panel, #1b1e27); border: 1px solid var(--v2-border, #2c3140); border-right: 0; border-radius: 6px 0 0 6px; overflow: hidden; }
 .svg-edit-layers-head { padding: 6px 10px; font-size: 12px; font-weight: 600; color: var(--v2-text); border-bottom: 1px solid var(--v2-border, #2c3140); }
-.svg-edit-layers-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0; }
+.svg-edit-layers-list { position: relative; flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0; }
 .svg-edit-layers-empty { margin: 8px 10px; font-size: 12px; color: var(--v2-muted); }
 .svg-edit-layer { display: flex; align-items: center; gap: 6px; width: 100%; padding: 3px 8px 3px 6px; background: none; border: 0; color: var(--v2-text); font-size: 12px; text-align: left; cursor: pointer; }
 .svg-edit-layer:hover { background: rgb(255 255 255 / 6%); }
@@ -2545,6 +2545,14 @@
 .svg-edit-surface.isolating { background: rgb(255 64 64 / 5%); }
 .svg-edit-surface.isolating .svg-edit-board { box-shadow: inset 0 0 0 9999px rgb(255 64 64 / 5%), 0 0 0 72px #858b99; }
 .svg-edit-layer.locked { opacity: 0.4; cursor: default; }
+/* rows of the Layers list dragged to another place (2027-01-01) */
+.svg-edit-layers-list.dragging, .svg-edit-layers-list.dragging .svg-edit-layer { cursor: grabbing; }
+.svg-edit-layers-list.dragging .svg-edit-layer:hover:not(.selected) { background: none; }
+.svg-edit-layer.dragged { opacity: 0.5; }
+.svg-edit-layer.drop-inside { outline: 2px solid var(--v2-purple-2, #7c6cf0); outline-offset: -2px; }
+.svg-edit-layers-line { position: absolute; right: 4px; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--v2-purple-2, #7c6cf0); pointer-events: none; }
+.svg-edit-layers-drag { position: fixed; z-index: 5; max-width: 200px; padding: 3px 8px; border-radius: 4px; font-size: 12px; font-weight: 600; color: #fff; background: var(--v2-purple-2, #7c6cf0); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+.svg-edit-layers-drag.nowhere { opacity: 0.6; cursor: not-allowed; }
 
 /* The AI source beside the edit artboard (svg/pathedit/AiSourcePanel, 2026-11-06). */
 .svg-edit-aside { align-self: flex-start; width: 360px; flex: none; }

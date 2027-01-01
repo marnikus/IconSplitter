@@ -13,6 +13,7 @@ import { annotatePaths } from "../src/lib/pathedit/svgdoc";
 import { smartSwatches } from "../src/lib/svgBuilder/swatches";
 import EditColorBar from "../src/svg/pathedit/EditColorBar";
 import { EDIT_COLORS_KEY, getPalette, resetPaletteCache } from "../src/svg/pathedit/editcolors";
+import { liveOrder } from "../src/svg/pathedit/liveorder";
 import { livePaint } from "../src/svg/pathedit/livepaint";
 import { colorUnder } from "../src/svg/pathedit/useEditFill";
 
@@ -26,7 +27,7 @@ function board(): { root: ShadowRoot; model: PathModel } {
   root.innerHTML = annotatePaths(SRC);
   return { root, model: loadObjects(SRC, I) };
 }
-const paint = (root: ShadowRoot, m: PathModel) => livePaint(root, m, (o) => objectData(m, o, IDENTITY), true);
+const paint = (root: ShadowRoot, m: PathModel) => { liveOrder(root, SRC, m); livePaint(root, m, (o) => objectData(m, o, IDENTITY), true); };
 const shapes = (root: ShadowRoot) => Array.from(root.querySelectorAll("svg > *")).map((el) => el.getAttribute("data-edit-path"));
 
 beforeEach(() => { localStorage.clear(); resetPaletteCache(); });

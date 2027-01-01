@@ -13,6 +13,7 @@ import { arrangeSession, drawOrder } from "../src/lib/pathedit/layers";
 import { paintedSubAt } from "../src/lib/pathedit/region";
 import { newSession, undoSession } from "../src/lib/pathedit/session";
 import { annotatePaths } from "../src/lib/pathedit/svgdoc";
+import { liveOrder } from "../src/svg/pathedit/liveorder";
 import { livePaint } from "../src/svg/pathedit/livepaint";
 import { modalKeyAction } from "../src/svg/pathedit/hotkeys";
 
@@ -45,16 +46,16 @@ describe("arranging the selected shapes", () => {
     expect(drawOrder(arrangeSession(four, s, "front").model, 4)).toEqual([2, 3, 0, 1]);
   });
 
-  it("a shape moves only among its siblings — never out of its group", () => {
+  it("a shape moves among its siblings, groups too — never out of its group", () => {
     const grouped = `<svg>${sq(0, "red")}<g transform="scale(2)">${sq(5, "green")}</g>${sq(10, "blue")}</svg>`;
-    // red's next sibling SHAPE is blue: they swap places; the group stays where it is
+    // red's next sibling is the group: it passes the whole of it (2027-01-01: a group is one layer), then blue
     const red = editorState(newSession(loadObjects(grouped, I), [0])).session;
-    expect(drawOrder(arrangeSession(grouped, red, "forward").model, 3)).toEqual([2, 1, 0]);
-    // green is alone in its group: nothing to pass
+    expect(drawOrder(arrangeSession(grouped, red, "forward").model, 3)).toEqual([1, 0, 2]);
+    // green is all of its group: the group itself moves
     const green = editorState(newSession(loadObjects(grouped, I), [1])).session;
-    expect(arrangeSession(grouped, green, "front")).toBe(green);
-    const out = writeObjects(grouped, arrangeSession(grouped, red, "forward"), I) as string;
-    expect(fills(out)).toEqual(["blue", "green", "red"]);
+    expect(drawOrder(arrangeSession(grouped, green, "front").model, 3)).toEqual([0, 2, 1]);
+    const out = writeObjects(grouped, arrangeSession(grouped, red, "front"), I) as string;
+    expect(fills(out)).toEqual(["green", "blue", "red"]);
     expect(out).toContain('<g transform="scale(2)">');
   });
 });
@@ -99,7 +100,7 @@ describe("the keys", () => {
 
 describe("every object is in the stack (2026-11-29): lines inside a shape, split-off and pasted objects", () => {
   // one <path> holding two lines (object 0), then a line shape of its own (object 1)
-  const LINES = '<svg fill="none" stroke="#000"><path d="M0 0L20 0M0 10L20 10"/><path d="M0 40L20 40"/></svg>';
+  const LINES = '<svg viewBox="0 0 50 50" fill="none" stroke="#000"><path d="M0 0L20 0M0 10L20 10"/><path d="M0 40L20 40"/></svg>';
   const J = [IDENTITY, IDENTITY];
   const lines = (objects: number[], selection: { sub: number; i: number }[] = []) => ({ ...newSession(loadObjects(LINES, J), objects), selection });
   const firstLine = [{ sub: 0, i: 0 }, { sub: 0, i: 1 }];
@@ -142,9 +143,11 @@ describe("every object is in the stack (2026-11-29): lines inside a shape, split
     root.innerHTML = annotatePaths(LINES);
     const shown = () => Array.from(root.querySelectorAll("svg > *")).map((el) => el.getAttribute("d"));
     const up = arrangeSession(LINES, lines([0], firstLine), "forward");
+    liveOrder(root, LINES, up.model);
     livePaint(root, up.model, (o) => addedData(up.model, o, J), true);
     expect(shown().slice(1)).toEqual(["M0 40L20 40", "M0 0L20 0"]);
     const down = arrangeSession(LINES, { ...up, selection: [] }, "back");
+    liveOrder(root, LINES, down.model);
     livePaint(root, down.model, (o) => addedData(down.model, o, J), true);
     expect(shown()[0]).toBe("M0 0L20 0");
   });

@@ -21,9 +21,9 @@ point (lines drawn in no object too).
 | **Combine** (button ⊕): everything picked becomes ONE object — the lowest-numbered picked shape takes the others' lines and fills and draws them its way. One object or nothing picked = nothing. Always one undo step (`session.ts` `record`: the path data does not change) | `split.ts` `combineSession` |
 | **Ctrl+X**: the selected runs go to the clipboard and out of the drawing — every segment between two selected neighbours goes, a selected end point stays on what is left; a wholly selected line goes whole | `clipboard.ts` `cutPieces`, `keys.ts` `cutSelected` |
 | **Ctrl+V**: the clipboard is put back exactly where it was copied (no nudge), as ONE new object, selected ALONE (the object it came from is not) and in no group. It is drawn like the object it came from; in another SVG like the first selected object | `clipboard.ts` `pastePieces`, `keys.ts` `pasteClipboard` |
-| **Group** (Ctrl+G) takes anything picked: a piece picked inside a bigger object is split off first, a line drawn in no object becomes an object. **Ungroup** (Ctrl+Shift+G) dissolves the groups of the selected objects | `groups.ts` `groupSession`, `ungroupSession` |
+| **Group** (Ctrl+G) takes anything picked: a piece picked inside a bigger object is split off first, a line drawn in no object becomes an object. **Ungroup** (Ctrl+Shift+G): [one level per press](svg-edit-groups.md) | `groups.ts`, `ungroup.ts` |
 | A pick of one group member (click on its fill or line, box) selects every member with all their points, so the group moves, scales and turns as one; double-click still picks a single piece | `groups.ts` `groupRefs`; `gesture.ts`, `strokepress.ts` |
-| **Ctrl+] / Ctrl+[** (Shift: front / back) arrange EVERYTHING picked among its siblings: whole objects, objects the session made, and a line or piece picked inside a bigger object — that one is split off first and moves alone. Nothing to pass = nothing changes (no split) | `layers.ts` `arrangeSession`, `siblings`, `restacked` |
+| **Ctrl+] / Ctrl+[** (Shift: front / back) arrange EVERYTHING picked among its siblings: whole objects, objects the session made, and a line or piece picked inside a bigger object — that one is split off first and moves alone; [groups move whole](svg-edit-groups.md). Nothing to pass = nothing changes (no split) | `layers.ts` `arrangeSession` |
 | A plain click on a line selects that line's object alone — other selected objects' points go; Shift adds; a press on what is already selected drags it | `strokepress.ts` `withOwner` |
 | A press on one of SEVERAL selected objects — the middle of its fill, or its line — drags them all (one undo step); released without a move, it selects that object alone. Shift+press still takes it out | `pickdrag.ts` `pressAmong`, `afterRelease` |
 | **Selecting is part of undo**: a change of the selection alone (click, Shift+click, box, Esc, Ctrl+A, double-click, a row of the Layers list) is a step of its own. Ctrl+Z takes back the selection made after the last edit before that edit; redo walks forward; a new step drops the redo ([one timeline](svg-edit-undo.md)) | `session.ts` `recordPick`, `undoSession`, `redoSession` |
@@ -43,8 +43,8 @@ point (lines drawn in no object too).
   (`paintwrite.ts` `copiedTag`; data from `objects.ts` `addedData`).
 - A shape left with no geometry (cut, combined away) is taken out of the file,
   element and closing tag (`paintwrite.ts` `goneEdits`).
-- An added object stands on a file shape of its parent: `above` (drawn right after it) or `under` (right before the first one); `adds` is kept in drawing order. Arranging re-anchors it; file shapes trade slots (`PathModel.order`).
-- The artboard shows the same live (`livepaint.ts` `copyOf`, `placeBy`).
+- An added object stands right above a file shape of its parent (`above`) until it is moved; then `PathModel.tree` holds its place ([groups and layers](svg-edit-groups.md)).
+- The artboard shows the same live (`liveorder.ts`, `livepaint.ts`).
 - Groups: `PathModel.groups` holds object numbers; the file carries
   `data-edit-group="<n>"` on each member's element ([details](svg-edit-fill.md#group-and-ungroup-2026-11-28)).
 
@@ -52,8 +52,8 @@ point (lines drawn in no object too).
 
 - A split-off or pasted object cannot be expanded or divided until the edit
   is saved; then it is an ordinary shape.
-- Objects trade places only inside their parent element (a `<g>`); a Fill-tool
-  shape is a child of the root `<svg>` and is arranged among the root's children.
+- The layer keys move an object only inside its parent element (a `<g>`);
+  dragging in the Layers panel takes it to another one.
 - **Draw, a new line** (`drawgesture.ts` `lineObject`, `asObject`): it goes
   into the first selected object that draws a line; with none (nothing
   selected, or only fills) it becomes an object of its own at the first click,

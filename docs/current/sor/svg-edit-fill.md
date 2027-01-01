@@ -54,13 +54,13 @@ fills, fills + lines, a curve, thick strokes; 2026-12-03).
 
 ## Group and Ungroup (2026-11-28)
 
-Owner: `src/lib/pathedit/groups.ts`. Buttons `<id>-group`, `<id>-ungroup`; keys Ctrl+G, Ctrl+Shift+G.
+Owners: `src/lib/pathedit/groups.ts`, `ungroup.ts`. Buttons `<id>-group`, `<id>-ungroup`; keys Ctrl+G, Ctrl+Shift+G.
 
 - **Group:** the selected shapes, with the groups they are already in, become one group (two shapes at least). Groups are flat: there are no groups inside groups. A line or piece picked inside a bigger shape is split off first (2026-11-29, [objects](svg-edit-objects.md)).
-- **Ungroup:** every group a selected shape is in is dissolved; the shapes stay selected.
+- **Ungroup:** the groups round the selected shapes open, one level per press; the shapes stay selected ([groups and layers](svg-edit-groups.md)).
 - **Selecting:** a click on a member (its fill or its line) selects the whole group with all its points, so it moves as one, Shift+click adds or removes it whole, a box that touches one member takes them all (`matesOf`, `withMates` in `gesture.ts`).
 - **Model:** `PathModel.groups`, always tidy (members sorted, groups sorted). It is one of `MODEL_EXTRAS`, so edits keep it and Undo restores it.
 - **File:** Finish writes the mark `data-edit-group="<n>"` on each member's own element (`withGroupMarks`; shapes added in the session get it in `paintwrite.ts`). Elements do not move and no `<g>` is written, so the drawing and the layer order never change. `fileGroups` reads the marks back when the file is opened; a lone marked shape is no group.
-- The file's own `<g>` elements are not groups here.
+- The file's own `<g>` elements open, move and are dragged like these groups, but a click on the artboard picks one shape of them; the section's row in the Layers panel picks it whole.
 
 Tests: `tests/pathedit_groups.test.ts`, `tests/pathedit_split_combine.test.ts`.

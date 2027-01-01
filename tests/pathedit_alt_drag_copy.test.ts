@@ -50,7 +50,7 @@ describe("Alt + drag", () => {
     const m = st.session.model;
     expect(m.subs.find((s) => s.owner === 2)?.paints).not.toBe(false);
     expect(m.adds?.find((a) => a.owner === 2)?.like).toBe(0); // written as a copy of the square's own element
-    const out = withPaint(SRC, m, { order: [0, 1, 2], dOf: (o) => dataOf(m, o) });
+    const out = withPaint(SRC, m, { dOf: (o) => dataOf(m, o) });
     expect(out.match(/fill="#00F"/g)).toHaveLength(2);
   });
 

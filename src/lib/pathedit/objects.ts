@@ -8,10 +8,10 @@
 
 import { IDENTITY, invertAffine, isIdentityAffine, toPathData, transformModel, type Affine, type PathModel, type SubPath } from "./model";
 import { fromPathData } from "./model";
-import { paintKey, type EditSession } from "./session";
+import { paintKey, sameTree, type EditSession } from "./session";
 import { withPaint } from "./paintwrite";
 import { cachedPathTags, withPathDs, type PathTag } from "./svgdoc";
-import { drawOrder, orderChanged, withOrder } from "./layers";
+import { fileStack, ownersIn, stackOf } from "./stack";
 import { fileGroups, withGroupMarks } from "./groups";
 
 const ownerGroupsCache = new WeakMap<PathModel, Map<number, SubPath[]>>();
@@ -75,7 +75,8 @@ export function loadObjects(source: string, matrices: readonly Affine[]): PathMo
   });
   const groups = fileGroups(source);
   const count = cachedPathTags(source).length;
-  return groups.length === 0 ? { subs, count } : { subs, groups, count };
+  const tree = fileStack(source);
+  return groups.length === 0 ? { subs, count, tree } : { subs, groups, count, tree };
 }
 
 /**
@@ -114,7 +115,7 @@ export function dirtyObjects(s: EditSession): number[] {
 
 /** Fast O(1)-cached dirty check for the Finish button without serializing SVG markup. */
 export function hasDirtyObjects(s: EditSession): boolean {
-  return dirtyObjects(s).length > 0 || orderChanged(s.model) || paintKey(s.model) !== paintKey(s.original);
+  return dirtyObjects(s).length > 0 || !sameTree(s.model, s.original) || paintKey(s.model) !== paintKey(s.original);
 }
 
 /** The file with every changed object's `d` rewritten in a single pass; null when nothing changed. */
@@ -127,10 +128,25 @@ export function writeObjects(source: string, s: EditSession, matrices: readonly 
     else if (!(s.model.adds ?? []).some((a) => a.owner === o)) return null;
   }
   const drawn = ds.size === 0 ? source : withPathDs(source, ds);
-  const order = drawOrder(s.model, tags.length);
   const gone = [...ds].filter(([, d]) => d === "").map(([o]) => o); // emptied (cut, combined away): the element goes
-  // the layer order, the group marks, then the fills: all work on the drawn file's slots
-  return withPaint(withGroupMarks(withOrder(drawn, order), s.model, order), s.model, { order, gone, dOf: (o) => addedData(s.model, o, matrices) });
+  return withPaint(withGroupMarks(drawn, s.model), s.model, { gone, dOf: (o) => addedData(s.model, o, matrices) });
+}
+
+/** The objects `writeObjects` writes, in the order their elements stand in the text: what a shape's number in it means here. */
+export function writtenOwners(source: string, m: PathModel): number[] {
+  return ownersIn(stackOf(source, m)).filter((o) => (subsByOwner(m).get(o)?.length ?? 0) > 0);
+}
+
+/**
+ * The session's drawing read back from the text it was written as (the tail
+ * cutter works on that): each shape is the object it was, whatever its number
+ * in the text — a layer moved, or an object the session made, shifts them.
+ */
+export function loadWritten(text: string, at: { source: string; model: PathModel; matrices: readonly Affine[] }): PathModel {
+  const owners = writtenOwners(at.source, at.model);
+  const like = new Map((at.model.adds ?? []).map((a) => [a.owner, a.like]));
+  const own = owners.map((o) => at.matrices[like.has(o) ? like.get(o) ?? -1 : o] ?? IDENTITY);
+  return { subs: loadObjects(text, own).subs.map((s) => ({ ...s, owner: owners[s.owner ?? -1] ?? s.owner })) };
 }
 
 /** The d the preview shows for object `o`: the working copy when it changed, else the file's own. */

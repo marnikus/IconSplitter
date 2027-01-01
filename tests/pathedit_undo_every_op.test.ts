@@ -8,13 +8,14 @@
 import { describe, expect, it } from "vitest";
 import { fillAt, paintObjects } from "../src/lib/pathedit/bucket";
 import { editorState, keyDown, pointerDown, pointerMove, pointerUp, type EditorState, type PointerInput } from "../src/lib/pathedit/gesture";
-import { groupSession, ungroupSession } from "../src/lib/pathedit/groups";
+import { groupSession } from "../src/lib/pathedit/groups";
 import { arrangeSession } from "../src/lib/pathedit/layers";
 import { IDENTITY, toPathData, type PathModel } from "../src/lib/pathedit/model";
 import { loadObjects } from "../src/lib/pathedit/objects";
 import { colorObjects } from "../src/lib/pathedit/recolour";
 import { commit, newSession, paintKey, setTool, type EditSession } from "../src/lib/pathedit/session";
 import { combineSession, splitSession } from "../src/lib/pathedit/split";
+import { ungroupSession } from "../src/lib/pathedit/ungroup";
 
 const SRC = '<svg viewBox="0 0 100 100"><path fill="#0000FF" d="M10 10L50 10L50 50L10 50Z"/><path fill="#FF0000" d="M30 30L70 30L70 70L30 70Z"/>'
   + '<path fill="none" stroke="#000" stroke-width="2" d="M0 90C20 70 60 70 80 90"/></svg>';
@@ -22,7 +23,7 @@ const I = Array.from({ length: 3 }, () => IDENTITY);
 const all = (m: PathModel, sub: number) => m.subs[sub].anchors.map((_, i) => ({ sub, i }));
 
 /** Everything a step could change, as one comparable text. */
-const keyOf = (m: PathModel) => JSON.stringify([toPathData(m, 4), paintKey(m), m.order ?? [], m.subs.map((s) => [s.owner, s.anchors.map((a) => a.mode).join(",")])]);
+const keyOf = (m: PathModel) => JSON.stringify([toPathData(m, 4), paintKey(m), m.tree ?? [], m.subs.map((s) => [s.owner, s.anchors.map((a) => a.mode).join(",")])]);
 
 function start(objects: number[], selection: Array<{ sub: number; i: number }> = []): EditorState {
   return editorState({ ...newSession(loadObjects(SRC, I), objects), selection });
@@ -50,7 +51,7 @@ const CASES: Case[] = [
   ["Fill selected", () => start([0]), (st) => applied(st, paintObjects(st.session.model, [0], "#00FF00"))],
   ["live colour on the selection", () => start([2]), (st) => applied(st, colorObjects(st.session.model, [2], "#00FF00"))],
   ["Group", () => start([0, 1]), (st) => step(st, groupSession)],
-  ["Ungroup", () => step(start([0, 1]), groupSession), (st) => step(st, ungroupSession)],
+  ["Ungroup", () => step(start([0, 1]), groupSession), (st) => step(st, (s) => ungroupSession(s, SRC))],
   ["Combine", () => start([0, 1]), (st) => step(st, combineSession)],
   ["Split (a square and the line combined, the line's points picked)", () => step(step(start([0, 2]), combineSession), (s) => ({ ...s, selection: all(s.model, 2) })), (st) => step(st, splitSession)],
   ["Bring forward (Ctrl+])", () => start([0]), (st) => step(st, (s) => arrangeSession(SRC, s, "forward"))],

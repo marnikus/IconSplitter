@@ -25,12 +25,16 @@ export interface Anchor {
  * objects and snaps against all of them; Finish writes each changed object back.
  */
 export interface SubPath { anchors: Anchor[]; closed: boolean; owner?: number; /** The object's `fill-rule="evenodd"` — absent means nonzero (2026-11-20). */ fillRule?: "evenodd"; /** `false` when the object does not fill (stroked only): absent means it fills (2026-11-20). */ paints?: boolean; /** Half the drawn pen width in model units — a press that far from the line is on it (2026-11-23); absent = no stroke. */ halfStroke?: number }
-/** `order` (2026-11-27): slot k of the file draws object order[k] — absent = the file's own order (layers.ts). */
+/** A group of the file (container `box`, doctree.ts) with the layers in it, bottom to top; a layer is an object's number or such a group (stack.ts, 2027-01-01). */
+export interface LayerBox { box: number; items: LayerItem[] }
+export type LayerItem = number | LayerBox;
 /** A shape the Fill tool added (2026-11-27): object `owner`, drawn just above object `above` (null = under everything). */
-export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean; /** Split off or pasted (2026-11-29): written as a copy of file shape `like`'s element, right after it, in its units. */ like?: number; /** Arranged under everything in its parent (layers.ts): drawn just UNDER object `under`, not above `above`. */ under?: number }
+export interface AddedFill { owner: number; above: number | null; /** Its outline is its own (a divided piece, an expanded line), not a copy of lines that still exist. */ own?: boolean; /** Split off or pasted (2026-11-29): written as a copy of file shape `like`'s element, right after it, in its units. */ like?: number }
 /** `paint`: fill colours set in this session, by object. `adds`: the filled shapes it added (bucket.ts). */
 export interface PathModel {
-  subs: SubPath[]; order?: number[]; paint?: Record<number, string>; adds?: AddedFill[];
+  subs: SubPath[]; paint?: Record<number, string>; adds?: AddedFill[];
+  /** Every layer where the session has it, bottom to top, groups with what is in them; absent = the file's own tree (stack.ts). */
+  tree?: LayerItem[];
   /** Fill rules set in this session, by object (divide.ts, outline.ts). */
   rules?: Record<number, "evenodd" | "nonzero">;
   /** Objects whose line was expanded or dropped: they are written with no stroke. */
@@ -44,7 +48,7 @@ export interface PathModel {
 }
 
 /** Everything a model carries besides its subpaths: an edit that rebuilds the subpaths keeps these (session.ts). */
-export const MODEL_EXTRAS = ["order", "paint", "adds", "rules", "nostroke", "groups", "count", "strokes"] as const;
+export const MODEL_EXTRAS = ["tree", "paint", "adds", "rules", "nostroke", "groups", "count", "strokes"] as const;
 
 /** A deep copy of the model's extras. */
 function extrasOf(m: PathModel): Partial<PathModel> {

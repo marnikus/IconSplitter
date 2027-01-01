@@ -6,10 +6,11 @@
 // again when the file is opened.
 import { describe, expect, it } from "vitest";
 import { editorState, pointerDown, pointerMove, pointerUp, type EditorState, type PointerInput } from "../src/lib/pathedit/gesture";
-import { fileGroups, groupSession, matesOf, ungroupSession } from "../src/lib/pathedit/groups";
+import { fileGroups, groupSession, matesOf } from "../src/lib/pathedit/groups";
 import { IDENTITY } from "../src/lib/pathedit/model";
 import { hasDirtyObjects, loadObjects, writeObjects } from "../src/lib/pathedit/objects";
 import { newSession, redoSession, undoSession } from "../src/lib/pathedit/session";
+import { ungroupSession } from "../src/lib/pathedit/ungroup";
 import { modalKeyAction } from "../src/svg/pathedit/hotkeys";
 
 const sq = (x: number, fill: string, extra = "") => `<path fill="${fill}"${extra} d="M${x} 0L${x + 20} 0L${x + 20} 20L${x} 20Z"/>`;
@@ -60,7 +61,7 @@ describe("Ctrl+Shift+G — ungrouping", () => {
   it("dissolves every group a selected shape is in, and keeps the shapes selected", () => {
     const g = groupSession({ ...groupSession(start([0, 1]).session), objects: [2, 3] });
     expect(g.model.groups).toEqual([[0, 1], [2, 3]]);
-    const u = ungroupSession({ ...g, objects: [0, 1] });
+    const u = ungroupSession({ ...g, objects: [0, 1] }, SRC);
     expect(u.model.groups).toEqual([[2, 3]]);
     expect(sorted(u.objects)).toEqual([0, 1]);
     expect(undoSession(u).model.groups).toEqual([[0, 1], [2, 3]]);
@@ -68,7 +69,7 @@ describe("Ctrl+Shift+G — ungrouping", () => {
 
   it("changes nothing when no selected shape is grouped", () => {
     const s = start([0, 1]).session;
-    expect(ungroupSession(s)).toBe(s);
+    expect(ungroupSession(s, SRC)).toBe(s);
   });
 });
 
@@ -127,7 +128,7 @@ describe("groups in the file", () => {
 
   it("ungrouping a file's group removes its marks", () => {
     const out = writeObjects(SRC, groupSession(start([0, 2]).session), I) as string;
-    const u = ungroupSession({ ...start([], out).session, objects: [0] });
+    const u = ungroupSession({ ...start([], out).session, objects: [0] }, out);
     const back = writeObjects(out, u, I) as string;
     expect(marks(back)).toEqual([null, null, null, null]);
     expect(back).toBe(SRC);

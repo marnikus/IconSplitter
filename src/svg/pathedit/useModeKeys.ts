@@ -12,6 +12,7 @@ import { modalKeyAction, type ModalAction } from "./hotkeys";
 import type { EditMode } from "./useEditMode";
 import type { EditShapes } from "./useEditShapes";
 import type { EditorTailCut } from "./useEditorTailCut";
+import { cancelLayerDrag } from "./useLayerDrag";
 
 export interface KeyParts {
   leave: EditMode["leave"];
@@ -34,6 +35,15 @@ function nothingToEnd(st: EditorState | null): boolean {
   return st.drag === null && s.active === null && s.selection.length === 0 && s.objects.length === 0;
 }
 
+/** Esc ends what the session itself does not know of: a dragged row of the Layers list, then — nothing else left to end — the edit mode. */
+function escaped(k: KeyParts, e: KeyboardEvent): boolean {
+  if (e.key !== "Escape") return false;
+  if (cancelLayerDrag()) return true;
+  if (!nothingToEnd(k.st)) return false;
+  k.close();
+  return true;
+}
+
 /** While the Save / Discard / Stay question is open it owns the keys: Esc stays, Enter saves. */
 function answerKey(k: KeyParts, e: KeyboardEvent): boolean {
   if (k.leave === null) return false;
@@ -44,8 +54,7 @@ function answerKey(k: KeyParts, e: KeyboardEvent): boolean {
 
 export function useModeKeys(k: KeyParts): (e: KeyboardEvent) => boolean {
   return (e: KeyboardEvent) => {
-    if (answerKey(k, e)) return true;
-    if (e.key === "Escape" && nothingToEnd(k.st)) { k.close(); return true; }
+    if (answerKey(k, e) || escaped(k, e)) return true;
     const action = modalKeyAction(e);
     if (action === null) return false;
     if ((action === "prev" || action === "next") && (k.st?.session.selection.length ?? 0) > 0) return false;

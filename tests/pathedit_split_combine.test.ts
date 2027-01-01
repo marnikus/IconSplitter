@@ -13,6 +13,7 @@ import { editableSub, newSession, undoSession } from "../src/lib/pathedit/sessio
 import { combineSession, pickedSubs, piecesOf, splitSession } from "../src/lib/pathedit/split";
 import { annotatePaths } from "../src/lib/pathedit/svgdoc";
 import { addedData } from "../src/lib/pathedit/objects";
+import { liveOrder } from "../src/svg/pathedit/liveorder";
 import { livePaint } from "../src/svg/pathedit/livepaint";
 import { EDIT_HOTKEYS } from "../src/svg/pathedit/hotkeys";
 
@@ -194,14 +195,16 @@ describe("the artboard shows a split-off object", () => {
     const root = host.attachShadow({ mode: "open" });
     root.innerHTML = annotatePaths(LINES);
     const s = splitSession(click(start(), on(20, 0)).session);
+    liveOrder(root, LINES, s.model);
     livePaint(root, s.model, (o) => addedData(s.model, o, M), true);
-    const g = root.querySelector("g") as Element;
-    expect(Array.from(g.children).map((el) => el.getAttribute("data-edit-path"))).toEqual(["0", "2"]);
-    const copy = g.children[1];
+    const g = () => root.querySelector("g") as Element;
+    expect(Array.from(g().children).map((el) => el.getAttribute("data-edit-path"))).toEqual(["0", "2"]);
+    const copy = g().children[1];
     expect(copy.getAttribute("d")).toBe("M0 0L20 0");
     expect(copy.getAttribute("class")).toBe("k");
     expect(copy.hasAttribute("id")).toBe(false);
+    liveOrder(root, LINES, undoSession(s).model);
     livePaint(root, undoSession(s).model, (o) => addedData(s.model, o, M), true);
-    expect(g.children).toHaveLength(1);
+    expect(g().children).toHaveLength(1);
   });
 });

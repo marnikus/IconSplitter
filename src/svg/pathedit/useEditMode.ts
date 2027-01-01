@@ -8,7 +8,7 @@ import { OVERLAY_STROKE_CSS } from "./overlaymarks";
 import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { editorState, type EditorState } from "../../lib/pathedit/gesture";
 import { IDENTITY, invertAffine, MODEL_EXTRAS, multiplyAffine, type Affine, type PathModel } from "../../lib/pathedit/model";
-import { addedData, changedPreviewData, hasDirtyObjects, loadObjects, writeObjects } from "../../lib/pathedit/objects";
+import { addedData, changedPreviewData, hasDirtyObjects, loadObjects, loadWritten, writeObjects, writtenOwners } from "../../lib/pathedit/objects";
 import { newSession } from "../../lib/pathedit/session";
 import { arrangeSession, type Arrange } from "../../lib/pathedit/layers";
 import { isLocked, toggleIsolate } from "../../lib/pathedit/isolate";
@@ -112,26 +112,26 @@ function flushLiveArtboard(root: ShadowRoot, sync: { current: PaintSync }, tags:
     clearEditOverlay(root);
     return;
   }
-  const prev = sync.current.painted === p.painted && sync.current.source === p.source ? sync.current.model : null;
+  const model = p.st.session.model;
+  const prev = layersShown(root, p.source, model, sync.current.painted === p.painted && sync.current.source === p.source ? sync.current.model : null);
   for (const [index, d] of changedPreviewData(tags, p.st.session, p.matrices, prev)) {
     const t = tags[index];
     if (t !== undefined) liveShape(root, t, d);
   }
-  const model = p.st.session.model;
-  syncOrder(root, tags.length, model, prev);
   syncLook(root, model, prev, p.matrices);
   sync.current = { painted: p.painted, source: p.source, model };
   drawEditOverlay(svg, p.st, { u: toPathSpace(svg, 0, 0)?.unitsPerPx ?? 1, anchorPx: p.anchorPx, guide: p.view === "thin" });
 }
 
-/** Puts the drawn shapes into the model's layer order when it changed since the last paint. */
-function syncOrder(root: ShadowRoot, count: number, model: PathModel, shown: PathModel | null): void {
-  if (model.order !== shown?.order) liveOrder(root, count, model);
+/** Draws the layers where the session has them (a drag of points never moves one); the model the shapes still show, or null when they are the file's again. */
+function layersShown(root: ShadowRoot, source: string, model: PathModel, shown: PathModel | null): PathModel | null {
+  if (shown !== null && shown.tree === model.tree && shown.adds === model.adds) return shown;
+  return liveOrder(root, source, model) ? null : shown;
 }
 
 /** Shows the model's fills and the shapes it made, when they changed since the last paint. */
 function syncLook(root: ShadowRoot, model: PathModel, shown: PathModel | null, matrices: readonly Affine[]): void {
-  const full = MODEL_EXTRAS.some((k) => model[k] !== shown?.[k]); // the order too: an added shape follows the one it stands on
+  const full = MODEL_EXTRAS.some((k) => model[k] !== shown?.[k]);
   if (full || (model.adds ?? []).length > 0) livePaint(root, model, (o) => addedData(model, o, matrices, 3), full);
 }
 
@@ -159,14 +159,14 @@ function liveShape(root: ShadowRoot, t: PathTag, d: string): void {
 /** Isolate mode on the artboard: the locked shapes are dimmed (again after a repaint, and when the session makes a shape). */
 function useDimLocked(host: RefObject<HTMLDivElement | null>, st: EditorState | null, painted: number): void {
   const locked = st?.session.locked;
-  const adds = st?.session.model.adds;
+  const adds = st?.session.model.adds, tree = st?.session.model.tree; // a moved layer is drawn anew
   useEffect(() => {
     const root = host.current?.shadowRoot ?? null;
     for (const el of Array.from(root?.querySelectorAll("[data-edit-path]") ?? []) as (Element & { style: CSSStyleDeclaration })[]) {
       if (el.closest("[data-edit-overlay]") !== null) continue;
       el.style.opacity = isLocked({ locked }, Number(el.getAttribute("data-edit-path"))) ? "0.25" : "";
     }
-  }, [host, locked, adds, painted]);
+  }, [host, locked, adds, tree, painted]);
 }
 
 export interface EditModeArgs {
@@ -218,9 +218,10 @@ export function useEditMode(a: EditModeArgs): EditMode {
   const dirty = useMemo(() => st !== null && hasDirtyObjects(st.session), [st]);
   const getCurrent = useCallback(() => markup() ?? a.source, [markup, a.source]);
   const applyCut = useCallback((text: string) => {
-    if (st !== null) setSt(cutIntoSession(st, loadObjects(text, matrices.current)));
-  }, [st, setSt, matrices]);
-  const cut = useEditorTailCut({ host: a.host, getCurrent, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
+    if (st !== null) setSt(cutIntoSession(st, loadWritten(text, { source: a.source, model: st.session.model, matrices: matrices.current })));
+  }, [st, setSt, a.source, matrices]);
+  const owners = useCallback(() => (st === null ? [] : writtenOwners(a.source, st.session.model)), [st, a.source]);
+  const cut = useEditorTailCut({ host: a.host, getCurrent, owners, model: st?.session.model ?? null, opened: st?.session.original ?? null, html: a.html, view, applyCut });
   const autosave = useAutosave({ st, source: a.source, text: () => (dirty ? markup() : a.source), save: a.onAutoSave });
   const { leave, resolveLeave, go, finish, close } = useRowMoves({ nav: a.nav, onFinish: a.onFinish, onClose: a.onClose, dirty, autosave: autosave.on }, markup);
   const toggleView = useCallback(() => setView((v) => (v === "thin" ? "preset" : "thin")), []);

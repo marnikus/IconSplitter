@@ -20,6 +20,8 @@ import { useTailMarks } from "../tailcut/tailmarks";
 export interface EditorTailCutArgs {
   host: RefObject<HTMLDivElement | null>;
   getCurrent: () => string;
+  /** The session's object each shape of that text is: layers that moved and objects the session made change the numbers (2027-01-01). */
+  owners: () => number[];
   model: PathModel | null;
   /** The model the open session started from (null before it starts): a new one is a newly opened image. */
   opened: PathModel | null;
@@ -36,7 +38,7 @@ export interface EditorTailCut {
   note: string;
 }
 
-interface Review { source: string; model: PathModel | null; tails: Tail[] }
+interface Review { source: string; model: PathModel | null; tails: Tail[]; owners: number[] }
 
 export function cutIntoSession(st: EditorState, cut: PathModel): EditorState {
   const drawn = st.session.model.subs.filter((s) => s.owner === undefined);
@@ -66,7 +68,7 @@ function buildCutOps(a: EditorTailCutArgs, state: CutState) {
   const preview = () => {
     const current = a.getCurrent();
     const tails = findTails(current, getCutSettings().tolerancePx);
-    state.setReview({ source: current, model: a.model, tails });
+    state.setReview({ source: current, model: a.model, tails, owners: a.owners() });
     setTailMarksHidden(false);
     state.setNote(tails.length === 0 ? "No tails found" : `${plural(tails.length)} highlighted — Ctrl+L cuts · Ctrl+J turns the preview off`);
   };
@@ -102,7 +104,7 @@ export function useEditorTailCut(a: EditorTailCutArgs): EditorTailCut {
   const [note, setNote] = useState("");
   const fresh = review !== null && review.model === a.model && review.tails.length > 0 ? review : null;
   const shown = fresh === null || hidden ? undefined : {
-    tails: fresh.tails.map((t) => ({ tip: t.tip, path: t.path, shape: t.shape })),
+    tails: fresh.tails.map((t) => ({ tip: t.tip, path: t.path, shape: fresh.owners[t.shape] ?? t.shape })),
     color: look.color,
     paddingPx: look.paddingPx,
   };

@@ -37,7 +37,7 @@ describe("the layer tree", () => {
 
   it("follows the layer order of the session", () => {
     const s = arrangeSession(SRC, newSession(model(), [0]), "front");
-    expect(shown(layerTree(SRC, s.model))).toEqual(["back#0", ["layer:lines", ["<Line>#2", "<Path>#1"]], "<Rect>#3"]);
+    expect(shown(layerTree(SRC, s.model))).toEqual(["back#0", "<Rect>#3", ["layer:lines", ["<Line>#2", "<Path>#1"]]]);
   });
 
   it("shows an object split off inside its group, right above the shape it came from", () => {

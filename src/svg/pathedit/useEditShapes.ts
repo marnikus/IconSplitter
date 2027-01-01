@@ -1,6 +1,6 @@
 // useEditShapes.ts — the shape operations of edit mode on the selected shapes
 // (2026-11-27): Expand stroke (lib/pathedit/outline) and Divide
-// (lib/pathedit/divide), Group and Ungroup (lib/pathedit/groups), Split and
+// (lib/pathedit/divide), Group and Ungroup (lib/pathedit/groups, ungroup), Split and
 // Combine (lib/pathedit/split, 2026-11-29). Each is one undo step of the
 // session, and each says what it did — or why it did nothing. Colours are
 // taken as the browser really draws them (a stylesheet can overrule the
@@ -9,7 +9,7 @@
 import { useCallback, useState, type RefObject } from "react";
 import { divideObjects } from "../../lib/pathedit/divide";
 import type { EditorState } from "../../lib/pathedit/gesture";
-import { groupSession, ungroupSession } from "../../lib/pathedit/groups";
+import { groupSession } from "../../lib/pathedit/groups";
 import { shapeLooks, type ShapeLook } from "../../lib/pathedit/looks";
 import type { PathModel } from "../../lib/pathedit/model";
 import { expandStrokes } from "../../lib/pathedit/outline";
@@ -17,6 +17,7 @@ import { cssToHex } from "../../lib/pathedit/palette";
 import { commit, type EditSession } from "../../lib/pathedit/session";
 import { combineSession, splitSession } from "../../lib/pathedit/split";
 import { toggleTransform, transformPivot } from "../../lib/pathedit/transform";
+import { ungroupSession, whyNotUngrouped } from "../../lib/pathedit/ungroup";
 
 /** The file's looks, with each drawn shape's colours as the browser shows them. */
 export function drawnLooks(source: string, root: ShadowRoot | null): ShapeLook[] {
@@ -81,7 +82,10 @@ export function useEditShapes(source: string, host: RefObject<HTMLElement | null
     if (session !== st.session) setSt({ ...st, session });
   }, [st, setSt]);
   const group = useCallback(() => change(groupSession, SAID.group), [change]);
-  const ungroup = useCallback(() => change(ungroupSession, SAID.ungroup), [change]);
+  const ungroup = useCallback(() => {
+    const held = st === null ? null : whyNotUngrouped(st.session, source);
+    change((s) => ungroupSession(s, source), held === null ? SAID.ungroup : [`Ungrouped — but ${held}`, held]);
+  }, [st, change, source]);
   const split = useCallback(() => change(splitSession, SAID.split), [change]);
   const combine = useCallback(() => change(combineSession, SAID.combine), [change]);
   const transform = useCallback(() => {

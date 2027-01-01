@@ -61,14 +61,6 @@ export function groupSession(s: EditSession): EditSession {
   return { ...commit(s, { ...model, groups: next }), objects: picked };
 }
 
-/** Ctrl+Shift+G: every group a selected shape is in is dissolved; its shapes stay selected. */
-export function ungroupSession(s: EditSession): EditSession {
-  const now = s.model.groups ?? [];
-  const next = now.filter((g) => !g.some((o) => s.objects.includes(o)));
-  if (next.length === now.length) return s;
-  return { ...commit(s, { ...s.model, groups: next }), objects: withMates(s.model, s.objects) };
-}
-
 /** The mark of the group a shape's element carries in `tag` (its start tag), or null. */
 function markIn(tag: string): string | null {
   const m = MARK_ATTR.exec(tag);
@@ -97,16 +89,13 @@ function marked(tag: string, mark: string | null): string {
   return mark === null ? bare : bare.replace(/^<([\w:.-]+)/, `<$1 ${MARK}="${mark}"`);
 }
 
-/**
- * `markup` (already redrawn and reordered) with each shape's group mark as the
- * model has it. `order[k]` is the object standing in the file's slot k.
- */
-export function withGroupMarks(markup: string, m: PathModel, order: readonly number[]): string {
+/** `markup` (its shapes in the file's own order) with each shape's group mark as the model has it. */
+export function withGroupMarks(markup: string, m: PathModel): string {
   const tags = cachedPathTags(markup);
   let out = markup;
   for (let k = tags.length - 1; k >= 0; k--) {
     const tag = markup.slice(tags[k].start, tags[k].end);
-    const want = groupMark(m, order[k] ?? k);
+    const want = groupMark(m, k);
     if (markIn(tag) === want) continue;
     out = out.slice(0, tags[k].start) + marked(tag, want) + out.slice(tags[k].end);
   }

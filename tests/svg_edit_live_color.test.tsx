@@ -43,7 +43,7 @@ describe("colorObjects", () => {
 
   it("is written into the file and drawn on the artboard", () => {
     const out = colorObjects(model(), [1], "#28ACEE") as PathModel;
-    expect(withPaint(SRC, out, { order: [0, 1], dOf: () => "" })).toContain('stroke="#28ACEE"');
+    expect(withPaint(SRC, out, { dOf: () => "" })).toContain('stroke="#28ACEE"');
     const host = document.createElement("div");
     document.body.append(host);
     const root = host.attachShadow({ mode: "open" });
